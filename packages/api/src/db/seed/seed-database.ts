@@ -20,6 +20,7 @@ import {
   type FileOwnerType,
   type FileRole,
   gramsToUnits,
+  normaliseCustomerPhone,
   normaliseIndianMobile,
 } from '@goldsmith/shared';
 import type pg from 'pg';
@@ -44,6 +45,7 @@ export const SEEDED_TABLES = [
   'karigar_specialties',
   'staff_members',
   'users',
+  'consent_events',
   'customers',
   'customer_history',
   'stock_outs',
@@ -279,7 +281,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         id: customerId,
         code: c.id,
         name: c.name,
-        phone: c.phone,
+        phone: normaliseCustomerPhone(c.phone) ?? c.phone,
         city: c.city,
         customer_group: c.group,
         dob: c.dob,
@@ -289,6 +291,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         budget_inr: c.budgetINR,
         spent_inr: c.spentINR,
       });
+      // Opt-ins the prototype already holds have no recorded event: one import event each, at the seed time.
+      if (c.optedIn) {
+        await ins('consent_events', { customer_id: customerId, kind: 'opt_in', source: 'import', recorded_by: null, at: now });
+      }
       for (const [position, h] of c.history.entries()) {
         await ins('customer_history', {
           customer_id: customerId,

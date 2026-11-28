@@ -22,7 +22,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-14](stories/EP-14-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
-| [EP-17](stories/EP-17-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
+| [EP-17](stories/EP-17-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 0 | 0 | 13 | 2 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 119 | 30 | 394 | 4 | 39 |
+| Total | 586 | 128 | 35 | 380 | 4 | 39 |
 
 ## Partial stories
 
@@ -73,10 +73,15 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
 - EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
 - EP-16-S12 Karigar can see their own profile: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20).
-- EP-18-S3 System can post an issue entry inside job creation: AC1 and AC2 need the job creation of EP-19; Post Issue is built and tested with a test caller (FU-035).
-- EP-18-S4 System can refuse an issue above the balance: AC1 and AC5 need the order-copy send of EP-19; the refusal and the balance warning are built (FU-035).
-- EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-036).
-- EP-18-S10 Staff can see the pool balance on the order copy screen: order-copy is still a prototype screen until EP-19; the balance line, warning and offline state are built (FU-035).
+- EP-18-S3 System can post an issue entry inside job creation: AC1 and AC2 need the job creation of EP-19; Post Issue is built and tested with a test caller (FU-043).
+- EP-18-S4 System can refuse an issue above the balance: AC1 and AC5 need the order-copy send of EP-19; the refusal and the balance warning are built (FU-043).
+- EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
+- EP-18-S10 Staff can see the pool balance on the order copy screen: order-copy is still a prototype screen until EP-19; the balance line, warning and offline state are built (FU-043).
+- EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
+- EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
+- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34, AC2 for EP-12-S5, AC3 (the STOP handler calls the consent service) for EP-12-S10 (FU-035).
+- EP-17-S11 System can keep budget and spend dark behind the pricing switch: AC5 (sockets render when pricing is on) waits for the pricing flag of EP-13-S9 (FU-037).
+- EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference (FU-039).
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
 - EP-38-S3 System can back up file storage: S3 versioning and the copy to another region or account are cloud work (D1a, FU-018).
 - EP-38-S4 System can encrypt backups and keep them apart from live data: India region, operator-only IAM access and credentials that cannot delete backups (AC2-4) are cloud work (D1a, FU-018).

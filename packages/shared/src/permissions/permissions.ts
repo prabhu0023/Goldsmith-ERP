@@ -109,6 +109,13 @@ export const OPERATION_RULES = {
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
+  // The customer master (EP-17); a karigar never sees a customer (S12). Erase is below.
+  createCustomer: shopFloor,
+  updateCustomer: shopFloor,
+  listCustomers: shopFloor,
+  readCustomer: shopFloor,
+  findCustomerByPhone: shopFloor,
+  recordConsent: shopFloor,
   onboardCustomer: shopFloor,
   sendWishes: shopFloor,
   sendBroadcast: shopFloor,
@@ -159,6 +166,7 @@ export const OPERATION_RULES = {
   linkKarigarAccount: karigarAccess,
   listKarigars: ownerOnly('Only the owner can see the karigar directory.'),
   readKarigarScorecard: ownerOnly('Only the owner can see the karigar scorecard.'),
+  eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),
   setSetting: ownerOnly(RULES_REFUSED),

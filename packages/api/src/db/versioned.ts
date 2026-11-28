@@ -7,7 +7,7 @@
 import type pg from 'pg';
 import { assertIdentifier, type ShopContext } from './shop-context.js';
 
-/** The nine versioned tables and the entity name used in conflict messages. */
+/** The ten versioned tables and the entity name used in conflict messages. */
 export const VERSIONED_ENTITIES = {
   pieces: 'Piece',
   parcels: 'Parcel',
@@ -17,6 +17,7 @@ export const VERSIONED_ENTITIES = {
   piece_edits: 'PieceEdit',
   metal_pools: 'MetalPool',
   users: 'User',
+  customers: 'Customer',
   karigars: 'Karigar',
 } as const;
 

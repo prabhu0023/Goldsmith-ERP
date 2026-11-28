@@ -144,6 +144,17 @@ describeDb('versioned updates and stale-write conflicts (EP-02-S14)', () => {
         ).id,
         set: { name: 'Rajesh V' },
       },
+      customers: {
+        id: (
+          await insertScoped<{ id: string }>(pool, shop, 'customers', {
+            code: 'CU-1',
+            name: 'Meera Iyer',
+            phone: '+919884021107',
+            customer_group: 'Regular',
+          })
+        ).id,
+        set: { city: 'Chennai' },
+      },
     };
     for (const [table, entity] of Object.entries(VERSIONED_ENTITIES) as [VersionedTable, string][]) {
       const { id, set } = rows[table];

@@ -86,6 +86,12 @@ export const AUDIT_ACTIONS = [
   'pool_opening_recorded',
   'pool_return_recorded',
   'pool_adjusted',
+  // EP-17 customers.
+  'customer_added',
+  'customer_edited',
+  'customer_consent_recorded',
+  'customer_opted_out',
+  'customer_erased',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -167,6 +173,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   pool_opening_recorded: 'Pool opening recorded',
   pool_return_recorded: 'Gold returned to the pool',
   pool_adjusted: 'Pool adjusted',
+  customer_added: 'Customer added',
+  customer_edited: 'Customer edited',
+  customer_consent_recorded: 'Consent recorded',
+  customer_opted_out: 'Customer opted out',
+  customer_erased: 'Customer erased',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -265,6 +276,11 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   pool_opening_recorded: 'metal_pool',
   pool_return_recorded: 'metal_pool',
   pool_adjusted: 'metal_pool',
+  customer_added: 'customer',
+  customer_edited: 'customer',
+  customer_consent_recorded: 'customer',
+  customer_opted_out: 'customer',
+  customer_erased: 'customer',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */
