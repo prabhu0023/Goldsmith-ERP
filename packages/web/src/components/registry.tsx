@@ -1,6 +1,8 @@
 import { prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { Customers } from './people/Customers';
+import { OnboardCustomer } from './people/OnboardCustomer';
 import { Karigars } from './people/Karigars';
 import { OnboardKarigar } from './people/OnboardKarigar';
 import { OnboardStaff } from './people/OnboardStaff';
@@ -9,6 +11,8 @@ import { SecurityLog } from './settings/SecurityLog';
 import { NotWiredYet } from './shell/NotWiredYet';
 /** Screens that read the server (EP-08 S18). The rest run on the prototype store until their epic wires them. */
 const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
+  customers: Customers,
+  'customer-new': OnboardCustomer,
   'staff-directory': StaffDirectory,
   'staff-new': OnboardStaff,
   karigars: Karigars,

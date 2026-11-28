@@ -20,8 +20,6 @@ import { ParcelMatch } from '../components/parcels/ParcelMatch';
 import { ParcelsList } from '../components/parcels/ParcelsList';
 import { QcCheck } from '../components/parcels/QcCheck';
 import { TagItem } from '../components/parcels/TagItem';
-import { Customers } from '../components/people/Customers';
-import { OnboardCustomer } from '../components/people/OnboardCustomer';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -52,8 +50,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-qc': QcCheck,
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
-  customers: Customers,
-  'customer-new': OnboardCustomer,
   scales: ScalesRules,
   wishes: Wishes,
   broadcast: Broadcast,
