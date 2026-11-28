@@ -82,6 +82,10 @@ export const AUDIT_ACTIONS = [
   'wishes_sent',
   'broadcast_sent',
   'scale_upserted',
+  // EP-18 metal pool.
+  'pool_opening_recorded',
+  'pool_return_recorded',
+  'pool_adjusted',
   // EP-17 customers.
   'customer_added',
   'customer_edited',
@@ -166,6 +170,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   wishes_sent: 'Wishes sent',
   broadcast_sent: 'Broadcast sent',
   scale_upserted: 'Scale saved',
+  pool_opening_recorded: 'Pool opening recorded',
+  pool_return_recorded: 'Gold returned to the pool',
+  pool_adjusted: 'Pool adjusted',
   customer_added: 'Customer added',
   customer_edited: 'Customer edited',
   customer_consent_recorded: 'Consent recorded',
@@ -193,6 +200,7 @@ export const AUDIT_ENTITY_TYPES = [
   'session',
   'job_run',
   'order_copy',
+  'metal_pool',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -265,6 +273,9 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   wishes_sent: 'wish',
   broadcast_sent: 'broadcast',
   scale_upserted: 'scale',
+  pool_opening_recorded: 'metal_pool',
+  pool_return_recorded: 'metal_pool',
+  pool_adjusted: 'metal_pool',
   customer_added: 'customer',
   customer_edited: 'customer',
   customer_consent_recorded: 'customer',

@@ -77,6 +77,7 @@ const USERS_REFUSED = 'Only the owner can add staff or change a role.';
 const RULES_REFUSED = 'Only the owner can change the rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
+const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
 
 const everyone = { roles: ['staff', 'owner', 'karigar'], refusal: DEFAULT_REFUSAL } as const;
 const shopFloor = { roles: SHOP_FLOOR, refusal: KARIGAR_REFUSED } as const;
@@ -106,6 +107,8 @@ export const OPERATION_RULES = {
   readPiece: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
+  // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
+  readPoolBalance: shopFloor,
   // The customer master (EP-17); a karigar never sees a customer (S12). Erase is below.
   createCustomer: shopFloor,
   updateCustomer: shopFloor,
@@ -142,6 +145,8 @@ export const OPERATION_RULES = {
   addBenchPhoto: karigarOnly,
   markJobReady: karigarOnly,
   handOver: karigarOnly,
+  // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
+  readGoldWithKarigar: { roles: ['owner', 'karigar'], refusal: 'Only the owner or the karigar can see the gold with a karigar.' },
   readMyKarigarProfile: { roles: KARIGAR, refusal: 'Only a karigar can read their own profile.' },
   // Owner only.
   clearMismatch: ownerOnly('Only the owner can clear a mismatch.'),
@@ -171,6 +176,11 @@ export const OPERATION_RULES = {
   retryJobRun: ownerOnly(JOB_RUNS_REFUSED),
   listAuditEntries: ownerOnly(AUDIT_REFUSED),
   readAuditEntry: ownerOnly(AUDIT_REFUSED),
+  listPoolEntries: ownerOnly(POOL_LEDGER_REFUSED),
+  createOpeningEntry: ownerOnly('Only the owner can record the opening balance of the metal pool.'),
+  createReturnEntry: ownerOnly('Only the owner can record gold returned to the metal pool.'),
+  createAdjustmentEntry: ownerOnly('Only the owner can adjust the metal pool.'),
+  readCustodySummary: ownerOnly('Only the owner can see where the gold is.'),
   createUser: usersRule,
   resendActivation: usersRule,
   updateUserProfile: usersRule,

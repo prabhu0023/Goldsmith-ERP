@@ -1,6 +1,7 @@
 import { prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { MetalPoolPage } from './pool/MetalPoolPage';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
 import { Karigars } from './people/Karigars';
@@ -18,6 +19,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   karigars: Karigars,
   'karigar-new': OnboardKarigar,
   security: SecurityLog,
+  'metal-pool': MetalPoolPage,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);
