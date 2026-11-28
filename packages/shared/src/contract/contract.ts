@@ -12,6 +12,7 @@ import { settingsOperations } from './settings-contract.js';
 import { liveOperations } from './live-contract.js';
 import { pieceOperations } from './pieces-contract.js';
 import { poolOperations } from './pool-contract.js';
+import { karigarOperations } from './karigars-contract.js';
 import { userOperations } from './users-contract.js';
 import { filesContract } from './files-contract.js';
 
@@ -64,6 +65,7 @@ export const contract = {
     errors: ERROR_CODES,
   }),
   ...userOperations,
+  ...karigarOperations,
   ...pieceOperations,
   ...poolOperations,
   ...filesContract,

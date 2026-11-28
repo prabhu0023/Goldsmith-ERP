@@ -1,4 +1,4 @@
--- 20261128T1130 Metal pool ledger (EP-18).
+-- 20261128T1200 Metal pool ledger (EP-18).
 --
 -- 0007 made the pool and its ledger. This adds what the posting functions need: the fifth kind
 -- (adjustment), a typed reference (job or piece), who posted the entry, a balance that cannot go

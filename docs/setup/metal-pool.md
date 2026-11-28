@@ -1,5 +1,5 @@
 # Metal pool ledger (EP-18)
-The shop has one metal pool: a balance of gold in grams and an append-only ledger of the entries that moved it. Code: `packages/api/src/pool/`; contract: `packages/shared/src/contract/pool-contract.ts`; rules and sentences: `packages/shared/src/domain/metal-pool.ts`; schema: migration `20261128T1130_ep18_metal_pool_ledger.sql` (extends `metal_pools` and `pool_entries` from `0007_metal_pool.sql`).
+The shop has one metal pool: a balance of gold in grams and an append-only ledger of the entries that moved it. Code: `packages/api/src/pool/`; contract: `packages/shared/src/contract/pool-contract.ts`; rules and sentences: `packages/shared/src/domain/metal-pool.ts`; schema: migration `20261128T1200_ep18_metal_pool_ledger.sql` (extends `metal_pools` and `pool_entries` from `0007_metal_pool.sql`).
 Every weight is an integer number of 0.0001 g in the database and in audit values (`balanceG`, `deltaG` keys hold units), and a four-decimal gram string in the contract (`"812.5800"`; an entry's `deltaG` is signed, `"-162.4000"`). There is no price or money field anywhere.
 ## Operations
 | Operation | Kind | Who | Input | Answer |

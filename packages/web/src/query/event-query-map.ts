@@ -17,6 +17,10 @@ export const REAL_READS = [
   'listUsers',
   'readPiece',
   'readMyJob',
+  'listKarigars',
+  'listKarigarPicker',
+  'readKarigarScorecard',
+  'readMyKarigarProfile',
   'readPoolBalance',
   'listPoolEntries',
   'readCustodySummary',
@@ -62,10 +66,10 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.readRailBadges],
   'lead.alert': () => [R.listLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
-  'karigar_job.status_changed': () => [R.readJob, R.readKarigarJobs, R.readMyJob, R.listDecisions],
+  'karigar_job.status_changed': () => [R.readJob, R.readKarigarJobs, R.readMyJob, R.listDecisions, R.listKarigars, R.readKarigarScorecard],
   'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
   'tag.saved': () => [R.readParcel],
-  'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar],
+  'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],
   // The signed-in user's own access ended: nothing to refetch, the bridge ends the session. For
   // another user (not sent today: the audience is that user) the owner's list is stale.
   'user.access_changed': (e, me) => (e.entityId === me.userId ? [] : [R.listUsers]),
