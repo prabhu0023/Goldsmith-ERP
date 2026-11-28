@@ -34,7 +34,7 @@ Seeded customers who were opted in got one `import` opt-in event when the migrat
 `findCustomerByPhone(client, shop, phone)` from `packages/api/src/customers/index.ts` returns `{ id, name, city, group }` or `null`, for any typing of the number, and writes nothing. A number with fewer than 10 digits returns `null`. EP-28 (leads) and EP-29 (POs) call it instead of creating a duplicate.
 ## Erase
 `eraseCustomer { customerId, version, deletionRequestRef, reason }`, owner only, both texts required (the handler throws "Add the deletion request reference." and "Add the reason for erasing this customer."). It clears exactly five fields: name (becomes "Erased customer"), phone, address, birthday and anniversary. City and notes stay: the stories list their erasure as an open question and no rule is added. The customer becomes `erased`, `opted_in` becomes false, consent events and piece history rows stay, and the directory and the phone match no longer find it. Erasing an erased customer is `not_found`.
-The audit entry (`customer_erased`) lists the field names in `detail` and holds no erased value. The owner's typed reason goes into the log as written, so the form tells the owner not to type the customer's name or phone there. Earlier entries that already hold the customer's name are not touched (G22, FU-031).
+The audit entry (`customer_erased`) lists the field names in `detail` and holds no erased value. The owner's typed reason goes into the log as written, so the form tells the owner not to type the customer's name or phone there. Earlier entries that already hold the customer's name are not touched (G22, FU-038).
 ## Audit
 | Kind | Written by | Notes |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ The audit entry (`customer_erased`) lists the field names in `detail` and holds 
 | `customer_consent_recorded` | `recordConsent`, `recordConsentEvent` | before `{ optedIn }`, after `{ optedIn, consentSource }`. |
 | `customer_opted_out` | same | same shape. |
 | `customer_erased` | `eraseCustomer` | field names, request reference, reason; no before or after. |
-Summaries use the customer code ("Customer CU-001 added"), never the name or phone. The entry is written in the same transaction; a failed audit write rolls the change back. `customer_onboarded`, the planned `onboardCustomer` operation and its rule are left for the prototype store and go with FU-020 (FU-035).
+Summaries use the customer code ("Customer CU-001 added"), never the name or phone. The entry is written in the same transaction; a failed audit write rolls the change back. `customer_onboarded`, the planned `onboardCustomer` operation and its rule are left for the prototype store and go with FU-020 (FU-042).
 ## Screens
 - `customers`: search (sent 250 ms after typing stops), group chips, "Load more", a customer drawer for the clicked row or for `route.params.customerId`.
 - `customer-new`: the add form. A duplicate phone shows on the phone field with a card for the existing customer.
@@ -68,4 +68,4 @@ All three read through `usePagedQuery` or `useQuery` and write through `defineAc
 | S14 | 1 to 5 (6 open) | `customer-audit.ts` | `packages/api/test/customers/customer-audit.test.ts`; `consent.test.ts` (AC3, the System path) |
 Guard tests that list every operation: `packages/api/test/manifest/operation-coverage.test.ts`, `validation-matrix.test.ts` and `packages/api/test/audit/every-operation-audits.test.ts`.
 ## Open items
-Listed in [followups.md](../followups.md) (FU-028 to FU-035): consent checks at send time and the STOP path (EP-12, EP-33, EP-34), the source of piece history (G13, EP-26), the pricing flag feed (EP-13-S9), erase and retention (G22, EP-39), a security-log filter by entity type (EP-06), the owner decisions behind one phone per customer and groups (G7, G19), the missing design for the directory, detail, edit and consent history, and the old `onboardCustomer` cleanup (FU-020).
+Listed in [followups.md](../followups.md) (FU-035 to FU-042): consent checks at send time and the STOP path (EP-12, EP-33, EP-34), the source of piece history (G13, EP-26), the pricing flag feed (EP-13-S9), erase and retention (G22, EP-39), a security-log filter by entity type (EP-06), the owner decisions behind one phone per customer and groups (G7, G19), the missing design for the directory, detail, edit and consent history, and the old `onboardCustomer` cleanup (FU-020).

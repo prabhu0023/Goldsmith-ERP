@@ -132,6 +132,7 @@ describeDb('versioned updates and stale-write conflicts (EP-02-S14)', () => {
         id: (await insertScoped<{ id: string }>(pool, shop, 'metal_pools', {})).id,
         set: { balance_units: 10 },
       },
+      karigars: { id: karigarId, set: { workshop_location: 'Anna Nagar' } },
       users: {
         id: (
           await insertScoped<{ id: string }>(pool, shop, 'users', {

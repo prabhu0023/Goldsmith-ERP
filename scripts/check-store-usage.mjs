@@ -45,8 +45,6 @@ const ALLOWED = [
   'components/parcels/ScaleAndWeights.tsx',
   'components/parcels/TagItem.tsx',
   'components/parcels/util.ts',
-  'components/people/Karigars.tsx',
-  'components/people/OnboardKarigar.tsx',
   'components/problems/ProblemBanner.tsx',
   'components/problems/RaiseProblem.tsx',
   'components/settings/ScalesRules.tsx',

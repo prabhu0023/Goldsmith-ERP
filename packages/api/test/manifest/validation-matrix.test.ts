@@ -24,9 +24,12 @@ it('lists the operations with no required input, so a new required field joins t
     'listAuditEntries',
     'listCustomers',
     'listJobRuns',
+    'listKarigarPicker',
+    'listKarigars',
     'listMyJobs',
     'listUsers',
     'readCurrentSession',
+    'readMyKarigarProfile',
     'readRailBadges',
     'signOut',
   ]);

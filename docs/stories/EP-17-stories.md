@@ -86,7 +86,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S4: System can warn about a duplicate phone on add and edit
 
 - **Story ID:** EP-17-S4
-- **Status:** Partial: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-033).
+- **Status:** Partial: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - **Title:** System can warn about a duplicate phone on add and edit
 - **As a:** System
 - **I want:** Create Customer and Update Customer to compare the normalised phone with every active customer, and when it matches, to return a `duplicate_phone` warning naming the existing customer instead of writing, unless the decided duplicate rule allows the save
@@ -138,7 +138,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S6: Staff can record a customer's WhatsApp consent
 
 - **Story ID:** EP-17-S6
-- **Status:** Partial: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-028).
+- **Status:** Partial: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
 - **Title:** Staff can record a customer's WhatsApp consent
 - **As a:** Staff
 - **I want:** ticking "Send wishes on WhatsApp" when adding a customer, or choosing to record consent on an existing customer, to write an `opt_in` consent event with source, my user and the server time, through Create Consent event
@@ -163,7 +163,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S7: Staff can record a customer's opt-out
 
 - **Story ID:** EP-17-S7
-- **Status:** Partial: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34, AC2 (broadcast skips her) for EP-12-S5, and AC3 (the STOP keyword handler calls the consent service) for EP-12-S10 (FU-028).
+- **Status:** Partial: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34, AC2 (broadcast skips her) for EP-12-S5, and AC3 (the STOP keyword handler calls the consent service) for EP-12-S10 (FU-035).
 - **Title:** Staff can record a customer's opt-out
 - **As a:** Staff
 - **I want:** to record that a customer withdrew consent, through Create Consent event with kind `opt_out`, effective at once, and the WhatsApp opt-out keyword path from EP-12-S10 to write the same event with source `whatsapp_reply` and recorder System
@@ -265,7 +265,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S11: System can keep budget and spend dark behind the pricing switch
 
 - **Story ID:** EP-17-S11
-- **Status:** Partial: AC5 (the sockets render when the owner switches pricing on) waits for the pricing flag of EP-13-S9; `usePricingEnabled` is a constant false (FU-030).
+- **Status:** Partial: AC5 (the sockets render when the owner switches pricing on) waits for the pricing flag of EP-13-S9; `usePricingEnabled` is a constant false (FU-037).
 - **Title:** System can keep budget and spend dark behind the pricing switch
 - **As a:** System
 - **I want:** the customer service to refuse any write to `budgetINR` or `spentINR`, the customer responses to carry them only as null, and every screen to render them only through `ValueSlot`, which draws nothing while the pricing flag is off
@@ -341,7 +341,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S14: System can audit customer changes without copying erased values
 
 - **Story ID:** EP-17-S14
-- **Status:** Partial: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-032).
+- **Status:** Partial: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
 - **Title:** System can audit customer changes without copying erased values
 - **As a:** System
 - **I want:** every add, edit, consent change and erase of a customer to write one append-only audit entry in the same transaction, with before and after for changed fields, and the erase entry to name the erased fields without their values
