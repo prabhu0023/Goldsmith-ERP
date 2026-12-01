@@ -153,9 +153,9 @@ None. Scale changes are rare owner actions. A changed readability affects ceilin
 ## 17. Open decisions and questions
 
 - Q5d: for the middle case (gap above 0 and within the ceiling), release and log, or treat as a mismatch? The prototype implements release-and-log; SCOPE-ANALYSIS App. E still lists it open.
-- G10: should the stored unit be 0.0001 g as PRODUCTION-SCOPE §5 says, or a finer unit (the prototype uses 0.00001 g), or a doubled half-step unit, so the ceiling is exact? How is 0.00065 g displayed (mockup 14 rounds it to 0.0007 g)?
+- G10: should the stored unit be 0.0001 g as PRODUCTION-SCOPE §5 says, or a finer unit (the prototype uses 0.00001 g), or a doubled half-step unit, so the ceiling is exact? How is 0.00065 g displayed (mockup 14 rounds it to 0.0007 g)? Decided: decided 2026-12-01 while building EP-14 (not yet confirmed by the owner): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The display may still switch to rounding up to four decimals (mockup 14's "0.0007 g") before EP-23 ships (FU-055). See docs/setup/scales.md.
 - What are the exact readabilities and capacities of the real scales in the shop? (SCOPE-ANALYSIS App. E "Still genuinely open")
-- D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)?
+- D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? Decided (user, 2026-12-01): typed by hand for now; reading from the balance comes later in EP-36, once a weighing scale API is found. The registry stores no model, port or serial number.
 - When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one?
 - Should the registry hold calibration dates and block a scale past its calibration date?
 - Is a scale tied to one counter, or can any staff use any scale?

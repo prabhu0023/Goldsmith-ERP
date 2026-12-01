@@ -168,7 +168,7 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 ## 17. Open decisions and questions
 
 - G11: which list of assertions is authoritative now that `scripts/verify-domain.ts` is gone (PRODUCTION-SCOPE says 88, review.md says 72)?
-- G10: is the integer unit 0.0001 g, or a finer unit so the ceiling half-steps are whole numbers?
+- G10: is the integer unit 0.0001 g, or a finer unit so the ceiling half-steps are whole numbers? Decided in EP-14: decided 2026-12-01 while building EP-14 (not yet confirmed by the owner): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The display may still switch to rounding up to four decimals (mockup 14's "0.0007 g") before EP-23 ships (FU-055). See docs/setup/scales.md. The half-step case is `halfSteps: 13` for 0.00065 g (`packages/shared/test/scale-registry.test.ts`).
 - G24: does "EP-03 onwards" include EP-41 to EP-43?
 - Which end-to-end flows are required before launch, and which can follow?
 - Q5d: what is the expected outcome for the last-digit middle case, so it can be tested?

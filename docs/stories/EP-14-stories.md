@@ -9,7 +9,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S1: System can store scales with readability and capacity as integer weights
 
 - **Story ID:** EP-14-S1
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can store scales with readability and capacity as integer weights
 - **As a:** System
 - **I want:** the `scales` table from EP-02-S4 extended with status (`active` or `retired`), counter key (nullable), shop ID (D7), created at, retired at and version, with readability and capacity kept as integers in units of 0.0001 g, plus a List Scales operation that returns active scales by default and all scales when asked
@@ -35,7 +35,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S2: System can seed the bench balance and platform scale for dev
 
 - **Story ID:** EP-14-S2
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can seed the bench balance and platform scale for dev
 - **As a:** System
 - **I want:** the dev and staging seed to create two active scales, "Bench balance" reading to 0.0001 g up to 600 g and "Platform scale" reading to 0.01 g up to 30 kg, with the new registry columns filled
@@ -210,7 +210,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S9: Staff can have their last scale remembered for the session
 
 - **Story ID:** EP-14-S9
-- **Status:** Not started
+- **Status:** Partial: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
 - **Title:** Staff can have their last scale remembered for the session
 - **As a:** Staff
 - **I want:** the scale picker on `parcel-arrival` and `parcel-tag` to default to the scale I picked last in this session, stored on the server per user, and cleared when I sign out
@@ -235,7 +235,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S10: System can compute the ceiling server-side from the registry
 
 - **Story ID:** EP-14-S10
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can compute the ceiling server-side from the registry
 - **As a:** System
 - **I want:** one ceiling function in the shared package, `ceiling = Σ ½ × readability` over every weighing, that reads each weighing's scale from the registry, returns rows per scale with count and subtotal, the total and a plain line, and runs on the server as the authority while the client runs the same code for instant feedback
@@ -261,7 +261,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S11: Staff can see a warning when a weight is above the scale's capacity
 
 - **Story ID:** EP-14-S11
-- **Status:** Not started
+- **Status:** Partial: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
 - **Title:** Staff can see a warning when a weight is above the scale's capacity
 - **As a:** Staff
 - **I want:** a warning beside the weight field, naming the capacity, as soon as I type a weight above the chosen scale's heaviest load, and the same warning returned by the server when the weighing is saved
@@ -314,9 +314,9 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 Copied from the epic's section 17. Not answered here.
 
 - Q5d: for the middle case (gap above 0 and within the ceiling), release and log, or treat as a mismatch? The prototype implements release-and-log; SCOPE-ANALYSIS App. E still lists it open. (EP-14-S10)
-- G10: should the stored unit be 0.0001 g as PRODUCTION-SCOPE §5 says, or a finer unit (the prototype uses 0.00001 g), or a doubled half-step unit, so the ceiling is exact? How is 0.00065 g displayed (mockup 14 rounds it to 0.0007 g)? (EP-14-S1, S10)
+- G10: should the stored unit be 0.0001 g as PRODUCTION-SCOPE §5 says, or a finer unit (the prototype uses 0.00001 g), or a doubled half-step unit, so the ceiling is exact? How is 0.00065 g displayed (mockup 14 rounds it to 0.0007 g)? (EP-14-S1, S10) Decided: decided 2026-12-01 while building EP-14 (not yet confirmed by the owner): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The display may still switch to rounding up to four decimals (mockup 14's "0.0007 g") before EP-23 ships (FU-055). See docs/setup/scales.md.
 - What are the exact readabilities and capacities of the real scales in the shop? (SCOPE-ANALYSIS App. E "Still genuinely open") (EP-14-S2)
-- D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? (EP-14-S1)
+- D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? (EP-14-S1) Decided (user, 2026-12-01): typed by hand for now; reading from the balance comes later in EP-36. The registry stores no model, port or serial number.
 - When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one? (EP-14-S5, S6, S7)
 - Should the registry hold calibration dates and block a scale past its calibration date? (EP-14-S1, S7)
 - Is a scale tied to one counter, or can any staff use any scale? (EP-14-S8, S9)
