@@ -14,6 +14,7 @@ import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
+import { deletionRunJob } from '../../src/privacy/deletion-run.js';
 import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
@@ -155,6 +156,17 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { code } = await addCustomer(h, { name: 'Anita Rao', phone: '+919800000703' });
     return () =>
       h.asOwner('eraseCustomer', { customerId: code, version: 1, deletionRequestRef: 'DPDP-2026-0801', reason: 'Asked in writing' });
+  },
+  async createDeletionRequest(h) {
+    const { code } = await addCustomer(h, { name: 'Kiran Desai', phone: '+919800000704' });
+    return () => h.call('createDeletionRequest', { customerId: code, receivedVia: 'counter' }, { session: h.session });
+  },
+  async decideDeletionRequest(h) {
+    const { code } = await addCustomer(h, { name: 'Sunita Bose', phone: '+919800000705' });
+    const recorded = await h.call('createDeletionRequest', { customerId: code, receivedVia: 'counter' }, { session: h.session });
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(200);
+    return () =>
+      h.asOwner('decideDeletionRequest', { requestId: recorded.body.id, version: 1, decision: 'refuse', reason: 'Order still open' });
   },
   async onboardKarigar(h) {
     return () =>
@@ -403,14 +415,15 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
+  'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
 const retentionJob = () => fileRetentionJob({ storage: new MemoryStorage(), retention: { poDays: 30 }, log: () => {} });
 
 it('every production job is audited or exempt with a reason', () => {
-  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup when a database is set, EP-39).
-  const jobs = [...productionJobs, retentionJob(), rateCounterCleanupJob];
+  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup and deletion-run when a database is set, EP-39).
+  const jobs = [...productionJobs, retentionJob(), rateCounterCleanupJob, deletionRunJob({ log: () => {} })];
   expect(jobs.map((j) => j.name).sort()).toEqual(Object.keys(JOB_AUDIT).sort());
 });
 

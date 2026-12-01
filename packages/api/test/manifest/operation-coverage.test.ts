@@ -60,6 +60,10 @@ const MANIFEST: Record<string, Row> = {
   recordConsent: row('customers/consent.test.ts', 'customers/consent.test.ts', 'customers/consent.test.ts', 'customers/customer-access.test.ts'),
   listConsentHistory: row('customers/consent-ledger.test.ts', MATRIX_VALIDATION, 'customers/consent-ledger.test.ts', 'customers/consent-ledger.test.ts'),
   eraseCustomer: row('customers/erase-customer.test.ts', 'customers/erase-customer.test.ts', 'customers/erase-customer.test.ts', 'customers/customer-access.test.ts'),
+  // Deletion requests (EP-39-S7, S8)
+  createDeletionRequest: row('privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts'),
+  listDeletionRequests: row('privacy/deletion-requests.test.ts', MATRIX_VALIDATION, 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts'),
+  decideDeletionRequest: row('privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts'),
   // Karigar master
   onboardKarigar: row('karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts'),
   updateKarigarDetails: row('karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts'),

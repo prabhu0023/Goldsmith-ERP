@@ -24,6 +24,7 @@ describeDb('EP-11 notification schema', () => {
     );
     expect(rows.map((r) => r.kind)).toEqual([
       'account_activation',
+      'deletion_request_open',
       'edit_proposed',
       'job_overdue',
       'job_overdue_reminder',

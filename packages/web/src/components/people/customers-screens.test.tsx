@@ -6,6 +6,7 @@ import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { CustomerDrawer } from './CustomerDrawer';
+import { DeletionRequestPanel, decideDeletionRequest } from './DeletionRequestPanel';
 import { Customers } from './Customers';
 import { DuplicateCustomer, OnboardCustomer, createCustomer } from './OnboardCustomer';
 import { customerRefusal, duplicatePhoneRefusal } from './customer-rows';
@@ -254,5 +255,77 @@ describe('budget and spend behind the pricing switch (EP-17-S11)', () => {
     }
     // Pricing off (the same screens before the switch): no socket at all.
     expect(renderAs('Rajesh Verma', 'staff', <OnboardCustomer />)).not.toContain('Spend so far');
+  });
+});
+
+describe('deletion request panel (EP-39-S7, S8)', () => {
+  const list = defineQuery({ op: 'listDeletionRequests', input: { customerId: 'CU-001' } });
+  const request = (over: Record<string, unknown> = {}) => ({
+    id: 'DR-001',
+    customerId: 'CU-001',
+    customerName: 'Meera Nair',
+    status: 'open',
+    receivedVia: 'counter',
+    receivedAt: '2026-11-21T10:00:00.000Z',
+    receivedAtLocal: '2026-11-21T15:30:00.000+05:30',
+    recordedBy: 'Rajesh Verma',
+    decidedBy: null,
+    decidedAt: null,
+    reason: null,
+    completedAt: null,
+    scope: null,
+    version: 1,
+    ...over,
+  });
+  const answered = (items: unknown[]) => cacheAfter(list, ok({ ok: true, items, nextCursor: null, pageSize: 50 }));
+  it('the drawer has the section for staff and the owner, and not for a karigar', async () => {
+    const read = defineQuery({ op: 'readCustomer', input: { customerId: 'CU-001' } });
+    const queries = await cacheAfter(read, ok({ ok: true, customer: detail() }));
+    expect(renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries })).toContain('Deletion request');
+    expect(renderAs('Sanjay Seth', 'owner', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries })).toContain('Deletion request');
+  });
+  it('with no request, staff are offered "Record deletion request"', async () => {
+    const queries = await answered([]);
+    const html = renderAs('Rajesh Verma', 'staff', <DeletionRequestPanel customerId="CU-001" />, { queries });
+    expect(html).toContain('No deletion request has been recorded.');
+    expect(html).toContain('Record deletion request');
+    expect(renderAs('Vijay Kumar', 'karigar', <DeletionRequestPanel customerId="CU-001" />, { queries })).not.toContain('Record deletion request');
+  });
+  it('an open request: staff see it waiting; the owner gets the reason field, Approve and Refuse', async () => {
+    const queries = await answered([request()]);
+    const staff = renderAs('Rajesh Verma', 'staff', <DeletionRequestPanel customerId="CU-001" />, { queries });
+    for (const text of ['DR-001', 'Waiting for the owner', '21 Nov 2026, 15:30', 'Rajesh Verma', 'The owner will approve or refuse it.']) expect(staff).toContain(text);
+    expect(staff).not.toContain('Approve');
+    expect(staff).not.toContain('Record deletion request');
+    const owner = renderAs('Sanjay Seth', 'owner', <DeletionRequestPanel customerId="CU-001" />, { queries });
+    for (const text of ['Reason', 'Approve', 'Refuse', 'It cannot be undone.']) expect(owner).toContain(text);
+    expect(owner).not.toContain('Record deletion request');
+  });
+  it('a refused request shows the reason, and a new one may be recorded', async () => {
+    const queries = await answered([request({ status: 'refused', reason: 'Invoice is still open', decidedBy: 'Sanjay Seth', version: 2 })]);
+    const html = renderAs('Rajesh Verma', 'staff', <DeletionRequestPanel customerId="CU-001" />, { queries });
+    expect(html).toContain('Refused');
+    expect(html).toContain('Reason: Invoice is still open');
+    expect(html).toContain('Record deletion request');
+  });
+  it('a decision without a reason keeps the server sentence on the reason field, and the list is read again after one', async () => {
+    const fake = fakeApi();
+    const clock = fakeTimers();
+    const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    fake.on('listDeletionRequests', () => ok({ ok: true, items: [request()], nextCursor: null, pageSize: 50 }));
+    queries.subscribe(list, () => {});
+    await flush();
+    const controller = createActionController({ def: decideDeletionRequest, api: fake.api, queries, newKey: () => 'key-1' });
+    fake.on('decideDeletionRequest', () => fail('validation', 'Give a reason.', { field: 'reason' }));
+    expect(await controller.run({ requestId: 'DR-001', version: 1, decision: 'approve', reason: '' })).toMatchObject({
+      ok: false,
+      code: 'validation',
+      field: 'reason',
+    });
+    expect(fake.callsOf('listDeletionRequests')).toHaveLength(1);
+    fake.on('decideDeletionRequest', () => ok({ ok: true }));
+    expect(await controller.run({ requestId: 'DR-001', version: 1, decision: 'approve', reason: 'Customer asked at the counter' })).toMatchObject({ ok: true });
+    await flush();
+    expect(fake.callsOf('listDeletionRequests')).toHaveLength(2);
   });
 });

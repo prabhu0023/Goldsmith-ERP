@@ -14,6 +14,7 @@ import { createNotificationConsumer, type NotificationConsumer } from './notific
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
 import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
 import { systemClock } from './pipeline/server-clock.js';
+import { deletionRunJob } from './privacy/deletion-run.js';
 import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
 import { rateCounterCleanupJob } from './security/rate-counter-cleanup.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
@@ -94,7 +95,13 @@ async function start(): Promise<void> {
         : disabledEmailSender;
   const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
   const baseJobs = pool
-    ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp }), rateCounterCleanupJob]
+    ? [
+        ...productionJobs,
+        notifyDeliverJob({ pool, email, whatsapp }),
+        rateCounterCleanupJob,
+        // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
+        deletionRunJob({ storage, log: console.log }),
+      ]
     : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
