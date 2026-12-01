@@ -12,7 +12,10 @@ import { createScheduler, type Scheduler } from './jobs/scheduler.js';
 import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from './notifications/email-sender.js';
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
-import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
+import { installationShop } from './auth/installation-shop.js';
+import { loadShopContext } from './db/shop-context.js';
+import { syncSenderIdentities } from './whatsapp/sender-identities.js';
+import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
 
@@ -82,16 +85,27 @@ async function start(): Promise<void> {
     };
     console.log(`[files] object storage bucket ${storage.bucket} ready`);
   }
-  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp is a stub until EP-12,
-  // and in production every WhatsApp send fails (and is reported) until then.
+  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp follows
+  // WHATSAPP_DELIVERY_MODE (EP-12): the Meta Cloud API, the dev stub, or off (every send fails).
   const email: EmailSender =
     config.accountEmailMode === 'gmail' && config.gmail
       ? gmailEmailSender(config.gmail)
       : config.accountEmailMode === 'stub'
         ? new StubEmailSender()
         : disabledEmailSender;
-  const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp })] : productionJobs;
+  const whatsapp = whatsAppFromConfig(config, { pool, clock: systemClock });
+  if (whatsapp.mode === 'whatsapp' && config.whatsapp && pool) {
+    // Every configured sender number exists as a SenderIdentity row (EP-12-S1 AC5).
+    try {
+      const shopId = await installationShop(pool);
+      if (shopId === null) console.log('[whatsapp] no shop yet: sender numbers are set up on the next start');
+      else await syncSenderIdentities(pool, await loadShopContext(pool, shopId), config.whatsapp.senders);
+    } catch (err) {
+      console.error(`[whatsapp] could not set up the sender numbers: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
+  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender })] : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -112,7 +126,7 @@ async function start(): Promise<void> {
   const notifications: NotificationConsumer | undefined = pool
     ? createNotificationConsumer({ pool, clock: systemClock })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live }).listen(config.port, () => {
+  const server = createApp(config, { pool, sessions, files, live, whatsapp: { provider: whatsapp.provider } }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();

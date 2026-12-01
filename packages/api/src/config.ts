@@ -42,6 +42,13 @@ export const ENV_VARS = [
   { name: 'FILE_RETENTION_STANDARD_DAYS', required: false },
   { name: 'WHATSAPP_PHONE_NUMBER_ID', required: false },
   { name: 'WHATSAPP_ACCESS_TOKEN', required: false },
+  { name: 'WHATSAPP_DELIVERY_MODE', required: false },
+  { name: 'WHATSAPP_BUSINESS_ACCOUNT_ID', required: false },
+  { name: 'WHATSAPP_APP_SECRET', required: false },
+  { name: 'WHATSAPP_VERIFY_TOKEN', required: false },
+  { name: 'WHATSAPP_SENDERS', required: false },
+  { name: 'WHATSAPP_API_BASE_URL', required: false },
+  { name: 'WHATSAPP_OPT_OUT_KEYWORDS', required: false },
   { name: 'EMAIL_IMAP_HOST', required: false },
   { name: 'EMAIL_IMAP_USER', required: false },
   { name: 'EMAIL_IMAP_PASSWORD', required: false },
@@ -96,6 +103,60 @@ const JOBS_POLL_INTERVAL_RANGE_MS = [1000, 60000] as const;
  * or not at all (EP-04-S4).
  */
 export type AccountEmailMode = 'stub' | 'gmail' | 'disabled';
+/**
+ * How WhatsApp messages go out (EP-12-S1): the EP-11 dev stub, the Meta WhatsApp Cloud API (D8),
+ * or not at all. Unset is stub outside production and disabled in production; stub is refused in
+ * production.
+ */
+export type WhatsAppMode = 'stub' | 'whatsapp' | 'disabled';
+/** Meta Graph API base when WHATSAPP_API_BASE_URL is unset. */
+export const DEFAULT_WHATSAPP_API_BASE_URL = 'https://graph.facebook.com/v21.0';
+/** Opt-out keywords when WHATSAPP_OPT_OUT_KEYWORDS is unset (EP-12-S10: STOP until decided). */
+export const DEFAULT_WHATSAPP_OPT_OUT_KEYWORDS = ['STOP'] as const;
+/** One sender number from WHATSAPP_SENDERS (EP-12-S1 AC5). */
+export interface WhatsAppSenderConfig {
+  displayName: string;
+  phoneE164: string;
+  /** Meta phone number id. */
+  providerAccountRef: string;
+}
+/** The Meta Cloud API settings; set only when whatsappMode is whatsapp. Never logged. */
+export interface WhatsAppConfig {
+  businessAccountId: string;
+  /** The default sender's phone number id (WHATSAPP_PHONE_NUMBER_ID). */
+  phoneNumberId: string;
+  accessToken: string;
+  appSecret: string;
+  verifyToken: string;
+  apiBaseUrl: string;
+  senders: WhatsAppSenderConfig[];
+  optOutKeywords: string[];
+}
+const WHATSAPP_REQUIRED = [
+  'WHATSAPP_BUSINESS_ACCOUNT_ID',
+  'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_ACCESS_TOKEN',
+  'WHATSAPP_APP_SECRET',
+  'WHATSAPP_VERIFY_TOKEN',
+  'WHATSAPP_SENDERS',
+] as const satisfies readonly EnvVarName[];
+/** `Name|+919800000000|<phone number id>` entries separated by `;`, or null when malformed. */
+export function parseWhatsAppSenders(text: string): WhatsAppSenderConfig[] | null {
+  const entries = text
+    .split(';')
+    .map((e) => e.trim())
+    .filter((e) => e !== '');
+  if (entries.length === 0) return null;
+  const senders: WhatsAppSenderConfig[] = [];
+  for (const entry of entries) {
+    const parts = entry.split('|').map((p) => p.trim());
+    if (parts.length !== 3) return null;
+    const [displayName, phoneE164, providerAccountRef] = parts;
+    if (displayName === '' || providerAccountRef === '' || !/^\+\d{10,15}$/.test(phoneE164)) return null;
+    senders.push({ displayName, phoneE164, providerAccountRef });
+  }
+  return senders;
+}
 export interface AuthLimitsConfig {
   windowMinutes: number;
   signInPerPhone: number;
@@ -156,6 +217,12 @@ export interface Config {
   accountEmailMode: AccountEmailMode;
   /** The Gmail account and app password; set only when accountEmailMode is gmail. Never logged. */
   gmail?: { user: string; appPassword: string };
+  /** stub keeps EP-11's dev stub, whatsapp sends through Meta, disabled refuses (EP-12-S1). */
+  whatsappMode: WhatsAppMode;
+  /** Set only when whatsappMode is whatsapp. */
+  whatsapp?: WhatsAppConfig;
+  /** Whole-message keywords that switch a customer's consent off (EP-12-S10). */
+  whatsappOptOutKeywords: string[];
   /** Minutes without an accepted operation after which a session ends. */
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
@@ -285,6 +352,50 @@ export function loadConfig(env: Env = process.env): Config {
   }
   const accountEmailMode: AccountEmailMode =
     emailModeText === 'gmail' ? 'gmail' : emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
+  const whatsappModeText = read('WHATSAPP_DELIVERY_MODE');
+  if (whatsappModeText !== undefined && whatsappModeText !== 'stub' && whatsappModeText !== 'whatsapp') {
+    problems.push('WHATSAPP_DELIVERY_MODE must be stub, whatsapp or unset');
+  }
+  if (whatsappModeText === 'stub' && appEnv === 'production') {
+    problems.push('WHATSAPP_DELIVERY_MODE=stub is not allowed in production');
+  }
+  const whatsappMode: WhatsAppMode =
+    whatsappModeText === 'whatsapp' ? 'whatsapp' : whatsappModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
+  const whatsappApiBaseUrl = read('WHATSAPP_API_BASE_URL') ?? DEFAULT_WHATSAPP_API_BASE_URL;
+  if (!URL.canParse(whatsappApiBaseUrl)) problems.push('WHATSAPP_API_BASE_URL must be an absolute URL');
+  const parsedKeywords = (read('WHATSAPP_OPT_OUT_KEYWORDS') ?? '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter((k) => k !== '');
+  const whatsappOptOutKeywords = parsedKeywords.length > 0 ? parsedKeywords : [...DEFAULT_WHATSAPP_OPT_OUT_KEYWORDS];
+  let whatsapp: WhatsAppConfig | undefined;
+  if (whatsappMode === 'whatsapp') {
+    // The problems name the variable, never its value.
+    for (const name of WHATSAPP_REQUIRED) {
+      if (read(name) === undefined) problems.push(`${name} is required when WHATSAPP_DELIVERY_MODE=whatsapp`);
+    }
+    const sendersText = read('WHATSAPP_SENDERS');
+    const senders = sendersText === undefined ? null : parseWhatsAppSenders(sendersText);
+    if (sendersText !== undefined && senders === null) {
+      problems.push('WHATSAPP_SENDERS must list entries as Name|+phone|phone number id separated by ;');
+    }
+    const phoneNumberId = read('WHATSAPP_PHONE_NUMBER_ID');
+    if (senders && phoneNumberId !== undefined && !senders.some((s) => s.providerAccountRef === phoneNumberId)) {
+      problems.push('WHATSAPP_PHONE_NUMBER_ID must be the phone number id of one entry in WHATSAPP_SENDERS');
+    }
+    if (senders) {
+      whatsapp = {
+        businessAccountId: read('WHATSAPP_BUSINESS_ACCOUNT_ID') as string,
+        phoneNumberId: phoneNumberId as string,
+        accessToken: read('WHATSAPP_ACCESS_TOKEN') as string,
+        appSecret: read('WHATSAPP_APP_SECRET') as string,
+        verifyToken: read('WHATSAPP_VERIFY_TOKEN') as string,
+        apiBaseUrl: whatsappApiBaseUrl.replace(/\/+$/, ''),
+        senders,
+        optOutKeywords: whatsappOptOutKeywords,
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -319,6 +430,9 @@ export function loadConfig(env: Env = process.env): Config {
     jobsPollIntervalMs,
     accountEmailMode,
     ...(accountEmailMode === 'gmail' ? { gmail: { user: gmailUser as string, appPassword: gmailAppPassword as string } } : {}),
+    whatsappMode,
+    ...(whatsapp ? { whatsapp } : {}),
+    whatsappOptOutKeywords,
     sessionIdleMinutes,
     authLimits,
   };

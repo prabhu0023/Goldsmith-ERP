@@ -92,6 +92,9 @@ export const AUDIT_ACTIONS = [
   'customer_consent_recorded',
   'customer_opted_out',
   'customer_erased',
+  // EP-12 WhatsApp templates.
+  'whatsapp_template_registered',
+  'whatsapp_template_status_changed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -178,6 +181,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   customer_consent_recorded: 'Consent recorded',
   customer_opted_out: 'Customer opted out',
   customer_erased: 'Customer erased',
+  whatsapp_template_registered: 'WhatsApp template registered',
+  whatsapp_template_status_changed: 'WhatsApp template status changed',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -201,6 +206,7 @@ export const AUDIT_ENTITY_TYPES = [
   'job_run',
   'order_copy',
   'metal_pool',
+  'whatsapp_template',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -281,6 +287,8 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   customer_consent_recorded: 'customer',
   customer_opted_out: 'customer',
   customer_erased: 'customer',
+  whatsapp_template_registered: 'whatsapp_template',
+  whatsapp_template_status_changed: 'whatsapp_template',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */

@@ -78,6 +78,7 @@ const RULES_REFUSED = 'Only the owner can change the rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
+const WHATSAPP_TEMPLATES_REFUSED = 'Only the owner can register and list WhatsApp templates.';
 const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
 
 const everyone = { roles: ['staff', 'owner', 'karigar'], refusal: DEFAULT_REFUSAL } as const;
@@ -120,6 +121,8 @@ export const OPERATION_RULES = {
   onboardCustomer: shopFloor,
   sendWishes: shopFloor,
   sendBroadcast: shopFloor,
+  // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
+  readWhatsAppMessageStatus: shopFloor,
   // The default sentence, as the file service answered before the matrix (EP-09 file-roles.ts).
   deleteAttachment: { roles: SHOP_FLOOR, refusal: DEFAULT_REFUSAL },
   // The live channel (EP-07): entity channels and parcel presence are for the shop floor; a
@@ -186,6 +189,9 @@ export const OPERATION_RULES = {
   createAdjustmentEntry: ownerOnly('Only the owner can adjust the metal pool.'),
   readCustodySummary: ownerOnly('Only the owner can see where the gold is.'),
   readNotificationDelivery: ownerOnly(DELIVERY_REFUSED),
+  // WhatsApp templates (EP-12-S2): owner only until the operations-access question is decided.
+  createWhatsAppTemplate: ownerOnly(WHATSAPP_TEMPLATES_REFUSED),
+  listWhatsAppTemplates: ownerOnly(WHATSAPP_TEMPLATES_REFUSED),
   createUser: usersRule,
   resendActivation: usersRule,
   updateUserProfile: usersRule,

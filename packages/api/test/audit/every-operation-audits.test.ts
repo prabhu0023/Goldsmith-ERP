@@ -26,6 +26,7 @@ import {
 } from '../jobs/job-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
+import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
@@ -122,6 +123,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { code } = await addCustomer(h, { name: 'Anita Rao', phone: '+919800000703' });
     return () =>
       h.asOwner('eraseCustomer', { customerId: code, version: 1, deletionRequestRef: 'DPDP-2026-0801', reason: 'Asked in writing' });
+  },
+  async createWhatsAppTemplate(h) {
+    return () =>
+      h.asOwner('createWhatsAppTemplate', { name: 'audit_alert', purpose: 'alert', language: 'en', body: 'Job {{1}} is late.' });
   },
   async onboardKarigar(h) {
     return () =>
@@ -264,7 +269,10 @@ describeDb('every state-changing operation audits (EP-06-S7 AC6)', () => {
 
   beforeAll(async () => {
     const installation = { shopId: '' };
-    const users = await startUsersHarness({ auth: { installationShop: async () => installation.shopId } });
+    const users = await startUsersHarness({
+      auth: { installationShop: async () => installation.shopId },
+      whatsapp: { provider: new FakeWhatsAppProvider() },
+    });
     installation.shopId = users.shop.shopId;
     h = Object.assign(users, { shops: [users.shop.shopId], installation });
   });

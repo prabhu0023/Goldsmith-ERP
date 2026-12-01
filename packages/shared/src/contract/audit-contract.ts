@@ -132,6 +132,10 @@ export const OPERATION_AUDIT_KINDS = {
   listMyNotifications: null,
   markNotificationRead: null,
   readNotificationDelivery: null,
+  // WhatsApp (EP-12-S2): a status change from the provider is audited by the webhook job.
+  createWhatsAppTemplate: ['whatsapp_template_registered'],
+  listWhatsAppTemplates: null,
+  readWhatsAppMessageStatus: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
