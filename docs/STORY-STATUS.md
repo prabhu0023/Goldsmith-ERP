@@ -21,10 +21,10 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
-| [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
+| [EP-16](stories/EP-16-stories.md) | 13 | 5 | 8 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 10 | 4 | 0 | 0 | 0 |
-| [EP-18](stories/EP-18-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
-| [EP-19](stories/EP-19-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
+| [EP-18](stories/EP-18-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
+| [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 0 | 0 | 13 | 2 | 0 |
 | [EP-21](stories/EP-21-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-22](stories/EP-22-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 167 | 55 | 320 | 5 | 39 |
+| Total | 586 | 179 | 57 | 306 | 5 | 39 |
 
 ## Partial stories
 
@@ -71,8 +71,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and error states) waits for the notification centre screen (G21, FU-051).
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the screen waits for G21 (FU-051); the scrap request producer is EP-27 (FU-050).
 - EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and receipts are EP-12 (FU-049).
-- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built; the manifest, tag and order-copy saves and the lead routing do not call it yet (FU-071, EP-19, EP-21, EP-28).
-- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are on `karigar-new` and the karigar edit drawer only (FU-071, EP-19, EP-21, EP-28).
+- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built and the order-copy create calls it; the manifest and tag saves and the lead routing do not call it yet (FU-071, EP-21, EP-28).
+- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are on `karigar-new`, the karigar edit drawer and `order-copy` only (FU-071, EP-21, EP-28).
 - EP-15-S6 System can generate the next tag number in the decided format without duplicates: AC1 (the number filled on `parcel-tag`) waits for EP-21, and a retried reserve gets a new number (FU-071, FU-064).
 - EP-15-S7 System can reject a tag number used on another piece: the check is built; the tag save of EP-21 does not call it yet (FU-071).
 - EP-15-S8 System can check HUID format and uniqueness: AC5 and the check on tag save wait for EP-21; the rule is shared code, not a table (FU-071, FU-065).
@@ -85,17 +85,19 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox (FU-056).
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
-- EP-16-S5 Owner can change a karigar's wastage allowance, audited: AC4 (the allowance of a job already open) needs the per-job allowance of EP-19 (FU-029, EP-19).
 - EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) needs the EP-18 ledger; only open jobs block a deactivation today (FU-029, EP-18).
-- EP-16-S8 Staff can pick only active karigars on the order copy and parcel forms: the picker and the active check are built but not yet used on `order-copy` and `parcel-arrival` (FU-030, EP-19, EP-21).
+- EP-16-S8 Staff can pick only active karigars on the order copy and parcel forms: the picker and the active check are used on `order-copy`, not yet on `parcel-arrival` (FU-030, EP-21).
 - EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
-- EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
-- EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
+- EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 is open, so loss, days late and gaps use interim sources and `rating` is never returned; the EP-19 settlements are not read yet (FU-029).
+- EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job does not read the EP-19 settlements yet (FU-029).
 - EP-16-S12 Karigar can see their own profile: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20).
-- EP-18-S3 System can post an issue entry inside job creation: AC1 and AC2 need the job creation of EP-19; Post Issue is built and tested with a test caller (FU-043).
-- EP-18-S4 System can refuse an issue above the balance: AC1 and AC5 need the order-copy send of EP-19; the refusal and the balance warning are built (FU-043).
 - EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
-- EP-18-S10 Staff can see the pool balance on the order copy screen: order-copy is still a prototype screen until EP-19; the balance line, warning and offline state are built (FU-043).
+- EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen; no web upload client exists (FU-073).
+- EP-19-S4 Staff can pick a karigar and due date with suggested gold shown: the hint drops "her" because no gender is stored (FU-076).
+- EP-19-S5 Karigar can receive the sent job: the notification is an outbox row until EP-11 delivers it, and the karigar screen is EP-20.
+- EP-19-S8 Staff can see the job tracker with an overdue lane: no cursor per lane above 100 jobs (FU-074).
+- EP-19-S10 Owner can see overdue jobs on Decisions: the card is wired; the `decisions` page around it is the EP-32 prototype (FU-079).
+- EP-19-S13 Staff can start an order copy from a sold-out design (G3): the "Order another from Vijay" button on `stock` waits for EP-22 (FU-079), and the seed has no sold-out design (FU-070).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
 - EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34, AC2 for EP-12-S5, AC3 (the STOP handler calls the consent service) for EP-12-S10 (FU-035).

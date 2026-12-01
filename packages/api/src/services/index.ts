@@ -7,6 +7,7 @@ import { customerHandlers } from '../customers/index.js';
 import { listAuditEntries } from '../audit/list-audit-entries.js';
 import { readAuditEntry } from '../audit/read-audit-entry.js';
 import { createDesignHandlers } from '../designs/index.js';
+import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
@@ -74,6 +75,7 @@ export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof co
     ...createUserHandlers(deps),
     ...createKarigarHandlers(deps),
     ...createDesignHandlers(deps),
+    ...createJobHandlers(deps),
     ...customerHandlers,
     ...scaleHandlers,
     ...liveHandlers,

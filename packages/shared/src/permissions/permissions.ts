@@ -23,12 +23,8 @@ export const PLANNED_OPERATIONS = [
   'startWorkingLead',
   'routeLeadItemToStock',
   'releaseHold',
-  'createOrderCopyAndJob',
-  'acceptJob',
   'confirmDueDate',
-  'startJob',
   'addBenchPhoto',
-  'markJobReady',
   'handOver',
   'recordParcelArrival',
   'saveTag',
@@ -98,6 +94,14 @@ export const OPERATION_RULES = {
   routeLeadItemToStock: shopFloor,
   releaseHold: shopFloor,
   createOrderCopyAndJob: shopFloor,
+  // The desk's job read and the gold hint (EP-19-S4, S5).
+  readJob: shopFloor,
+  readSuggestedGold: shopFloor,
+  // The tracker, the overdue summary, cancel and the reorder draft (EP-19-S8, S10, S11, S13).
+  readJobTracker: shopFloor,
+  readOverdueJobs: shopFloor,
+  cancelJob: shopFloor,
+  readReorderDraft: shopFloor,
   recordParcelArrival: shopFloor,
   saveTag: shopFloor,
   qcTick: shopFloor,
@@ -147,6 +151,11 @@ export const OPERATION_RULES = {
   countSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
+  // Decision 3b (EP-19-S6): staff or the owner may record these steps for the karigar; the
+  // handler gives a karigar only their own job (another karigar's answers not_found).
+  acceptJob: everyone,
+  startJob: everyone,
+  markJobReady: everyone,
   // Every picker's words (EP-15-S1); the handler gives a karigar only the entries on own jobs.
   listReference: everyone,
   // Everyone here; a karigar only on own jobs, which the file service decides (EP-09
@@ -160,11 +169,8 @@ export const OPERATION_RULES = {
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
-  acceptJob: karigarOnly,
   confirmDueDate: karigarOnly,
-  startJob: karigarOnly,
   addBenchPhoto: karigarOnly,
-  markJobReady: karigarOnly,
   handOver: karigarOnly,
   // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
   readGoldWithKarigar: { roles: ['owner', 'karigar'], refusal: 'Only the owner or the karigar can see the gold with a karigar.' },
@@ -188,6 +194,8 @@ export const OPERATION_RULES = {
   linkKarigarAccount: karigarAccess,
   listKarigars: ownerOnly('Only the owner can see the karigar directory.'),
   readKarigarScorecard: ownerOnly('Only the owner can see the karigar scorecard.'),
+  // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
+  readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),

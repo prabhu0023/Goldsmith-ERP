@@ -29,6 +29,7 @@ export type RouteId =
   | 'lead-create'
   | 'lead-convert'
   | 'order-copy'
+  | 'job-tracker'
   | 'stock'
   | 'metal-pool'
   | 'stock-out'
@@ -74,10 +75,11 @@ export interface NavSection {
   items: NavItem[];
 }
 
-const leadsItem: NavItem = { id: 'leads', label: 'Leads', icon: Inbox, badge: 'leads', also: ['lead-review', 'lead-create', 'lead-convert', 'order-copy'] };
+const leadsItem: NavItem = { id: 'leads', label: 'Leads', icon: Inbox, badge: 'leads', also: ['lead-review', 'lead-create', 'lead-convert'] };
 const parcelsItem: NavItem = {
   id: 'parcels', label: 'Parcels in', icon: PackageOpen, badge: 'parcels', also: ['parcel-arrival', 'parcel-tag', 'parcel-qc', 'parcel-match', 'parcel-clear'],
 };
+const jobsItem: NavItem = { id: 'job-tracker', label: 'Karigar jobs', icon: Hammer, also: ['order-copy'] };
 const stockItem: NavItem = { id: 'stock', label: 'Showroom stock', icon: Gem, badge: 'stock', also: ['edit-propose', 'edit-apply', 'scrap-decision'] };
 const customersItem: NavItem = { id: 'customers', label: 'Customers', icon: Users, also: ['customer-new'] };
 
@@ -99,6 +101,7 @@ const staffNav: NavSection[] = [
       stockItem,
       { id: 'stock-out', label: 'Stock-out', icon: ReceiptText },
       parcelsItem,
+      jobsItem,
       customersItem,
     ],
   },
@@ -112,6 +115,7 @@ const ownerNav: NavSection[] = [
       { id: 'decisions', label: 'Decisions', icon: Bell, badge: 'decisions' },
       leadsItem,
       parcelsItem,
+      jobsItem,
       stockItem,
       { id: 'metal-pool', label: 'Metal pool', icon: Coins },
       { id: 'karigars', label: 'Karigars', icon: Hammer, also: ['karigar-new'] },
@@ -144,6 +148,7 @@ export const routeTitles: Record<RouteId, string> = {
   'lead-create': 'Add a lead by hand',
   'lead-convert': 'Convert a lead',
   'order-copy': 'Order copy to a karigar',
+  'job-tracker': 'Karigar jobs',
   stock: 'Showroom stock',
   'metal-pool': 'Metal pool',
   'stock-out': 'Stock-out',

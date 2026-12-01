@@ -72,6 +72,18 @@ const MANIFEST: Record<string, Row> = {
   // Karigar jobs
   listMyJobs: row('permissions/karigar-scope.test.ts', 'permissions/karigar-scope.test.ts', 'permissions/karigar-scope.test.ts'),
   readMyJob: row('permissions/karigar-scope.test.ts', MATRIX_VALIDATION, 'permissions/karigar-scope.test.ts'),
+  // Order copies and karigar jobs (EP-19)
+  createOrderCopyAndJob: row('karigar-jobs/create-order-copy.test.ts', 'karigar-jobs/create-order-copy.test.ts', 'karigar-jobs/create-order-copy.test.ts', 'karigar-jobs/create-order-copy.test.ts'),
+  readJob: row('karigar-jobs/job-read.test.ts', MATRIX_VALIDATION, 'karigar-jobs/job-read.test.ts', 'karigar-jobs/job-read.test.ts'),
+  readSuggestedGold: row('karigar-jobs/suggested-gold.test.ts', 'karigar-jobs/suggested-gold.test.ts', 'karigar-jobs/suggested-gold.test.ts', 'karigar-jobs/suggested-gold.test.ts'),
+  acceptJob: row('karigar-jobs/job-transitions.test.ts', 'karigar-jobs/job-transitions.test.ts', 'karigar-jobs/job-transitions.test.ts'),
+  startJob: row('karigar-jobs/job-transitions.test.ts', MATRIX_VALIDATION, 'karigar-jobs/job-transitions.test.ts'),
+  markJobReady: row('karigar-jobs/job-transitions.test.ts', MATRIX_VALIDATION, 'karigar-jobs/job-transitions.test.ts'),
+  readJobTracker: row('karigar-jobs/tracker.test.ts', 'karigar-jobs/tracker.test.ts', { na: 'no business rule; a karigar refusal is the permission column (karigar-jobs/tracker.test.ts)' }, 'karigar-jobs/tracker.test.ts'),
+  readOverdueJobs: row('karigar-jobs/overdue.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (karigar-jobs/overdue.test.ts)' }, 'karigar-jobs/overdue.test.ts'),
+  cancelJob: row('karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts'),
+  readJobSettlement: row('karigar-jobs/settle.test.ts', MATRIX_VALIDATION, 'karigar-jobs/settle.test.ts', 'karigar-jobs/settle.test.ts'),
+  readReorderDraft: row('karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

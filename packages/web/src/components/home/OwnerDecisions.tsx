@@ -15,6 +15,9 @@ import {
 import { useStore } from '../../store/StoreProvider';
 import type { Karigar, Problem } from '@goldsmith/shared';
 import { ShopRules } from '../settings/ShopRules';
+import { useQuery } from '../../query/use-query';
+import { overdueJobsQuery } from '../jobs/job-queries';
+import { OverdueJobsCard } from '../jobs/OverdueJobsCard';
 import { fieldWords, showValue } from '../stock/PieceDrawer';
 import { AttentionCard, Button, Card, SectionLabel, StatusChip, WeightReadout } from '../ui';
 import { avgGapMg, firstName, gapPhrase, netGapG, numberWord, plural } from './util';
@@ -117,7 +120,11 @@ function KarigarRow({ k }: { k: Karigar }) {
 /** Screens 08 and 13. Only what nobody else may do; a parcel that matches never appears as a card. */
 export function OwnerDecisions() {
   const { state, go, identity, now } = useStore();
-  const q = ownerQueues(state, now);
+  const queues = ownerQueues(state, now);
+  // Overdue karigar jobs come from the server (EP-19-S10); one card under Running late when any is late.
+  const overdue = useQuery(overdueJobsQuery);
+  const lateCards = (queues.lateLeads.length ? 1 : 0) + (overdue.data && overdue.data.count > 0 ? 1 : 0);
+  const q = { ...queues, late: lateCards, total: queues.blocking + lateCards };
   const sla = state.settings.leadSlaHours;
   const karigarOf = (id: string) => state.karigars.find((k) => k.id === id);
 
@@ -227,7 +234,7 @@ export function OwnerDecisions() {
       </Block>
 
       <Block label="Running late" count={q.late} note="the clock told me, not a person">
-        {q.late === 0 ? (
+        {q.late === 0 && overdue.status !== 'loading' && overdue.status !== 'failed' ? (
           <Card>
             <p className="text-[15px] text-ink-2">No lead is past {sla} hours and no karigar is past a date.</p>
           </Card>
@@ -241,16 +248,7 @@ export function OwnerDecisions() {
                 action={{ label: 'See leads', onClick: () => go('leads') }}
               />
             )}
-            {q.overdueJobs.length > 0 && (
-              <AttentionCard
-                tone="wait"
-                title={`${plural(q.overdueJobs.length, 'karigar job')} past the agreed date`}
-                detail={q.overdueJobs
-                  .map((j) => `${karigarOf(j.karigarId)?.name ?? j.karigarId} ${plural(jobOverdueDays(j, now), 'day')} over (${j.id})`)
-                  .join(' · ')}
-                action={{ label: 'See tracker', onClick: () => go('karigars') }}
-              />
-            )}
+            <OverdueJobsCard />
           </div>
         )}
       </Block>

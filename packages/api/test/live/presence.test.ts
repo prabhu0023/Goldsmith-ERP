@@ -26,7 +26,8 @@ describeDb('EP-07-S8 parcel presence', () => {
     r = await h.connect(rajesh.token);
     expect((await join(rajesh, r, P44)).body).toEqual({ ok: true, others: [] });
     // Rajesh keeps his own entry alive throughout, as his open screen would.
-    rajeshBeat = setInterval(() => void join(rajesh, r, P44), 100);
+    // A beat still in flight when the harness closes fails its fetch; that is the end of the test, not an error.
+    rajeshBeat = setInterval(() => void join(rajesh, r, P44).catch(() => {}), 100);
   });
   afterAll(async () => {
     clearInterval(rajeshBeat);

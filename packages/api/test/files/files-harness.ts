@@ -192,8 +192,8 @@ export async function startFilesHarness(options: FilesHarnessOptions = {}): Prom
     async addOrderCopy(code, jobId) {
       const { rows } = await pool.query<{ id: string }>(
         `insert into order_copies (shop_id, code, job_id, karigar_id, target_gross_units, target_net_units,
-                                   tolerance_units, gold_issued_units)
-         select $1, $2, j.id, j.karigar_id, 100000, 90000, 1000, 95000 from karigar_jobs j where j.id = $3
+                                   tolerance_units, gold_issued_units, allowance_bp)
+         select $1, $2, j.id, j.karigar_id, 100000, 90000, 1000, 95000, 70 from karigar_jobs j where j.id = $3
          returning id`,
         [shop.shopId, code, jobId],
       );

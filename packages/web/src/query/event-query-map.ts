@@ -26,6 +26,10 @@ export const REAL_READS = [
   'readCustodySummary',
   'readGoldWithKarigar',
   'listMyNotifications',
+  'readJob',
+  'readJobTracker',
+  'readOverdueJobs',
+  'readJobSettlement',
   'readSettings',
   'listSettingChanges',
 ] as const satisfies readonly OperationName[];
@@ -44,7 +48,6 @@ export const PLANNED_READS = [
   'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
   'listLeads', // EP-28 leads inbox
-  'readJob', // EP-19 order copy and karigar jobs
   'readKarigarJobs', // EP-20 karigar portal
 ] as const;
 
@@ -69,7 +72,17 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.readRailBadges],
   'lead.alert': () => [R.listLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
-  'karigar_job.status_changed': () => [R.readJob, R.readKarigarJobs, R.readMyJob, R.listDecisions, R.listKarigars, R.readKarigarScorecard],
+  'karigar_job.status_changed': () => [
+    R.readJob,
+    R.readJobTracker,
+    R.readOverdueJobs,
+    R.readJobSettlement,
+    R.readKarigarJobs,
+    R.readMyJob,
+    R.listDecisions,
+    R.listKarigars,
+    R.readKarigarScorecard,
+  ],
   'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
   'tag.saved': () => [R.readParcel],
   'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],

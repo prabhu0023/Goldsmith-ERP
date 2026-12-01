@@ -22,9 +22,13 @@ export function parseInput<S extends z.ZodType>(schema: S, body: unknown): z.out
   const issue = result.error.issues[0];
   const path = issue?.path ?? [];
   const field = path.length > 0 ? path.map(String).join('.') : 'body';
+  // A custom issue marked as a sentence (nonNegativeWeightG) reaches the caller word for word.
+  const sentence = issue?.code === 'custom' && issue.params?.sentence === true;
   const message =
     path.length > 0 && valueAt(body, path) === undefined
       ? `${field} is required.`
-      : `${field} is not valid: ${issue?.message ?? 'invalid value'}`;
+      : sentence
+        ? issue.message
+        : `${field} is not valid: ${issue?.message ?? 'invalid value'}`;
   throw new ValidationError(field, message);
 }
