@@ -21,8 +21,10 @@ const NO_REQUIRED_INPUT = [
 ].sort();
 it('lists the operations with no required input, so a new required field joins the loop', () => {
   expect(NO_REQUIRED_INPUT).toEqual([
+    'countSoldOutDesigns',
     'listAuditEntries',
     'listCustomers',
+    'listDesigns',
     'listJobRuns',
     'listKarigarPicker',
     'listKarigars',
@@ -35,6 +37,7 @@ it('lists the operations with no required input, so a new required field joins t
     'readMyKarigarProfile',
     'readPoolBalance',
     'readRailBadges',
+    'reserveTagNumber',
     'signOut',
   ]);
 });

@@ -128,18 +128,30 @@ export const OPERATION_AUDIT_KINDS = {
   joinParcelPresence: null,
   leaveParcelPresence: null,
   readRailBadges: null,
+  // Reference data (EP-15): reserveTagNumber is exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
+  listReference: null,
+  reserveTagNumber: null,
+  checkHuid: null,
+  createDesign: ['design_added'],
+  updateDesign: ['design_edited', 'design_retired'],
+  setPieceDesign: ['piece_design_set'],
+  readDesign: null,
+  listDesigns: null,
+  countSoldOutDesigns: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
  * Commands that write no audit entry, each with the reason. They change no stored state: the live
  * channel's subscriptions and parcel presence (join, which is also the heartbeat, and leave) live
- * in memory with the open stream and end with it (EP-07).
+ * in memory with the open stream and end with it (EP-07). Reserve Next tag number moves only the
+ * shop's tag counter; the story says no audit entry until a tag is saved (EP-15-S6).
  */
 export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, string>>> = {
   subscribeLiveChannel: 'adds a channel to the open live stream, in memory only; no stored state changes',
   unsubscribeLiveChannel: 'removes a channel from the open live stream, in memory only; no stored state changes',
   joinParcelPresence: 'records presence (join or heartbeat) in memory for the open stream; no stored state changes',
   leaveParcelPresence: 'removes in-memory presence for the open stream; no stored state changes',
+  reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
 };
 /**
  * The sign-in operations (EP-04), served by the auth router (not wrapped). A reset request for an

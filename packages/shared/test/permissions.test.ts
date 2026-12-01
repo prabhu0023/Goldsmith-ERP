@@ -40,6 +40,7 @@ const OWNER_EXTRAS = [
   'createReturnEntry',
   'createAdjustmentEntry',
   'readCustodySummary',
+  'updateDesign',
 ];
 
 const KARIGAR_OWN_JOB_OPS = [
@@ -91,10 +92,10 @@ describe('permission list (EP-05-S1)', () => {
 
   it('AC4: karigar may only work their own jobs and raise a problem', () => {
     expect([...ROLE_PERMISSIONS.karigar].sort()).toEqual(
-      [...KARIGAR_OWN_JOB_OPS, ...KARIGAR_OWN_JOB_FILE_OPS, ...KARIGAR_OWN_GOLD_OPS, 'raiseProblem', 'readMyKarigarProfile'].sort(),
+      [...KARIGAR_OWN_JOB_OPS, ...KARIGAR_OWN_JOB_FILE_OPS, ...KARIGAR_OWN_GOLD_OPS, 'raiseProblem', 'readMyKarigarProfile', 'listReference'].sort(),
     );
     const reads = ROLE_PERMISSIONS.karigar.filter((op) => /^(list|read)/.test(op));
-    expect(reads.sort()).toEqual(['listAttachments', 'listMyJobs', 'readFileLinks', 'readGoldWithKarigar', 'readMyJob', 'readMyKarigarProfile']);
+    expect(reads.sort()).toEqual(['listAttachments', 'listMyJobs', 'listReference', 'readFileLinks', 'readGoldWithKarigar', 'readMyJob', 'readMyKarigarProfile']);
   });
 
   it('EP-18: staff and owner read the pool balance, the owner alone reads the ledger and posts, a karigar reads only their own gold', () => {
@@ -110,6 +111,19 @@ describe('permission list (EP-05-S1)', () => {
     expect(roleMay('owner', 'readGoldWithKarigar')).toBe(true);
     expect(roleMay('karigar', 'readGoldWithKarigar')).toBe(true);
     expect(roleMay('staff', 'readGoldWithKarigar')).toBe(false);
+  });
+  it('EP-15: everyone reads the lists, the shop floor reserves tags, checks HUIDs and keeps designs, the owner alone changes one', () => {
+    for (const role of ROLE_IDS) expect(roleMay(role, 'listReference'), role).toBe(true);
+    for (const op of ['reserveTagNumber', 'checkHuid', 'createDesign', 'setPieceDesign', 'readDesign', 'listDesigns', 'countSoldOutDesigns']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('A karigar can only work on their own jobs.');
+    }
+    expect(roleMay('owner', 'updateDesign')).toBe(true);
+    expect(roleMay('staff', 'updateDesign')).toBe(false);
+    expect(roleMay('karigar', 'updateDesign')).toBe(false);
+    expect(refusalFor('updateDesign')).toBe('Only the owner can change a design.');
   });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);

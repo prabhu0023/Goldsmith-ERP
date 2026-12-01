@@ -16,6 +16,8 @@ import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
 import { userOperations } from './users-contract.js';
 import { filesContract } from './files-contract.js';
+import { designOperations } from './designs-contract.js';
+import { referenceOperations } from './reference-contract.js';
 
 /** Bumped when an operation's input or result changes shape. */
 export const CONTRACT_VERSION = '1.0.0';
@@ -74,6 +76,8 @@ export const contract = {
   ...settingsOperations,
   ...auditOperations,
   ...liveOperations,
+  ...referenceOperations,
+  ...designOperations,
 } as const;
 
 export type OperationName = keyof typeof contract;

@@ -59,3 +59,15 @@ export function pageResult<T extends z.ZodType>(item: T) {
     pageSize: z.number().int(),
   });
 }
+/** A list entry or design id, by its per-shop code; words ("Temple Haram") are refused (EP-15-S4 AC5). */
+const codeOf = (prefix: string) =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp(`^${prefix}-[0-9]+$`), `Pick an entry from the list (an id like ${prefix}-001).`);
+export const categoryCode = codeOf('CAT');
+export const styleCode = codeOf('STY');
+export const purityCode = codeOf('PUR');
+export const inclusionTypeCode = codeOf('INC');
+export const specialtyCode = codeOf('SPC');
+export const designCode = codeOf('DS');

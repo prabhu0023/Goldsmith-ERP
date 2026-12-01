@@ -24,6 +24,7 @@ import {
   manualClock,
   newJobsShop,
 } from '../jobs/job-test-helpers.js';
+import { addEntry } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
 
@@ -200,6 +201,32 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       [h.shop.shopId, karigarId],
     );
     return () => h.asOwner('createReturnEntry', { jobId: 'MO-2026-603', amountG: '2.5000' });
+  },
+  async createDesign(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });
+    await addEntry(h.pool, h.shop, 'styles', { code: 'STY-601', name: 'Audit Style 601' });
+    return () => h.call('createDesign', { name: 'Peacock Ruby Pendant', categoryId: 'CAT-601', styleId: 'STY-601' }, { session: h.session });
+  },
+  async updateDesign(h) {
+    const categoryId = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-602', name: 'Audit Haram 602' });
+    const styleId = await addEntry(h.pool, h.shop, 'styles', { code: 'STY-602', name: 'Audit Style 602' });
+    await h.pool.query(`insert into designs (shop_id, code, name, category_id, style_id) values ($1, 'DS-602', 'Kasu Mala', $2, $3)`, [
+      h.shop.shopId,
+      categoryId,
+      styleId,
+    ]);
+    return () => h.asOwner('updateDesign', { designId: 'DS-602', version: 1, name: 'Kasu Mala long' });
+  },
+  async setPieceDesign(h) {
+    const categoryId = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-603', name: 'Audit Haram 603' });
+    const styleId = await addEntry(h.pool, h.shop, 'styles', { code: 'STY-603', name: 'Audit Style 603' });
+    await h.pool.query(`insert into designs (shop_id, code, name, category_id, style_id) values ($1, 'DS-603', 'Jhumka', $2, $3)`, [
+      h.shop.shopId,
+      categoryId,
+      styleId,
+    ]);
+    await addPiece(h.pool, h.shop, 'TAG-6031');
+    return () => h.call('setPieceDesign', { tagNo: 'TAG-6031', designId: 'DS-603', version: 1 }, { session: h.session });
   },
   async createAdjustmentEntry(h) {
     return () => h.asOwner('createAdjustmentEntry', { adjustmentDeltaG: '1.0000', reason: 'Safe recount' });
