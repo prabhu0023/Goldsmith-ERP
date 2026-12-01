@@ -545,6 +545,7 @@ export function initialState(): AppState {
       autoSendWishes: false,
       staffNotifyChannels: { whatsapp: false, app: true, email: false },
       karigarNotifyChannels: { whatsapp: false, app: true, email: false },
+      ageingThresholdDays: null,
     },
     lastScaleId: BENCH,
   };

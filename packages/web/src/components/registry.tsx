@@ -9,6 +9,7 @@ import { OnboardKarigar } from './people/OnboardKarigar';
 import { OnboardStaff } from './people/OnboardStaff';
 import { StaffDirectory } from './people/StaffDirectory';
 import { SecurityLog } from './settings/SecurityLog';
+import { ShopSettings } from './settings/ShopSettings';
 import { NotWiredYet } from './shell/NotWiredYet';
 /** Screens that read the server (EP-08 S18). The rest run on the prototype store until their epic wires them. */
 const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
@@ -19,6 +20,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   karigars: Karigars,
   'karigar-new': OnboardKarigar,
   security: SecurityLog,
+  'shop-settings': ShopSettings,
   'metal-pool': MetalPoolPage,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */

@@ -127,6 +127,14 @@ export const LIVE_CATALOGUE = {
     audience: ({ recipientUserId }) => ({ channels: [userChannel(recipientUserId)] }),
     refreshesBadges: false,
   }),
+  // G26 accepted (EP-13-S14): the entity id is the setting key, the version the settings row's.
+  'settings.changed': entry<NoParams>({
+    topic: 'settings.changed',
+    name: 'Setting changed',
+    entityType: 'setting',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: false,
+  }),
 } as const satisfies LiveCatalogue;
 
 export type LiveTopic = keyof typeof LIVE_CATALOGUE;
@@ -167,4 +175,5 @@ export const ENTITY_READ_PERMISSIONS = {
   metal_pool: ['readPoolBalance'],
   user: ['listUsers'],
   notification: ['listMyNotifications'],
+  setting: ['readSettings'],
 } as const satisfies Record<LiveEntityType, readonly PermissionName[]>;

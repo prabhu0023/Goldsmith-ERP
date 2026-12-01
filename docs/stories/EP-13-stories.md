@@ -9,7 +9,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S1: System can store shop settings with seed defaults
 
 - **Story ID:** EP-13-S1
-- **Status:** Not started
+- **Status:** Partial: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
 - **Title:** System can store shop settings with seed defaults
 - **As a:** System
 - **I want:** one typed settings record for the shop, keyed by its shop ID, created with the seed defaults when the shop is created (`pricingEnabled` false, `leadSlaHours` 8, `requireEditToken` true, `notifyChannels` WhatsApp on, app on, email off, `lateLeadAudience` `staff_then_owner`, `autoSendWishes` false, `wishSendTime` 09:00, `ageingThresholdDays` empty), and a Read Settings operation that owner and staff screens and background jobs can call
@@ -35,7 +35,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S2: System can refuse a settings change from a role not allowed to make it
 
 - **Story ID:** EP-13-S2
-- **Status:** Not started
+- **Status:** Done.
 - **Title:** System can refuse a settings change from a role not allowed to make it
 - **As a:** System
 - **I want:** one Update Setting operation that takes a key, a new value and the version the caller last read, checks the caller's role against the permission matrix for that key before anything else, and refuses with "Only the owner can change the shop rules." when the role is not allowed
@@ -61,7 +61,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S3: System can audit every settings change with old and new value
 
 - **Story ID:** EP-13-S3
-- **Status:** Not started
+- **Status:** Done.
 - **Title:** System can audit every settings change with old and new value
 - **As a:** System
 - **I want:** every accepted Update Setting, for every key including `pricingEnabled`, to write a `setting_changed` audit entry in the same transaction, with the key, old value, new value, actor and time, and a List Setting changes operation for the owner that reads those entries
@@ -86,7 +86,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S4: Owner can change the lead SLA hours
 
 - **Story ID:** EP-13-S4
-- **Status:** Not started
+- **Status:** Partial: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
 - **Title:** Owner can change the lead SLA hours
 - **As a:** Owner
 - **I want:** to change the number of hours after which a lead counts as late, from the "A lead is late after … hours" field in the rules panel
@@ -111,7 +111,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S5: Owner can set who hears about a late lead first
 
 - **Story ID:** EP-13-S5
-- **Status:** Not started
+- **Status:** Done. AC2 and AC3 are met by EP-11 on `main`: the late-lead rule reads `late_lead_audience` when the event is processed (`packages/api/test/notifications/event-rules.test.ts` "AC3: with owner_only only Sanjay hears", `lead-escalation.test.ts` "AC5: with owner_only no escalation timer is created").
 - **Title:** Owner can set who hears about a late lead first
 - **As a:** Owner
 - **I want:** to choose "Staff first, then me" (`staff_then_owner`) or "Only me" (`owner_only`) under "Who hears about a late lead"
@@ -135,7 +135,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S6: Owner can switch notification channels on and off
 
 - **Story ID:** EP-13-S6
-- **Status:** Not started
+- **Status:** Partial: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
 - **Title:** Owner can switch notification channels on and off
 - **As a:** Owner
 - **I want:** three switches under "How it reaches me" for WhatsApp, In the app and Email, each stored in `notifyChannels`
@@ -144,7 +144,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
   1. Given Sanjay Seth on `decisions` with WhatsApp on, In the app on and Email off, when he switches Email on and saves, then `notifyChannels.email` is true and an audit entry records before {whatsapp: true, app: true, email: false} and after {whatsapp: true, app: true, email: true}.
   2. Given Email is now on, when the next parcel is stopped, then EP-11-S9 creates one Notification row for each of WhatsApp, app and email for the owner.
   3. Given Sanjay switches WhatsApp off, when the next edit is proposed, then no WhatsApp notification is created for him, while the edit-token message itself is still sent by EP-25, because a token is not an alert.
-  4. Given Sanjay switches all three channels off, when he saves, then the server applies the rule chosen for the open question on all channels off, either refusing with a sentence that one channel must stay on, or saving it and warning him.
+  4. Given Sanjay switches all three channels off, when he saves, then the server applies the rule chosen for the open question on all channels off, either refusing with a sentence that one channel must stay on, or saving it and warning him. Decided 2026-11-28: one must stay on; the server refuses with `rule_refused` "Keep at least one way to reach you switched on." and nothing changes.
 - **Rules enforced on the server:** Owner only (EP-13-S2). `notifyChannels` holds exactly the keys `whatsapp`, `app`, `email`, each boolean. The channel router reads the value when each event is processed (EP-11-S9). Audited.
 - **Live events emitted / consumed:** emitted: "Setting changed" (proposed, G26) through EP-13-S14.
 - **Audit entry written:** Yes: actor, time, entity (settings), action (`setting_changed`), ref `notifyChannels`, before, after.
@@ -159,7 +159,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S7: Owner can switch auto-send wishes and set the send time
 
 - **Story ID:** EP-13-S7
-- **Status:** Not started
+- **Status:** Partial: AC1 (the wishes run sends Priya Malhotra's wish) waits for the wishes send of EP-33; the switch, the staff refusal, the audit and the run-time read (AC5) are built. AC3 and AC4 are dropped: the send time is fixed at 9 am (owner decision 2026-11-28) (FU-059).
 - **Title:** Owner can switch auto-send wishes and set the send time
 - **As a:** Owner
 - **I want:** to switch "Send wishes automatically at 9 am" on or off on `wishes` and set the daily send time `wishSendTime`, with the change checked and audited on the server
@@ -167,8 +167,8 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 - **Acceptance criteria (Given / When / Then):**
   1. Given Sanjay Seth on `wishes` with `autoSendWishes` false, when he switches it on, then the stored value is true, an audit entry reads "autoSendWishes false → true", and the next wishes run sends Priya Malhotra's birthday wish.
   2. Given Rajesh Verma (Staff) on `wishes`, when he taps the switch, then the server refuses with "Only the owner can change the shop rules." and the switch returns to its stored state, unless G12 places `autoSendWishes` in the staff list.
-  3. Given Sanjay sets `wishSendTime` to 10:30, when he saves, then the stored value is 10:30 Asia/Kolkata, the label reads "Send wishes automatically at 10:30", and the EP-10-S9 job for the next day runs at 10:30 Asia/Kolkata (05:00 UTC).
-  4. Given Sanjay enters 25:00 or text, when he saves, then the server refuses it as a validation error and nothing changes.
+  3. Dropped (decided 2026-11-28: the send time is fixed at 9 am, the label stays "Send wishes automatically at 9 am"). Was: Given Sanjay sets `wishSendTime` to 10:30, when he saves, then the stored value is 10:30 Asia/Kolkata, the label reads "Send wishes automatically at 10:30", and the EP-10-S9 job for the next day runs at 10:30 Asia/Kolkata (05:00 UTC).
+  4. Dropped with criterion 3 (no send-time key). Was: Given Sanjay enters 25:00 or text, when he saves, then the server refuses it as a validation error and nothing changes.
   5. Given `autoSendWishes` is switched off at 08:55, when the run time arrives, then no wishes are sent that day (EP-10-S9 reads the value at run time).
 - **Rules enforced on the server:** Owner only until G12 is answered (EP-13-S2). `autoSendWishes` boolean; `wishSendTime` a local time of day HH:MM between 00:00 and 23:59, stored as Asia/Kolkata local time and converted to UTC when scheduling. Audited.
 - **Live events emitted / consumed:** emitted: "Setting changed" (proposed, G26) through EP-13-S14.
@@ -184,7 +184,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S8: Owner can set the ageing threshold for gold sitting too long (G5)
 
 - **Story ID:** EP-13-S8
-- **Status:** Not started
+- **Status:** Partial: AC2 and AC3 (the ageing alert counts pieces past the threshold, or shows none when it is empty) wait for EP-32; Read Settings returns the number or null (FU-057).
 - **Title:** Owner can set the ageing threshold for gold sitting too long (G5)
 - **As a:** Owner
 - **I want:** to set `ageingThresholdDays`, the number of days a piece may sit unsold before the "GOLD SITTING TOO LONG" alert counts it
@@ -208,7 +208,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S9: Owner can switch the pricing flag, owner-only and audited
 
 - **Story ID:** EP-13-S9
-- **Status:** Not started
+- **Status:** Done. The Pricing switch is on the `shop-settings` page and the web reads the flag from Read Settings.
 - **Title:** Owner can switch the pricing flag, owner-only and audited
 - **As a:** Owner
 - **I want:** the "Pricing" switch, owner-level and off by default, moved from the AppShell dev switch to the settings page, with the change checked on the server and audited like every other setting
@@ -232,15 +232,15 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S10: Owner can set the edit-token rule (after G18 is answered)
 
 - **Story ID:** EP-13-S10
-- **Status:** Not started
+- **Status:** Partial: AC5 (edit-apply reads `requireEditToken` from the server) waits for EP-25. G18 is answered "the owner may switch it off", so AC3 does not apply (FU-058).
 - **Title:** Owner can set the edit-token rule (after G18 is answered)
 - **As a:** Owner
 - **I want:** the "YOUR RULE · Code before a tag edit" switch to set `requireEditToken`, within whatever limit the G18 answer sets
 - **So that:** the owner's rule on whether staff need his WhatsApp code before a tag edit is stored and enforced on the server, not only shown (FR-13-7, BR-13-9)
 - **Acceptance criteria (Given / When / Then):**
   1. Given `requireEditToken` true, when Sanjay Seth opens `decisions`, then the rule card reads "Code before a tag edit · On" and "Staff must get your WhatsApp code first."
-  2. Given G18 is answered "the owner may switch it off", when Sanjay switches it off and saves, then `requireEditToken` is false and an audit entry reads "requireEditToken true → false".
-  3. Given G18 is answered "tokens are always required", when anyone calls Update Setting for `requireEditToken` with false, then the server refuses with a sentence saying the edit code is always required, and the card shows the rule as fixed with no switch.
+  2. (G18 decided 2026-11-28: the owner may switch it off.) Given G18 is answered "the owner may switch it off", when Sanjay switches it off and saves, then `requireEditToken` is false and an audit entry reads "requireEditToken true → false".
+  3. Does not apply (G18 decided 2026-11-28: the owner may switch it off). Was: Given G18 is answered "tokens are always required", when anyone calls Update Setting for `requireEditToken` with false, then the server refuses with a sentence saying the edit code is always required, and the card shows the rule as fixed with no switch.
   4. Given Rajesh Verma (Staff), when he calls Update Setting for `requireEditToken`, then the server refuses with "Only the owner can change the shop rules."
   5. Given any value, when the edit-apply flow in EP-25 runs, then it reads `requireEditToken` from the server settings, never from a client value.
 - **Rules enforced on the server:** Owner only (EP-13-S2). Whether false is an allowed value depends on G18; until answered, the server accepts only true. Audited. Token generation and expiry are EP-25 and EP-10-S8, not this story.
@@ -257,7 +257,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S11: Owner can enter shop hours and holidays for the lead timer
 
 - **Story ID:** EP-13-S11
-- **Status:** Not started
+- **Status:** Deferred: A2 answered clock hours (owner decision).
 - **Title:** Owner can enter shop hours and holidays for the lead timer
 - **As a:** Owner
 - **I want:** to enter an opening and closing time for each weekday, mark a weekday closed, and add holidays with a date and label, through Read Shop hours and Update Shop hours
@@ -268,7 +268,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
   3. Given Sanjay adds the holiday Monday 2026-11-09 "Diwali", when a lead arrives on Saturday 2026-11-07 at 19:00 Asia/Kolkata, then no shop hours are counted on Sunday or on 2026-11-09, and the due time is Tuesday 2026-11-10 at 17:00 Asia/Kolkata.
   4. Given a weekday whose closing time is before its opening time, when Sanjay saves, then the server refuses it as a validation error and nothing changes.
   5. Given Rajesh Verma (Staff), when he calls Read Shop hours, then he gets the hours; when he calls Update Shop hours, then the server refuses with "Only the owner can change the shop rules."
-  6. Given A2 is answered "clock hours", when this story is reviewed, then it is not built and the lead timer label says clock hours.
+  6. Given A2 is answered "clock hours", when this story is reviewed, then it is not built and the lead timer label says clock hours. Decided 2026-11-28: A2 is clock hours; the label reads "hours (clock hours)".
 - **Rules enforced on the server:** Read Shop hours for Owner, Staff and System; Update Shop hours Owner only (EP-05-S2). Times are local Asia/Kolkata and converted to UTC when the due time is computed. One row per weekday; holiday dates unique. Audited in the same transaction.
 - **Live events emitted / consumed:** emitted: "Setting changed" (proposed, G26) through EP-13-S14, so inboxes recompute lateness.
 - **Audit entry written:** Yes: actor, time, entity (shop hours or holiday), action (`setting_changed`), before, after.
@@ -306,7 +306,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S13: Owner can see all settings on one settings page
 
 - **Story ID:** EP-13-S13
-- **Status:** Not started
+- **Status:** Done. The page also has "How staff hear" and "How karigars hear" for the EP-11 keys `staffNotifyChannels` and `karigarNotifyChannels`; all three off is refused with "Keep at least one way to reach them switched on." (user decision 2026-12-02). There is no send-time field (the send time is fixed at 9 am) and no shop hours (EP-13-S11 is deferred).
 - **Title:** Owner can see all settings on one settings page
 - **As a:** Owner
 - **I want:** one shop settings page that loads every setting from the server and lets me change the lead timer, late-lead audience, channels, auto-send wishes and send time, ageing threshold, pricing switch, edit-token rule and, where built, shop hours, with loading, error and refusal states
@@ -331,7 +331,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S14: System can push a changed setting to open screens live
 
 - **Story ID:** EP-13-S14
-- **Status:** Not started
+- **Status:** Partial: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
 - **Title:** System can push a changed setting to open screens live
 - **As a:** System
 - **I want:** every accepted settings, shop-hours or holiday change to publish a "Setting changed" event after its transaction commits, carrying the key, the new value and the version, to every open owner and staff connection, and to clear any cached settings read
@@ -356,14 +356,14 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 
 ## Open questions affecting these stories
 
-Copied from the epic's section 17. Not answered here.
+Copied from the epic's section 17, with the owner's answers of 2026-11-28.
 
 - D7 is decided: one shop, no branches; settings are one row per shop (EP-13-S1); EP-13-S12 is deferred.
-- A2: does the 8-hour lead timer count shop hours or clock hours? If shop hours, what are the hours and holidays? (EP-13-S4, S11)
-- A3: are staff warned about a late lead before the owner, and is that a setting or a fixed rule? (EP-13-S5)
-- G12: which settings may staff change (for example auto-send wishes), and which are owner-only? (EP-13-S2, S7, S13)
-- G18: should the owner be able to switch off the edit token (`requireEditToken`) when PRODUCTION-SCOPE §5 requires tokens? (EP-13-S10)
-- G5: what is the ageing threshold for "gold sitting too long", in days, and is it one number for all pieces? (EP-13-S8)
-- May the owner switch all three notification channels off at once, or must one stay on? (EP-13-S6)
-- What time of day do wishes go out (EP-10 says 9 am), and can the owner change it? (EP-13-S7)
-- G26: is "Setting changed" accepted into the live event catalogue? (EP-13-S4 to S11, S13, S14)
+- A2: does the 8-hour lead timer count shop hours or clock hours? If shop hours, what are the hours and holidays? (EP-13-S4, S11) Decided: clock hours; EP-13-S11 is deferred.
+- A3: are staff warned about a late lead before the owner, and is that a setting or a fixed rule? (EP-13-S5) Decided: a setting (`lateLeadAudience`).
+- G12: which settings may staff change (for example auto-send wishes), and which are owner-only? (EP-13-S2, S7, S13) Decided: owner only, every key.
+- G18: should the owner be able to switch off the edit token (`requireEditToken`) when PRODUCTION-SCOPE §5 requires tokens? (EP-13-S10) Decided: the owner may switch it off.
+- G5: what is the ageing threshold for "gold sitting too long", in days, and is it one number for all pieces? (EP-13-S8) Decided: one number for all pieces, empty until the owner sets it.
+- May the owner switch all three notification channels off at once, or must one stay on? (EP-13-S6) Decided: one must stay on.
+- What time of day do wishes go out (EP-10 says 9 am), and can the owner change it? (EP-13-S7) Decided: fixed at 9 am.
+- G26: is "Setting changed" accepted into the live event catalogue? (EP-13-S4 to S11, S13, S14) Decided: accepted (`settings.changed`).

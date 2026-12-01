@@ -6,6 +6,7 @@
  */
 import { shopDate } from '@goldsmith/shared';
 import type { JobDefinition } from '../job-definition.js';
+import { readShopSettings } from '../../settings/settings-store.js';
 import { emitOutboxEvent } from '../outbox.js';
 
 interface WishRow {
@@ -21,11 +22,9 @@ export const wishesJob: JobDefinition = {
   maxAttempts: 3,
   runIdempotencyKey: (date) => `wishes:${date}`,
   async handler(tx, ctx) {
-    const settings = await tx.client.query<{ auto_send_wishes: boolean }>(
-      'select auto_send_wishes from settings where shop_id = $1',
-      [ctx.shop.shopId],
-    );
-    if (settings.rows[0]?.auto_send_wishes !== true) return;
+    // A missing settings row answers the seed default (off), EP-13-S1 AC5.
+    const { settings } = await readShopSettings(tx.client, ctx.shop);
+    if (!settings.autoSendWishes) return;
     // The occurrence's own day, also when it runs late (catch-up) or is retried.
     const date = shopDate(ctx.dueAt.getTime());
     const monthDay = date.slice(5);
