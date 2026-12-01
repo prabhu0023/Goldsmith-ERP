@@ -22,6 +22,7 @@ import {
 const OK = { status: 200, body: { ok: true } };
 const LEAD_TIMER_MIN = 'The lead timer must be at least 1 hour.';
 const ONE_CHANNEL = 'Keep at least one way to reach you switched on.';
+const ONE_CHANNEL_OTHERS = 'Keep at least one way to reach them switched on.';
 
 /** A value different from the default for each key. */
 const CHANGED: Record<SettingKey, unknown> = {
@@ -184,6 +185,19 @@ describeDb('Set Setting (EP-13-S2, S4 to S10)', () => {
     await nothingChanged();
     // One channel on is enough.
     expect(await set('notifyChannels', { whatsapp: false, app: true, email: false })).toEqual(OK);
+  });
+
+  it.each([
+    ['staffNotifyChannels', { staff_notify_whatsapp: false, staff_notify_app: true, staff_notify_email: false }],
+    ['karigarNotifyChannels', { karigar_notify_whatsapp: false, karigar_notify_app: true, karigar_notify_email: false }],
+  ] as const)('EP-13-S13: all three %s off is refused (one must stay on) and nothing changes', async (key, stored) => {
+    expect(await set(key, { whatsapp: false, app: false, email: false })).toEqual(refused(ONE_CHANNEL_OTHERS));
+    expect(await h.pool.query('select * from settings where shop_id = $1', [h.shop.shopId]).then((r) => r.rows[0])).toMatchObject(stored);
+    await nothingChanged();
+    expect(await set(key, { whatsapp: true, app: false, email: false })).toEqual(OK);
+    expect(await newEntries()).toEqual([
+      expect.objectContaining({ summary: `${key} whatsapp off · app on · email off → whatsapp on · app off · email off` }),
+    ]);
   });
 
   it('EP-13-S7 AC1: the owner switches auto-send wishes on, audited "autoSendWishes false → true"', async () => {

@@ -67,6 +67,8 @@ export const SETTING_MESSAGES = {
   leadTimerMin: 'The lead timer must be at least 1 hour.',
   leadTimerWhole: 'The lead timer is a whole number of hours.',
   oneChannelOn: 'Keep at least one way to reach you switched on.',
+  /** Staff and karigar channels (EP-11 keys): the same rule as the owner's own, decided 2026-12-02. */
+  oneChannelOnOthers: 'Keep at least one way to reach them switched on.',
   staleVersion: 'This rule was changed a moment ago. Check and save again.',
 } as const;
 

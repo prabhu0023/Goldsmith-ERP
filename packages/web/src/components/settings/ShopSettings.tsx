@@ -8,7 +8,7 @@ import { ActionButton, Button, Card, Input, PageHeader, QueryBoundary, ReadError
 import { AutoSendWishesField } from './AutoSendWishesSwitch';
 import { ageingValue, draftAfterSave, SETTING_LABELS, settingsQuery } from './settings-queries';
 import type { SettingChange, SettingsRead } from './settings-queries';
-import { RuleToggle, SaveError, type SaveHandle, ShopRulesFields, useSettingSave } from './ShopRules';
+import { ChannelsField, RuleToggle, SaveError, type SaveHandle, ShopRulesFields, useSettingSave } from './ShopRules';
 
 /** Owner only (EP-13-S13): every shop rule from the server on one page, and the history of changes. */
 export function ShopSettings() {
@@ -53,6 +53,8 @@ function SettingsPage() {
 function SettingsBody({ read, shopName }: { read: SettingsRead; shopName: string }) {
   const ageing = useSettingSave('ageingThresholdDays', read.version);
   const pricing = useSettingSave('pricingEnabled', read.version);
+  const staffChannels = useSettingSave('staffNotifyChannels', read.version);
+  const karigarChannels = useSettingSave('karigarNotifyChannels', read.version);
   return (
     <div className="space-y-6">
       <Card>
@@ -71,6 +73,15 @@ function SettingsBody({ read, shopName }: { read: SettingsRead; shopName: string
         <SectionLabel className="mb-3">The rules behind the alerts</SectionLabel>
         <Card>
           <ShopRulesFields read={read} />
+        </Card>
+      </section>
+      <section>
+        <SectionLabel className="mb-3">Notices for staff and karigars</SectionLabel>
+        <Card>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <ChannelsField title="How staff hear" stored={read.settings.staffNotifyChannels} handle={staffChannels} />
+            <ChannelsField title="How karigars hear" stored={read.settings.karigarNotifyChannels} handle={karigarChannels} />
+          </div>
         </Card>
       </section>
       <section>

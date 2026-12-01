@@ -306,7 +306,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S13: Owner can see all settings on one settings page
 
 - **Story ID:** EP-13-S13
-- **Status:** Partial: the EP-11 staff and karigar channels (`staffNotifyChannels`, `karigarNotifyChannels`) are returned by Read Settings but have no control on the page yet (FU-051). Every EP-13 key is shown and saved. There is no send-time field (the send time is fixed at 9 am) and no shop hours (EP-13-S11 is deferred).
+- **Status:** Done. The page also has "How staff hear" and "How karigars hear" for the EP-11 keys `staffNotifyChannels` and `karigarNotifyChannels`; all three off is refused with "Keep at least one way to reach them switched on." (user decision 2026-12-02). There is no send-time field (the send time is fixed at 9 am) and no shop hours (EP-13-S11 is deferred).
 - **Title:** Owner can see all settings on one settings page
 - **As a:** Owner
 - **I want:** one shop settings page that loads every setting from the server and lets me change the lead timer, late-lead audience, channels, auto-send wishes and send time, ageing threshold, pricing switch, edit-token rule and, where built, shop hours, with loading, error and refusal states

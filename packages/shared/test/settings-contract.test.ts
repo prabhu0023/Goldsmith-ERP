@@ -56,6 +56,7 @@ describe('shop settings contract (EP-13)', () => {
 
   it('S6 AC4: the one-channel sentence', () => {
     expect(SETTING_MESSAGES.oneChannelOn).toBe('Keep at least one way to reach you switched on.');
+    expect(SETTING_MESSAGES.oneChannelOnOthers).toBe('Keep at least one way to reach them switched on.');
   });
 
   it('S8 AC4: the ageing threshold is a whole number of days above 0, or empty', () => {

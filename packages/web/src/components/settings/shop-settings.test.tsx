@@ -95,6 +95,9 @@ describe('shop settings page (EP-13-S13)', () => {
       'Email',
       'Code before a tag edit',
       'Staff must get your WhatsApp code first.',
+      'Notices for staff and karigars',
+      'How staff hear',
+      'How karigars hear',
       'Send wishes automatically at 9 am',
       'Gold sitting too long after',
       '90 days in stock',
@@ -188,6 +191,25 @@ describe('the rules on the settings page (EP-13-S6 to S9)', () => {
     );
     expect(html).toContain('Keep at least one way to reach you switched on.');
     expect(html).toMatch(/aria-checked="true"[^>]*><span[^>]*><\/span>WhatsApp/);
+  });
+
+  it('EP-13-S13: staff and karigar channels show their stored value; all three off shows the server sentence', async () => {
+    const { fake, queries } = await cacheWith([ok(read({ staffNotifyChannels: { whatsapp: true, app: true, email: false } }, 2))]);
+    const html = renderAs('Sanjay Seth', 'owner', <ShopSettings />, { queries });
+    const staffRow = html.slice(html.indexOf('How staff hear'), html.indexOf('How karigars hear'));
+    const karigarRow = html.slice(html.indexOf('How karigars hear'), html.indexOf('Send wishes automatically at 9 am'));
+    expect(staffRow).toMatch(/aria-checked="true"[^>]*><span[^>]*><\/span>WhatsApp/);
+    expect(karigarRow).toMatch(/aria-checked="false"[^>]*><span[^>]*><\/span>WhatsApp/);
+    expect(karigarRow).toMatch(/aria-checked="true"[^>]*><span[^>]*><\/span>In the app/);
+    fake.on('setSetting', () => fail('rule_refused', SETTING_MESSAGES.oneChannelOnOthers));
+    const controller = createActionController({ def: setSettingAction, api: fake.api, queries, newKey: () => 'k-1' });
+    const off = { whatsapp: false, app: false, email: false };
+    expect(await controller.run({ key: 'karigarNotifyChannels', value: off, version: 2 })).toMatchObject({ ok: false, code: 'rule_refused' });
+    const refused = renderToStaticMarkup(
+      <ChannelsField title="How karigars hear" stored={SETTING_DEFAULTS.karigarNotifyChannels} handle={handle({ refusal: controller.getSnapshot().refusal })} />,
+    );
+    expect(refused).toContain('Keep at least one way to reach them switched on.');
+    expect(refused).toMatch(/aria-checked="true"[^>]*><span[^>]*><\/span>In the app/);
   });
 
   it('EP-13-S9 AC1: switching pricing on refetches the settings and the value sockets render', async () => {

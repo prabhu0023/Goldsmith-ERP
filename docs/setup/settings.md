@@ -8,13 +8,13 @@ Code:
 - Permissions: `packages/shared/src/permissions/permissions.ts` (`readSettings`, `setSetting`, `listSettingChanges`). Live topic: `settings.changed` in `packages/shared/src/live/live-catalogue.ts`.
 - Server: `packages/api/src/settings/` (`settings-store.ts` with `readShopSettings`, `read-settings.ts`, `set-setting.ts`, `list-setting-changes.ts`). The lead SLA job and the 9 am wishes job read through `readShopSettings`.
 - Storage: `packages/api/migrations/20261201T1802_ep13_shop_settings.sql` (`ageing_threshold_days`, `version`, `updated_at`, `updated_by`) and `20261201T1814_ep13_settings_updated_by_shop.sql` (the `updated_by` key is matched to the shop).
-- Web: `packages/web/src/components/settings/ShopSettings.tsx` (route `shop-settings`, owner rail after "Scales & rules"), `ShopRules.tsx` (also the `decisions` rules panel), `AutoSendWishesSwitch.tsx` (also on `wishes`), `settings-queries.ts`. `packages/web/src/shell/pricing.ts` `usePricingEnabled` feeds `ValueSlot`.
+- Web: `packages/web/src/components/settings/ShopSettings.tsx` (route `shop-settings`, owner rail after "Scales & rules"; includes "How staff hear" and "How karigars hear"), `ShopRules.tsx` (also the `decisions` rules panel), `AutoSendWishesSwitch.tsx` (also on `wishes`), `settings-queries.ts`. `packages/web/src/shell/pricing.ts` `usePricingEnabled` feeds `ValueSlot`.
 
 Operations, inputs and error sentences: [api.md](api.md#audit-log-and-settings-ep-06-ep-13).
 
 ## Decisions
 
-Answered by the owner on 2026-11-28.
+Answered by the owner on 2026-11-28, and one on 2026-12-02 after the rebase onto EP-11.
 
 | Question | Answer | What it means here |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ Answered by the owner on 2026-11-28.
 | All channels off | One must stay on | All three off answers `rule_refused` "Keep at least one way to reach you switched on." and nothing changes. |
 | Wish send time | Fixed at 9 am | No `wishSendTime` key; the switch reads "Send wishes automatically at 9 am". |
 | G26 "Setting changed" | Accepted | Topic `settings.changed`, entity `setting` (id = the key, version = the row version), to staff and owner. The web refetches `readSettings`, `listSettingChanges` and `listLeads`. |
+| Staff and karigar channels all off (asked 2026-12-02) | One must stay on, as for the owner | `staffNotifyChannels` or `karigarNotifyChannels` with all three off answers `rule_refused` "Keep at least one way to reach them switched on.". EP-11 still gives every recipient an app row. |
 | G12 who may change | The owner only, every key | Staff and karigars get `forbidden` "Only the owner can change the shop rules.". |
 
 Other choices made while building:
@@ -59,7 +60,7 @@ Test files: api `packages/api/test/...`, shared `packages/shared/test/...`, web 
 | S10 | AC2, AC4; AC3 n/a (G18) | api `set-setting.test.ts` "EP-13-S10 AC2", "AC4". AC5 waits for EP-25 (FU-058) |
 | S11 | Deferred | A2 answered clock hours |
 | S12 | Deferred | D7 |
-| S13 | AC1 to AC5 | web `shop-settings.test.tsx` "EP-13-S13 AC1" to "AC5"; `AppShell.test.tsx` "EP-13-S13 AC4". The EP-11 staff and karigar channels have no control yet (FU-051) |
+| S13 | AC1 to AC5, staff and karigar channels | web `shop-settings.test.tsx` "EP-13-S13 AC1" to "AC5" and "EP-13-S13: staff and karigar channels"; `AppShell.test.tsx` "EP-13-S13 AC4"; api `set-setting.test.ts` "EP-13-S13: all three staffNotifyChannels / karigarNotifyChannels off" |
 | S14 | Delivery, AC3, AC4, AC6 | api `live/settings-changed.test.ts` "EP-13-S14", "AC3", "AC4", "AC6"; `live/catalogue-delivery.test.ts`; shared `live-catalogue.test.ts` |
 | S14 | AC1, AC5 (client side) | web `query/event-query-map.test.ts` "EP-13-S14 AC1/AC5"; `shop-settings.test.tsx` "EP-13-S13 AC5, EP-13-S14 AC1". The inbox itself is EP-28 (FU-056) |
 | S14 | AC2 | `ValueSlot` reads `readSettings` from the cache, which "Setting changed" refetches; web `shop-settings.test.tsx` "EP-13-S9 AC1" |

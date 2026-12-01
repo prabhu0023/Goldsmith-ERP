@@ -37,9 +37,11 @@ function checkRules(key: SettingKey, value: unknown): void {
     if (hours < 1) throw new DomainError(SETTING_MESSAGES.leadTimerMin);
     if (!Number.isInteger(hours)) throw new ValidationError('value', SETTING_MESSAGES.leadTimerWhole);
   }
-  if (key === 'notifyChannels') {
+  if (key === 'notifyChannels' || key === 'staffNotifyChannels' || key === 'karigarNotifyChannels') {
     const channels = value as Settings['notifyChannels'];
-    if (!channels.whatsapp && !channels.app && !channels.email) throw new DomainError(SETTING_MESSAGES.oneChannelOn);
+    if (!channels.whatsapp && !channels.app && !channels.email) {
+      throw new DomainError(key === 'notifyChannels' ? SETTING_MESSAGES.oneChannelOn : SETTING_MESSAGES.oneChannelOnOthers);
+    }
   }
 }
 

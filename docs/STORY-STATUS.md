@@ -18,7 +18,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 7 | 7 | 0 | 0 | 0 |
 | [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
-| [EP-13](stories/EP-13-stories.md) | 14 | 4 | 8 | 0 | 2 | 0 |
+| [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 162 | 51 | 329 | 5 | 39 |
+| Total | 586 | 163 | 50 | 329 | 5 | 39 |
 
 ## Partial stories
 
@@ -77,7 +77,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-13-S7 Owner can switch auto-send wishes and set the send time: AC1 (the run sends the wish) waits for EP-33; AC3 and AC4 are dropped, the send time is fixed at 9 am (FU-059).
 - EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert) wait for EP-32 (FU-057).
 - EP-13-S10 Owner can set the edit-token rule (after G18 is answered): AC5 (edit-apply reads the server value) waits for EP-25 (FU-058).
-- EP-13-S13 Owner can see all settings on one settings page: the EP-11 staff and karigar channels (`staffNotifyChannels`, `karigarNotifyChannels`) have no control on the page yet (FU-051).
 - EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox (FU-056).
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).

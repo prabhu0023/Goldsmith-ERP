@@ -141,12 +141,23 @@ export function AudienceField({ stored, handle }: { stored: Settings['lateLeadAu
   );
 }
 
-/** EP-13-S6. All three off is refused by the server: "Keep at least one way to reach you switched on." */
-export function ChannelsField({ stored, handle }: { stored: Settings['notifyChannels']; handle: SaveHandle }) {
+/**
+ * EP-13-S6 (the owner's channels) and the EP-11 staff and karigar channels. All three off is
+ * refused by the server: "Keep at least one way to reach you (them) switched on."
+ */
+export function ChannelsField({
+  stored,
+  handle,
+  title = 'How it reaches me',
+}: {
+  stored: Settings['notifyChannels'];
+  handle: SaveHandle;
+  title?: string;
+}) {
   const flip = (channel: keyof Settings['notifyChannels'], on: boolean) => void handle.save({ ...stored, [channel]: on });
   return (
     <div>
-      <p className="text-sm font-semibold text-ink-2">How it reaches me</p>
+      <p className="text-sm font-semibold text-ink-2">{title}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <RuleToggle on={stored.whatsapp} label="WhatsApp" disabled={handle.busy} onChange={(v) => flip('whatsapp', v)} />
         <RuleToggle on={stored.app} label="In the app" disabled={handle.busy} onChange={(v) => flip('app', v)} />
