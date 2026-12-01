@@ -74,8 +74,8 @@ describeDb('order copies and karigar jobs (EP-02-S8)', () => {
     const insertCopy = (leadId: string | null, leadItemId: string | null, code: string) =>
       pool.query<{ id: string }>(
         `insert into order_copies (shop_id, code, lead_id, lead_item_id, job_id, karigar_id, target_gross_units,
-           target_net_units, tolerance_units, gold_issued_units)
-         values ($1, $2, $3, $4, $5, $6, 845000, 784000, 5000, 800000) returning id`,
+           target_net_units, tolerance_units, gold_issued_units, allowance_bp)
+         values ($1, $2, $3, $4, $5, $6, 845000, 784000, 5000, 800000, 70) returning id`,
         [shop.shopId, code, leadId, leadItemId, jobId, karigarId],
       );
     const copy = (await insertCopy(lead.rows[0].id, item.rows[0].id, 'OC-1')).rows[0].id;

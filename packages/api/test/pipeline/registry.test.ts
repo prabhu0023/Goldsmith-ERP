@@ -1,4 +1,4 @@
-import { contract, okResult, signedWeightG, weightG } from '@goldsmith/shared';
+import { contract, isNonNegativeWeightG, okResult, signedWeightG, weightG } from '@goldsmith/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createOperationRegistry } from '../../src/pipeline/registry.js';
@@ -52,7 +52,10 @@ describe('operation registry (EP-03-S1 rule)', () => {
         expect(['by', 'actor', 'at', 'time'], `${op.name}.${key}`).not.toContain(key);
         if (key.endsWith('G')) {
           const expected = /(DeltaG|GapG)$/.test(key) ? signedWeightG : weightG;
-          expect(unwrap(schema), `${op.name}.${key}`).toBe(expected);
+          const actual = unwrap(schema);
+          // nonNegativeWeightG is weightG with its own sentence for a negative value (EP-19).
+          if (expected === weightG && isNonNegativeWeightG(actual)) continue;
+          expect(actual, `${op.name}.${key}`).toBe(expected);
         }
       }
     }

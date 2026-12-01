@@ -26,6 +26,7 @@ export const REAL_READS = [
   'readCustodySummary',
   'readGoldWithKarigar',
   'listMyNotifications',
+  'readJob',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -42,7 +43,6 @@ export const PLANNED_READS = [
   'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
   'listLeads', // EP-28 leads inbox
-  'readJob', // EP-19 order copy and karigar jobs
   'readKarigarJobs', // EP-20 karigar portal
 ] as const;
 

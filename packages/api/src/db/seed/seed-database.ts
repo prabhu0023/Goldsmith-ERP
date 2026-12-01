@@ -562,6 +562,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
 
     for (const o of state.orderCopies) {
       const orderCopyId = ref('orderCopy', o.id);
+      // The allowance in force at send is the karigar's (EP-19 decision 1a), read from the row above.
+      const allowance = await client.query<{ wastage_bp: number }>('select wastage_bp from karigars where id = $1', [
+        ref('karigar', o.karigarId),
+      ]);
       await ins('order_copies', {
         id: orderCopyId,
         code: o.id,
@@ -577,6 +581,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         tolerance_units: units(o.toleranceG, `order copy ${o.id} tolerance`),
         gold_issued_units: units(o.goldIssuedG, `order copy ${o.id} gold issued`),
         karigar_id: ref('karigar', o.karigarId),
+        allowance_bp: allowance.rows[0].wastage_bp,
         due_date: time(o.dueDate),
         created_by_name: o.createdBy,
         created_at: time(o.createdAt),

@@ -129,6 +129,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readGoldWithKarigar', () => ({ karigarId: 'KG-B-POOL' }), () => owner],
     ['listMyJobs', () => ({}), () => karigar],
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
+    ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
+    ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
   ];
   it.each(CALLS)('%s shows nothing of shop B, with and without a forged shopId', async (op, input, session) => {
     for (const forged of [undefined, 'shopId', 'shop_id']) {

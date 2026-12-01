@@ -30,8 +30,8 @@ describeDb('listReference (EP-15-S1 AC6)', () => {
     // Vijay's own job MO-2026-118 has an order copy naming Temple Haram, Kundan and 22K.
     await h.pool.query(
       `insert into order_copies (shop_id, code, job_id, karigar_id, target_gross_units, target_net_units, tolerance_units,
-                                 gold_issued_units, category_id, style_id, purity_id)
-       select shop_id, 'OC-2026-118', id, karigar_id, 1, 1, 1, 1, $2, $3, $4 from karigar_jobs where shop_id = $1 and code = 'MO-2026-118'`,
+                                 gold_issued_units, allowance_bp, category_id, style_id, purity_id)
+       select shop_id, 'OC-2026-118', id, karigar_id, 1, 1, 1, 1, 70, $2, $3, $4 from karigar_jobs where shop_id = $1 and code = 'MO-2026-118'`,
       [h.shop.shopId, haram, kundan, p22],
     );
   });

@@ -146,6 +146,13 @@ export const OPERATION_AUDIT_KINDS = {
   listMyNotifications: null,
   markNotificationRead: null,
   readNotificationDelivery: null,
+  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
+  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
+  readJob: null,
+  readSuggestedGold: null,
+  acceptJob: ['job_accepted'],
+  startJob: ['job_started'],
+  markJobReady: ['job_marked_ready'],
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**

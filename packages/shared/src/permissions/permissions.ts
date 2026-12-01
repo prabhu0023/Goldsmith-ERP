@@ -23,12 +23,8 @@ export const PLANNED_OPERATIONS = [
   'startWorkingLead',
   'routeLeadItemToStock',
   'releaseHold',
-  'createOrderCopyAndJob',
-  'acceptJob',
   'confirmDueDate',
-  'startJob',
   'addBenchPhoto',
-  'markJobReady',
   'handOver',
   'recordParcelArrival',
   'saveTag',
@@ -98,6 +94,9 @@ export const OPERATION_RULES = {
   routeLeadItemToStock: shopFloor,
   releaseHold: shopFloor,
   createOrderCopyAndJob: shopFloor,
+  // The desk's job read and the gold hint (EP-19-S4, S5).
+  readJob: shopFloor,
+  readSuggestedGold: shopFloor,
   recordParcelArrival: shopFloor,
   saveTag: shopFloor,
   qcTick: shopFloor,
@@ -147,6 +146,11 @@ export const OPERATION_RULES = {
   countSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
+  // Decision 3b (EP-19-S6): staff or the owner may record these steps for the karigar; the
+  // handler gives a karigar only their own job (another karigar's answers not_found).
+  acceptJob: everyone,
+  startJob: everyone,
+  markJobReady: everyone,
   // Every picker's words (EP-15-S1); the handler gives a karigar only the entries on own jobs.
   listReference: everyone,
   // Everyone here; a karigar only on own jobs, which the file service decides (EP-09
@@ -160,11 +164,8 @@ export const OPERATION_RULES = {
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
-  acceptJob: karigarOnly,
   confirmDueDate: karigarOnly,
-  startJob: karigarOnly,
   addBenchPhoto: karigarOnly,
-  markJobReady: karigarOnly,
   handOver: karigarOnly,
   // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
   readGoldWithKarigar: { roles: ['owner', 'karigar'], refusal: 'Only the owner or the karigar can see the gold with a karigar.' },

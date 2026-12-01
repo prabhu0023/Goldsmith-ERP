@@ -18,5 +18,5 @@ export const readMyJob: Handler<typeof contract.readMyJob> = async (tx, ctx, inp
   );
   const row = rows[0];
   if (!row) throw new NotFoundError('Job', input.jobId);
-  return { ok: true, job: toMyJob(row) };
+  return { ok: true, job: toMyJob(row, ctx.at) };
 };

@@ -24,7 +24,8 @@ import {
   manualClock,
   newJobsShop,
 } from '../jobs/job-test-helpers.js';
-import { addEntry } from '../reference/reference-test-helpers.js';
+import { addLedgerEntry } from '../pool/pool-api-helpers.js';
+import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
 
@@ -56,6 +57,36 @@ const ownersFile = async (h: Ctx, code: string) => {
   await h.pool.query('update stored_files set uploaded_by = $2 where id = $1', [id, h.ownerId]);
 };
 
+/** The send body of an order copy to karigar `karigarCode` (EP-19). */
+const jobSend = (karigarCode: string) => ({
+  title: 'Audit haram',
+  brief: 'Audit brief',
+  qty: 1,
+  purityId: 'PUR-901',
+  targetGrossG: '10.0000',
+  targetNetG: '9.0000',
+  toleranceG: '0.1000',
+  karigarId: karigarCode,
+  dueDate: '2026-11-28',
+  goldIssuedG: '10.0700',
+});
+/**
+ * A shop of its own for one job case (its pool, purity and karigar), with a staff session; the
+ * pool's own entries stay out of the measured shops, the job entries are in.
+ */
+const jobShop = async (h: Ctx, karigarCode: string): Promise<string> => {
+  const shop = await newShop(h.pool, `Job audit shop ${karigarCode}`);
+  h.shops.push(shop.shopId);
+  await addKarigar(h.pool, shop, karigarCode);
+  await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
+  await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
+  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+};
+const sentJob = async (h: Ctx, session: string, karigarCode: string): Promise<string> => {
+  const res = await h.call('createOrderCopyAndJob', jobSend(karigarCode), { session });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body.id as string;
+};
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
     await addLead(h.pool, h.shop, { code: 'LD-2026-601', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
@@ -166,8 +197,8 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const jobId = await addKarigarJob(h.pool, h.shop, { code: 'MO-2026-601', dueDate: '2026-11-30T12:00:00+05:30' });
     await h.pool.query(
       `insert into order_copies (shop_id, code, job_id, karigar_id, target_gross_units, target_net_units,
-                                 tolerance_units, gold_issued_units)
-       select shop_id, 'OC-2026-601', id, karigar_id, 100000, 90000, 1000, 95000 from karigar_jobs where id = $1`,
+                                 tolerance_units, gold_issued_units, allowance_bp)
+       select shop_id, 'OC-2026-601', id, karigar_id, 100000, 90000, 1000, 95000, 70 from karigar_jobs where id = $1`,
       [jobId],
     );
     await ownersFile(h, 'FILE-2026-00601');
@@ -227,6 +258,28 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     ]);
     await addPiece(h.pool, h.shop, 'TAG-6031');
     return () => h.call('setPieceDesign', { tagNo: 'TAG-6031', designId: 'DS-603', version: 1 }, { session: h.session });
+  },
+  async createOrderCopyAndJob(h) {
+    const shop = await jobShop(h, 'KG-91');
+    return () => h.call('createOrderCopyAndJob', jobSend('KG-91'), { session: shop });
+  },
+  async acceptJob(h) {
+    const session = await jobShop(h, 'KG-92');
+    const id = await sentJob(h, session, 'KG-92');
+    return () => h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session });
+  },
+  async startJob(h) {
+    const session = await jobShop(h, 'KG-93');
+    const id = await sentJob(h, session, 'KG-93');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    return () => h.call('startJob', { jobId: id, version: 2 }, { session });
+  },
+  async markJobReady(h) {
+    const session = await jobShop(h, 'KG-94');
+    const id = await sentJob(h, session, 'KG-94');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
+    return () => h.call('markJobReady', { jobId: id, version: 3 }, { session });
   },
   async createAdjustmentEntry(h) {
     return () => h.asOwner('createAdjustmentEntry', { adjustmentDeltaG: '1.0000', reason: 'Safe recount' });
