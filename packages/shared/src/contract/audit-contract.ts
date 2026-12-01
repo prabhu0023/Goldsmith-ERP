@@ -134,6 +134,16 @@ export const OPERATION_AUDIT_KINDS = {
   joinParcelPresence: null,
   leaveParcelPresence: null,
   readRailBadges: null,
+  // Reference data (EP-15): reserveTagNumber is exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
+  listReference: null,
+  reserveTagNumber: null,
+  checkHuid: null,
+  createDesign: ['design_added'],
+  updateDesign: ['design_edited', 'design_retired'],
+  setPieceDesign: ['piece_design_set'],
+  readDesign: null,
+  listDesigns: null,
+  countSoldOutDesigns: null,
   // Notifications (EP-11): not audited (epic section 13); marking read is exempt with a reason.
   listMyNotifications: null,
   markNotificationRead: null,
@@ -144,12 +154,15 @@ export const OPERATION_AUDIT_KINDS = {
  * Commands that write no audit entry, each with the reason. The live channel's subscriptions and
  * parcel presence (join, which is also the heartbeat, and leave) live in memory with the open
  * stream and end with it (EP-07). The remembered scale is the caller's own preference (EP-14-S9).
+ * Reserve Next tag number moves only the shop's tag counter; the story says no audit entry until a
+ * tag is saved (EP-15-S6).
  */
 export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, string>>> = {
   subscribeLiveChannel: 'adds a channel to the open live stream, in memory only; no stored state changes',
   unsubscribeLiveChannel: 'removes a channel from the open live stream, in memory only; no stored state changes',
   joinParcelPresence: 'records presence (join or heartbeat) in memory for the open stream; no stored state changes',
   leaveParcelPresence: 'removes in-memory presence for the open stream; no stored state changes',
+  reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
   setMyLastScale:

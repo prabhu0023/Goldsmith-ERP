@@ -20,7 +20,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
-| [EP-15](stories/EP-15-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
+| [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 10 | 4 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 163 | 50 | 329 | 5 | 39 |
+| Total | 586 | 167 | 55 | 320 | 5 | 39 |
 
 ## Partial stories
 
@@ -71,6 +71,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and error states) waits for the notification centre screen (G21, FU-051).
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the screen waits for G21 (FU-051); the scrap request producer is EP-27 (FU-050).
 - EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and receipts are EP-12 (FU-049).
+- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built; the manifest, tag and order-copy saves and the lead routing do not call it yet (FU-071, EP-19, EP-21, EP-28).
+- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are on `karigar-new` and the karigar edit drawer only (FU-071, EP-19, EP-21, EP-28).
+- EP-15-S6 System can generate the next tag number in the decided format without duplicates: AC1 (the number filled on `parcel-tag`) waits for EP-21, and a retried reserve gets a new number (FU-071, FU-064).
+- EP-15-S7 System can reject a tag number used on another piece: the check is built; the tag save of EP-21 does not call it yet (FU-071).
+- EP-15-S8 System can check HUID format and uniqueness: AC5 and the check on tag save wait for EP-21; the rule is shared code, not a table (FU-071, FU-065).
 - EP-13-S1 System can store shop settings with seed defaults: AC6 (Read Settings returns the location id) is not met; it names "Main shop" without an id (FU-060).
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving scheduled SLA jobs) wait for the EP-28 lead inbox (FU-056).
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050).

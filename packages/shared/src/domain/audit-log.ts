@@ -92,6 +92,11 @@ export const AUDIT_ACTIONS = [
   'customer_consent_recorded',
   'customer_opted_out',
   'customer_erased',
+  // EP-15 design master.
+  'design_added',
+  'design_edited',
+  'design_retired',
+  'piece_design_set',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -178,6 +183,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   customer_consent_recorded: 'Consent recorded',
   customer_opted_out: 'Customer opted out',
   customer_erased: 'Customer erased',
+  design_added: 'Design added',
+  design_edited: 'Design edited',
+  design_retired: 'Design retired',
+  piece_design_set: 'Piece design set',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -201,6 +210,7 @@ export const AUDIT_ENTITY_TYPES = [
   'job_run',
   'order_copy',
   'metal_pool',
+  'design',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -281,6 +291,10 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   customer_consent_recorded: 'customer',
   customer_opted_out: 'customer',
   customer_erased: 'customer',
+  design_added: 'design',
+  design_edited: 'design',
+  design_retired: 'design',
+  piece_design_set: 'piece',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */

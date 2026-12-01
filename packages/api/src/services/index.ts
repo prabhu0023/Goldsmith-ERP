@@ -6,6 +6,7 @@ import type { contract } from '@goldsmith/shared';
 import { customerHandlers } from '../customers/index.js';
 import { listAuditEntries } from '../audit/list-audit-entries.js';
 import { readAuditEntry } from '../audit/read-audit-entry.js';
+import { createDesignHandlers } from '../designs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
@@ -20,6 +21,9 @@ import { listPoolEntries } from '../pool/list-pool-entries.js';
 import { readCustodySummary } from '../pool/read-custody-summary.js';
 import { readGoldWithKarigar } from '../pool/read-gold-with-karigar.js';
 import { readPoolBalance } from '../pool/read-pool-balance.js';
+import { checkHuid } from '../reference/check-huid.js';
+import { listReference } from '../reference/list-reference.js';
+import { reserveTagNumber } from '../reference/reserve-tag-number.js';
 import { scaleHandlers } from '../scales/index.js';
 import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
@@ -52,6 +56,9 @@ export const handlers: Handlers<typeof contract> = {
   listAuditEntries,
   readAuditEntry,
   readRailBadges,
+  listReference,
+  reserveTagNumber,
+  checkHuid,
   listMyNotifications,
   markNotificationRead,
   readNotificationDelivery,
@@ -62,5 +69,13 @@ export const handlers: Handlers<typeof contract> = {
  * and the live channel's operations (EP-07).
  */
 export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof contract> {
-  return { ...handlers, ...createUserHandlers(deps), ...createKarigarHandlers(deps), ...customerHandlers, ...scaleHandlers, ...liveHandlers };
+  return {
+    ...handlers,
+    ...createUserHandlers(deps),
+    ...createKarigarHandlers(deps),
+    ...createDesignHandlers(deps),
+    ...customerHandlers,
+    ...scaleHandlers,
+    ...liveHandlers,
+  };
 }

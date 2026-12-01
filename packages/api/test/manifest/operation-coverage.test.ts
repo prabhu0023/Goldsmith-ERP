@@ -79,6 +79,16 @@ const MANIFEST: Record<string, Row> = {
   listAttachments: row('files/attachments.test.ts', MATRIX_VALIDATION, 'files/attachments.test.ts'),
   // Pieces
   readPiece: row('services/read-piece.test.ts', MATRIX_VALIDATION, 'services/read-piece.test.ts'),
+  // Reference data and designs (EP-15)
+  listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
+  reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),
+  checkHuid: row('reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts'),
+  createDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
+  updateDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
+  setPieceDesign: row('designs/design-master.test.ts', MATRIX_VALIDATION, 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
+  readDesign: row('designs/sold-out.test.ts', MATRIX_VALIDATION, 'designs/sold-out.test.ts', 'designs/sold-out.test.ts'),
+  listDesigns: row('designs/sold-out.test.ts', MATRIX_VALIDATION, { na: 'no business rule; filters that match nothing answer an empty page (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
+  countSoldOutDesigns: row('designs/sold-out.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
   // Metal pool
   readPoolBalance: row('pool/pool-reads.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (pool/pool-reads.test.ts)' }, 'pool/pool-reads.test.ts'),
   listPoolEntries: row('pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts'),

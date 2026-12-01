@@ -1,0 +1,48 @@
+/**
+ * Reference data (EP-15): the five owner-maintained lists, their API codes, the prototype values
+ * the dev seed loads, and the sentences a refused list value gets. A list entry crosses the
+ * contract by its per-shop code ("PUR-002"), never by its words (EP-15-S4 AC5).
+ */
+export const REFERENCE_LISTS = ['categories', 'styles', 'purities', 'inclusionTypes', 'specialties'] as const;
+export type ReferenceList = (typeof REFERENCE_LISTS)[number];
+/** The code prefix of each list's entries: CAT-001, STY-001, PUR-001, INC-001, SPC-001. */
+export const REFERENCE_CODE_PREFIX = {
+  categories: 'CAT',
+  styles: 'STY',
+  purities: 'PUR',
+  inclusionTypes: 'INC',
+  specialties: 'SPC',
+} as const satisfies Record<ReferenceList, string>;
+/** What one entry of each list is called in a sentence. */
+export const REFERENCE_NOUN = {
+  categories: 'category',
+  styles: 'style',
+  purities: 'purity',
+  inclusionTypes: 'inclusion type',
+  specialties: 'specialty',
+} as const satisfies Record<ReferenceList, string>;
+/** The prototype purities in order (parcels/util.ts PURITIES); fineness in parts per thousand. */
+export const PROTOTYPE_PURITIES = [
+  { label: '24K', fineness: 999 },
+  { label: '22K', fineness: 916 },
+  { label: '18K', fineness: 750 },
+  { label: '14K', fineness: 585 },
+] as const;
+/** The prototype styles, also the specialties (OnboardKarigar.tsx SPECIALTIES). */
+export const PROTOTYPE_STYLES = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'] as const;
+/** Inclusion types for dev and staging only; which are weighed in carats is still open (EP-15-S2). */
+export const PROTOTYPE_INCLUSION_TYPES = [
+  { name: 'stones', unit: 'ct' },
+  { name: 'kemp', unit: 'g' },
+  { name: 'lac', unit: 'g' },
+  { name: 'pearls', unit: 'g' },
+] as const;
+/** "22K (916)", as the purity picker shows it. */
+export const purityOptionLabel = (label: string, fineness: number): string => `${label} (${fineness})`;
+export const REFERENCE_MESSAGES = {
+  /** "Pick a purity from the list." */
+  unknown: (noun: string): string => `Pick a ${noun} from the list.`,
+  /** "Antique is no longer on the style list." */
+  retired: (name: string, noun: string): string => `${name} is no longer on the ${noun} list.`,
+  styleForMake: 'Pick a style from the list before this item is made.',
+} as const;

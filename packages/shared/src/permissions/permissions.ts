@@ -136,8 +136,19 @@ export const OPERATION_RULES = {
   leaveParcelPresence: shopFloor,
   // Rail badge counts (EP-07-S9): the karigar app has no rail.
   readRailBadges: shopFloor,
+  // Reference data (EP-15): the tag counter and the HUID check are for the shop floor.
+  reserveTagNumber: shopFloor,
+  checkHuid: shopFloor,
+  // The design master (EP-15-S10, S11): owner and staff create designs and set a piece's design.
+  createDesign: shopFloor,
+  setPieceDesign: shopFloor,
+  readDesign: shopFloor,
+  listDesigns: shopFloor,
+  countSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
+  // Every picker's words (EP-15-S1); the handler gives a karigar only the entries on own jobs.
+  listReference: everyone,
   // Everyone here; a karigar only on own jobs, which the file service decides (EP-09
   // file-roles.ts), so it can answer not_found or forbidden as S6, S7, S9 and S10 require.
   readFileLinks: everyone,
@@ -169,6 +180,7 @@ export const OPERATION_RULES = {
   refuseEdit: ownerOnly('Only the owner can refuse an edit.'),
   ownerScrap: ownerOnly('Only the owner can mark a piece as scrap.'),
   ownerDeclineScrap: ownerOnly('Only the owner can decline a scrap request.'),
+  updateDesign: ownerOnly('Only the owner can change a design.'),
   onboardKarigar: karigarWrites,
   updateKarigarDetails: karigarWrites,
   updateKarigarWastage: karigarWrites,
