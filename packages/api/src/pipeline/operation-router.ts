@@ -134,6 +134,7 @@ export function createOperationRouter(deps: OperationRouterDeps): Router {
             by: { id: session.userId, name: session.name, role: session.role },
             at: clock.now(),
             shop,
+            sessionId: session.sessionId,
           };
           const extend = op.def.extendsSession !== false && !(background && (op.def.kind === 'read' || op.def.kind === 'list'));
           if (sessions.confirm && !(await sessions.confirm(tx.client, session, ctx.at, { extend }))) {
