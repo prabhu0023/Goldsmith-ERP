@@ -10,7 +10,7 @@
  *         outbox row and payload stay).
  * Events fan out to every API process, because each one tails the table. Presence is per process.
  */
-import { LIVE_CATALOGUE, type LiveCatalogue } from '@goldsmith/shared';
+import { LIVE_CATALOGUE, LIVE_PING_MS, type LiveCatalogue } from '@goldsmith/shared';
 import type { Router } from 'express';
 import type pg from 'pg';
 import type { ErrorLog } from '../pipeline/api-errors.js';
@@ -75,7 +75,7 @@ export function createLiveChannel({
   transport,
   pollMs = 500,
   sweepMs = 1_000,
-  heartbeatMs = 15_000,
+  heartbeatMs = LIVE_PING_MS,
   presenceTimeoutMs = 30_000,
   replayWindowMs = 300_000,
   pruneEveryMs = 60_000,

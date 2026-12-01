@@ -1,6 +1,6 @@
 # Story status
 
-The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `e6376d4` (2026-11-28).
+The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `99586cc` (2026-11-28), with the EP-08 and EP-07-S9 rows updated by branch `ep08-frontend-finish`.
 
 Values: Done means the acceptance criteria are met on `main`. Partial means the story is built with a named gap. Not started means nothing is merged for it. Deferred means a decision keeps it out of v1. Later means it is planned after v1.
 
@@ -12,8 +12,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-04](stories/EP-04-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-05](stories/EP-05-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-06](stories/EP-06-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
-| [EP-07](stories/EP-07-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
-| [EP-08](stories/EP-08-stories.md) | 19 | 0 | 0 | 19 | 0 | 0 |
+| [EP-07](stories/EP-07-stories.md) | 12 | 9 | 3 | 0 | 0 | 0 |
+| [EP-08](stories/EP-08-stories.md) | 19 | 18 | 1 | 0 | 0 | 0 |
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 128 | 35 | 380 | 4 | 39 |
+| Total | 586 | 147 | 35 | 361 | 4 | 39 |
 
 ## Partial stories
 
@@ -61,9 +61,9 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-06-S1 System can store audit entries that cannot be updated or deleted: AC5 (grants check run in CI against staging) waits for staging (FU-008, D1a).
 - EP-06-S2 System can write an audit entry in the same transaction as every state change: createUser, createFirstOwner, updateUserRole and deactivateUser write a second entry, so "exactly one entry" is not met (FU-009, EP-40).
 - EP-07-S2 System can stamp each event with a sequence number, entity id and version: AC5 (stock screen shows the refetched piece) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
-- EP-07-S9 User can see rail badge counts update live: no rail badge is server-backed yet; each moves to server counts with its screen (FU-012).
 - EP-07-S11 System can carry each of the 10 catalogue events to its audience: AC4 (stock screen drops a billed piece live) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
 - EP-07-S12 Developer can test two browsers receiving each other's events: AC1 runs against a stand-in read until the piece read of EP-22 exists (FU-013).
+- EP-08-S19 Developer can ship production builds without the in-memory store, seed, demo clock and identity switch: AC3 (the M1 demo on staging) waits for the staging deploy (EP-01-S12, D1a; FU-020).
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
 - EP-16-S5 Owner can change a karigar's wastage allowance, audited: AC4 (the allowance of a job already open) needs the per-job allowance of EP-19 (FU-029, EP-19).

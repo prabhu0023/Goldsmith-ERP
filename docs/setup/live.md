@@ -21,7 +21,7 @@ The transport sits behind one interface on each side, so it can change without t
 - **Endpoint:** `GET /api/live`. The `gs_session` cookie authenticates it through the same `SessionResolver` as an API request; no token is ever put in the URL. Same origin through the Vite `/api` proxy, so `vite.config.ts` needed no change.
 - **Refusals** (before any stream opens, JSON body like every error): no session, or an ended or expired one, answers 401 `unauthenticated`; an `Origin` header other than `APP_URL`'s origin answers 403 `forbidden`.
 - **Resume:** `Last-Event-ID: <seq>` (what EventSource sends on its own reconnect), else `?since=<seq>`. Anything but a whole number means "from now".
-- **Frames:** `event: <type>`, `data: <JSON>`, and `id: <seq>` on every message that moves the stream position. A `: ping` comment every 15 s keeps proxies open; `retry: 1000` sets EventSource's own reconnect delay.
+- **Frames:** `event: <type>`, `data: <JSON>`, and `id: <seq>` on every message that moves the stream position. An `event: ping` frame (`data: {}`, no `id`) is sent every 2 s, which keeps proxies open and lets the browser see a silent stream: after 5 s with no frame it reports the stream dropped and reconnects (EP-08-S10); `retry: 1000` sets EventSource's own reconnect delay.
 - **Messages** (`liveServerMessageSchema`, `packages/shared/src/live/live-protocol.ts`):
 
   | Type | Body | Meaning |
@@ -113,7 +113,7 @@ Constants in `packages/api/src/live/live-channel.ts`; tests override them throug
 | --- | --- |
 | Publish poll | 500 ms (a local commit wakes it at once) |
 | Session sweep | 1 s |
-| Keep-alive comment | 15 s |
+| Keep-alive ping / browser silence watchdog | 2 s / 5 s |
 | Presence timeout / client heartbeat | 30 s / 10 s |
 | Replay window / prune interval | 5 min / 1 min |
 | Client reconnect backoff | 500 ms × 2, capped at 15 s |

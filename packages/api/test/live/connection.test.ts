@@ -106,18 +106,18 @@ describeDb('EP-07-S3 authenticated live connection', () => {
     karigar.close();
   });
 
-  it('keeps an idle stream alive with comment heartbeats and ends it with going_away on stop', async () => {
+  it('keeps an idle stream alive with ping frames and ends it with going_away on stop', async () => {
     const u = await h.user('Heartbeat Check');
     const res = await fetch(`${h.base}/api/live`, { headers: { cookie: sessionCookie(u.token) } });
     const reader = res.body?.getReader();
     let text = '';
     const t0 = Date.now();
-    while (!text.includes(': ping') && Date.now() - t0 < 2_000) {
+    while (!text.includes('event: ping\ndata: {}') && Date.now() - t0 < 2_000) {
       const chunk = await reader?.read();
       text += new TextDecoder().decode(chunk?.value);
     }
     expect(text).toContain('retry: ');
-    expect(text).toContain(': ping');
+    expect(text).toContain('event: ping\ndata: {}');
     await reader?.cancel();
   });
 });
