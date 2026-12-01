@@ -15,6 +15,8 @@ export interface OperationCtx {
   /** The server clock's time (UTC). */
   at: Date;
   shop: ShopContext;
+  /** The caller's session (sessions.id); set by the router; absent for calls not made through a session. */
+  sessionId?: string;
 }
 
 export type Handler<Op extends OperationDef> = (

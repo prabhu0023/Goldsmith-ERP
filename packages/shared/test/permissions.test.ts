@@ -117,6 +117,14 @@ describe('permission list (EP-05-S1)', () => {
     ]);
   });
 
+  it('EP-14: staff and owner use the scale picker, memory and ceiling; a karigar does not', () => {
+    for (const op of ['listScales', 'readMyLastScale', 'setMyLastScale', 'computeCeiling']) {
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    expect(PLANNED_OPERATIONS).toContain('upsertScale');
+  });
   it('EP-18: staff and owner read the pool balance, the owner alone reads the ledger and posts, a karigar reads only their own gold', () => {
     expect(roleMay('staff', 'readPoolBalance')).toBe(true);
     expect(roleMay('owner', 'readPoolBalance')).toBe(true);

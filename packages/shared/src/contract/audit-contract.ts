@@ -115,6 +115,10 @@ export const OPERATION_AUDIT_KINDS = {
   createAdjustmentEntry: ['pool_adjusted'],
   readCustodySummary: null,
   readGoldWithKarigar: null,
+  listScales: null,
+  readMyLastScale: null,
+  setMyLastScale: null,
+  computeCeiling: null,
   setSetting: ['setting_changed'],
   listAuditEntries: null,
   readAuditEntry: null,
@@ -145,10 +149,11 @@ export const OPERATION_AUDIT_KINDS = {
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
- * Commands that write no audit entry, each with the reason. They change no stored state: the live
- * channel's subscriptions and parcel presence (join, which is also the heartbeat, and leave) live
- * in memory with the open stream and end with it (EP-07). Reserve Next tag number moves only the
- * shop's tag counter; the story says no audit entry until a tag is saved (EP-15-S6).
+ * Commands that write no audit entry, each with the reason. The live channel's subscriptions and
+ * parcel presence (join, which is also the heartbeat, and leave) live in memory with the open
+ * stream and end with it (EP-07). The remembered scale is the caller's own preference (EP-14-S9).
+ * Reserve Next tag number moves only the shop's tag counter; the story says no audit entry until a
+ * tag is saved (EP-15-S6).
  */
 export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, string>>> = {
   subscribeLiveChannel: 'adds a channel to the open live stream, in memory only; no stored state changes',
@@ -158,6 +163,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  setMyLastScale:
+    "remembers the caller's own picker choice for the session; a preference, not a shop record (EP-14-S9: no audit entry)",
 };
 /**
  * The sign-in operations (EP-04), served by the auth router (not wrapped). A reset request for an

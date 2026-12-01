@@ -1,29 +1,46 @@
-import { trimNum } from '@goldsmith/shared';
-import { useStore } from '../../store/StoreProvider';
-import { Field, Input, Select } from '../ui';
+import { scaleOptionLabel } from '@goldsmith/shared';
+import { useAction } from '../../query/use-action';
+import { Field, Input, QueryBoundary, Select } from '../ui';
+import { rememberScale, useScaleChoice } from './scale-queries';
 
-/** Pick the scale from the registry. Its readability sets how exact the match must be. */
+/**
+ * Pick the scale from the server's registry (EP-14). Its readability sets how exact the match must
+ * be. An empty or retired `value` shows the remembered scale, else the first active one; a pick
+ * is remembered for the session.
+ */
 export function ScalePicker({ value, onChange, label = 'Which scale is this on?' }: { value: string; onChange: (id: string) => void; label?: string }) {
-  const { state } = useStore();
+  const choice = useScaleChoice();
+  const remember = useAction(rememberScale);
   return (
-    <Field label={label}>
-      <Select value={value} onChange={(e) => onChange(e.target.value)}>
-        {state.scales.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name} · {trimNum(s.readabilityG)} g
-          </option>
-        ))}
-      </Select>
-    </Field>
+    <QueryBoundary label="scales" query={choice.query}>
+      {choice.scales && (
+        <Field label={label}>
+          <Select
+            value={choice.resolve(value) ?? ''}
+            onChange={(e) => {
+              onChange(e.target.value);
+              void remember.run({ scaleId: e.target.value });
+            }}
+          >
+            {choice.scales.map((s) => (
+              <option key={s.id} value={s.id}>
+                {scaleOptionLabel(s.name, s.readabilityUnits)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+    </QueryBoundary>
   );
 }
 
-/** A typed weight in grams. Never pre-filled. */
+/** A typed weight in grams. Never pre-filled. A `warning` (not shown by colour alone) replaces the hint. */
 export function WeightField({
   label,
   value,
   onChange,
   hint,
+  warning,
   error,
   className,
 }: {
@@ -31,11 +48,19 @@ export function WeightField({
   value: string;
   onChange: (v: string) => void;
   hint?: string;
+  warning?: string | null;
   error?: string;
   className?: string;
 }) {
+  const shownHint = warning ? (
+    <span role="status" className="font-semibold text-wait">
+      ⚠ {warning}
+    </span>
+  ) : (
+    hint
+  );
   return (
-    <Field label={label} hint={hint} error={error} className={className}>
+    <Field label={label} hint={shownHint} error={error} className={className}>
       <div className="flex items-center gap-2">
         <Input
           inputMode="decimal"

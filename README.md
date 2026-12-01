@@ -48,6 +48,7 @@ Two branches at once on one machine: give each worktree its own lane (`LANE=a`, 
 
 The api's endpoints, error format and how to add an operation are in [docs/setup/api.md](docs/setup/api.md). How a web screen reads and writes server data (queries, actions, live events, weights, moving a screen off the prototype store) is in [docs/setup/web-data.md](docs/setup/web-data.md). The web and the api need a signed-in session (EP-04). Seeded users have no password yet: give one a password with `npm run db:dev-password -- "Rajesh Verma" "counter-2026"`, then sign in on the web with phone `98410 11111`, or see docs/setup/api.md for signing in with curl.
 Customers (EP-17): operations, consent, phone matching, erase and the acceptance map are in [docs/setup/customers.md](docs/setup/customers.md).
+Scale registry (EP-14): the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
 Background jobs (scheduler, job list, configuration, open items) are described in [docs/setup/jobs.md](docs/setup/jobs.md).
 
 Notifications (EP-11: rules per event, channels, templates, Gmail email, the WhatsApp seam) are described in [docs/setup/notifications.md](docs/setup/notifications.md).

@@ -110,6 +110,12 @@ export const OPERATION_RULES = {
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
+  // Scale registry (EP-14): picker, session memory and ceiling; changes to scales are S3–S8
+  // (upsertScale stays planned).
+  listScales: shopFloor,
+  readMyLastScale: shopFloor,
+  setMyLastScale: shopFloor,
+  computeCeiling: shopFloor,
   // The customer master (EP-17); a karigar never sees a customer (S12). Erase is below.
   createCustomer: shopFloor,
   updateCustomer: shopFloor,

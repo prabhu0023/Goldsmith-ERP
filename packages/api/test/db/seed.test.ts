@@ -55,9 +55,12 @@ describeDb('prototype seed (EP-02-S13)', () => {
       'ST-02',
       'ST-03',
     ]);
-    expect(await codes('select code, readability_units, capacity_units from scales order by code')).toEqual([
-      { code: 'SC-BENCH', readability_units: 1, capacity_units: 6000000 },
-      { code: 'SC-PLAT', readability_units: 100, capacity_units: 300000000 },
+    expect(
+      await codes('select code, name, readability_units, capacity_units, status, version, counter_key from scales order by code'),
+    ).toEqual([
+      // EP-14-S2 AC1: the two scales, active, version 1, no counter yet.
+      { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6000000, status: 'active', version: 1, counter_key: null },
+      { code: 'SC-PLAT', name: 'Platform scale', readability_units: 100, capacity_units: 300000000, status: 'active', version: 1, counter_key: null },
     ]);
   });
 
@@ -291,9 +294,12 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(users.filter((u) => u.role === 'karigar')).toHaveLength(3);
   });
 
-  it('refuses a second run and changes nothing (EP-09-S13 AC3: still 4 stored files)', async () => {
+  it('refuses a second run and changes nothing (EP-09-S13 AC3: still 4 stored files; EP-14-S2 AC2: still 2 scales)', async () => {
+    const scalesBefore = await codes('select code, version from scales order by code');
     await expect(seedPrototype(pool, { appEnv: 'development', storage })).rejects.toBeInstanceOf(SeedRefusedError);
     expect(await countRows(pool)).toEqual(counts);
+    expect(await codes('select code, version from scales order by code')).toEqual(scalesBefore);
+    expect(scalesBefore).toHaveLength(2);
     expect(storage.keys()).toHaveLength(12);
   });
   it('refuses to run in production (EP-09-S13 AC5: no object written)', async () => {

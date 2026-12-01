@@ -97,6 +97,11 @@ const MANIFEST: Record<string, Row> = {
   createAdjustmentEntry: row('pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts'),
   readCustodySummary: row('pool/custody.test.ts', { na: ok }, { na: 'no business rule; a staff or karigar refusal is the permission column (pool/custody.test.ts)' }, 'pool/custody.test.ts'),
   readGoldWithKarigar: row('pool/custody.test.ts', 'pool/custody.test.ts', 'pool/custody.test.ts', 'pool/custody.test.ts'),
+  // Scale registry
+  listScales: row('scales/list-scales.test.ts', 'scales/list-scales.test.ts', { na: 'no business rule; retired scales are filtered, not refused (scales/list-scales.test.ts)' }),
+  readMyLastScale: row('scales/last-scale.test.ts', { na: ok }, { na: 'no business rule; an ended session, an expired one or a retired scale answers scaleId: null (scales/last-scale.test.ts)' }),
+  setMyLastScale: row('scales/last-scale.test.ts', 'scales/last-scale.test.ts', 'scales/last-scale.test.ts'),
+  computeCeiling: row('scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts'),
   // Settings and audit
   setSetting: row('audit/settings-audit.test.ts', 'audit/settings-audit.test.ts', 'audit/settings-audit.test.ts'),
   listAuditEntries: row('audit/audit-log-reads.test.ts', 'audit/audit-log-reads.test.ts', 'audit/audit-log-reads.test.ts'),

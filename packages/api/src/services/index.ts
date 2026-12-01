@@ -24,6 +24,7 @@ import { readPoolBalance } from '../pool/read-pool-balance.js';
 import { checkHuid } from '../reference/check-huid.js';
 import { listReference } from '../reference/list-reference.js';
 import { reserveTagNumber } from '../reference/reserve-tag-number.js';
+import { scaleHandlers } from '../scales/index.js';
 import { setSetting } from '../settings/set-setting.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { listJobRuns } from './list-job-runs.js';
@@ -70,6 +71,7 @@ export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof co
     ...createKarigarHandlers(deps),
     ...createDesignHandlers(deps),
     ...customerHandlers,
+    ...scaleHandlers,
     ...liveHandlers,
   };
 }

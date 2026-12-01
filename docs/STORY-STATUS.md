@@ -19,7 +19,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-11](stories/EP-11-stories.md) | 14 | 7 | 7 | 0 | 0 | 0 |
 | [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 0 | 0 | 13 | 1 | 0 |
-| [EP-14](stories/EP-14-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
+| [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 158 | 47 | 338 | 4 | 39 |
+| Total | 586 | 161 | 49 | 333 | 4 | 39 |
 
 ## Partial stories
 
@@ -94,6 +94,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34, AC2 for EP-12-S5, AC3 (the STOP handler calls the consent service) for EP-12-S10 (FU-035).
 - EP-17-S11 System can keep budget and spend dark behind the pricing switch: AC5 (sockets render when pricing is on) waits for the pricing flag of EP-13-S9 (FU-037).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference (FU-039).
+- EP-14-S9 Staff can have their last scale remembered for the session: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
+- EP-14-S11 Staff can see a warning when a weight is above the scale's capacity: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
 - EP-38-S3 System can back up file storage: S3 versioning and the copy to another region or account are cloud work (D1a, FU-018).
 - EP-38-S4 System can encrypt backups and keep them apart from live data: India region, operator-only IAM access and credentials that cannot delete backups (AC2-4) are cloud work (D1a, FU-018).

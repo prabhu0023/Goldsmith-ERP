@@ -81,6 +81,16 @@ describe('operation contract (EP-03-S1)', () => {
     expect(contract.listPoolEntries.input.safeParse({}).success).toBe(true);
     expect(contract.readPoolBalance.kind).toBe('read');
   });
+  it('EP-14: the scale operations have their kinds and the ceiling takes at most 5000 weighings', () => {
+    expect(contract.listScales.kind).toBe('list');
+    expect(contract.readMyLastScale.kind).toBe('read');
+    expect(contract.setMyLastScale.kind).toBe('command');
+    expect(contract.computeCeiling.kind).toBe('read');
+    const weighings = (n: number) => Array.from({ length: n }, () => ({ scaleId: 'SC-BENCH' }));
+    expect(contract.computeCeiling.input.safeParse({ weighings: weighings(5000) }).success).toBe(true);
+    expect(contract.computeCeiling.input.safeParse({ weighings: weighings(5001) }).success).toBe(false);
+    expect(contract.setMyLastScale.input.safeParse({ scaleId: '  ' }).success).toBe(false);
+  });
   it('does not expose prototype-only actions such as rememberScale (EP-03-S3)', () => {
     expect('rememberScale' in contract).toBe(false);
   });
