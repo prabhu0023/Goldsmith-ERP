@@ -31,6 +31,8 @@ const CHANGED: Record<SettingKey, unknown> = {
   notifyChannels: { whatsapp: true, app: true, email: true },
   lateLeadAudience: 'owner_only',
   autoSendWishes: true,
+  staffNotifyChannels: { whatsapp: true, app: true, email: false },
+  karigarNotifyChannels: { whatsapp: false, app: true, email: true },
   ageingThresholdDays: 90,
 };
 

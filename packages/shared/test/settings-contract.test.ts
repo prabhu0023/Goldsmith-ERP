@@ -19,6 +19,8 @@ describe('shop settings contract (EP-13)', () => {
       notifyChannels: { whatsapp: true, app: true, email: false },
       lateLeadAudience: 'staff_then_owner',
       autoSendWishes: false,
+      staffNotifyChannels: { whatsapp: false, app: true, email: false },
+      karigarNotifyChannels: { whatsapp: false, app: true, email: false },
       ageingThresholdDays: null,
     });
     expect(Object.keys(SETTING_DEFAULTS)).toEqual([...SETTING_KEYS]);

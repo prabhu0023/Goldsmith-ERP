@@ -38,5 +38,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   notifyChannels: 'How it reaches me',
   lateLeadAudience: 'Who hears about a late lead',
   autoSendWishes: 'Send wishes automatically',
+  staffNotifyChannels: 'How staff hear',
+  karigarNotifyChannels: 'How karigars hear',
   ageingThresholdDays: 'Gold sitting too long',
 };

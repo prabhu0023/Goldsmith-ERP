@@ -100,7 +100,17 @@ describeDb('Read Settings (EP-13-S1)', () => {
     expect(await read(h.owner)).toEqual({ status: 200, body: expected });
     expect(await read(h.session)).toEqual({ status: 200, body: expected });
     expect(Object.keys((expected as { settings: object }).settings).sort()).toEqual(
-      ['ageingThresholdDays', 'autoSendWishes', 'lateLeadAudience', 'leadSlaHours', 'notifyChannels', 'pricingEnabled', 'requireEditToken'],
+      [
+        'ageingThresholdDays',
+        'autoSendWishes',
+        'karigarNotifyChannels',
+        'lateLeadAudience',
+        'leadSlaHours',
+        'notifyChannels',
+        'pricingEnabled',
+        'requireEditToken',
+        'staffNotifyChannels',
+      ],
     );
   });
 
