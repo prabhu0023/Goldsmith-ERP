@@ -103,6 +103,21 @@ describe('loadConfig', () => {
       expect(() => loadConfig({ ...valid, [name]: bad })).toThrow(`${name} must be a positive integer`);
     }
   });
+  it('defaults the general API limit (EP-39-S3) to 60 s, 300 per user, 1200 per address and reads set values', () => {
+    expect(loadConfig(valid).apiRateLimits).toEqual({ windowSeconds: 60, perUser: 300, perAddress: 1200 });
+    expect(
+      loadConfig({ ...valid, API_RATE_WINDOW_SECONDS: '30', API_RATE_PER_USER: '5', API_RATE_PER_ADDRESS: '9' })
+        .apiRateLimits,
+    ).toEqual({ windowSeconds: 30, perUser: 5, perAddress: 9 });
+  });
+  it.each(['API_RATE_WINDOW_SECONDS', 'API_RATE_PER_USER', 'API_RATE_PER_ADDRESS'])(
+    'names %s when it is not a positive integer',
+    (name) => {
+      for (const bad of ['0', '-1', '2.5', 'many']) {
+        expect(() => loadConfig({ ...valid, [name]: bad })).toThrow(`${name} must be a positive integer`);
+      }
+    },
+  );
   it('defaults the storage and file settings (EP-09) and reads set values', () => {
     expect(loadConfig(valid)).toMatchObject({
       storageEndpoint: undefined,

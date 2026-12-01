@@ -113,7 +113,7 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
         userId: session?.userId ?? null,
         clientAddress: clientAddressOf(req),
       });
-      if (!limit.allowed) throw new RateLimitedError();
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
       const database = await checkDatabase(pool, healthTimeoutMs);
       const shared = sharedRulesOk();
       const ok = database === 'up' && shared;
@@ -171,7 +171,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   app.use((_req, _res, next) => next(new ApiError('not_found', 'Nothing is here.')));
 
   const sendError: ErrorRequestHandler = (err, _req, res, _next) => {
-    const { status, body } = toErrorResponse(err, log);
+    const { status, body, headers } = toErrorResponse(err, log);
+    if (headers) res.set(headers);
     res.status(status).json(body);
   };
   app.use(sendError);

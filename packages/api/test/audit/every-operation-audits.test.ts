@@ -14,6 +14,7 @@ import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
+import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
 import {
@@ -401,13 +402,15 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
+  'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
 const retentionJob = () => fileRetentionJob({ storage: new MemoryStorage(), retention: { poDays: 30 }, log: () => {} });
 
 it('every production job is audited or exempt with a reason', () => {
-  const jobs = [...productionJobs, retentionJob()];
+  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup when a database is set, EP-39).
+  const jobs = [...productionJobs, retentionJob(), rateCounterCleanupJob];
   expect(jobs.map((j) => j.name).sort()).toEqual(Object.keys(JOB_AUDIT).sort());
 });
 

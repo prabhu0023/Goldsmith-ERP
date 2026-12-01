@@ -57,6 +57,9 @@ export const ENV_VARS = [
   { name: 'AUTH_SIGN_IN_PER_DEVICE', required: false },
   { name: 'AUTH_RESET_PER_PHONE', required: false },
   { name: 'AUTH_RESET_PER_DEVICE', required: false },
+  { name: 'API_RATE_WINDOW_SECONDS', required: false },
+  { name: 'API_RATE_PER_USER', required: false },
+  { name: 'API_RATE_PER_ADDRESS', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
@@ -79,6 +82,11 @@ export const DEFAULT_AUTH_LIMITS: AuthLimitsConfig = {
   resetPerPhone: 3,
   resetPerDevice: 10,
 };
+/**
+ * The general API limit per window (EP-39-S3, user-approved; provisional, tune in staging):
+ * 300 requests per signed-in user and 1200 per client address per 60 s.
+ */
+export const DEFAULT_API_RATE_LIMITS: ApiRateLimitsConfig = { windowSeconds: 60, perUser: 300, perAddress: 1200 };
 /** Object storage region when STORAGE_REGION is unset (S3-compatible stores accept any name). */
 export const DEFAULT_STORAGE_REGION = 'us-east-1';
 /** Largest uploaded file (EP-09, open item): 10 MB. */
@@ -104,6 +112,11 @@ export interface AuthLimitsConfig {
   resetPerDevice: number;
 }
 
+export interface ApiRateLimitsConfig {
+  windowSeconds: number;
+  perUser: number;
+  perAddress: number;
+}
 export interface Config {
   appEnv: AppEnv;
   appUrl: string;
@@ -160,6 +173,8 @@ export interface Config {
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
   authLimits: AuthLimitsConfig;
+  /** Fixed-window general limit on every request per signed-in user and per client address. */
+  apiRateLimits: ApiRateLimitsConfig;
 }
 
 export class ConfigError extends Error {
@@ -258,6 +273,11 @@ export function loadConfig(env: Env = process.env): Config {
     resetPerPhone: positive('AUTH_RESET_PER_PHONE', DEFAULT_AUTH_LIMITS.resetPerPhone, 'requests'),
     resetPerDevice: positive('AUTH_RESET_PER_DEVICE', DEFAULT_AUTH_LIMITS.resetPerDevice, 'requests'),
   };
+  const apiRateLimits: ApiRateLimitsConfig = {
+    windowSeconds: positive('API_RATE_WINDOW_SECONDS', DEFAULT_API_RATE_LIMITS.windowSeconds, 'seconds'),
+    perUser: positive('API_RATE_PER_USER', DEFAULT_API_RATE_LIMITS.perUser, 'requests'),
+    perAddress: positive('API_RATE_PER_ADDRESS', DEFAULT_API_RATE_LIMITS.perAddress, 'requests'),
+  };
   const storageEndpoint = read('STORAGE_ENDPOINT');
   if (storageEndpoint !== undefined && !URL.canParse(storageEndpoint)) {
     problems.push('STORAGE_ENDPOINT must be an absolute URL, e.g. http://localhost:8333');
@@ -321,5 +341,6 @@ export function loadConfig(env: Env = process.env): Config {
     ...(accountEmailMode === 'gmail' ? { gmail: { user: gmailUser as string, appPassword: gmailAppPassword as string } } : {}),
     sessionIdleMinutes,
     authLimits,
+    apiRateLimits,
   };
 }

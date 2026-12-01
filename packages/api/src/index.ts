@@ -14,6 +14,8 @@ import { createNotificationConsumer, type NotificationConsumer } from './notific
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
 import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
 import { systemClock } from './pipeline/server-clock.js';
+import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
+import { rateCounterCleanupJob } from './security/rate-counter-cleanup.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
 
 /**
@@ -91,7 +93,9 @@ async function start(): Promise<void> {
         ? new StubEmailSender()
         : disabledEmailSender;
   const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp })] : productionJobs;
+  const baseJobs = pool
+    ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp }), rateCounterCleanupJob]
+    : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -112,7 +116,11 @@ async function start(): Promise<void> {
   const notifications: NotificationConsumer | undefined = pool
     ? createNotificationConsumer({ pool, clock: systemClock })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live }).listen(config.port, () => {
+  // The general API limit (EP-39-S3), counted in the database so it holds across instances.
+  const rateLimiter = pool
+    ? createGeneralRateLimiter({ pool, clock: systemClock, limits: config.apiRateLimits, secret: config.sessionSecret })
+    : undefined;
+  const server = createApp(config, { pool, sessions, files, live, rateLimiter }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();
