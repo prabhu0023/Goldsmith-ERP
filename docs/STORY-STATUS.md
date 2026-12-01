@@ -1,6 +1,6 @@
 # Story status
 
-The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `99586cc` (2026-11-28), with the EP-08 and EP-07-S9 rows updated by branch `ep08-frontend-finish`.
+The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `99586cc` (2026-11-28), with the EP-08 and EP-07-S9 rows updated by branch `ep08-frontend-finish`, and the EP-11, EP-12, EP-17-S7 and EP-38-S9 rows updated by branch `ep12-whatsapp`.
 
 Values: Done means the acceptance criteria are met on `main`. Partial means the story is built with a named gap. Not started means nothing is merged for it. Deferred means a decision keeps it out of v1. Later means it is planned after v1.
 
@@ -16,8 +16,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-08](stories/EP-08-stories.md) | 19 | 18 | 1 | 0 | 0 | 0 |
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
-| [EP-11](stories/EP-11-stories.md) | 14 | 7 | 7 | 0 | 0 | 0 |
-| [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
+| [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
+| [EP-12](stories/EP-12-stories.md) | 12 | 7 | 5 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 0 | 0 | 13 | 1 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 154 | 42 | 347 | 4 | 39 |
+| Total | 586 | 162 | 46 | 335 | 4 | 39 |
 
 ## Partial stories
 
@@ -70,7 +70,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S8 Karigar can get notified about changes and reminders on their own jobs: AC1 and AC5 need the status changes of EP-19 and EP-20 (FU-050).
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and error states) waits for the notification centre screen (G21, FU-051).
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the screen waits for G21 (FU-051); the scrap request producer is EP-27 (FU-050).
-- EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and receipts are EP-12 (FU-049).
+- EP-12-S3 System can send an approved template message with variables: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is tested at the send function (FU-081).
+- EP-12-S5 System can refuse a customer message when consent is off: the wishes run (EP-33) and the broadcast queue (EP-34) that call the send are not built; the send-time check is tested at the send function (FU-035).
+- EP-12-S8 System can store inbound media through file storage: AC2 (open the original image from `leads`) needs the leads screen and EP-29 to attach the stored file (FU-082).
+- EP-12-S10 System can switch off a customer's consent on an opt-out keyword: AC2 waits for the 9 am wishes run of EP-33 (FU-035).
+- EP-12-S11 System can keep owner edit codes and other secret values out of logs and stored messages: AC4 (the edit-token send audit entry) is written by EP-25 (FU-081).
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
 - EP-16-S5 Owner can change a karigar's wastage allowance, audited: AC4 (the allowance of a job already open) needs the per-job allowance of EP-19 (FU-029, EP-19).
@@ -86,7 +90,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-18-S10 Staff can see the pool balance on the order copy screen: order-copy is still a prototype screen until EP-19; the balance line, warning and offline state are built (FU-043).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
-- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34, AC2 for EP-12-S5, AC3 (the STOP handler calls the consent service) for EP-12-S10 (FU-035).
+- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34; AC2 and AC3 are met by EP-12-S5 and EP-12-S10 (FU-035).
 - EP-17-S11 System can keep budget and spend dark behind the pricing switch: AC5 (sockets render when pricing is on) waits for the pricing flag of EP-13-S9 (FU-037).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference (FU-039).
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
@@ -95,7 +99,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-38-S5 Operator can receive an alert when a backup fails: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-37 to name the recipient (FU-018).
 - EP-38-S6 Operator can restore staging to a point in time: point-in-time restore and the production approver (AC1, AC5) are cloud; screen refetch (AC3, AC4) waits for live screens (FU-012, FU-018).
 - EP-38-S8 Operator can follow a written restore drill and record its duration: go-live sign-off needs staging (AC4) and the drill reminder is cloud work (AC5) (FU-018).
-- EP-38-S9 Operator can list sends made after a restore point for follow-up: the provider message id, template and status are stored by EP-11 but filled for WhatsApp only by EP-12; no repeat wish needs EP-33 (FU-018).
+- EP-38-S9 Operator can list sends made after a restore point for follow-up: the provider message id, template and status are stored by EP-11 and EP-12 but `restore:sends` does not list them yet; no repeat wish needs EP-33 (FU-018).
 - EP-38-S10 System can delete backups after the retention period: continuous-log retention (AC3) and S3 noncurrent-version expiry (AC4) are cloud work (FU-018).
 
 Open follow-ups are in `docs/followups.md`. The EP-38 acceptance map is in `docs/setup/backup.md`.

@@ -6,12 +6,13 @@ The api (`packages/api`) serves every operation of the shared contract (`package
 
 | Method and path | Session | Answer |
 | --- | --- | --- |
-| `GET /health` | not needed | `{ status, service, env, api, database, shared }`; 200 when the database is up and the shared rules load, else 503. The database check runs on its own probe connection (not a pool slot) and times out after 2 s. |
+| `GET /health` | not needed | `{ status, service, env, api, database, shared }`; 200 when the database is up and the shared rules load, else 503. The database check runs on its own probe connection (not a pool slot) and times out after 2 s. With a WhatsApp provider configured (EP-12) the body also has `whatsapp: 'up' \| 'down'`, which does not change the status. |
 | `GET /api/contract-version` | needed | `{ ok: true, version }` (`CONTRACT_VERSION`). |
 | `POST /api/ops/<operation>` | needed | The operation's result, e.g. `{ ok: true }`. JSON body = the operation's input. |
 | `POST /api/auth/<operation>` | depends on the operation | Sign-in operations (EP-04), see [Sign-in](#sign-in-ep-04). |
 | `GET /dev/mailbox`, `GET /dev/mailbox.json` | not needed | The account-email stub's mailbox; development and staging only. |
 | `POST /api/files?…`, `GET /api/files/<FILE-code>/<size>?exp=…&sig=…` | upload needed, download not (signed link) | File upload and download (EP-09), see [files.md](files.md). |
+| `GET /api/whatsapp/webhook`, `POST /api/whatsapp/webhook` | not needed (Meta's verify token, `X-Hub-Signature-256`) | Meta's subscription check and webhook (EP-12); mounted only with `WHATSAPP_DELIVERY_MODE=whatsapp`. See [whatsapp.md](whatsapp.md#webhook-webhook-routerts). |
 | `GET /api/live` | needed (cookie) | The live channel's Server-Sent Events stream (EP-07); 401 `unauthenticated` without a live session, 403 for a foreign `Origin`. See [live.md](live.md). |
 | `POST /api/dev/live/emit` | needed | The live channel's test-event stub `{ event, entityId }` (EP-07-S12); development and staging only, karigar refused. |
 
@@ -117,6 +118,13 @@ The browser's side of the live channel is ordinary operations, all with the rule
 - **`readNotificationDelivery`** (read, owner only, "Only the owner can see whether a message was delivered."): `{ id }` → `{ ok, deliveries: [{ channel, status, sentAt, readAt, attempts }] }` for the notice's event and recipient.
 - There is no operation that creates a notification or records a delivery receipt: both are internal (`src/notifications/notification-store.ts`).
 - Email: `ACCOUNT_EMAIL_MODE` is `stub`, `gmail` (needs `GMAIL_USER` and `GMAIL_APP_PASSWORD`) or unset (production: no email). Gmail sends the account emails and the notice emails. Details: [notifications.md](notifications.md).
+## WhatsApp (EP-12)
+
+- **`createWhatsAppTemplate`** (create, owner only, "Only the owner can register and list WhatsApp templates."): `{ name, purpose, language, body, secretVariables?, examples? }` → `{ ok, id }` (the template name). English only and no price, else `rule_refused` "WhatsApp templates in v1 are English only and carry no price."; a name taken already is `validation` on `name`. Submitted to Meta and stored `pending`; audit `whatsapp_template_registered`.
+- **`listWhatsAppTemplates`** (list, owner only): page → items `{ name, purpose, language, status, rejectionReason, updatedAt }`.
+- **`readWhatsAppMessageStatus`** (read, owner and staff): `{ id }` (`WA-2026-00042`) → `{ ok, message: { id, templateName, session, recipientType, status, sentAt, deliveredAt, readAt, failureReason } }`, no phone or values. Staff see only a broadcast message they requested, else `forbidden` "Only the owner can see this message's status."; an unknown code is `not_found`.
+- Sending is internal (`sendTemplateMessage`, `sendSessionMessage` in `src/whatsapp/outbound.ts`): `sendWhatsAppTemplate` and `sendWhatsAppSession` are not operations and answer `not_found`. Details: [whatsapp.md](whatsapp.md).
+
 ## Sign-in (EP-04)
 
 Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth/auth-router.ts`), because these calls may run without a session and set or clear the session cookie. The operations are declared in `packages/shared/src/contract/auth-contract.ts` (`authContract`); errors use the same `{ code, message, field? }` body. The shop of a public call is the installation's only shop, never the client's.
