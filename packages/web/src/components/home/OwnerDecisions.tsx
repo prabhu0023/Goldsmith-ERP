@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { ago, fmtLongDate, fmtTime, sameDay } from '@goldsmith/shared';
 import { fmtG, fromU, netOf, sumG } from '@goldsmith/shared';
 import {
@@ -14,9 +13,10 @@ import {
   pureGoldOnFloor,
 } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
-import type { Karigar, Problem, Settings } from '@goldsmith/shared';
+import type { Karigar, Problem } from '@goldsmith/shared';
+import { ShopRules } from '../settings/ShopRules';
 import { fieldWords, showValue } from '../stock/PieceDrawer';
-import { AttentionCard, Button, Card, Input, Notice, SectionLabel, StatusChip, WeightReadout, cn } from '../ui';
+import { AttentionCard, Button, Card, SectionLabel, StatusChip, WeightReadout } from '../ui';
 import { avgGapMg, firstName, gapPhrase, netGapG, numberWord, plural } from './util';
 
 function Block({ label, count, note, children }: { label: string; count?: number; note?: string; children: ReactNode }) {
@@ -32,87 +32,12 @@ function Block({ label, count, note, children }: { label: string; count?: number
   );
 }
 
-function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      className={cn(
-        'inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold',
-        on ? 'border-live bg-live-soft text-live' : 'border-line-2 bg-surface text-ink-3',
-      )}
-    >
-      <span aria-hidden className={cn('h-2.5 w-2.5 rounded-full', on ? 'bg-live' : 'bg-ink-4')} />
-      {label}
-    </button>
-  );
-}
-
-function Segment<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div role="radiogroup" className="inline-flex rounded-lg border border-line-2 bg-surface p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          role="radio"
-          aria-checked={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={cn('min-h-10 rounded-md px-3 text-sm font-semibold', value === o.id ? 'bg-gold text-ink' : 'text-ink-3 hover:bg-paper')}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
+/** The rules behind the alerts: the server-backed rules (EP-13) and the parcel rule, which has nothing to set. */
 function RulesPanel() {
-  const { state, actions, go } = useStore();
-  const { settings } = state;
-  const [hours, setHours] = useState(String(settings.leadSlaHours));
-  const [error, setError] = useState<string | null>(null);
-  const parsed = Number(hours);
-  const dirty = hours.trim() !== '' && parsed !== settings.leadSlaHours;
-  const save = () => {
-    if (!Number.isInteger(parsed) || parsed < 1) return setError('Enter a whole number of hours, 1 or more.');
-    const r = actions.setSetting('leadSlaHours', parsed);
-    setError(r.ok ? null : (r.error ?? 'That did not save.'));
-  };
-  const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
-    const r = actions.setSetting(key, value);
-    setError(r.ok ? null : (r.error ?? 'That did not save.'));
-  };
+  const { go } = useStore();
   return (
     <Card>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div>
-          <p className="text-sm font-semibold text-ink-2">A lead is late after</p>
-          <form
-            className="mt-2 flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save();
-            }}
-          >
-            <Input
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              aria-label="Hours before a lead is late"
-              className="w-24 font-mono"
-            />
-            <span className="text-sm text-ink-2">hours since it arrived</span>
-            <Button type="submit" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty}>
-              Set
-            </Button>
-          </form>
-        </div>
+      <ShopRules>
         <div>
           <p className="text-sm font-semibold text-ink-2">A parcel comes to me when</p>
           <p className="mt-2 text-[15px] text-ink">the gap is bigger than the scales could cause.</p>
@@ -123,40 +48,7 @@ function RulesPanel() {
             </button>
           </p>
         </div>
-        <div>
-          <p className="text-sm font-semibold text-ink-2">Who hears about a late lead</p>
-          <div className="mt-2">
-            <Segment
-              value={settings.lateLeadAudience}
-              options={[
-                { id: 'staff_then_owner', label: 'Staff first, then me' },
-                { id: 'owner_only', label: 'Only me' },
-              ]}
-              onChange={(v) => set('lateLeadAudience', v)}
-            />
-          </div>
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-ink-2">How it reaches me</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Toggle on={settings.notifyChannels.whatsapp} label="WhatsApp" onChange={(v) => set('notifyChannels', { ...settings.notifyChannels, whatsapp: v })} />
-            <Toggle on={settings.notifyChannels.app} label="In the app" onChange={(v) => set('notifyChannels', { ...settings.notifyChannels, app: v })} />
-            <Toggle on={settings.notifyChannels.email} label="Email" onChange={(v) => set('notifyChannels', { ...settings.notifyChannels, email: v })} />
-          </div>
-        </div>
-        <div className="lg:col-span-2">
-          <p className="text-sm font-semibold text-ink-2">Code before a tag edit</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <Toggle on={settings.requireEditToken} label={settings.requireEditToken ? 'On' : 'Off'} onChange={(v) => set('requireEditToken', v)} />
-            <span className="text-sm text-ink-3">Staff must get your WhatsApp code before a change is applied.</span>
-          </div>
-        </div>
-      </div>
-      {error && (
-        <div className="mt-4">
-          <Notice tone="stop">{error}</Notice>
-        </div>
-      )}
+      </ShopRules>
     </Card>
   );
 }
