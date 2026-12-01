@@ -1,10 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { capacityWarning, fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
 import { useStore } from '../../store/StoreProvider';
 import { Button, Card, Field, Input, Notice, SectionLabel, Select, StepFrame } from '../ui';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
-import { useScaleChoice } from './scale-queries';
+import { pinDefaultScale, useScaleChoice } from './scale-queries';
 import { parcelTarget } from './util';
 
 interface Row {
@@ -43,10 +43,13 @@ function Form() {
   const [karigarId, setKarigarId] = useState(parcel?.karigarId ?? '');
   const [poRef, setPoRef] = useState(parcel?.poRef ?? '');
   const [trays, setTrays] = useState(false);
-  // The scale comes from the server's registry (EP-14): an empty scaleId means the picker's default.
+  // The scale comes from the server's registry (EP-14). A row starts on '' and is pinned to the
+  // default scale once that is known, so picking a scale for one tray never moves another.
   // The rest of this screen stays on the prototype store until EP-21.
   const choice = useScaleChoice();
-  const [rows, setRows] = useState<Row[]>([{ scaleId: '', gross: '', stone: '' }]);
+  const { defaultId } = choice;
+  const [rows, setRows] = useState<Row[]>([{ scaleId: defaultId ?? '', gross: '', stone: '' }]);
+  useEffect(() => setRows((rs) => pinDefaultScale(rs, defaultId)), [defaultId]);
   const [kinds, setKinds] = useState<Kind[]>([{ kind: '', count: '' }]);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,7 +159,7 @@ function Form() {
             </div>
             {trays ? (
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button icon={<Plus size={16} />} onClick={() => setRows([...rows, { scaleId: '', gross: '', stone: '' }])}>
+                <Button icon={<Plus size={16} />} onClick={() => setRows([...rows, { scaleId: defaultId ?? '', gross: '', stone: '' }])}>
                   Add another tray
                 </Button>
                 <Button

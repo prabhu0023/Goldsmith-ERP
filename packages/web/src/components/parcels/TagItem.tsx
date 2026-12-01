@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { imageList } from '../../data/images';
 import { capacityWarning, fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
 import { evaluate, parcelPieces } from '../../store/selectors';
@@ -60,8 +60,11 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
   const [stoneCount, setStoneCount] = useState(editing ? String(editing.stoneCount) : '');
   const [photos, setPhotos] = useState<string[]>(editing?.photos ?? []);
   // The scale comes from the server's registry (EP-14); the rest of this screen stays on the prototype store until EP-21.
+  // The scale is pinned to the default once that is known, so a late read of the remembered scale cannot move it.
   const choice = useScaleChoice();
-  const [scaleId, setScaleId] = useState('');
+  const { defaultId } = choice;
+  const [scaleId, setScaleId] = useState(defaultId ?? '');
+  useEffect(() => setScaleId((id) => (id === '' && defaultId ? defaultId : id)), [defaultId]);
   const scale = choice.scaleOf(scaleId);
   const [gross, setGross] = useState('');
   const [stone, setStone] = useState('');

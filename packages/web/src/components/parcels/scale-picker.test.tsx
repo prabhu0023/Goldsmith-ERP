@@ -7,7 +7,7 @@ import { fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-su
 import { renderAs } from '../../test-support/render-as';
 import { ParcelArrival } from './ParcelArrival';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
-import { myLastScaleQuery, rememberScale, scalesQuery } from './scale-queries';
+import { myLastScaleQuery, pinDefaultScale, rememberScale, scalesQuery, useScaleChoice } from './scale-queries';
 
 const scale = (id: string, name: string, readabilityUnits: number, capacityUnits: number, status = 'active') => ({
   id,
@@ -40,6 +40,12 @@ async function cacheWith({ last = ok({ ok: true, scaleId: null }), items = [BENC
 
 const picker = (queries: Awaited<ReturnType<typeof cacheWith>>['queries'], value = '') =>
   renderAs('Rajesh Verma', 'staff', <ScalePicker value={value} onChange={() => {}} />, { queries });
+/** Renders the default scale the screens pin new rows to, or "none" while it is not known. */
+function DefaultProbe() {
+  return <span>default:{useScaleChoice().defaultId ?? 'none'}</span>;
+}
+const defaultOf = (queries: Awaited<ReturnType<typeof cacheWith>>['queries']) =>
+  /default:([^<]+)/.exec(renderAs('Rajesh Verma', 'staff', <DefaultProbe />, { queries }))?.[1];
 const selected = (html: string) => /<option value="([^"]+)" selected="">/.exec(html)?.[1];
 
 describe('scale picker from the registry (EP-14-S2, S9)', () => {
@@ -88,6 +94,33 @@ describe('scale picker from the registry (EP-14-S2, S9)', () => {
     await flush();
     expect(fake.callsOf('setMyLastScale').map((c) => c.input)).toEqual([{ scaleId: 'SC-PLAT' }]);
     expect(fake.callsOf('readMyLastScale')).toHaveLength(2);
+  });
+
+  it('S9: picking Platform for tray 2 leaves tray 1 on the bench balance it showed', async () => {
+    const { queries, fake } = await cacheWith();
+    let trays = pinDefaultScale([{ scaleId: '' }, { scaleId: '' }], defaultOf(queries));
+    expect(trays.map((t) => t.scaleId)).toEqual(['SC-BENCH', 'SC-BENCH']);
+
+    trays = trays.map((t, i) => (i === 1 ? { scaleId: 'SC-PLAT' } : t));
+    fake.on('setMyLastScale', () => ok({ ok: true }));
+    fake.on('readMyLastScale', () => ok({ ok: true, scaleId: 'SC-PLAT' }));
+    const controller = createActionController({ def: rememberScale, api: fake.api, queries, newKey: () => 'key-1' });
+    await controller.run({ scaleId: 'SC-PLAT' });
+    await flush();
+
+    // The remembered default is now Platform (the next tray starts on it), but tray 1 does not move.
+    expect(defaultOf(queries)).toBe('SC-PLAT');
+    trays = pinDefaultScale(trays, defaultOf(queries));
+    expect(trays.map((t) => t.scaleId)).toEqual(['SC-BENCH', 'SC-PLAT']);
+    expect(selected(picker(queries, trays[0].scaleId))).toBe('SC-BENCH');
+  });
+
+  it('S9: rows are not pinned until the remembered scale has been read', async () => {
+    expect(renderAs('Rajesh Verma', 'staff', <DefaultProbe />)).toContain('default:none');
+    const { queries } = await cacheWith({ last: networkFail() });
+    expect(defaultOf(queries)).toBe('SC-BENCH');
+    const rows = [{ scaleId: 'SC-PLAT' }];
+    expect(pinDefaultScale(rows, 'SC-BENCH')).toBe(rows);
   });
 
   it('the parcel arrival screen uses the server picker', async () => {

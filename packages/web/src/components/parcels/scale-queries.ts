@@ -15,7 +15,8 @@ export type ScaleItem = OperationResult<'listScales'>['items'][number];
 /**
  * The scales for a picker and the scale a row is really on: the row's own choice while it is an
  * active scale, else the remembered one, else the first active scale in name order. When the
- * remembered scale cannot be read there is simply no remembered default.
+ * remembered scale cannot be read there is simply no remembered default. `defaultId` is that
+ * default once the scales and the remembered scale have both been read, else undefined.
  */
 export function useScaleChoice() {
   const query = useQuery(scalesQuery);
@@ -28,5 +29,16 @@ export function useScaleChoice() {
     const id = resolve(value);
     return scales?.find((s) => s.id === id);
   };
-  return { scales, resolve, scaleOf, query };
+  const defaultId = scales && last.status !== 'loading' ? pickerDefault(ids, last.data?.scaleId ?? null) : undefined;
+  return { scales, resolve, scaleOf, query, defaultId };
+}
+
+/**
+ * Give rows still on '' the default scale they are showing, so a later pick on another row (which
+ * changes the remembered scale) or a late read of the remembered scale cannot move them (EP-14-S9).
+ * Returns `rows` itself when nothing changes.
+ */
+export function pinDefaultScale<T extends { scaleId: string }>(rows: T[], defaultId: string | undefined): T[] {
+  if (!defaultId || !rows.some((r) => r.scaleId === '')) return rows;
+  return rows.map((r) => (r.scaleId === '' ? { ...r, scaleId: defaultId } : r));
 }
