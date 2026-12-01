@@ -16,6 +16,8 @@ describeDb('EP-07-S8 parcel presence', () => {
   let deepak: Person;
   let r: LiveTestClient;
   let rajeshBeat: ReturnType<typeof setInterval>;
+  /** Heartbeat calls still in flight; afterAll waits for them so closing the server cannot cut one off. */
+  const beats = new Set<Promise<unknown>>();
   beforeAll(async () => {
     h = await startLiveHarness();
     const kg = await addKarigar(h.pool, h.shop, 'KG-PR');
@@ -26,11 +28,14 @@ describeDb('EP-07-S8 parcel presence', () => {
     r = await h.connect(rajesh.token);
     expect((await join(rajesh, r, P44)).body).toEqual({ ok: true, others: [] });
     // Rajesh keeps his own entry alive throughout, as his open screen would.
-    // A beat still in flight when the harness closes fails its fetch; that is the end of the test, not an error.
-    rajeshBeat = setInterval(() => void join(rajesh, r, P44).catch(() => {}), 100);
+    rajeshBeat = setInterval(() => {
+      const beat = join(rajesh, r, P44).finally(() => beats.delete(beat));
+      beats.add(beat);
+    }, 100);
   });
   afterAll(async () => {
     clearInterval(rajeshBeat);
+    await Promise.all(beats);
     await h?.close();
   });
 
