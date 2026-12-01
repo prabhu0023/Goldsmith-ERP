@@ -28,6 +28,7 @@ const OWNER_EXTRAS = [
   'readKarigarScorecard',
   'upsertScale',
   'setSetting',
+  'listSettingChanges',
   'listJobRuns',
   'retryJobRun',
   'listAuditEntries',
@@ -203,6 +204,15 @@ describe('permission list (EP-05-S1)', () => {
       expect(roleMay('karigar', op), `karigar ${op}`).toBe(false);
     }
   });
+  it('EP-13: staff and owner read the shop rules; only the owner changes them or reads their history', () => {
+    expect(roleMay('staff', 'readSettings')).toBe(true);
+    expect(roleMay('owner', 'readSettings')).toBe(true);
+    expect(roleMay('karigar', 'readSettings')).toBe(false);
+    expect(refusalFor('readSettings')).toBe('Only the owner and staff can read the shop rules.');
+    for (const op of ['setSetting', 'setLeadTimer']) expect(refusalFor(op), op).toBe('Only the owner can change the shop rules.');
+    expect(refusalFor('listSettingChanges')).toBe('Only the owner can see the history of the shop rules.');
+  });
+
   it('answers each refusal with its sentence', () => {
     expect(refusalFor('clearMismatch')).toBe('Only the owner can clear a mismatch.');
     expect(refusalFor('createUser')).toBe('Only the owner can add staff or change a role.');

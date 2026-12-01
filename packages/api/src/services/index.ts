@@ -25,6 +25,8 @@ import { checkHuid } from '../reference/check-huid.js';
 import { listReference } from '../reference/list-reference.js';
 import { reserveTagNumber } from '../reference/reserve-tag-number.js';
 import { scaleHandlers } from '../scales/index.js';
+import { listSettingChanges } from '../settings/list-setting-changes.js';
+import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { listJobRuns } from './list-job-runs.js';
@@ -48,7 +50,9 @@ export const handlers: Handlers<typeof contract> = {
   createAdjustmentEntry,
   readCustodySummary,
   readGoldWithKarigar,
+  readSettings,
   setSetting,
+  listSettingChanges,
   listAuditEntries,
   readAuditEntry,
   readRailBadges,

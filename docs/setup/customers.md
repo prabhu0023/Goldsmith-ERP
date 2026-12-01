@@ -25,7 +25,7 @@ A karigar is refused every one of them with "A karigar can only work on their ow
 5. `createCustomer` and `updateCustomer` are `.strict()`: a stray `optedIn`, `status`, `budgetINR`, `spentINR` or `id` is a `validation` refusal.
 6. The add form's WhatsApp box starts unticked. Consent is on the customer's word (BR-17-2), so staff tick it. The earlier prototype ticked it.
 7. No live events. A write refetches the reads it affects (`affects` on each web action).
-8. Pricing stays dark. `usePricingEnabled` is a constant `false` until EP-13-S9 feeds it. The screens show budget and spend only through `ValueSlot`.
+8. Pricing stays dark until the owner switches it on. `usePricingEnabled` reads `pricingEnabled` from `readSettings` (EP-13-S9). The screens show budget and spend only through `ValueSlot`, which stays empty ("not set") until EP-42 fills it.
 ## Consent
 Consent is a list of events in `consent_events` (kind, source, time, recorder), append-only by trigger (`reject_consent_change()`, "consent_events is append-only"). `customers.opted_in` is a copy of the latest event, written in the same transaction. It is the value EP-12, EP-33 and EP-34 read at send time, not at queue time.
 Server code writes consent through `recordConsentEvent(client, shop, { customerId, customerCode, kind, source, actor, at })` from `packages/api/src/customers/index.ts`. It writes the event, the copy and the audit entry, and does nothing when the customer is already in that state. The WhatsApp STOP handler of EP-12-S10 must call it with source `whatsapp_reply` and a System actor (recorded by null). Staff can name only `counter` and `form`; `whatsapp_reply` and `import` are `validation` refusals from a session.
@@ -62,7 +62,7 @@ All three read through `usePagedQuery` or `useQuery` and write through `defineAc
 | S8 | 1 to 5 | `list-customers.ts`, `Customers.tsx` | `packages/api/test/customers/directory.test.ts`; `customers-screens.test.tsx` |
 | S9 | 1 to 5 | `read-customer.ts`, `CustomerDrawer.tsx` | `directory.test.ts`; `customers-screens.test.tsx` |
 | S10 | 1 to 5 | `find-customer-by-phone.ts` | `packages/api/test/customers/phone-match.test.ts` |
-| S11 | 1 to 4 (5 waits for EP-13-S9) | `ValueSlot`, null sockets | `add-customer.test.ts`, `directory.test.ts`; `customers-screens.test.tsx` |
+| S11 | 1 to 5 | `ValueSlot`, null sockets, `usePricingEnabled` | `add-customer.test.ts`, `directory.test.ts`; `customers-screens.test.tsx` ("EP-17-S11 AC5") |
 | S12 | 1 to 3 | `OPERATION_RULES` | `packages/api/test/customers/customer-access.test.ts` |
 | S13 | 1 to 6 | `erase-customer.ts`, `CustomerDrawer.tsx` | `packages/api/test/customers/erase-customer.test.ts`; `customers-screens.test.tsx` |
 | S14 | 1 to 5 (6 open) | `customer-audit.ts` | `packages/api/test/customers/customer-audit.test.ts`; `consent.test.ts` (AC3, the System path) |

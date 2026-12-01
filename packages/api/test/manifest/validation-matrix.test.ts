@@ -32,6 +32,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listMyNotifications',
     'listPoolEntries',
     'listScales',
+    'listSettingChanges',
     'listUsers',
     'readCurrentSession',
     'readCustodySummary',
@@ -40,6 +41,7 @@ it('lists the operations with no required input, so a new required field joins t
     'readMyLastScale',
     'readPoolBalance',
     'readRailBadges',
+    'readSettings',
     'reserveTagNumber',
     'signOut',
   ]);

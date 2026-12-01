@@ -243,7 +243,7 @@ describeDb('the owner reads the security log (EP-06-S9 to S12)', () => {
       summary: 'Lead LD-2026-402 created from WhatsApp',
     });
     await write(s.shop, { at: at(3), actor: ownerActor(s), kind: 'stock_out', entityId: 'SO-1', summary: 'Stock-out' });
-    expect((await h.call('setSetting', { key: 'pricingEnabled', value: true }, { session: s.owner })).status).toBe(200);
+    expect((await h.call('setSetting', { key: 'pricingEnabled', value: true, version: 1 }, { session: s.owner })).status).toBe(200);
     const system = itemsOf(await list(s.owner, { actorRole: 'system' }));
     expect(system.map((i) => [i.kind, i.actorName, i.actorRole])).toEqual([
       ['lead_created', 'WhatsApp intake', 'system'],

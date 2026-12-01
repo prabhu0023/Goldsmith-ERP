@@ -76,7 +76,7 @@ describe('karigar operations (EP-16)', () => {
   });
 });
 describe('setSetting contract (EP-06-S8)', () => {
-  it('declares the settings keys, each with a value schema', () => {
+  it('declares the settings keys (EP-11 adds the staff and karigar channels, EP-13 ageingThresholdDays), each with a value schema', () => {
     expect([...SETTING_KEYS]).toEqual([
       'pricingEnabled',
       'leadSlaHours',
@@ -86,6 +86,7 @@ describe('setSetting contract (EP-06-S8)', () => {
       'autoSendWishes',
       'staffNotifyChannels',
       'karigarNotifyChannels',
+      'ageingThresholdDays',
     ]);
     expect(Object.keys(SETTING_VALUE_SCHEMAS)).toEqual([...SETTING_KEYS]);
   });
@@ -98,7 +99,8 @@ describe('setSetting contract (EP-06-S8)', () => {
   it('refuses an unknown key and checks values by key', () => {
     expect(contract.setSetting.input.safeParse({ key: 'goldRate', value: 1 }).success).toBe(false);
     expect(SETTING_VALUE_SCHEMAS.leadSlaHours.safeParse(6).success).toBe(true);
-    expect(SETTING_VALUE_SCHEMAS.leadSlaHours.safeParse(1.5).success).toBe(false);
+    // 1.5 parses: the api refuses a non-whole lead timer with its own sentence (EP-13-S4).
+    expect(SETTING_VALUE_SCHEMAS.leadSlaHours.safeParse('6').success).toBe(false);
     expect(SETTING_VALUE_SCHEMAS.pricingEnabled.safeParse('yes').success).toBe(false);
     expect(SETTING_VALUE_SCHEMAS.notifyChannels.safeParse({ whatsapp: true, app: true }).success).toBe(false);
     expect(SETTING_VALUE_SCHEMAS.lateLeadAudience.safeParse('everyone').success).toBe(false);

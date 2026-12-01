@@ -384,6 +384,8 @@ export interface Settings {
   /** How staff and karigar notices reach them, set by the owner per role (EP-11-S9). */
   staffNotifyChannels: { whatsapp: boolean; app: boolean; email: boolean };
   karigarNotifyChannels: { whatsapp: boolean; app: boolean; email: boolean };
+  /** Days a piece may sit unsold before the ageing alert counts it (G5); null until the owner sets it. */
+  ageingThresholdDays: number | null;
 }
 
 export interface AppState {

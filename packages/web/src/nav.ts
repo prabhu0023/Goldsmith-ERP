@@ -12,6 +12,7 @@ import {
   Scale,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
   UserCog,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ export type RouteId =
   | 'staff-new'
   | 'scales'
   | 'security'
+  | 'shop-settings'
   | 'wishes'
   | 'broadcast'
   | 'catalogue'
@@ -116,6 +118,7 @@ const ownerNav: NavSection[] = [
       customersItem,
       { id: 'staff-directory', label: 'Staff', icon: UserCog, also: ['staff-new'] },
       { id: 'scales', label: 'Scales & rules', icon: Scale },
+      { id: 'shop-settings', label: 'Shop settings', icon: SlidersHorizontal },
       { id: 'security', label: 'Security log', icon: ShieldCheck },
     ],
   },
@@ -161,6 +164,7 @@ export const routeTitles: Record<RouteId, string> = {
   'staff-new': 'Add a staff member',
   scales: 'Scales & rules',
   security: 'Security log',
+  'shop-settings': 'Shop settings',
   wishes: 'Wishes',
   broadcast: 'Broadcast',
   catalogue: 'Catalogue',
@@ -180,7 +184,7 @@ function closure(sections: NavSection[]): Set<RouteId> {
   return ids;
 }
 const staffRoutes = closure(staffNav);
-/** Routes only the owner reaches: the owner's rail minus the staff rail (decisions, metal pool, karigars, staff, scales, security). */
+/** Routes only the owner reaches: the owner's rail minus the staff rail (decisions, metal pool, karigars, staff, scales, shop settings, security). */
 export const ownerOnlyRoutes: ReadonlySet<RouteId> = new Set([...closure(ownerNav)].filter((id) => !staffRoutes.has(id)));
 /**
  * Whether a role may open a screen. The server refuses the operations anyway (EP-05); this keeps

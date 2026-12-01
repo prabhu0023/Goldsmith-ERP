@@ -33,6 +33,11 @@ describe('AppShell (EP-08-S13, S14)', () => {
     expect(railLabels(shell('staff'))).not.toContain('Security log');
     expect(railLabels(shell('owner'))).toEqual(expect.arrayContaining(['Staff', 'Security log']));
   });
+  it('EP-13-S13 AC4: the owner rail has Shop settings after Scales & rules; the staff rail has none', () => {
+    const owner = railLabels(shell('owner'));
+    expect(owner.indexOf('Shop settings')).toBe(owner.indexOf('Scales & rules') + 1);
+    expect(railLabels(shell('staff'))).not.toContain('Shop settings');
+  });
   it('S12 AC2: each role opens on its landing screen', () => {
     expect(shell('owner')).toContain('aria-current="page"');
     expect(railLabels(shell('owner'))[0]).toBe('Decisions');

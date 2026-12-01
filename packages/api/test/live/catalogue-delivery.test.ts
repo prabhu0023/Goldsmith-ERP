@@ -17,7 +17,7 @@ import { addJob, addParcel, karigarOf, type LiveHarness, type LiveTestClient, sl
 type Person = { id: string; token: string };
 const PARCEL = 'BATCH-2026-044';
 
-describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed and notification.changed (EP-11)', () => {
+describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11) and settings.changed (EP-13)', () => {
   let h: LiveHarness;
   const people: Record<string, Person> = {};
   const streams: Record<string, LiveTestClient> = {};
@@ -58,8 +58,9 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed and not
     await h.emit('user.access_changed', { entityId: mahesh.id, entityVersion: 2, userId: mahesh.id });
     await h.emit('user.list_changed', { entityId: mahesh.id, entityVersion: 2 });
     await h.emit('notification.changed', { entityId: 'NT-2026-00001', entityVersion: 1, recipientUserId: people.rajesh.id });
+    await h.emit('settings.changed', { entityId: 'leadSlaHours', entityVersion: 2 });
     await streams.mahesh.ended;
-    await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Notification changed');
+    await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Setting changed');
     await sleep(200);
     const got = (who: string) => streams[who].events().map((e) => e.name);
     expect(got('rajesh')).toEqual([
@@ -71,6 +72,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed and not
       'Tag saved on a shared parcel',
       'Metal pool changed',
       'Notification changed',
+      'Setting changed',
     ]);
     expect(got('deepak')).toEqual([
       'Edit applied',
@@ -78,6 +80,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed and not
       'Karigar job status changed',
       'Parcel handed over by karigar',
       'Metal pool changed',
+      'Setting changed',
     ]);
     expect(got('sanjay')).toEqual([
       'Parcel stopped (mismatch or raised problem)',
@@ -86,6 +89,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed and not
       'Karigar job status changed',
       'Metal pool changed',
       'User list changed',
+      'Setting changed',
     ]);
     expect(got('lakshmi')).toEqual(['Karigar job status changed']);
     expect(got('mahesh')).toEqual(['User deactivated or role changed']);

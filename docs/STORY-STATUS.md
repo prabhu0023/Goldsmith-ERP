@@ -1,6 +1,6 @@
 # Story status
 
-The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `99586cc` (2026-11-28), with the EP-08 and EP-07-S9 rows updated by branch `ep08-frontend-finish`.
+The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `99586cc` (2026-11-28), with the EP-08 and EP-07-S9 rows updated by branch `ep08-frontend-finish`, and EP-13 (branch `ep13-shop-settings`) counted.
 
 Values: Done means the acceptance criteria are met on `main`. Partial means the story is built with a named gap. Not started means nothing is merged for it. Deferred means a decision keeps it out of v1. Later means it is planned after v1.
 
@@ -18,11 +18,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 7 | 7 | 0 | 0 | 0 |
 | [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
-| [EP-13](stories/EP-13-stories.md) | 14 | 0 | 0 | 13 | 1 | 0 |
+| [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
-| [EP-17](stories/EP-17-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
+| [EP-17](stories/EP-17-stories.md) | 14 | 10 | 4 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 0 | 0 | 13 | 2 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 161 | 49 | 333 | 4 | 39 |
+| Total | 586 | 167 | 55 | 320 | 5 | 39 |
 
 ## Partial stories
 
@@ -76,6 +76,13 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-15-S6 System can generate the next tag number in the decided format without duplicates: AC1 (the number filled on `parcel-tag`) waits for EP-21, and a retried reserve gets a new number (FU-071, FU-064).
 - EP-15-S7 System can reject a tag number used on another piece: the check is built; the tag save of EP-21 does not call it yet (FU-071).
 - EP-15-S8 System can check HUID format and uniqueness: AC5 and the check on tag save wait for EP-21; the rule is shared code, not a table (FU-071, FU-065).
+- EP-13-S1 System can store shop settings with seed defaults: AC6 (Read Settings returns the location id) is not met; it names "Main shop" without an id (FU-060).
+- EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving scheduled SLA jobs) wait for the EP-28 lead inbox (FU-056).
+- EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050).
+- EP-13-S7 Owner can switch auto-send wishes and set the send time: AC1 (the run sends the wish) waits for EP-33; AC3 and AC4 are dropped, the send time is fixed at 9 am (FU-059).
+- EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert) wait for EP-32 (FU-057).
+- EP-13-S10 Owner can set the edit-token rule (after G18 is answered): AC5 (edit-apply reads the server value) waits for EP-25 (FU-058).
+- EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox (FU-056).
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
 - EP-16-S5 Owner can change a karigar's wastage allowance, audited: AC4 (the allowance of a job already open) needs the per-job allowance of EP-19 (FU-029, EP-19).
@@ -92,7 +99,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
 - EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34, AC2 for EP-12-S5, AC3 (the STOP handler calls the consent service) for EP-12-S10 (FU-035).
-- EP-17-S11 System can keep budget and spend dark behind the pricing switch: AC5 (sockets render when pricing is on) waits for the pricing flag of EP-13-S9 (FU-037).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference (FU-039).
 - EP-14-S9 Staff can have their last scale remembered for the session: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
 - EP-14-S11 Staff can see a warning when a weight is above the scale's capacity: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
