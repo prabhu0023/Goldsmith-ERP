@@ -64,11 +64,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-07-S9 User can see rail badge counts update live: no rail badge is server-backed yet; each moves to server counts with its screen (FU-012).
 - EP-07-S11 System can carry each of the 10 catalogue events to its audience: AC4 (stock screen drops a billed piece live) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
 - EP-07-S12 Developer can test two browsers receiving each other's events: AC1 runs against a stand-in read until the piece read of EP-22 exists (FU-013).
-- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built; the manifest, tag and order-copy saves and the lead routing do not call it yet (FU-058, EP-19, EP-21, EP-28).
-- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are on `karigar-new` and the karigar edit drawer only (FU-058, EP-19, EP-21, EP-28).
-- EP-15-S6 System can generate the next tag number in the decided format without duplicates: AC1 (the number filled on `parcel-tag`) waits for EP-21, and a retried reserve gets a new number (FU-058, FU-051).
-- EP-15-S7 System can reject a tag number used on another piece: the check is built; the tag save of EP-21 does not call it yet (FU-058).
-- EP-15-S8 System can check HUID format and uniqueness: AC5 and the check on tag save wait for EP-21; the rule is shared code, not a table (FU-058, FU-052).
+- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built; the manifest, tag and order-copy saves and the lead routing do not call it yet (FU-063, EP-19, EP-21, EP-28).
+- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are on `karigar-new` and the karigar edit drawer only (FU-063, EP-19, EP-21, EP-28).
+- EP-15-S6 System can generate the next tag number in the decided format without duplicates: AC1 (the number filled on `parcel-tag`) waits for EP-21, and a retried reserve gets a new number (FU-063, FU-056).
+- EP-15-S7 System can reject a tag number used on another piece: the check is built; the tag save of EP-21 does not call it yet (FU-063).
+- EP-15-S8 System can check HUID format and uniqueness: AC5 and the check on tag save wait for EP-21; the rule is shared code, not a table (FU-063, FU-057).
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
 - EP-16-S5 Owner can change a karigar's wastage allowance, audited: AC4 (the allowance of a job already open) needs the per-job allowance of EP-19 (FU-029, EP-19).
