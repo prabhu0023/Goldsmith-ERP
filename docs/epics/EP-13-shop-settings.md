@@ -168,14 +168,14 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 ## 17. Open decisions and questions
 
 - D7 is decided: one shop, no branches; settings are one row per shop ([decision record](../decisions/tenancy-and-branches.md)).
-- A2: does the 8-hour lead timer count shop hours or clock hours? If shop hours, what are the hours and holidays?
-- A3: are staff warned about a late lead before the owner, and is that a setting or a fixed rule?
-- G12: which settings may staff change (for example auto-send wishes), and which are owner-only?
-- G18: should the owner be able to switch off the edit token (`requireEditToken`) when PRODUCTION-SCOPE §5 requires tokens?
-- G5: what is the ageing threshold for "gold sitting too long", in days, and is it one number for all pieces?
-- May the owner switch all three notification channels off at once, or must one stay on?
-- What time of day do wishes go out (EP-10 says 9 am), and can the owner change it?
-- G26: is "Setting changed" accepted into the live event catalogue?
+- A2: does the 8-hour lead timer count shop hours or clock hours? If shop hours, what are the hours and holidays? Decided 2026-11-28: clock hours; the shop has no fixed hours. EP-13-S11 is not built and the lead timer label says "clock hours".
+- A3: are staff warned about a late lead before the owner, and is that a setting or a fixed rule? Decided 2026-11-28: a setting; the owner picks "Staff first, then me" or "Only me".
+- G12: which settings may staff change (for example auto-send wishes), and which are owner-only? Decided 2026-11-28: owner only, every key; staff get "Only the owner can change the shop rules.".
+- G18: should the owner be able to switch off the edit token (`requireEditToken`) when PRODUCTION-SCOPE §5 requires tokens? Decided 2026-11-28: the owner may switch it off.
+- G5: what is the ageing threshold for "gold sitting too long", in days, and is it one number for all pieces? Decided 2026-11-28: one whole number of days for all pieces, empty (null) until the owner sets it; no hidden default.
+- May the owner switch all three notification channels off at once, or must one stay on? Decided 2026-11-28: one must stay on; all three off is refused with "Keep at least one way to reach you switched on.".
+- What time of day do wishes go out (EP-10 says 9 am), and can the owner change it? Decided 2026-11-28: fixed at 9 am; there is no `wishSendTime` key.
+- G26: is "Setting changed" accepted into the live event catalogue? Decided 2026-11-28: accepted, topic `settings.changed`, delivered to staff and owner.
 
 ## 18. Candidate stories
 
