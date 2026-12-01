@@ -23,6 +23,7 @@ describeDb('EP-11 notification schema', () => {
       [shop.shopId],
     );
     expect(rows.map((r) => r.kind)).toEqual([
+      'access_review_due',
       'account_activation',
       'deletion_request_open',
       'edit_proposed',

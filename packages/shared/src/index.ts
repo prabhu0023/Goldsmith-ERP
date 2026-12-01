@@ -15,6 +15,7 @@ export * from './contract/pool-contract.js';
 export * from './contract/users-contract.js';
 export * from './contract/customers-contract.js';
 export * from './contract/deletion-requests-contract.js';
+export * from './contract/access-review-contract.js';
 export * from './contract/karigars-contract.js';
 export * from './contract/scales-contract.js';
 export * from './contract/files-contract.js';

@@ -51,6 +51,9 @@ const MANIFEST: Record<string, Row> = {
   unlockUser: row('users/directory.test.ts', MATRIX_VALIDATION, 'users/directory.test.ts'),
   linkKarigar: row('users/link-karigar.test.ts', MATRIX_VALIDATION, 'users/link-karigar.test.ts'),
   listUsers: row('users/directory.test.ts', 'users/directory.test.ts', 'users/directory.test.ts'),
+  // Access review (EP-39-S12)
+  readAccessReview: row('users/access-review.test.ts', MATRIX_VALIDATION, { na: 'a read with no input: every owner may run it, and a shop with no review yet answers dueAt null (users/access-review.test.ts)' }, 'users/access-review.test.ts'),
+  recordAccessReview: row('users/access-review.test.ts', 'users/access-review.test.ts', 'users/access-review.test.ts', 'users/access-review.test.ts'),
   // Customers
   createCustomer: row('customers/add-customer.test.ts', 'customers/add-customer.test.ts', 'customers/add-customer.test.ts', 'customers/customer-access.test.ts'),
   updateCustomer: row('customers/edit-customer.test.ts', 'customers/edit-customer.test.ts', 'customers/edit-customer.test.ts', 'customers/customer-access.test.ts'),

@@ -16,6 +16,7 @@ import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead
 import { productionJobs } from '../../src/jobs/production-jobs.js';
 import { deletionRunJob } from '../../src/privacy/deletion-run.js';
 import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
+import { accessReviewReminderJob } from '../../src/users/access-review-reminder.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
 import {
@@ -122,6 +123,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async deactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Deepa Menon' });
     return () => h.asOwner('deactivateUser', { userId: id, version, reason: 'Left the shop' });
+  },
+  async recordAccessReview(h) {
+    const { id } = await userWith(h, { name: 'Lakshmi Rao' });
+    return () => h.asOwner('recordAccessReview', { reviewedUserIds: [h.ownerId, id] });
   },
   async reactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Anil Shah', status: 'deactivated' });
@@ -416,14 +421,22 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
   'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
+  'access-review-reminder': { exempt: 'schedules the next review row and creates notifications only' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
 const retentionJob = () => fileRetentionJob({ storage: new MemoryStorage(), retention: { poDays: 30 }, log: () => {} });
 
 it('every production job is audited or exempt with a reason', () => {
-  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup and deletion-run when a database is set, EP-39).
-  const jobs = [...productionJobs, retentionJob(), rateCounterCleanupJob, deletionRunJob({ log: () => {} })];
+  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup, deletion-run and
+  // access-review-reminder when a database is set, EP-39).
+  const jobs = [
+    ...productionJobs,
+    retentionJob(),
+    rateCounterCleanupJob,
+    deletionRunJob({ log: () => {} }),
+    accessReviewReminderJob({ intervalDays: 90 }),
+  ];
   expect(jobs.map((j) => j.name).sort()).toEqual(Object.keys(JOB_AUDIT).sort());
 });
 

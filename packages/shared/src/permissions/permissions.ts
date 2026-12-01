@@ -202,6 +202,9 @@ export const OPERATION_RULES = {
   readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
   decideDeletionRequest: ownerOnly('Only the owner can decide a deletion request.'),
+  // Access review (EP-39-S12).
+  readAccessReview: ownerOnly('Only the owner can run the access review.'),
+  recordAccessReview: ownerOnly('Only the owner can run the access review.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),
   readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },

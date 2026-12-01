@@ -61,6 +61,7 @@ export const ENV_VARS = [
   { name: 'API_RATE_WINDOW_SECONDS', required: false },
   { name: 'API_RATE_PER_USER', required: false },
   { name: 'API_RATE_PER_ADDRESS', required: false },
+  { name: 'ACCESS_REVIEW_INTERVAL_DAYS', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
@@ -68,6 +69,8 @@ export type EnvVarName = (typeof ENV_VARS)[number]['name'];
 /** The opt-out replies until the word list is decided (EP-39-S5, FU-101). */
 export const DEFAULT_WHATSAPP_OPT_OUT_WORDS = ['STOP'] as const;
 
+/** The owner reviews who can sign in every 90 days (EP-39-S12). */
+export const DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS = 90;
 /** Largest request body the api parses (EP-03-S2): 100 kB. */
 export const DEFAULT_MAX_BODY_BYTES = 102400;
 /** How long a create's idempotency key is kept (EP-03-S8): 24 hours. */
@@ -181,6 +184,8 @@ export interface Config {
   authLimits: AuthLimitsConfig;
   /** Fixed-window general limit on every request per signed-in user and per client address. */
   apiRateLimits: ApiRateLimitsConfig;
+  /** Days from one access review to the next, and from the reminder job's first run to the first (EP-39-S12). */
+  accessReviewIntervalDays: number;
 }
 
 export class ConfigError extends Error {
@@ -284,6 +289,7 @@ export function loadConfig(env: Env = process.env): Config {
     perUser: positive('API_RATE_PER_USER', DEFAULT_API_RATE_LIMITS.perUser, 'requests'),
     perAddress: positive('API_RATE_PER_ADDRESS', DEFAULT_API_RATE_LIMITS.perAddress, 'requests'),
   };
+  const accessReviewIntervalDays = positive('ACCESS_REVIEW_INTERVAL_DAYS', DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS, 'days');
   const optOutText = read('WHATSAPP_OPT_OUT_WORDS');
   const whatsappOptOutWords =
     optOutText === undefined
@@ -358,5 +364,6 @@ export function loadConfig(env: Env = process.env): Config {
     sessionIdleMinutes,
     authLimits,
     apiRateLimits,
+    accessReviewIntervalDays,
   };
 }

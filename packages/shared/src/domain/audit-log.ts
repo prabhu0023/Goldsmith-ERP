@@ -104,6 +104,8 @@ export const AUDIT_ACTIONS = [
   'deletion_request_approved',
   'deletion_request_refused',
   'deletion_run_done',
+  // EP-39 access review.
+  'access_review_done',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -200,6 +202,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   deletion_request_approved: 'Deletion request approved',
   deletion_request_refused: 'Deletion request refused',
   deletion_run_done: 'Deletion carried out',
+  access_review_done: 'Access review done',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -225,6 +228,7 @@ export const AUDIT_ENTITY_TYPES = [
   'metal_pool',
   'design',
   'deletion_request',
+  'access_review',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -315,6 +319,7 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   deletion_request_approved: 'deletion_request',
   deletion_request_refused: 'deletion_request',
   deletion_run_done: 'deletion_request',
+  access_review_done: 'access_review',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */

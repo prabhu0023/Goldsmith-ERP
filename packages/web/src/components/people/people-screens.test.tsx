@@ -86,6 +86,44 @@ describe('people screens (EP-05-S4, S11, EP-08-S18)', () => {
     expect(form).toContain('Only the owner can add staff or change a role.');
     expect(form).not.toContain('Add this staff member');
   });
+  it('EP-39-S12: the owner sees the access review with each last sign-in, Never, Deactivate and Mark review done', async () => {
+    const fake = fakeApi();
+    const clock = fakeTimers();
+    const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    fake.on('listUsers', () => ok({ ok: true, items: [row({ status: 'active' })], nextCursor: null, pageSize: 50 }));
+    fake.on('readAccessReview', () =>
+      ok({
+        ok: true,
+        dueAt: '2027-02-19T04:00:00.000Z',
+        dueAtLocal: '2027-02-19T09:30:00.000+05:30',
+        lastDoneAt: null,
+        users: [
+          { id: 'u1', name: 'Deepak Rao', role: 'staff', status: 'active', createdAt: '2026-11-01T05:00:00.000Z', lastSignInAt: null, lastSignInLocal: null, version: 2 },
+          {
+            id: 'u0',
+            name: 'Sanjay Seth',
+            role: 'owner',
+            status: 'active',
+            createdAt: '2026-10-01T05:00:00.000Z',
+            lastSignInAt: '2026-11-21T10:00:00.000Z',
+            lastSignInLocal: '2026-11-21T15:30:00.000+05:30',
+            version: 1,
+          },
+        ],
+      }),
+    );
+    queries.subscribe(defineQuery({ op: 'listUsers', input: {} }), () => {});
+    queries.subscribe(defineQuery({ op: 'readAccessReview', input: {} }), () => {});
+    await flush();
+    const html = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { queries });
+    for (const text of ['Access review', 'Next review due 19 Feb 2027.', 'Last sign-in Never · Added 1 Nov 2026', 'Last sign-in 21 Nov 2026, 15:30', 'Mark review done']) {
+      expect(html).toContain(text);
+    }
+    // Deactivate shows for Deepak in the list and in the review, never for the owner.
+    expect(html.match(/>Deactivate</g)).toHaveLength(2);
+    const withoutReview = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { queries, permissions: ['listUsers'] });
+    expect(withoutReview).not.toContain('Mark review done');
+  });
   it('the session permissions decide, not the role alone', () => {
     const html = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { permissions: [] });
     expect(html).toContain('Only the owner sees the staff list.');

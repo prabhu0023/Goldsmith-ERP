@@ -18,6 +18,7 @@ import { deletionRunJob } from './privacy/deletion-run.js';
 import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
 import { rateCounterCleanupJob } from './security/rate-counter-cleanup.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
+import { accessReviewReminderJob } from './users/access-review-reminder.js';
 
 /**
  * The api must not be able to change audit entries (EP-06-S1, FU-001): staging and production
@@ -101,6 +102,8 @@ async function start(): Promise<void> {
         rateCounterCleanupJob,
         // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
         deletionRunJob({ storage, log: console.log }),
+        // The access review reminder (EP-39-S12); its first run opens the first review.
+        accessReviewReminderJob({ intervalDays: config.accessReviewIntervalDays }),
       ]
     : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.

@@ -93,7 +93,12 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   // Account emails mark their notification row sent or failed (EP-11-S12 AC6).
   const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock) } : configured;
   const handlers = deps.handlers ?? {
-    ...createServiceHandlers({ mailer: auth.mailer, appUrl: auth.appUrl, log }),
+    ...createServiceHandlers({
+      mailer: auth.mailer,
+      appUrl: auth.appUrl,
+      log,
+      accessReviewIntervalDays: config.accessReviewIntervalDays,
+    }),
     // The file operations (EP-09) are served only when object storage is configured.
     ...(deps.files ? createFileHandlers(deps.files) : {}),
   };

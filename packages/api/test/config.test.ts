@@ -118,6 +118,15 @@ describe('loadConfig', () => {
       }
     },
   );
+  it('defaults the access review interval (EP-39-S12) to 90 days and refuses a non-positive value', () => {
+    expect(loadConfig(valid).accessReviewIntervalDays).toBe(90);
+    expect(loadConfig({ ...valid, ACCESS_REVIEW_INTERVAL_DAYS: '30' }).accessReviewIntervalDays).toBe(30);
+    for (const bad of ['0', '-1', '2.5', 'many']) {
+      expect(() => loadConfig({ ...valid, ACCESS_REVIEW_INTERVAL_DAYS: bad })).toThrow(
+        'ACCESS_REVIEW_INTERVAL_DAYS must be a positive integer',
+      );
+    }
+  });
   it('defaults the WhatsApp opt-out words (EP-39-S5) to STOP and reads a comma list', () => {
     expect(loadConfig(valid).whatsappOptOutWords).toEqual(['STOP']);
     expect(loadConfig({ ...valid, WHATSAPP_OPT_OUT_WORDS: ' STOP , Unsubscribe,' }).whatsappOptOutWords).toEqual([

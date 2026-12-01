@@ -109,6 +109,8 @@ export const OPERATION_AUDIT_KINDS = {
   createDeletionRequest: ['deletion_request_recorded'],
   listDeletionRequests: null,
   decideDeletionRequest: ['deletion_request_approved', 'deletion_request_refused'],
+  readAccessReview: null,
+  recordAccessReview: ['access_review_done'],
   listMyJobs: null,
   readMyJob: null,
   readPiece: null,
