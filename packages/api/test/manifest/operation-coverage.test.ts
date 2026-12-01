@@ -107,6 +107,10 @@ const MANIFEST: Record<string, Row> = {
   joinParcelPresence: row('live/presence.test.ts', MATRIX_VALIDATION, 'live/presence.test.ts'),
   leaveParcelPresence: row('live/presence.test.ts', MATRIX_VALIDATION, 'live/presence.test.ts'),
   readRailBadges: row('live/rail-badges.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (live/rail-badges.test.ts)' }),
+  // Notifications (EP-11)
+  listMyNotifications: row('notifications/notification-list.test.ts', 'notifications/notification-list.test.ts', { na: 'no business rule: the list is always the caller\'s own notices (notifications/notification-list.test.ts)' }),
+  markNotificationRead: row('notifications/notification-list.test.ts', MATRIX_VALIDATION, 'notifications/notification-list.test.ts'),
+  readNotificationDelivery: row('notifications/notification-list.test.ts', MATRIX_VALIDATION, 'notifications/notification-list.test.ts', 'notifications/notification-list.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

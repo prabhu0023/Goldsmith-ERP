@@ -341,6 +341,7 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'edit-token-expiry': { kinds: ['edit_token_expired'] },
   'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
   'file-retention': { kinds: ['file_removed_by_retention'] },
+  'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */

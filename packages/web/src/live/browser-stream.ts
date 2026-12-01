@@ -6,9 +6,14 @@
  * EventSource reconnects by itself, but this source closes it on the first error and reports
  * 'refused' (it never opened: no session, server down) or 'dropped', so the shared client's
  * backoff and session check decide what happens next. The reopen passes `?since=<last seq>`.
+ * The server sends a `ping` frame every LIVE_PING_MS; a stream silent for LIVE_SILENCE_MS after it
+ * opened is closed and reported as 'dropped', so the shared client shows "Reconnecting…" and
+ * reopens with `since` even when the network looks up (a half-open stream, FU-019).
  * Same origin through the Vite /api proxy, so the gs_session cookie travels with it.
  */
 import {
+  LIVE_PING_EVENT,
+  LIVE_SILENCE_MS,
   LIVE_STREAM_PATH,
   type LiveOpsCaller,
   type LivePresenceOther,
@@ -27,19 +32,40 @@ export const liveStreamUrl = (since: number | null): string =>
 
 export function browserStreamSource(
   create: (url: string) => EventSource = (url) => new EventSource(url, { withCredentials: true }),
+  { silenceMs = LIVE_SILENCE_MS, timers = browserTimers }: { silenceMs?: number; timers?: LiveTimers } = {},
 ): LiveStreamSource {
   return {
     open(since, h) {
       const es = create(liveStreamUrl(since));
       let opened = false;
       let done = false;
+      let watchdog: unknown = null;
+      const disarm = () => {
+        if (watchdog !== null) timers.clearTimeout(watchdog);
+        watchdog = null;
+      };
+      const silent = () => {
+        watchdog = null;
+        if (done) return;
+        done = true;
+        es.close();
+        h.onError('dropped');
+      };
+      const arm = () => {
+        if (done) return;
+        disarm();
+        watchdog = timers.setTimeout(silent, silenceMs);
+      };
       es.onopen = () => {
         opened = true;
+        arm();
         h.onOpen();
       };
+      es.addEventListener(LIVE_PING_EVENT, arm);
       for (const type of MESSAGE_TYPES) {
         es.addEventListener(type, (e) => {
           if (done) return;
+          arm();
           let data: unknown;
           try {
             data = JSON.parse((e as MessageEvent<string>).data);
@@ -53,12 +79,14 @@ export function browserStreamSource(
       es.onerror = () => {
         if (done) return;
         done = true;
+        disarm();
         es.close();
         h.onError(opened ? 'dropped' : 'refused');
       };
       return {
         close: () => {
           done = true;
+          disarm();
           es.close();
         },
       };

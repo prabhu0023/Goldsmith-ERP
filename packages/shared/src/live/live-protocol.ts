@@ -41,6 +41,18 @@ export function parseChannel(channel: string): ParsedChannel | null {
 
 /** The stream endpoint; the gs_session cookie authenticates it (no token in the URL). */
 export const LIVE_STREAM_PATH = '/api/live';
+/**
+ * The keep-alive frame's event name. The ping is a frame the browser can see (`event: ping`,
+ * `data: {}`), not a protocol message: it has no seq and never moves the stream position.
+ */
+export const LIVE_PING_EVENT = 'ping';
+/** How often the server sends the keep-alive ping. */
+export const LIVE_PING_MS = 2_000;
+/**
+ * How long the browser waits with no frame before it treats the stream as dropped, so a
+ * half-open stream shows "Reconnecting…" (EP-08-S10 AC1, FU-019).
+ */
+export const LIVE_SILENCE_MS = 5_000;
 
 /** Why the server ended a stream (the last message before it ends). */
 export const LIVE_CLOSE_REASONS = [

@@ -145,7 +145,7 @@ describe('loadConfig', () => {
     );
   });
   it('refuses an unknown ACCOUNT_EMAIL_MODE', () => {
-    expect(() => loadConfig({ ...valid, ACCOUNT_EMAIL_MODE: 'smtp' })).toThrow('ACCOUNT_EMAIL_MODE must be stub or unset');
+    expect(() => loadConfig({ ...valid, ACCOUNT_EMAIL_MODE: 'smtp' })).toThrow('ACCOUNT_EMAIL_MODE must be stub, gmail or unset');
   });
   it('S4 AC2: refuses ACCOUNT_EMAIL_MODE=stub in production', () => {
     expect(() => loadConfig({ ...valid, APP_ENV: 'production', ACCOUNT_EMAIL_MODE: 'stub' })).toThrow(ConfigError);

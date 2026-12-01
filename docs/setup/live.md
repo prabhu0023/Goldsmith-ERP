@@ -21,7 +21,7 @@ The transport sits behind one interface on each side, so it can change without t
 - **Endpoint:** `GET /api/live`. The `gs_session` cookie authenticates it through the same `SessionResolver` as an API request; no token is ever put in the URL. Same origin through the Vite `/api` proxy, so `vite.config.ts` needed no change.
 - **Refusals** (before any stream opens, JSON body like every error): no session, or an ended or expired one, answers 401 `unauthenticated`; an `Origin` header other than `APP_URL`'s origin answers 403 `forbidden`.
 - **Resume:** `Last-Event-ID: <seq>` (what EventSource sends on its own reconnect), else `?since=<seq>`. Anything but a whole number means "from now".
-- **Frames:** `event: <type>`, `data: <JSON>`, and `id: <seq>` on every message that moves the stream position. A `: ping` comment every 15 s keeps proxies open; `retry: 1000` sets EventSource's own reconnect delay.
+- **Frames:** `event: <type>`, `data: <JSON>`, and `id: <seq>` on every message that moves the stream position. An `event: ping` frame (`data: {}`, no `id`) is sent every 2 s, which keeps proxies open and lets the browser see a silent stream: after 5 s with no frame it reports the stream dropped and reconnects (EP-08-S10); `retry: 1000` sets EventSource's own reconnect delay.
 - **Messages** (`liveServerMessageSchema`, `packages/shared/src/live/live-protocol.ts`):
 
   | Type | Body | Meaning |
@@ -64,6 +64,7 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 | `metal_pool.changed` | Metal pool changed | metal_pool (id `metal-pool`) | `role:staff` + `role:owner` | no |
 | `user.access_changed` | User deactivated or role changed | user | `user:<id>` | no |
 | `user.list_changed` | User list changed | user | `role:owner` | no |
+| `notification.changed` | Notification changed (EP-11: a notice added to, or marked read in, the recipient's in-app list) | notification (id `NT-…`) | `user:<recipient>` | no |
 
 Holds were removed from v1, so there is no "piece held" event. A G26 event is one more entry in the registry; the transport does not change (S11 AC5).
 
@@ -77,6 +78,7 @@ Holds were removed from v1, so there is no "piece held" event. A G26 event is on
 | lead | `markLeadLost` |
 | karigar_job | `createOrderCopyAndJob`, or `readMyJob` for the karigar's own job only (`users.karigar_id = karigar_jobs.karigar_id`) |
 | metal_pool | `readPoolBalance` (staff and owner; a karigar may not call it) |
+| notification | `listMyNotifications` (every role; the audience is the recipient's own user channel) |
 | user | the user's own account events always pass (also when deactivated); an event about another user needs `listUsers` (owner), so `user.list_changed` reaches owners only |
 
 ## Publishing, sequence and replay
@@ -113,7 +115,7 @@ Constants in `packages/api/src/live/live-channel.ts`; tests override them throug
 | --- | --- |
 | Publish poll | 500 ms (a local commit wakes it at once) |
 | Session sweep | 1 s |
-| Keep-alive comment | 15 s |
+| Keep-alive ping / browser silence watchdog | 2 s / 5 s |
 | Presence timeout / client heartbeat | 30 s / 10 s |
 | Replay window / prune interval | 5 min / 1 min |
 | Client reconnect backoff | 500 ms × 2, capped at 15 s |

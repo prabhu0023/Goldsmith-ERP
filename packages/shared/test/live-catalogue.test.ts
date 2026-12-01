@@ -42,6 +42,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
         karigarUserId: 'u-karigar',
         parcelId: 'BATCH-2026-044',
         userId: 'u-target',
+        recipientUserId: 'u-recipient',
       } as never),
     ]);
     expect(audiences).toEqual([
@@ -56,6 +57,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
       ['Metal pool changed', { channels: [STAFF, OWNER] }],
       ['User deactivated or role changed', { channels: [userChannel('u-target')] }],
       ['User list changed', { channels: [OWNER] }],
+      ['Notification changed', { channels: [userChannel('u-recipient')] }],
     ]);
     // Each entry is keyed by its own topic.
     for (const [topic, e] of Object.entries(LIVE_CATALOGUE)) expect(e.topic).toBe(topic);
@@ -76,7 +78,8 @@ describe('live-event catalogue (EP-07-S11)', () => {
     const karigarReads = Object.entries(ENTITY_READ_PERMISSIONS)
       .filter(([, ops]) => (ops as readonly string[]).some((op) => roleMay('karigar', op)))
       .map(([entity]) => entity);
-    expect(karigarReads).toEqual(['karigar_job']);
+    // A karigar's own notices (EP-11) reach only their user channel.
+    expect(karigarReads).toEqual(['karigar_job', 'notification']);
     // Events about other users (user.list_changed) need listUsers, so only the owner reads them;
     // a user's own account events pass in the receiver filter regardless.
     expect(ENTITY_READ_PERMISSIONS.user).toEqual(['listUsers']);

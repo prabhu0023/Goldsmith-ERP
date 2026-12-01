@@ -92,10 +92,29 @@ describe('permission list (EP-05-S1)', () => {
 
   it('AC4: karigar may only work their own jobs and raise a problem', () => {
     expect([...ROLE_PERMISSIONS.karigar].sort()).toEqual(
-      [...KARIGAR_OWN_JOB_OPS, ...KARIGAR_OWN_JOB_FILE_OPS, ...KARIGAR_OWN_GOLD_OPS, 'raiseProblem', 'readMyKarigarProfile', 'listReference'].sort(),
+      [
+        ...KARIGAR_OWN_JOB_OPS,
+        ...KARIGAR_OWN_JOB_FILE_OPS,
+        ...KARIGAR_OWN_GOLD_OPS,
+        'raiseProblem',
+        'readMyKarigarProfile',
+        'listReference',
+        // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
+        'listMyNotifications',
+        'markNotificationRead',
+      ].sort(),
     );
     const reads = ROLE_PERMISSIONS.karigar.filter((op) => /^(list|read)/.test(op));
-    expect(reads.sort()).toEqual(['listAttachments', 'listMyJobs', 'listReference', 'readFileLinks', 'readGoldWithKarigar', 'readMyJob', 'readMyKarigarProfile']);
+    expect(reads.sort()).toEqual([
+      'listAttachments',
+      'listMyJobs',
+      'listMyNotifications',
+      'listReference',
+      'readFileLinks',
+      'readGoldWithKarigar',
+      'readMyJob',
+      'readMyKarigarProfile',
+    ]);
   });
 
   it('EP-18: staff and owner read the pool balance, the owner alone reads the ledger and posts, a karigar reads only their own gold', () => {

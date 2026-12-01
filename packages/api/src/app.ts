@@ -26,6 +26,7 @@ import { type AuditKindMap, createOperationRegistry, type HandlerMap } from './p
 import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
+import { recordingAccountMailer } from './notifications/account-email-record.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
 const PROBE_SCALE: Scale = { id: 'probe', name: 'Probe scale', readabilityG: 0.0001, capacityG: 1 };
@@ -88,7 +89,9 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
     log = console.error,
     healthTimeoutMs = 2000,
   } = deps;
-  const auth = authDepsFor(config, deps.auth);
+  const configured = authDepsFor(config, deps.auth);
+  // Account emails mark their notification row sent or failed (EP-11-S12 AC6).
+  const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock) } : configured;
   const handlers = deps.handlers ?? {
     ...createServiceHandlers({ mailer: auth.mailer, appUrl: auth.appUrl, log }),
     // The file operations (EP-09) are served only when object storage is configured.
@@ -128,8 +131,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   });
 
   // The account-email stub's mailbox (EP-04-S4), never in production.
-  if (auth.mailer instanceof StubMailer && config.appEnv !== 'production') {
-    app.use(createDevMailboxRouter(auth.mailer));
+  if (configured.mailer instanceof StubMailer && config.appEnv !== 'production') {
+    app.use(createDevMailboxRouter(configured.mailer));
   }
   if (deps.live) app.use(deps.live.router);
   // The live test-event stub (EP-07-S12), never in production.

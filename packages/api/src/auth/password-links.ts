@@ -15,6 +15,7 @@ import { AUTH_MESSAGES, DomainError } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
+import { recordAccountEmail } from '../notifications/notification-store.js';
 import type { AccountMailer } from './account-mail.js';
 import { maskEmail } from './mask.js';
 import { generateSecret, hashSecret } from './session-store.js';
@@ -72,11 +73,13 @@ export async function issuePasswordLink(tx: Tx, req: IssueLinkRequest): Promise<
   );
   // The token travels in the fragment, which browsers never send to a server or proxy log.
   const link = `${req.appUrl.replace(/\/+$/, '')}${PATHS[purpose]}#token=${token}`;
+  // The record of the email (EP-11-S12 AC6): sent whatever notifyChannels says, holding no link.
+  const notificationId = await recordAccountEmail(tx.client, { shopId }, { userId, linkId: rows[0].id, purpose, at });
   const { mailer, to, log = console.error } = req;
   tx.afterCommit(() => {
     // Not awaited, so the response time does not depend on the sender.
     mailer
-      .send({ to, toMasked: maskEmail(to), subject: SUBJECTS[purpose], text: TEXTS[purpose](link), link, at })
+      .send({ to, toMasked: maskEmail(to), subject: SUBJECTS[purpose], text: TEXTS[purpose](link), link, at, shopId, notificationId })
       .catch((err: unknown) => log('[api] account email failed', err));
   });
   return { linkId: rows[0].id, expiresAt };

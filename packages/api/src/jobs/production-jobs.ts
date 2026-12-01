@@ -4,6 +4,7 @@ import { karigarOverdueJob } from './handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from './handlers/lead-sla.js';
 import { wishesJob } from './handlers/wishes-9am.js';
 import type { JobDefinition } from './job-definition.js';
+import { leadEscalationJob } from '../notifications/lead-escalation.js';
 
 export const productionJobs: JobDefinition[] = [
   leadSlaTimersJob,
@@ -11,4 +12,5 @@ export const productionJobs: JobDefinition[] = [
   karigarOverdueJob,
   editTokenExpiryJob,
   wishesJob,
+  leadEscalationJob,
 ];

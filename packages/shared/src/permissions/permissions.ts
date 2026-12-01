@@ -77,6 +77,7 @@ const USERS_REFUSED = 'Only the owner can add staff or change a role.';
 const RULES_REFUSED = 'Only the owner can change the rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
+const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
 const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
 
 const everyone = { roles: ['staff', 'owner', 'karigar'], refusal: DEFAULT_REFUSAL } as const;
@@ -147,6 +148,9 @@ export const OPERATION_RULES = {
   readFileLinks: everyone,
   createAttachment: everyone,
   listAttachments: everyone,
+  // Each caller's own notices (EP-11-S10); the handler scopes them to the session's user.
+  listMyNotifications: everyone,
+  markNotificationRead: everyone,
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
@@ -193,6 +197,7 @@ export const OPERATION_RULES = {
   createReturnEntry: ownerOnly('Only the owner can record gold returned to the metal pool.'),
   createAdjustmentEntry: ownerOnly('Only the owner can adjust the metal pool.'),
   readCustodySummary: ownerOnly('Only the owner can see where the gold is.'),
+  readNotificationDelivery: ownerOnly(DELIVERY_REFUSED),
   createUser: usersRule,
   resendActivation: usersRule,
   updateUserProfile: usersRule,

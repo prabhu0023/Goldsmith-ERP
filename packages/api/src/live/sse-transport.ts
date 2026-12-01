@@ -3,16 +3,17 @@
  * `text/event-stream`; each message is `event: <type>` + `data: <JSON>`, and a message that moves
  * the stream position also carries `id: <seq>`. The browser's EventSource sends the last id back
  * as `Last-Event-ID` when it reconnects, so catch-up needs no client code; a client that opens a
- * fresh stream may pass `?since=<seq>` instead (a stream position, not a secret). A comment line
- * every heartbeatMs keeps proxies from closing an idle stream. A refused request answers the
+ * fresh stream may pass `?since=<seq>` instead (a stream position, not a secret). An
+ * `event: ping` frame (`data: {}`, no `id`) every heartbeatMs keeps proxies from closing an idle
+ * stream and lets the browser notice a silent stream (EP-08-S10). A refused request answers the
  * API's JSON error (401 or 403) and no stream opens, so EventSource stops retrying.
  */
-import { LIVE_STREAM_PATH, type LiveServerMessage, liveMessageSeq } from '@goldsmith/shared';
+import { LIVE_PING_EVENT, LIVE_PING_MS, LIVE_STREAM_PATH, type LiveServerMessage, liveMessageSeq } from '@goldsmith/shared';
 import express, { type Request, type Router } from 'express';
 import type { LiveSink, LiveTransport } from './transport.js';
 
 export interface SseTransportOptions {
-  /** Interval of the keep-alive comment. */
+  /** Interval of the keep-alive ping frame. */
   heartbeatMs?: number;
   /** The reconnect delay the browser is told to use. */
   retryMs?: number;
@@ -34,7 +35,7 @@ export function sseFrame(msg: LiveServerMessage): string {
   return `${seq === null ? '' : `id: ${seq}\n`}event: ${msg.type}\ndata: ${JSON.stringify(msg)}\n\n`;
 }
 
-export function sseTransport({ heartbeatMs = 15_000, retryMs = 1_000 }: SseTransportOptions = {}): LiveTransport {
+export function sseTransport({ heartbeatMs = LIVE_PING_MS, retryMs = 1_000 }: SseTransportOptions = {}): LiveTransport {
   return {
     router(handlers) {
       const router: Router = express.Router();
@@ -54,7 +55,7 @@ export function sseTransport({ heartbeatMs = 15_000, retryMs = 1_000 }: SseTrans
           let closed = false;
           const listeners: Array<() => void> = [];
           const timer = setInterval(() => {
-            if (!closed) res.write(': ping\n\n');
+            if (!closed) res.write(`event: ${LIVE_PING_EVENT}\ndata: {}\n\n`);
           }, heartbeatMs);
           timer.unref();
           const finish = () => {
