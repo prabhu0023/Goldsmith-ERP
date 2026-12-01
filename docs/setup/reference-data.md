@@ -1,11 +1,11 @@
 # Reference data and designs (EP-15)
 
-What EP-15 builds: the five reference lists, the tag number counter, the tag number and HUID checks, the shared pickers and the design master. Stories S3 (owner list maintenance), S9 (inclusion rows) and S12 (audit of list changes) are not started (FU-056, FU-057, FU-058).
+What EP-15 builds: the five reference lists, the tag number counter, the tag number and HUID checks, the shared pickers and the design master. Stories S3 (owner list maintenance), S9 (inclusion rows) and S12 (audit of list changes) are not started (FU-061, FU-062, FU-063).
 
 ## Decisions this is built on
 
 - **Tag number format (Q2):** `TAG-MMYY-NNNN`. MM and YY are the shop month and year in Asia/Kolkata (`shopDate`) when the number is handed out. NNNN is one shop counter that never resets: TAG-1126-9405 is followed by TAG-1226-9406. It is zero-padded to four digits and grows past 9999 (TAG-1126-10000). The 45 seeded `TAG-NNNN` tags stay as they are; the counter starts above the highest number of either form.
-- **HUID (Q3):** unique across all pieces of the shop, and a piece may have no HUID. This is the existing partial unique index `pieces_shop_huid` (migration 0003). The rule (6 characters, A to Z and 0 to 9) is `HUID_RULE` in `@goldsmith/shared`, used by the client and the server; there is no `huid_rule` table yet (FU-060).
+- **HUID (Q3):** unique across all pieces of the shop, and a piece may have no HUID. This is the existing partial unique index `pieces_shop_huid` (migration 0003). The rule (6 characters, A to Z and 0 to 9) is `HUID_RULE` in `@goldsmith/shared`, used by the client and the server; there is no `huid_rule` table yet (FU-065).
 - **Design master (G3):** a design is a record that owner or staff create by hand; pieces are pointed at it by hand, and name + style is only used to find a design to suggest (`listDesigns`). Only the owner renames, changes or retires a design. "Asked for" counts the lead items that point at the design (picked, not matched by name).
 - **D9:** weights are typed by hand. No design, category or style fills in a weight (BR-15-1); a design has no weight field.
 - **Specialties** are their own list, seeded with the same seven words as styles.
@@ -37,7 +37,7 @@ Sentences:
 - "A HUID is 6 letters and digits, like 9X82K1.", "<huid> is already on <tag>.".
 - "Give the design a name.", "Say which karigar it came from." (unknown maker), "<design> is retired. Pick another design." (`rule_refused`).
 
-These are proposed wordings for owner review (FU-063).
+These are proposed wordings for owner review (FU-068).
 
 ## Calling the checks from EP-19 and EP-21
 
@@ -55,7 +55,7 @@ These are proposed wordings for owner review (FU-063).
 
 ## Seed
 
-`npm run db:seed` fills the lists from the prototype: purities 24K (999), 22K (916), 18K (750), 14K (585); styles and specialties Chettinad, Temple, Kundan, Polki, Antique, Jadau, Meenakari; inclusion types stones (ct), kemp, lac and pearls (g, dev only); categories from the distinct piece and manifest kinds. Seeded text is matched by trimmed, case-insensitive name and fills `category_id`, `style_id`, `purity_id` on pieces, `category_id` on manifest rows, `purity_id` on order copies and `specialty_id` on karigar specialties. Values on no prototype list (for example the style "Nakshi") are added and named in one line: `Reference entries added from seed data: …`. The seed has no designs (FU-065).
+`npm run db:seed` fills the lists from the prototype: purities 24K (999), 22K (916), 18K (750), 14K (585); styles and specialties Chettinad, Temple, Kundan, Polki, Antique, Jadau, Meenakari; inclusion types stones (ct), kemp, lac and pearls (g, dev only); categories from the distinct piece and manifest kinds. Seeded text is matched by trimmed, case-insensitive name and fills `category_id`, `style_id`, `purity_id` on pieces, `category_id` on manifest rows, `purity_id` on order copies and `specialty_id` on karigar specialties. Values on no prototype list (for example the style "Nakshi") are added and named in one line: `Reference entries added from seed data: …`. The seed has no designs (FU-070).
 
 ## Acceptance map
 

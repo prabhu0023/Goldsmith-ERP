@@ -59,7 +59,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S3: Staff can build an order copy without a lead
 
 - **Story ID:** EP-19-S3
-- **Status:** Partial: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-068). The lead path (`leadId`) stays the prototype builder until EP-30.
+- **Status:** Partial: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-073). The lead path (`leadId`) stays the prototype builder until EP-30.
 - **Title:** Staff can build an order copy without a lead
 - **As a:** Staff
 - **I want:** to open `order-copy` with no lead and fill in reference images, the brief, how many, purity, "Finished piece should weigh", the gold inside after stones, and "Allowed to be off by", then press "Send the order copy"
@@ -84,7 +84,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S4: Staff can pick a karigar and due date with suggested gold shown
 
 - **Story ID:** EP-19-S4
-- **Status:** Partial: the hint reads "161.1200 g suggested · 160.0000 g target + 0.7% wastage", without "her", because no gender is stored (FU-071).
+- **Status:** Partial: the hint reads "161.1200 g suggested · 160.0000 g target + 0.7% wastage", without "her", because no gender is stored (FU-076).
 - **Title:** Staff can pick a karigar and due date with suggested gold shown
 - **As a:** Staff
 - **I want:** to pick "Who makes it" from active karigars, set the "Due date", and see a suggested gold figure (target plus the karigar's allowance) under "Pure gold issued to …" as a hint, while I type the issued figure myself
@@ -159,7 +159,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S7: System can push job status changes live
 
 - **Story ID:** EP-19-S7
-- **Status:** Done (the live envelope carries ids and the version only; screens refetch, FU-073)
+- **Status:** Done (the live envelope carries ids and the version only; screens refetch, FU-078)
 - **Title:** System can push job status changes live
 - **As a:** System
 - **I want:** to emit "Karigar job status changed" after every committed send, transition, cancel or stop flag change, carrying job id, karigar id, new status, stopped flag and version, to owner and staff connections and to the job's own karigar only
@@ -184,7 +184,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S8: Staff can see the job tracker with an overdue lane
 
 - **Story ID:** EP-19-S8
-- **Status:** Partial: the tracker answers every lane in one read; the cursor per lane above 100 jobs is not built (FU-069). An overdue job shows in its status lane and in Overdue.
+- **Status:** Partial: the tracker answers every lane in one read; the cursor per lane above 100 jobs is not built (FU-074). An overdue job shows in its status lane and in Overdue.
 - **Title:** Staff can see the job tracker with an overdue lane
 - **As a:** Staff
 - **I want:** a tracker board that lists open jobs in lanes Sent, Accepted, On the bench and Ready, plus an Overdue lane, each card showing job number, title, karigar, quantity, agreed date and days over, with a filter by karigar
@@ -234,7 +234,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S10: Owner can see overdue jobs on Decisions
 
 - **Story ID:** EP-19-S10
-- **Status:** Partial: Read Overdue jobs and the card are built; the `decisions` page around the card is still the EP-32 prototype (FU-074).
+- **Status:** Partial: Read Overdue jobs and the card are built; the `decisions` page around the card is still the EP-32 prototype (FU-079).
 - **Title:** Owner can see overdue jobs on Decisions
 - **As a:** Owner
 - **I want:** a Read Overdue jobs summary that returns the count of jobs past their agreed date and, per job, the karigar, days over and whether a reminder was sent, shown on `decisions` under "RUNNING LATE" with "See tracker"
@@ -259,7 +259,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S11: Staff can cancel a job and return the gold
 
 - **Story ID:** EP-19-S11
-- **Status:** Done (decision 2a: only a job in `sent` can be cancelled; the stopped-job owner-only rule is proposed, not built, FU-072)
+- **Status:** Done (decision 2a: only a job in `sent` can be cancelled; the stopped-job owner-only rule is proposed, not built, FU-077)
 - **Title:** Staff can cancel a job and return the gold
 - **As a:** Staff
 - **I want:** to cancel a job that is not handed over, with a reason, so that it closes and its gold goes back to the pool in one `returned` entry through EP-18
@@ -284,7 +284,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S12: System can settle a job when its parcel is released (G23)
 
 - **Story ID:** EP-19-S12
-- **Status:** Done (decision 4a; `settleJob` is tested with a test caller until EP-23 calls it; whether the loss is booked against the karigar is not answered, FU-070)
+- **Status:** Done (decision 4a; `settleJob` is tested with a test caller until EP-23 calls it; whether the loss is booked against the karigar is not answered, FU-075)
 - **Title:** System can settle a job when its parcel is released (G23)
 - **As a:** System
 - **I want:** a Settle Job function that the parcel release of EP-23 calls inside its own transaction, which records gold issued, net returned, the allowance in force, the allowed loss and the loss, sets `settledAt`, and flags a loss above the allowance
@@ -309,7 +309,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S13: Staff can start an order copy from a sold-out design (G3)
 
 - **Story ID:** EP-19-S13
-- **Status:** Partial: Read Reorder draft and the `designId` param on `order-copy` are built; the "Order another from Vijay" button on `stock` waits for EP-22 (FU-074), and the seed has no sold-out design (FU-065).
+- **Status:** Partial: Read Reorder draft and the `designId` param on `order-copy` are built; the "Order another from Vijay" button on `stock` waits for EP-22 (FU-079), and the seed has no sold-out design (FU-070).
 - **Title:** Staff can start an order copy from a sold-out design (G3)
 - **As a:** Staff
 - **I want:** "Order another from Vijay" on a sold-out design to open `order-copy` as a draft with the design, its category and style, and the named karigar filled in, and every weight empty
