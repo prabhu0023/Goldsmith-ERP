@@ -19,7 +19,7 @@ The router passes the session id to handlers as `ctx.sessionId` (`OperationCtx`)
 With no counter assignments yet (S8), the default when nothing is remembered is the first active scale in name order (`pickerDefault`).
 ## Ceiling (S10, G10)
 The ceiling is Σ ½ × readability over the weighings. Half of 0.0001 g is not a whole stored unit, so it is held as a whole count of 0.00005 g half-steps, which is the sum of the readability units of every weighing: 13 bench weighings give 13, one platform weighing plus 300 bench weighings give 400. Nothing is stored for it. A gap of `g` units of 0.0001 g is within the ceiling when `2 × |g| ≤ halfSteps` (`withinCeiling`, for EP-23).
-The ceiling is shown exactly: four decimals when the count is even (`"0.0200"`), a fifth only for a half-step (`"0.00065"`). The line reads "13 weighings × ½ × 0.0001 g = 0.00065 g" for one scale and "300 × 0.00005 + 1 × 0.005 = 0.0200 g" for several. A retired scale still counts, because old weighings stay valid. Mockup 14 shows the rounded 0.0007 g; switching the display to round up to four decimals changes only `halfStepsToGrams`, not the comparison (FU-055).
+The ceiling is shown exactly: four decimals when the count is even (`"0.0200"`), a fifth only for a half-step (`"0.00065"`). The line reads "13 weighings × ½ × 0.0001 g = 0.00065 g" for one scale and "300 × 0.00005 + 1 × 0.005 = 0.0200 g" for several. A retired scale still counts, because old weighings stay valid. Mockup 14 shows the rounded 0.0007 g; the user decided G10 on 2026-12-01 and chose the exact display.
 The scale rows are read `for share`, so one computation sees one version of each scale.
 ## For EP-21 and EP-23
 Both are exported from `packages/api/src/scales/index.ts` and run inside the caller's transaction.
