@@ -1,6 +1,8 @@
-import { prototypeScreens } from '@prototype';
+import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { JobTracker } from './jobs/JobTracker';
+import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { MetalPoolPage } from './pool/MetalPoolPage';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
@@ -10,6 +12,24 @@ import { OnboardStaff } from './people/OnboardStaff';
 import { StaffDirectory } from './people/StaffDirectory';
 import { SecurityLog } from './settings/SecurityLog';
 import { NotWiredYet } from './shell/NotWiredYet';
+import { useNavigation } from '../shell/navigation';
+/**
+ * `order-copy` (EP-19-S3): from a lead (a `leadId` param) it is still the prototype builder until
+ * EP-30 wires the lead path; without a lead, or with a `designId` for a reorder, the wired screen.
+ */
+export function OrderCopyRoute() {
+  const { route } = useNavigation();
+  if (route.params?.leadId) {
+    const Prototype = prototypeScreens['order-copy'] ?? NotWiredYet;
+    return (
+      <>
+        <PrototypeNotice />
+        <Prototype />
+      </>
+    );
+  }
+  return <OrderCopyPage />;
+}
 /** Screens that read the server (EP-08 S18). The rest run on the prototype store until their epic wires them. */
 const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   customers: Customers,
@@ -20,6 +40,8 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'karigar-new': OnboardKarigar,
   security: SecurityLog,
   'metal-pool': MetalPoolPage,
+  'order-copy': OrderCopyRoute,
+  'job-tracker': JobTracker,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

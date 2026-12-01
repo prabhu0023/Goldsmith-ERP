@@ -18,6 +18,21 @@ describe('navFor (EP-05-S11 AC2)', () => {
     expect(ids('owner')).toContain('security');
   });
 });
+describe('karigar jobs on the rail (EP-19-S8)', () => {
+  it('job-tracker is on both rails after Parcels in, keeps order-copy highlighted and is not owner-only', () => {
+    for (const role of ['staff', 'owner'] as const) {
+      const items = navFor(role).flatMap((s) => s.items);
+      const at = items.findIndex((i) => i.id === 'job-tracker');
+      expect(at, role).toBeGreaterThan(-1);
+      expect(items[at - 1].id).toBe('parcels');
+      expect(items[at]).toMatchObject({ label: 'Karigar jobs', also: ['order-copy'] });
+      expect(items.find((i) => i.id === 'leads')?.also).not.toContain('order-copy');
+    }
+    expect(ownerOnlyRoutes.has('job-tracker')).toBe(false);
+    expect(ownerOnlyRoutes.has('order-copy')).toBe(false);
+    expect(routeTitles['job-tracker']).toBe('Karigar jobs');
+  });
+});
 describe('route guard (EP-08 D-E, S13)', () => {
   const allIds = Object.keys(routeTitles) as RouteId[];
   it('owner-only routes are the owner rail minus the staff rail', () => {
