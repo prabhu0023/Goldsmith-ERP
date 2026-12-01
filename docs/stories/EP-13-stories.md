@@ -9,7 +9,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S1: System can store shop settings with seed defaults
 
 - **Story ID:** EP-13-S1
-- **Status:** Done. `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28). AC6: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060).
+- **Status:** Partial: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
 - **Title:** System can store shop settings with seed defaults
 - **As a:** System
 - **I want:** one typed settings record for the shop, keyed by its shop ID, created with the seed defaults when the shop is created (`pricingEnabled` false, `leadSlaHours` 8, `requireEditToken` true, `notifyChannels` WhatsApp on, app on, email off, `lateLeadAudience` `staff_then_owner`, `autoSendWishes` false, `wishSendTime` 09:00, `ageingThresholdDays` empty), and a Read Settings operation that owner and staff screens and background jobs can call
@@ -331,7 +331,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S14: System can push a changed setting to open screens live
 
 - **Story ID:** EP-13-S14
-- **Status:** Partial: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056).
+- **Status:** Partial: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
 - **Title:** System can push a changed setting to open screens live
 - **As a:** System
 - **I want:** every accepted settings, shop-hours or holiday change to publish a "Setting changed" event after its transaction commits, carrying the key, the new value and the version, to every open owner and staff connection, and to clear any cached settings read

@@ -18,7 +18,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 7 | 7 | 0 | 0 | 0 |
 | [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
-| [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
+| [EP-13](stories/EP-13-stories.md) | 14 | 4 | 8 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 4 | 9 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 163 | 50 | 329 | 5 | 39 |
+| Total | 586 | 162 | 51 | 329 | 5 | 39 |
 
 ## Partial stories
 
@@ -71,6 +71,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and error states) waits for the notification centre screen (G21, FU-051).
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the screen waits for G21 (FU-051); the scrap request producer is EP-27 (FU-050).
 - EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and receipts are EP-12 (FU-049).
+- EP-13-S1 System can store shop settings with seed defaults: AC6 (Read Settings returns the location id) is not met; it names "Main shop" without an id (FU-060).
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving scheduled SLA jobs) wait for the EP-28 lead inbox (FU-056).
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050).
 - EP-13-S7 Owner can switch auto-send wishes and set the send time: AC1 (the run sends the wish) waits for EP-33; AC3 and AC4 are dropped, the send time is fixed at 9 am (FU-059).

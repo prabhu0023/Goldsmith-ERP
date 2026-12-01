@@ -33,7 +33,8 @@ Other choices made while building:
 - The audit summary is "<key> <before> → <after>" ("leadSlaHours 8 → 6", "ageingThresholdDays (empty) → 90"). A save of the stored value writes nothing and keeps the version.
 - A lead timer below 1 (0.5, 0, -1) is `rule_refused` "The lead timer must be at least 1 hour."; 1.5 is `validation` "The lead timer is a whole number of hours.".
 - `readSettings` names the location ("Main shop") but returns no id (FU-060).
-- A missing settings row answers `SETTING_DEFAULTS` with version 0 and logs `[api] settings row missing for shop <id>; using defaults`.
+- One version covers the whole settings row, not each key: any accepted save bumps it. A second tab or session holding an older read gets the conflict sentence even when it saves a different key; the conflict refetches `readSettings`, so saving again works. Per-key versions are not built.
+- A missing settings row answers `SETTING_DEFAULTS` with version 0 and logs `[api] settings row missing for shop <id>; using defaults`. The page shows those rules but cannot save them: `setSetting` refuses version 0 as `validation` on `version` (the contract needs 1 or more), and any other version fails with a server error because there is no row to update. The `create_shop_defaults()` trigger creates the row with each shop, so this only happens if the row was removed by hand.
 - On the web a refused save shows the server's sentence beside its field and the field shows the stored value again. A save that may not have reached the server keeps the typed text for "Try again".
 - `usePricingEnabled` is false outside the signed-in shell, for a karigar, without a query cache and until `readSettings` has answered, so the sockets never flash on.
 
