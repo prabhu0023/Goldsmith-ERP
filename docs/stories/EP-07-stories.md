@@ -208,7 +208,7 @@ Role note: stories where the server publishes, filters, buffers or closes connec
 ## EP-07-S9: User can see rail badge counts update live
 
 - **Story ID:** EP-07-S9
-- **Status:** Partial: no rail badge is server-backed yet; each moves to server counts with its screen (FU-012).
+- **Status:** Done. The rail reads `readRailBadges` and refreshes on the six badge events through the EP-08 event-to-query map (`packages/web/src/shell/rail-badges.test.tsx`).
 - **Title:** User can see rail badge counts update live
 - **As a:** Owner
 - **I want:** the counts on the rail items (Decisions, Leads, Parcels in, Showroom stock) to change within about a second of a relevant event, recomputed from server data
