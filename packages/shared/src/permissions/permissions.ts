@@ -127,6 +127,7 @@ export const OPERATION_RULES = {
   readCustomer: shopFloor,
   findCustomerByPhone: shopFloor,
   recordConsent: shopFloor,
+  listConsentHistory: shopFloor,
   onboardCustomer: shopFloor,
   sendWishes: shopFloor,
   sendBroadcast: shopFloor,

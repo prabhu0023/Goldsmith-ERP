@@ -23,6 +23,7 @@ export * from './contract/notifications-contract.js';
 export * from './contract/jobs-contract.js';
 export * from './domain/audit-log.js';
 export * from './domain/clock.js';
+export * from './domain/consent-rules.js';
 export * from './domain/customer-rules.js';
 export * from './domain/domain-error.js';
 export * from './domain/edits.js';

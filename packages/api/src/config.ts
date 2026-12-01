@@ -42,6 +42,7 @@ export const ENV_VARS = [
   { name: 'FILE_RETENTION_STANDARD_DAYS', required: false },
   { name: 'WHATSAPP_PHONE_NUMBER_ID', required: false },
   { name: 'WHATSAPP_ACCESS_TOKEN', required: false },
+  { name: 'WHATSAPP_OPT_OUT_WORDS', required: false },
   { name: 'EMAIL_IMAP_HOST', required: false },
   { name: 'EMAIL_IMAP_USER', required: false },
   { name: 'EMAIL_IMAP_PASSWORD', required: false },
@@ -63,6 +64,9 @@ export const ENV_VARS = [
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
+
+/** The opt-out replies until the word list is decided (EP-39-S5, FU-101). */
+export const DEFAULT_WHATSAPP_OPT_OUT_WORDS = ['STOP'] as const;
 
 /** Largest request body the api parses (EP-03-S2): 100 kB. */
 export const DEFAULT_MAX_BODY_BYTES = 102400;
@@ -157,6 +161,8 @@ export interface Config {
   fileRetentionStandardDays?: number;
   whatsappPhoneNumberId?: string;
   whatsappAccessToken?: string;
+  /** The whole-message replies that withdraw WhatsApp consent (EP-39-S5), compared ignoring case. */
+  whatsappOptOutWords: string[];
   emailImapHost?: string;
   emailImapUser?: string;
   emailImapPassword?: string;
@@ -278,6 +284,15 @@ export function loadConfig(env: Env = process.env): Config {
     perUser: positive('API_RATE_PER_USER', DEFAULT_API_RATE_LIMITS.perUser, 'requests'),
     perAddress: positive('API_RATE_PER_ADDRESS', DEFAULT_API_RATE_LIMITS.perAddress, 'requests'),
   };
+  const optOutText = read('WHATSAPP_OPT_OUT_WORDS');
+  const whatsappOptOutWords =
+    optOutText === undefined
+      ? [...DEFAULT_WHATSAPP_OPT_OUT_WORDS]
+      : optOutText
+          .split(',')
+          .map((word) => word.trim())
+          .filter((word) => word !== '');
+  if (whatsappOptOutWords.length === 0) problems.push('WHATSAPP_OPT_OUT_WORDS must list at least one word');
   const storageEndpoint = read('STORAGE_ENDPOINT');
   if (storageEndpoint !== undefined && !URL.canParse(storageEndpoint)) {
     problems.push('STORAGE_ENDPOINT must be an absolute URL, e.g. http://localhost:8333');
@@ -331,6 +346,7 @@ export function loadConfig(env: Env = process.env): Config {
     fileRetentionStandardDays,
     whatsappPhoneNumberId: read('WHATSAPP_PHONE_NUMBER_ID'),
     whatsappAccessToken: read('WHATSAPP_ACCESS_TOKEN'),
+    whatsappOptOutWords,
     emailImapHost: read('EMAIL_IMAP_HOST'),
     emailImapUser: read('EMAIL_IMAP_USER'),
     emailImapPassword: read('EMAIL_IMAP_PASSWORD'),

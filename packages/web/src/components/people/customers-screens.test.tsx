@@ -33,8 +33,8 @@ const detail = (over: Partial<CustomerDetail> = {}): CustomerDetail => ({
   notes: null,
   optedIn: true,
   consent: [
-    { kind: 'opt_out', source: 'form', at: '2026-10-02T05:00:00.000Z', atLocal: '2026-10-02T10:30:00.000+05:30', recordedBy: 'Rajesh Verma' },
-    { kind: 'opt_in', source: 'counter', at: '2026-09-01T05:00:00.000Z', atLocal: '2026-09-01T10:30:00.000+05:30', recordedBy: null },
+    { kind: 'opt_out', source: 'form', channel: 'whatsapp', at: '2026-10-02T05:00:00.000Z', atLocal: '2026-10-02T10:30:00.000+05:30', recordedBy: 'Rajesh Verma', evidenceRef: null },
+    { kind: 'opt_in', source: 'counter', channel: 'whatsapp', at: '2026-09-01T05:00:00.000Z', atLocal: '2026-09-01T10:30:00.000+05:30', recordedBy: null, evidenceRef: null },
   ],
   history: [
     { tag: 'TG-0042', name: 'Gold chain', pureG: '8.1000', on: '2026-10-15T09:00:00.000Z' },
@@ -201,6 +201,14 @@ describe('customer drawer (EP-17-S5, S6, S7, S11, S12, S13)', () => {
     const html = renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries });
     for (const text of ['Opted in', '2 Oct 2026, 10:30', 'Rajesh Verma', 'System', 'Record consent', 'Record opt-out', 'Edit details']) expect(html).toContain(text);
     expect(html.indexOf('2 Oct 2026, 10:30')).toBeLessThan(html.indexOf('1 Sep 2026, 10:30'));
+  });
+  it('an opt-out by WhatsApp reply shows the message reference (EP-39-S5 AC5)', async () => {
+    const reply = { kind: 'opt_out', source: 'whatsapp_reply', channel: 'whatsapp', at: '2026-10-03T11:10:00.000Z', atLocal: '2026-10-03T16:40:00.000+05:30', recordedBy: null, evidenceRef: 'wamid.HBgM123' } as const;
+    const queries = await open(detail({ optedIn: false, consent: [reply, ...detail().consent] }));
+    const html = renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries });
+    expect(html).toContain('by WhatsApp reply');
+    expect(html).toContain('(message wamid.HBgM123)');
+    expect(html.match(/\(message /g)).toHaveLength(1);
   });
   it('a customer who has not opted in says so', async () => {
     const queries = await open(detail({ optedIn: false, consent: [] }));

@@ -58,6 +58,7 @@ const MANIFEST: Record<string, Row> = {
   readCustomer: row('customers/directory.test.ts', MATRIX_VALIDATION, 'customers/directory.test.ts', 'customers/customer-access.test.ts'),
   findCustomerByPhone: row('customers/phone-match.test.ts', MATRIX_VALIDATION, { na: 'a phone nobody holds, or too short to be one, answers customer: null, not an error (customers/phone-match.test.ts)' }, 'customers/customer-access.test.ts'),
   recordConsent: row('customers/consent.test.ts', 'customers/consent.test.ts', 'customers/consent.test.ts', 'customers/customer-access.test.ts'),
+  listConsentHistory: row('customers/consent-ledger.test.ts', MATRIX_VALIDATION, 'customers/consent-ledger.test.ts', 'customers/consent-ledger.test.ts'),
   eraseCustomer: row('customers/erase-customer.test.ts', 'customers/erase-customer.test.ts', 'customers/erase-customer.test.ts', 'customers/customer-access.test.ts'),
   // Karigar master
   onboardKarigar: row('karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts'),

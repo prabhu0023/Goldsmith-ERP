@@ -104,6 +104,7 @@ export const OPERATION_AUDIT_KINDS = {
   readCustomer: null,
   findCustomerByPhone: null,
   recordConsent: ['customer_consent_recorded', 'customer_opted_out'],
+  listConsentHistory: null,
   eraseCustomer: ['customer_erased'],
   listMyJobs: null,
   readMyJob: null,

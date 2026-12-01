@@ -118,6 +118,14 @@ describe('loadConfig', () => {
       }
     },
   );
+  it('defaults the WhatsApp opt-out words (EP-39-S5) to STOP and reads a comma list', () => {
+    expect(loadConfig(valid).whatsappOptOutWords).toEqual(['STOP']);
+    expect(loadConfig({ ...valid, WHATSAPP_OPT_OUT_WORDS: ' STOP , Unsubscribe,' }).whatsappOptOutWords).toEqual([
+      'STOP',
+      'Unsubscribe',
+    ]);
+    expect(() => loadConfig({ ...valid, WHATSAPP_OPT_OUT_WORDS: ' , ' })).toThrow('WHATSAPP_OPT_OUT_WORDS must list at least one word');
+  });
   it('defaults the storage and file settings (EP-09) and reads set values', () => {
     expect(loadConfig(valid)).toMatchObject({
       storageEndpoint: undefined,
