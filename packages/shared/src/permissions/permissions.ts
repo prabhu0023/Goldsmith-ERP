@@ -74,7 +74,7 @@ const KARIGAR = ['karigar'] as const;
 const KARIGAR_REFUSED = 'A karigar can only work on their own jobs.';
 const KARIGAR_ONLY = 'Only a karigar can do this, on their own job.';
 const USERS_REFUSED = 'Only the owner can add staff or change a role.';
-const RULES_REFUSED = 'Only the owner can change the rules.';
+const RULES_REFUSED = 'Only the owner can change the shop rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
@@ -179,7 +179,9 @@ export const OPERATION_RULES = {
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),
+  readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },
   setSetting: ownerOnly(RULES_REFUSED),
+  listSettingChanges: ownerOnly('Only the owner can see the history of the shop rules.'),
   setLeadTimer: ownerOnly(RULES_REFUSED),
   readReports: ownerOnly('Only the owner can read the reports.'),
   listJobRuns: ownerOnly(JOB_RUNS_REFUSED),

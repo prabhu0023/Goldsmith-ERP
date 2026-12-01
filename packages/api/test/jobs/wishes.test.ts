@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { wishesJob } from '../../src/jobs/handlers/wishes-9am.js';
 import { scheduleJob } from '../../src/jobs/job-store.js';
 import { describeDb, type TestShop, testPool } from '../db/db-test-helpers.js';
@@ -127,5 +127,34 @@ describeDb('9 am wishes run (EP-10-S9)', () => {
     });
     await makeScheduler(pool, manualClock(NINE_IST), shop, [wishesJob]).tick();
     expect(await handOvers(shop)).toEqual([{ date: '2026-11-01', items: [{ customerId: 'CU-904', kind: 'birthday' }] }]);
+  });
+
+  it('EP-13-S7 AC5: auto-send switched off at 08:55 means no wishes are handed over at 9 am', async () => {
+    const shop = await newJobsShop(pool);
+    await autoSend(shop, true);
+    await addPriya(shop);
+    const clock = manualClock('2026-11-01T03:25:00Z');
+    const scheduler = makeScheduler(pool, clock, shop, [wishesJob]);
+    await scheduler.tick();
+    await autoSend(shop, false);
+    clock.set(NINE_IST);
+    await scheduler.tick();
+    expect(await runsOf(pool, shop, 'wishes-9am')).toEqual([expect.objectContaining({ result: 'ok' })]);
+    expect(await handOvers(shop)).toEqual([]);
+  });
+
+  it('EP-13-S1 AC5: with the settings row missing the run uses the default (auto-send off) and logs the failure', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const shop = await newJobsShop(pool);
+      await addPriya(shop);
+      await pool.query('delete from settings where shop_id = $1', [shop.shopId]);
+      await makeScheduler(pool, manualClock(NINE_IST), shop, [wishesJob]).tick();
+      expect(await runsOf(pool, shop, 'wishes-9am')).toEqual([expect.objectContaining({ result: 'ok' })]);
+      expect(await handOvers(shop)).toEqual([]);
+      expect(spy).toHaveBeenCalledWith(`[api] settings row missing for shop ${shop.shopId}; using defaults`);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

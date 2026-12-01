@@ -127,6 +127,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listPoolEntries', () => ({}), () => owner],
     ['readCustodySummary', () => ({}), () => owner],
     ['readGoldWithKarigar', () => ({ karigarId: 'KG-B-POOL' }), () => owner],
+    ['readSettings', () => ({}), () => owner],
+    ['listSettingChanges', () => ({}), () => owner],
     ['listMyJobs', () => ({}), () => karigar],
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
   ];

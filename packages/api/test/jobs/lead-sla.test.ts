@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { leadSlaDueAt, MIN } from '@goldsmith/shared';
 import type pg from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { withTransaction } from '../../src/db/transaction.js';
 import {
   leadSlaBreachJob,
@@ -289,6 +289,42 @@ describeDb('lead SLA timers (EP-10-S5, S6)', () => {
       expect(audits.rows).toHaveLength(1);
     } finally {
       await poolB.end();
+    }
+  });
+
+  const dueAt = async (shop: TestShop, id: string) =>
+    (
+      await pool.query<{ due_at: Date }>('select due_at from pending_jobs where shop_id = $1 and job_name = $2 and run_key = $3', [
+        shop.shopId,
+        BREACH,
+        id,
+      ])
+    ).rows[0]?.due_at;
+
+  it('EP-13-S4 AC4: with the lead timer at 6, a new lead\'s SLA job is scheduled at arrival plus 6 hours', async () => {
+    const shop = await newJobsShop(pool);
+    await pool.query('update settings set lead_sla_hours = 6 where shop_id = $1', [shop.shopId]);
+    const id = await addLead(pool, shop, { code: 'LD-2026-931', arrivedAt: '2026-11-01T09:00:00Z' });
+    await withTransaction(pool, (client) => scheduleLeadSlaTimer(client, shop, id, new Date('2026-11-01T09:00:00Z')));
+    expect(await dueAt(shop, id)).toEqual(new Date('2026-11-01T15:00:00Z'));
+  });
+
+  it('EP-13-S1 AC5: with the settings row missing the SLA jobs use the default 8 hours and log the failure', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const shop = await newJobsShop(pool);
+      await pool.query('delete from settings where shop_id = $1', [shop.shopId]);
+      const clock = manualClock('2026-11-01T09:00:00Z');
+      const id = await addLead(pool, shop, { code: 'LD-2026-932', arrivedAt: '2026-11-01T09:00:00Z' });
+      const scheduler = makeScheduler(pool, clock, shop, leadJobs);
+      await scheduler.tick();
+      expect(await dueAt(shop, id)).toEqual(new Date('2026-11-01T17:00:00Z'));
+      clock.set('2026-11-01T17:00:00Z');
+      await scheduler.tick();
+      expect((await leadRow(shop, id)).sla_breached_at).toEqual(new Date('2026-11-01T17:00:00Z'));
+      expect(spy).toHaveBeenCalledWith(`[api] settings row missing for shop ${shop.shopId}; using defaults`);
+    } finally {
+      spy.mockRestore();
     }
   });
 });
