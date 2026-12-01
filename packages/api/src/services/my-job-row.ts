@@ -8,7 +8,7 @@
  * replaced the karigar_jobs.ref_image_key column with attachments. The brief is the order copy's.
  */
 import { type OperationResult, unitsToGrams } from '@goldsmith/shared';
-import { jobTimes } from '../karigar-jobs/job-store.js';
+import { dateOf, jobTimes } from '../karigar-jobs/job-store.js';
 
 export type MyJob = OperationResult<'readMyJob'>['job'];
 
@@ -52,9 +52,10 @@ export function toMyJob(row: MyJobRow, now: Date): MyJob {
     qty: row.qty,
     purity: row.purity,
     status: row.status,
-    dueDate: row.due_date?.toISOString() ?? null,
-    confirmedDate: row.confirmed_date?.toISOString() ?? null,
+    dueDate: dateOf(row.due_date),
+    confirmedDate: dateOf(row.confirmed_date),
     stopped: row.stopped,
+    cancelledAt: row.cancelled_at?.toISOString() ?? null,
     referenceImageKey: row.reference_file_id,
     brief: row.brief,
     targetGrossG: unitsToGrams(row.target_gross_units),

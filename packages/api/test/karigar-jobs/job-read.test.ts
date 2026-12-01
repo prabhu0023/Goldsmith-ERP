@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { addStoredFile, describeDb } from '../db/db-test-helpers.js';
 import { FORBIDDEN_KEY, keysOf } from '../karigars/karigar-test-helpers.js';
 import { type Harness, startHarness } from '../support/api-harness.js';
-import { addOtherKarigar, type JobShop, newJobShop, sendJob } from './job-api-helpers.js';
+import { addOtherKarigar, type JobShop, jobVersion, newJobShop, sendJob } from './job-api-helpers.js';
 
 describeDb('EP-19-S5 the karigar receives the sent job', () => {
   let h: Harness;
@@ -40,9 +40,10 @@ describeDb('EP-19-S5 the karigar receives the sent job', () => {
         qty: 2,
         purity: '22K',
         status: 'sent',
-        dueDate: '2026-11-27T18:30:00.000Z',
+        dueDate: '2026-11-28',
         confirmedDate: null,
         stopped: false,
+        cancelledAt: null,
         referenceImageKey: 'FILE-2026-00911',
         brief: 'Chettinad long haram, Goddess Lakshmi centre',
         targetGrossG: '80.0000',
@@ -82,6 +83,16 @@ describeDb('EP-19-S5 the karigar receives the sent job', () => {
     expect(theirs.status).toBe(404);
   });
 
+  it('a cancelled job reaches Lakshmi marked cancelled, in her list and by its code', async () => {
+    const c = await newJobShop(h);
+    const cancelled = await sendJob(h, c);
+    const res = await h.call('cancelJob', { jobId: cancelled, version: await jobVersion(h, c, cancelled), reason: 'Customer called off' }, { session: c.staff });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const list = await h.call('listMyJobs', {}, { session: c.karigar });
+    expect(list.body.items).toEqual([expect.objectContaining({ code: cancelled, status: 'sent', cancelledAt: '2026-11-21T10:00:00.000Z', overdueDays: 0 })]);
+    const one = await h.call('readMyJob', { jobId: cancelled }, { session: c.karigar });
+    expect(one.body.job).toMatchObject({ code: cancelled, cancelledAt: '2026-11-21T10:00:00.000Z' });
+  });
   it('desk: staff read the job with the karigar, the allowance and the figures as gram strings, and no money field', async () => {
     const res = await h.call('readJob', { jobId }, { session: s.staff });
     expect(res).toEqual({

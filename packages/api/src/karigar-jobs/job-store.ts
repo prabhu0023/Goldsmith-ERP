@@ -97,7 +97,8 @@ export interface DeskJobRow {
   reference_file_ids: string[];
 }
 
-const dateOf = (d: Date | null): string | null => (d === null ? null : shopDate(d.getTime()));
+/** A stored Asia/Kolkata midnight as its shop date (YYYY-MM-DD). */
+export const dateOf = (d: Date | null): string | null => (d === null ? null : shopDate(d.getTime()));
 
 /** The job's agreed date and days past it at `now`; a cancelled job, or one without dates, is never overdue. */
 export function jobTimes(

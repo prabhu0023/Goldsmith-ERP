@@ -7,6 +7,9 @@ import { ActionButton, ActionError, Button, Card, Field, Input, PageHeader, Quer
 import { acceptJob, cancelJob, days, jobTrackerQuery, markJobReady, shopDateLabel, startJob } from './job-queries';
 import type { TrackerCard } from './job-queries';
 type LaneId = 'sent' | 'accepted' | 'on_bench' | 'ready';
+
+/** The server's stopped sentence; a stopped card's step buttons stay disabled with it. */
+const STOPPED_REASON = 'This job is stopped. Only the owner can start it again.';
 /** The lane names of docs/ux/mockups/12-state-lifecycles.svg. */
 export const LANES: readonly { id: LaneId; label: string }[] = [
   { id: 'sent', label: 'Sent' },
@@ -128,7 +131,7 @@ function SentActions({ card }: { card: TrackerCard }) {
       <ActionButton
         size="sm"
         busy={accept.busy}
-        disabledReason={date ? undefined : 'Pick the date the karigar confirms.'}
+        disabledReason={card.stopped ? STOPPED_REASON : date ? undefined : 'Pick the date the karigar confirms.'}
         onClick={() => void accept.run({ jobId: card.id, version: card.version, confirmedDate: date })}
       >
         Accepted, date set
@@ -168,7 +171,12 @@ function MoveAction({ card, to }: { card: TrackerCard; to: 'start' | 'ready' }) 
   return (
     <div className="space-y-2 border-t border-line pt-2">
       <ActionError refusal={move.refusal} maybeNotSaved={move.maybeNotSaved} onRetry={() => void move.retry()} busy={move.busy} />
-      <ActionButton size="sm" busy={move.busy} onClick={() => void move.run({ jobId: card.id, version: card.version })}>
+      <ActionButton
+        size="sm"
+        busy={move.busy}
+        disabledReason={card.stopped ? STOPPED_REASON : undefined}
+        onClick={() => void move.run({ jobId: card.id, version: card.version })}
+      >
         {to === 'start' ? 'On the bench' : 'Ready'}
       </ActionButton>
     </div>

@@ -75,6 +75,20 @@ describe('job tracker (EP-19-S8)', () => {
     expect(otherLanes).toContain('>Ready<');
     expect(html).toContain('New order copy');
   });
+  it('a stopped card keeps its step buttons disabled with the stopped sentence', async () => {
+    const stopped = {
+      ok: true,
+      lanes: { sent: [], accepted: [card('MO-2026-130', 'accepted', { stopped: true })], on_bench: [], ready: [] },
+      overdue: [],
+      total: 1,
+    };
+    const { queries } = await cacheWith(ok(stopped));
+    const html = renderAs('Rajesh Verma', 'staff', <JobTracker />, { queries });
+    const lane = /<section aria-label="Accepted">(.*?)<\/section>/.exec(html)?.[1] ?? '';
+    expect(lane).toContain('Stopped. Only the owner can start it again.');
+    expect(lane).toContain('This job is stopped. Only the owner can start it again.');
+    expect(lane).toMatch(/<button[^>]*disabled=""[^>]*>On the bench</);
+  });
   it('AC2: the karigar filter asks the server for one karigar and shows what it answers', async () => {
     const only = { ok: true, lanes: { sent: [card('MO-2026-120', 'sent', { karigar: { id: 'KG-04', name: 'Vijay Kumar' } })], accepted: [], on_bench: [], ready: [] }, overdue: [], total: 1 };
     expect(jobTrackerQuery('KG-04').input).toEqual({ karigarId: 'KG-04' });

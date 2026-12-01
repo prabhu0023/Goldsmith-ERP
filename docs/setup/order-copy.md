@@ -22,7 +22,7 @@ Code: `packages/shared/src/contract/jobs-contract.ts`, `packages/shared/src/doma
 | `readJobSettlement` | read | owner | The settlement figures of one settled job. | none |
 | `readReorderDraft` | read | staff, owner | A draft from a sold-out design: the design, its category and style, and the maker of its latest piece if still active. No weights. Stores nothing. | none |
 
-A karigar calling `acceptJob`, `startJob` or `markJobReady` may move only their own job; another karigar's job answers `not_found`. The karigar reads jobs through `listMyJobs` and `readMyJob` (EP-05-S3), which now also carry the brief, targets, tolerance, agreed date, days over and version, and a reference image from the job's order copy.
+A karigar calling `acceptJob`, `startJob` or `markJobReady` may move only their own job; another karigar's job answers `not_found`. The karigar reads jobs through `listMyJobs` and `readMyJob` (EP-05-S3), which now also carry the brief, targets, tolerance, agreed date, days over, version and `cancelledAt` (a cancelled job keeps status `sent`, so the karigar app reads this field), and a reference image from the job's order copy. Their `dueDate` and `confirmedDate` are shop dates (YYYY-MM-DD), as in `readJob`.
 
 ### Internal functions (no contract operation)
 

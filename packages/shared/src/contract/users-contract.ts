@@ -41,9 +41,12 @@ const myJob = z.object({
   qty: z.number().int().nullable(),
   purity: z.string().nullable(),
   status: z.enum(['sent', 'accepted', 'on_bench', 'ready', 'handed_over']),
+  /** Shop dates (YYYY-MM-DD), as the desk reads them. */
   dueDate: z.string().nullable(),
   confirmedDate: z.string().nullable(),
   stopped: z.boolean(),
+  /** When the job was cancelled (decision 2a), else null. A cancelled job keeps the status it had. */
+  cancelledAt: z.string().nullable(),
   referenceImageKey: z.string().nullable(),
   /** The order copy's brief, or null for a job without one. */
   brief: z.string().nullable(),
