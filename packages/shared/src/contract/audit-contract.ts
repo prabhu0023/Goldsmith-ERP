@@ -153,6 +153,11 @@ export const OPERATION_AUDIT_KINDS = {
   acceptJob: ['job_accepted'],
   startJob: ['job_started'],
   markJobReady: ['job_marked_ready'],
+  readJobTracker: null,
+  readOverdueJobs: null,
+  cancelJob: ['job_cancelled'],
+  readJobSettlement: null,
+  readReorderDraft: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**

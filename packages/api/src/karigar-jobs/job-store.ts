@@ -19,8 +19,10 @@ export interface LockedJob {
   id: string;
   code: string;
   karigar_id: string;
+  order_copy_id: string | null;
   status: JobStatus;
   stopped: boolean;
+  gold_issued_units: number;
   confirmed_date: Date | null;
   bench_note: string | null;
   parcel_id: string | null;
@@ -32,7 +34,7 @@ export interface LockedJob {
 /** The job with this code, locked `for update`; a miss (or another shop's job) is not_found. */
 export async function loadJobForUpdate(tx: Tx, shop: ShopContext, code: string): Promise<LockedJob> {
   const { rows } = await tx.client.query<LockedJob>(
-    `select id, code, karigar_id, status, stopped, confirmed_date, bench_note, parcel_id, cancelled_at, settled_at, version
+    `select id, code, karigar_id, order_copy_id, status, stopped, gold_issued_units, confirmed_date, bench_note, parcel_id, cancelled_at, settled_at, version
        from karigar_jobs where shop_id = $1 and code = $2 for update`,
     [shop.shopId, code],
   );

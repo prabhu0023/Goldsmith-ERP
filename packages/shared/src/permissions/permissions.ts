@@ -97,6 +97,11 @@ export const OPERATION_RULES = {
   // The desk's job read and the gold hint (EP-19-S4, S5).
   readJob: shopFloor,
   readSuggestedGold: shopFloor,
+  // The tracker, the overdue summary, cancel and the reorder draft (EP-19-S8, S10, S11, S13).
+  readJobTracker: shopFloor,
+  readOverdueJobs: shopFloor,
+  cancelJob: shopFloor,
+  readReorderDraft: shopFloor,
   recordParcelArrival: shopFloor,
   saveTag: shopFloor,
   qcTick: shopFloor,
@@ -189,6 +194,8 @@ export const OPERATION_RULES = {
   linkKarigarAccount: karigarAccess,
   listKarigars: ownerOnly('Only the owner can see the karigar directory.'),
   readKarigarScorecard: ownerOnly('Only the owner can see the karigar scorecard.'),
+  // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
+  readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),

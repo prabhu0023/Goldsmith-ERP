@@ -57,6 +57,22 @@ export const deskJob = z.object({
   version: z.number().int(),
 });
 
+/** One card on the job tracker (EP-19-S8). */
+export const trackerCard = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  karigar: entryRef,
+  qty: z.number().int().nullable(),
+  status: z.enum(JOB_STATUSES),
+  /** Shop date (YYYY-MM-DD): the confirmed date, else the due date. */
+  agreedDate: z.string().nullable(),
+  overdueDays: z.number().int(),
+  stopped: z.boolean(),
+  version: z.number().int(),
+});
+
+const lane = z.array(trackerCard);
+
 export const jobOperations = {
   /** Send an order copy to a karigar: the job, its order copy and the gold issue in one transaction (S2). */
   createOrderCopyAndJob: defineOperation({
@@ -116,6 +132,90 @@ export const jobOperations = {
     kind: 'command',
     input: z.object({ jobId: jobCode, version, benchNote }),
     result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /**
+   * The tracker (EP-19-S8): open jobs (not handed over, not cancelled) in their status lanes; a
+   * late job also shows in `overdue`, worst first. `karigarId` narrows every lane to one karigar.
+   */
+  readJobTracker: defineOperation({
+    name: 'readJobTracker',
+    kind: 'read',
+    input: z.object({ karigarId: karigarCode.optional() }),
+    result: z.object({
+      ok: z.literal(true),
+      lanes: z.object({ sent: lane, accepted: lane, on_bench: lane, ready: lane }),
+      overdue: lane,
+      total: z.number().int(),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /** Jobs past their agreed date, worst first (EP-19-S10); `reminded` means a reminder went out today. */
+  readOverdueJobs: defineOperation({
+    name: 'readOverdueJobs',
+    kind: 'read',
+    input: z.object({}),
+    result: z.object({
+      ok: z.literal(true),
+      count: z.number().int(),
+      jobs: z.array(z.object({ id: z.string(), karigar: entryRef, overdueDays: z.number().int(), reminded: z.boolean() })),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Cancel a job still in `sent` (EP-19-S11, decision 2a): its issued gold, less earlier returns,
+   * goes back to the pool in one `returned` entry.
+   */
+  cancelJob: defineOperation({
+    name: 'cancelJob',
+    kind: 'command',
+    input: z.object({ jobId: jobCode, version, reason: z.string().trim().min(3).max(500) }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /** The settlement of one job (EP-19-S12), owner only. `lossG` may be zero or negative. */
+  readJobSettlement: defineOperation({
+    name: 'readJobSettlement',
+    kind: 'read',
+    input: z.object({ jobId: jobCode }),
+    result: z.object({
+      ok: z.literal(true),
+      settlement: z.object({
+        jobId: z.string(),
+        issuedG: z.string(),
+        /** Gold returned to the pool for the job before it was settled. */
+        returnedG: z.string(),
+        netReturnedG: z.string(),
+        lossG: z.string(),
+        allowedLossG: z.string(),
+        allowanceBp: z.number().int(),
+        flagged: z.boolean(),
+        /** UTC ISO time. */
+        settledAt: z.string(),
+      }),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * A draft order copy from a sold-out design (EP-19-S13, G3): the design, its category and style,
+   * and the maker of its latest piece if still active. It stores nothing and carries no weight.
+   */
+  readReorderDraft: defineOperation({
+    name: 'readReorderDraft',
+    kind: 'read',
+    input: z.object({ designId: designCode }),
+    result: z.object({
+      ok: z.literal(true),
+      draft: z.object({
+        designId: z.string(),
+        title: z.string(),
+        category: entryRef,
+        style: entryRef,
+        karigar: entryRef.nullable(),
+        /** "<name> is no longer active. Pick another karigar." when the maker was deactivated. */
+        karigarNote: z.string().nullable(),
+      }),
+    }),
     errors: ERROR_CODES,
   }),
 } as const;

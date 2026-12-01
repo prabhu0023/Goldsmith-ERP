@@ -281,6 +281,11 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
     return () => h.call('markJobReady', { jobId: id, version: 3 }, { session });
   },
+  async cancelJob(h) {
+    const session = await jobShop(h, 'KG-95');
+    const id = await sentJob(h, session, 'KG-95');
+    return () => h.call('cancelJob', { jobId: id, version: 1, reason: 'Customer changed the design' }, { session });
+  },
   async createAdjustmentEntry(h) {
     return () => h.asOwner('createAdjustmentEntry', { adjustmentDeltaG: '1.0000', reason: 'Safe recount' });
   },
