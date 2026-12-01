@@ -381,6 +381,9 @@ export interface Settings {
   notifyChannels: { whatsapp: boolean; app: boolean; email: boolean };
   lateLeadAudience: 'staff_then_owner' | 'owner_only';
   autoSendWishes: boolean;
+  /** How staff and karigar notices reach them, set by the owner per role (EP-11-S9). */
+  staffNotifyChannels: { whatsapp: boolean; app: boolean; email: boolean };
+  karigarNotifyChannels: { whatsapp: boolean; app: boolean; email: boolean };
 }
 
 export interface AppState {

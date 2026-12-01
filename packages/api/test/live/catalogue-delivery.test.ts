@@ -17,7 +17,7 @@ import { addJob, addParcel, karigarOf, type LiveHarness, type LiveTestClient, sl
 type Person = { id: string; token: string };
 const PARCEL = 'BATCH-2026-044';
 
-describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed', () => {
+describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed and notification.changed (EP-11)', () => {
   let h: LiveHarness;
   const people: Record<string, Person> = {};
   const streams: Record<string, LiveTestClient> = {};
@@ -44,7 +44,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed', () =>
     await h?.close();
   });
 
-  it('S11 AC2: each of the 11 events, published once, reaches exactly its audience once', async () => {
+  it('S11 AC2: each of the 12 events, published once, reaches exactly its audience once', async () => {
     const { deepak, lakshmi, mahesh } = people;
     await h.emit('piece.billed', { entityId: 'TAG-8841', entityVersion: 8, actorUserId: deepak.id });
     await h.emit('parcel.stopped', { entityId: PARCEL, entityVersion: 3 });
@@ -57,8 +57,9 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed', () =>
     await h.emit('metal_pool.changed', { entityId: 'metal-pool', entityVersion: 5 });
     await h.emit('user.access_changed', { entityId: mahesh.id, entityVersion: 2, userId: mahesh.id });
     await h.emit('user.list_changed', { entityId: mahesh.id, entityVersion: 2 });
+    await h.emit('notification.changed', { entityId: 'NT-2026-00001', entityVersion: 1, recipientUserId: people.rajesh.id });
     await streams.mahesh.ended;
-    await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Metal pool changed');
+    await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Notification changed');
     await sleep(200);
     const got = (who: string) => streams[who].events().map((e) => e.name);
     expect(got('rajesh')).toEqual([
@@ -69,6 +70,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed', () =>
       'Parcel handed over by karigar',
       'Tag saved on a shared parcel',
       'Metal pool changed',
+      'Notification changed',
     ]);
     expect(got('deepak')).toEqual([
       'Edit applied',

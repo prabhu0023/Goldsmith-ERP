@@ -92,4 +92,7 @@ describe('event to query map (S8 AC2)', () => {
   it('S9 AC2: user list changed refetches the user list', () => {
     expect(opsOf('user.list_changed', { entityId: 'u-new' })).toEqual(['listUsers']);
   });
+  it('EP-11-S10 AC2: notification changed refetches the in-app notification list', () => {
+    expect(opsOf('notification.changed', { entityId: 'NT-2026-00001' })).toEqual(['listMyNotifications']);
+  });
 });

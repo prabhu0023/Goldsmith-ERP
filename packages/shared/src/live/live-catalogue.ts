@@ -119,6 +119,14 @@ export const LIVE_CATALOGUE = {
     audience: () => ({ channels: [OWNER] }),
     refreshesBadges: false,
   }),
+  // EP-11-S10: a notice was added to, or marked read in, the recipient's in-app list.
+  'notification.changed': entry<{ recipientUserId: string }>({
+    topic: 'notification.changed',
+    name: 'Notification changed',
+    entityType: 'notification',
+    audience: ({ recipientUserId }) => ({ channels: [userChannel(recipientUserId)] }),
+    refreshesBadges: false,
+  }),
 } as const satisfies LiveCatalogue;
 
 export type LiveTopic = keyof typeof LIVE_CATALOGUE;
@@ -158,4 +166,5 @@ export const ENTITY_READ_PERMISSIONS = {
   karigar_job: ['createOrderCopyAndJob', 'readMyJob'],
   metal_pool: ['readPoolBalance'],
   user: ['listUsers'],
+  notification: ['listMyNotifications'],
 } as const satisfies Record<LiveEntityType, readonly PermissionName[]>;

@@ -173,15 +173,15 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 
 ## 17. Open decisions and questions
 
-- A3: are staff warned about a late lead before the owner, as assumed?
-- D8: which WhatsApp provider sends notifications, and which notification kinds need approved templates?
-- Which events notify by WhatsApp, and which only in the app?
-- How long is the escalation wait from staff to owner?
-- Are there quiet hours when WhatsApp notifications are held?
-- G21: who owns the notification centre screen and its route id, given the navigation map shows it for all three roles?
-- G12: may staff change `notifyChannels` or `lateLeadAudience`?
-- Do staff and karigars get their own channel preferences, or only the owner?
-- D4a: which email provider sends the account emails and email alerts? Open.
+- A3: are staff warned about a late lead before the owner, as assumed? Answered (EP-11 build): yes, staff first by default; the owner can switch to "Only me" (`lateLeadAudience`).
+- D8: which WhatsApp provider sends notifications, and which notification kinds need approved templates? Answered: Meta WhatsApp Cloud API directly, built in EP-12; each kind with a Meta template name in `notification_templates` needs an approved template.
+- Which events notify by WhatsApp, and which only in the app? Not answered, so the current reading holds: every owner notice except the info group, when its kind has a template reference.
+- How long is the escalation wait from staff to owner? Answered: 4 hours (`settings.lead_escalation_minutes`, default 240).
+- Are there quiet hours when WhatsApp notifications are held? Answered: yes, 21:00 to 09:00 Asia/Kolkata; a WhatsApp notice made then is sent at 09:00. App, email and escalation timing are not held.
+- G21: who owns the notification centre screen and its route id, given the navigation map shows it for all three roles? Current reading: EP-11 builds the operations only; the screen and route wait for a screen epic (FU-051).
+- G12: may staff change `notifyChannels` or `lateLeadAudience`? Answered: no, only the owner.
+- Do staff and karigars get their own channel preferences, or only the owner? Answered: the owner sets them for each role (`staffNotifyChannels`, `karigarNotifyChannels`, app only by default).
+- D4a: which email provider sends the account emails and email alerts? Answered: Gmail (`ACCOUNT_EMAIL_MODE=gmail`, docs/setup/notifications.md).
 
 ## 18. Candidate stories
 

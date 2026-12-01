@@ -92,7 +92,12 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
     const pending = await h.pool.query<{ t: string }>('select row_to_json(p)::text as t from pending_jobs p where shop_id = $1', [
       h.shop.shopId,
     ]);
-    return [...outbox.rows, ...runs.rows, ...pending.rows].map((r) => r.t);
+    // The account email records (EP-11-S12 AC6) hold no link or token either.
+    const notices = await h.pool.query<{ t: string }>('select row_to_json(n)::text as t from notifications n where shop_id = $1', [
+      h.shop.shopId,
+    ]);
+    expect(notices.rows.length).toBeGreaterThan(0);
+    return [...outbox.rows, ...runs.rows, ...pending.rows, ...notices.rows].map((r) => r.t);
   };
   it('ran every flow and captured something to scan', async () => {
     expect(flows.map((f) => f.name)).toEqual([
@@ -121,7 +126,7 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       }
     }
   });
-  it('S11 AC5: the outbox, pending jobs and job run errors hold no password, link token or code', async () => {
+  it('S11 AC5: the outbox, pending jobs, job run errors and notifications hold no password, link token or code', async () => {
     const rows = await stored();
     for (const f of flows) {
       for (const secret of f.secrets) {

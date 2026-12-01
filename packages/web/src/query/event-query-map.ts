@@ -25,6 +25,7 @@ export const REAL_READS = [
   'listPoolEntries',
   'readCustodySummary',
   'readGoldWithKarigar',
+  'listMyNotifications',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -74,6 +75,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   // another user (not sent today: the audience is that user) the owner's list is stale.
   'user.access_changed': (e, me) => (e.entityId === me.userId ? [] : [R.listUsers]),
   'user.list_changed': () => [R.listUsers],
+  'notification.changed': () => [R.listMyNotifications],
 };
 
 const TOPIC_BY_NAME: ReadonlyMap<string, LiveTopic> = new Map(

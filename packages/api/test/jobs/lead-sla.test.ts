@@ -57,13 +57,14 @@ describeDb('lead SLA timers (EP-10-S5, S6)', () => {
       if (fail) throw new Error('the transition failed after the cancel');
     });
 
-  it('lists the five production jobs', () => {
+  it('lists the production jobs', () => {
     expect(productionJobs.map((j) => j.name)).toEqual([
       'lead-sla-timers',
       'lead-sla-breach',
       'karigar-overdue',
       'edit-token-expiry',
       'wishes-9am',
+      'lead-escalation',
     ]);
   });
 

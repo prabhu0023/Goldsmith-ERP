@@ -80,6 +80,8 @@ export const karigarOverdueJob: JobDefinition = {
           entityId: job.code,
           entityVersion: updated.rows[0].version,
           at: ctx.now,
+          // The overdue notices (EP-11) cover this change, so the status-change rule skips it.
+          payload: { reason: 'overdue' },
           karigarUserId: await karigarUserIdOf(tx.client, ctx.shop, job.karigar_id),
         });
       }

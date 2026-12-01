@@ -49,6 +49,8 @@ export const ENV_VARS = [
   { name: 'JOBS_ENABLED', required: false },
   { name: 'JOBS_POLL_INTERVAL_MS', required: false },
   { name: 'ACCOUNT_EMAIL_MODE', required: false },
+  { name: 'GMAIL_USER', required: false },
+  { name: 'GMAIL_APP_PASSWORD', required: false },
   { name: 'SESSION_IDLE_MINUTES', required: false },
   { name: 'AUTH_RATE_WINDOW_MINUTES', required: false },
   { name: 'AUTH_SIGN_IN_PER_PHONE', required: false },
@@ -89,8 +91,11 @@ const MIN_SESSION_SECRET_LENGTH = 32;
 /** The scheduler looks for due jobs every 15 s, so a due job starts within a minute (EP-10-S1). */
 export const DEFAULT_JOBS_POLL_INTERVAL_MS = 15000;
 const JOBS_POLL_INTERVAL_RANGE_MS = [1000, 60000] as const;
-/** How account emails (activation, reset) are sent: the dev stub, or not at all (EP-04-S4). */
-export type AccountEmailMode = 'stub' | 'disabled';
+/**
+ * How account emails and notice emails are sent: the dev stub, Gmail (EP-11-S12, answered D4a),
+ * or not at all (EP-04-S4).
+ */
+export type AccountEmailMode = 'stub' | 'gmail' | 'disabled';
 export interface AuthLimitsConfig {
   windowMinutes: number;
   signInPerPhone: number;
@@ -149,6 +154,8 @@ export interface Config {
   jobsPollIntervalMs: number;
   /** `stub` keeps account emails in memory for the dev mailbox; `disabled` refuses to send. */
   accountEmailMode: AccountEmailMode;
+  /** The Gmail account and app password; set only when accountEmailMode is gmail. Never logged. */
+  gmail?: { user: string; appPassword: string };
   /** Minutes without an accepted operation after which a session ends. */
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
@@ -263,14 +270,21 @@ export function loadConfig(env: Env = process.env): Config {
       ? undefined
       : positive('FILE_RETENTION_STANDARD_DAYS', 0, 'days');
   const emailModeText = read('ACCOUNT_EMAIL_MODE');
-  if (emailModeText !== undefined && emailModeText !== 'stub') {
-    problems.push('ACCOUNT_EMAIL_MODE must be stub or unset');
+  if (emailModeText !== undefined && emailModeText !== 'stub' && emailModeText !== 'gmail') {
+    problems.push('ACCOUNT_EMAIL_MODE must be stub, gmail or unset');
   }
   if (emailModeText === 'stub' && appEnv === 'production') {
     problems.push('ACCOUNT_EMAIL_MODE=stub is not allowed in production');
   }
+  const gmailUser = read('GMAIL_USER');
+  const gmailAppPassword = read('GMAIL_APP_PASSWORD');
+  if (emailModeText === 'gmail') {
+    // The problems name the variable, never its value.
+    if (gmailUser === undefined) problems.push('GMAIL_USER is required when ACCOUNT_EMAIL_MODE=gmail');
+    if (gmailAppPassword === undefined) problems.push('GMAIL_APP_PASSWORD is required when ACCOUNT_EMAIL_MODE=gmail');
+  }
   const accountEmailMode: AccountEmailMode =
-    emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
+    emailModeText === 'gmail' ? 'gmail' : emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -304,6 +318,7 @@ export function loadConfig(env: Env = process.env): Config {
     jobsEnabled: jobsEnabledText !== 'false',
     jobsPollIntervalMs,
     accountEmailMode,
+    ...(accountEmailMode === 'gmail' ? { gmail: { user: gmailUser as string, appPassword: gmailAppPassword as string } } : {}),
     sessionIdleMinutes,
     authLimits,
   };

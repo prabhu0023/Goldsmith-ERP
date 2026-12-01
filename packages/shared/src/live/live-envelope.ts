@@ -8,7 +8,7 @@
 import { z } from 'zod';
 
 /** The kinds of record a live event can be about. */
-export const LIVE_ENTITY_TYPES = ['piece', 'parcel', 'piece_edit', 'lead', 'karigar_job', 'metal_pool', 'user'] as const;
+export const LIVE_ENTITY_TYPES = ['piece', 'parcel', 'piece_edit', 'lead', 'karigar_job', 'metal_pool', 'user', 'notification'] as const;
 export type LiveEntityType = (typeof LIVE_ENTITY_TYPES)[number];
 
 export const liveAudienceSchema = z
