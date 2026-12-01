@@ -15,6 +15,8 @@ import { notifyDeliverJob } from './notifications/notify-deliver.js';
 import { installationShop } from './auth/installation-shop.js';
 import { loadShopContext } from './db/shop-context.js';
 import { syncSenderIdentities } from './whatsapp/sender-identities.js';
+import { whatsappWebhookJob } from './whatsapp/inbound.js';
+import { recordingLeadIntake } from './whatsapp/lead-intake.js';
 import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
@@ -105,7 +107,21 @@ async function start(): Promise<void> {
     }
   }
   console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender })] : productionJobs;
+  const notifyJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender })] : productionJobs;
+  // The webhook's work (EP-12-S7 to S10): stored messages, opt-outs, media, receipts, template status.
+  const baseJobs =
+    pool && whatsapp.mode === 'whatsapp' && whatsapp.provider && whatsapp.webhook
+      ? [
+          ...notifyJobs,
+          whatsappWebhookJob({
+            pool,
+            provider: whatsapp.provider,
+            intake: recordingLeadIntake(),
+            files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
+            optOutKeywords: whatsapp.webhook.optOutKeywords,
+          }),
+        ]
+      : notifyJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -126,7 +142,7 @@ async function start(): Promise<void> {
   const notifications: NotificationConsumer | undefined = pool
     ? createNotificationConsumer({ pool, clock: systemClock })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live, whatsapp: { provider: whatsapp.provider } }).listen(config.port, () => {
+  const server = createApp(config, { pool, sessions, files, live, whatsapp: { provider: whatsapp.provider, webhook: whatsapp.webhook } }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();

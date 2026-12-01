@@ -1,11 +1,18 @@
 /**
  * Helpers for the EP-12 tests: sender numbers, templates stored as the provider left them,
  * customers with or without WhatsApp consent, inbound messages that open a conversation window,
- * and readers for the outbound rows.
+ * readers for the outbound and inbound rows, Meta webhook bodies, the webhook job run outside
+ * the scheduler, and a lead intake double.
  */
+import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import type { ShopContext } from '../../src/db/shop-context.js';
+import type { JobDefinition } from '../../src/jobs/job-definition.js';
+import { scheduleJob } from '../../src/jobs/job-store.js';
+import { runInTransaction } from '../../src/pipeline/operation-transaction.js';
+import type { LeadHandoff, LeadIntake } from '../../src/whatsapp/lead-intake.js';
 import { syncSenderIdentities } from '../../src/whatsapp/sender-identities.js';
+import { WHATSAPP_WEBHOOK_JOB, WHATSAPP_WEBHOOK_MAX_ATTEMPTS } from '../../src/whatsapp/webhook-router.js';
 import type { FakeWhatsAppProvider } from './fake-provider.js';
 type Queryable = pg.Pool | pg.PoolClient;
 /** The shop's two numbers; JGD Main is the default (WHATSAPP_PHONE_NUMBER_ID). */
@@ -86,4 +93,133 @@ export async function outboundOf(client: Queryable, shop: ShopContext): Promise<
     [shop.shopId],
   );
   return rows;
+}
+// Meta webhook bodies (EP-12-S6 to S10) and a way to run the webhook job.
+export interface MetaChange {
+  field: string;
+  value: Record<string, unknown>;
+}
+export const metaBody = (...changes: MetaChange[]) => ({
+  object: 'whatsapp_business_account',
+  entry: [{ id: 'waba-test', changes }],
+});
+/** Unix seconds, as Meta sends them. */
+export const metaTime = (iso: string): string => String(Math.floor(Date.parse(iso) / 1000));
+export const messagesChange = (...messages: Array<Record<string, unknown>>): MetaChange => ({
+  field: 'messages',
+  value: {
+    messaging_product: 'whatsapp',
+    metadata: { display_phone_number: '919800000001', phone_number_id: DEFAULT_SENDER_REF },
+    messages,
+  },
+});
+export const textMessage = (id: string, from: string, body: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  from,
+  timestamp: '1764567000',
+  type: 'text',
+  text: { body },
+  ...extra,
+});
+export const imageMessage = (id: string, from: string, mediaId: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  from,
+  timestamp: '1764567000',
+  type: 'image',
+  image: { id: mediaId, mime_type: 'image/jpeg', sha256: 'c2hhMjU2', ...extra },
+});
+export const statusesChange = (...statuses: Array<Record<string, unknown>>): MetaChange => ({
+  field: 'messages',
+  value: { messaging_product: 'whatsapp', metadata: { phone_number_id: DEFAULT_SENDER_REF }, statuses },
+});
+export const receipt = (id: string, status: string, at: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  status,
+  timestamp: metaTime(at),
+  recipient_id: '919841033333',
+  ...extra,
+});
+export const templateChange = (event: string, id: string, name: string, reason = 'NONE'): MetaChange => ({
+  field: 'message_template_status_update',
+  value: { event, message_template_id: id, message_template_name: name, message_template_language: 'en', reason },
+});
+/** Queue one whatsapp-webhook job for `body`, due now, as the webhook route does. */
+export async function queueWebhook(pool: pg.Pool, shop: ShopContext, body: unknown, now: Date, runKey?: string): Promise<void> {
+  await scheduleJob(pool, shop, {
+    jobName: WHATSAPP_WEBHOOK_JOB,
+    runKey: runKey ?? createHash('sha256').update(JSON.stringify(body)).digest('hex'),
+    dueAt: now,
+    maxAttempts: WHATSAPP_WEBHOOK_MAX_ATTEMPTS,
+    now,
+    payload: body as Record<string, unknown>,
+  });
+}
+/** Run the job's handler for `body` in a transaction of its own, outside the scheduler. */
+export function runWebhookHandler(
+  pool: pg.Pool,
+  shop: ShopContext,
+  job: JobDefinition,
+  body: unknown,
+  now: Date,
+  attempt = 1,
+): Promise<void> {
+  return runInTransaction(
+    pool,
+    (tx) =>
+      job.handler(tx, {
+        shop,
+        now,
+        dueAt: now,
+        jobName: job.name,
+        runCode: 'RUN-TEST',
+        attempt,
+        payload: body as Record<string, unknown>,
+        actorName: `System (${job.label})`,
+        claimKey: async () => true,
+      }),
+    () => {},
+  );
+}
+export interface InboundRow {
+  id: string;
+  provider_message_id: string;
+  sender_phone: string;
+  text: string | null;
+  media_file_ids: string[];
+  received_at: Date;
+  window_ends_at: Date;
+  replied_to_outbound_id: string | null;
+  handed_to_lead_code: string | null;
+  opt_out: boolean;
+  processed_at: Date | null;
+  dedupe_key: string;
+}
+export async function inboundOf(client: Queryable, shop: ShopContext): Promise<InboundRow[]> {
+  const { rows } = await client.query<InboundRow>(
+    `select id, provider_message_id, sender_phone, text, media_file_ids, received_at, window_ends_at, replied_to_outbound_id,
+            handed_to_lead_code, opt_out, processed_at, dedupe_key
+       from whatsapp_inbound_messages where shop_id = $1 order by received_at, provider_message_id`,
+    [shop.shopId],
+  );
+  return rows;
+}
+/** A lead intake double: records each handoff and answers the next lead code, LD-2026-301 first. */
+export function fakeIntake(firstLead = 301): LeadIntake & { handoffs: LeadHandoff[]; failNext: () => void } {
+  const handoffs: LeadHandoff[] = [];
+  let next = firstLead;
+  let fail = false;
+  return {
+    handoffs,
+    failNext: () => {
+      fail = true;
+    },
+    async handOff(_tx, _shop, handoff) {
+      if (fail) {
+        fail = false;
+        throw new Error('lead intake is down');
+      }
+      handoffs.push(handoff);
+      return { leadCode: `LD-2026-${next++}` };
+    },
+  };
 }

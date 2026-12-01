@@ -28,6 +28,7 @@ import { noSessionResolver, type SessionResolver } from './pipeline/session-reso
 import { createServiceHandlers } from './services/index.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
 import type { WhatsAppAppDeps } from './whatsapp/index.js';
+import { createWhatsAppWebhookRouter } from './whatsapp/webhook-router.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
 const PROBE_SCALE: Scale = { id: 'probe', name: 'Probe scale', readabilityG: 0.0001, capacityG: 1 };
@@ -62,7 +63,7 @@ export interface AppDeps {
   files?: FilesDeps;
   /** The live channel (EP-07); its stream is served only when given. */
   live: Pick<LiveChannel, 'router'>;
-  /** WhatsApp (EP-12): the provider for templates and the /health whatsapp key. */
+  /** WhatsApp (EP-12): the provider for templates and the /health whatsapp key, and the webhook. */
   whatsapp: WhatsAppAppDeps;
 }
 
@@ -172,6 +173,22 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
         files: deps.files,
         idempotencyRetentionHours: config.idempotencyRetentionHours,
         installationShop: auth.installationShop,
+      }),
+    );
+  }
+  // The inbound WhatsApp webhook (EP-12-S6): signed by Meta, no session; whatsapp mode only.
+  const webhook = deps.whatsapp?.webhook;
+  if (webhook) {
+    app.use(
+      createWhatsAppWebhookRouter({
+        pool,
+        clock,
+        rateLimiter,
+        appSecret: webhook.appSecret,
+        verifyToken: webhook.verifyToken,
+        installationShop: auth.installationShop,
+        maxBodyBytes: config.maxBodyBytes,
+        log: webhook.log ?? console.warn,
       }),
     );
   }

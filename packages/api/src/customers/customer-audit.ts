@@ -30,13 +30,15 @@ export interface ConsentAuditEntry {
   customerCode: string;
   kind: 'opt_in' | 'opt_out';
   source: string;
+  /** Why it changed, e.g. the WhatsApp message that carried an opt-out keyword (EP-12-S10). */
+  reason?: string;
 }
 
 /** `customer_consent_recorded` for an opt-in, `customer_opted_out` for an opt-out. */
 export async function writeConsentAudit(
   client: pg.PoolClient,
   shop: ShopContext,
-  { actor, at, customerCode, kind, source }: ConsentAuditEntry,
+  { actor, at, customerCode, kind, source, reason }: ConsentAuditEntry,
 ): Promise<void> {
   const optIn = kind === 'opt_in';
   const action: AuditAction = optIn ? 'customer_consent_recorded' : 'customer_opted_out';
@@ -49,5 +51,6 @@ export async function writeConsentAudit(
     summary: optIn ? `Customer ${customerCode} opted in (${source})` : `Customer ${customerCode} opted out (${source})`,
     before: { optedIn: !optIn },
     after: { optedIn: optIn, consentSource: source },
+    reason: reason ?? null,
   });
 }

@@ -24,6 +24,8 @@ export interface ConsentEventInput {
   at: Date;
   /** Write the audit entry (default). Create Customer passes false: its own entry holds the consent. */
   audit?: boolean;
+  /** The audit entry's reason, e.g. the WhatsApp STOP message (EP-12-S10). */
+  reason?: string;
 }
 
 export interface ConsentOutcome {
@@ -35,7 +37,7 @@ export interface ConsentOutcome {
 export async function recordConsentEvent(
   client: pg.PoolClient,
   shop: ShopContext,
-  { customerId, customerCode, kind, source, actor, at, audit = true }: ConsentEventInput,
+  { customerId, customerCode, kind, source, actor, at, audit = true, reason }: ConsentEventInput,
 ): Promise<ConsentOutcome> {
   const wantOptedIn = kind === 'opt_in';
   const { rows } = await client.query<{ opted_in: boolean }>(
@@ -54,7 +56,7 @@ export async function recordConsentEvent(
     customerId,
     wantOptedIn,
   ]);
-  if (audit) await writeConsentAudit(client, shop, { actor, at, customerCode, kind, source });
+  if (audit) await writeConsentAudit(client, shop, { actor, at, customerCode, kind, source, reason });
   return { optedIn: wantOptedIn, recorded: true };
 }
 
