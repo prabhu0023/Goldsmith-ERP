@@ -1,12 +1,13 @@
 import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { imageList } from '../../data/images';
-import { fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
+import { capacityWarning, fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
 import { evaluate, parcelPieces } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
 import type { Parcel, Piece } from '@goldsmith/shared';
 import { Button, Card, Field, Input, Notice, SectionLabel, Select, StepFrame, cn } from '../ui';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { useScaleChoice } from './scale-queries';
 import { PURITIES, nextTagNumber } from './util';
 
 /** Step 2: tag one item. Every weight is typed off the scale; nothing is pre-filled. */
@@ -58,7 +59,13 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
   const [size, setSize] = useState(editing?.size ?? '');
   const [stoneCount, setStoneCount] = useState(editing ? String(editing.stoneCount) : '');
   const [photos, setPhotos] = useState<string[]>(editing?.photos ?? []);
-  const [scaleId, setScaleId] = useState(state.lastScaleId);
+  // The scale comes from the server's registry (EP-14); the rest of this screen stays on the prototype store until EP-21.
+  // The scale is pinned to the default once that is known, so a late read of the remembered scale cannot move it.
+  const choice = useScaleChoice();
+  const { defaultId } = choice;
+  const [scaleId, setScaleId] = useState(defaultId ?? '');
+  useEffect(() => setScaleId((id) => (id === '' && defaultId ? defaultId : id)), [defaultId]);
+  const scale = choice.scaleOf(scaleId);
   const [gross, setGross] = useState('');
   const [stone, setStone] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +95,7 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
         photos,
         grossG: g,
         stoneG: s,
-        scaleId,
+        scaleId: choice.resolve(scaleId) ?? '',
       },
     });
     if (!r.ok) return setError(r.error ?? 'Could not save the tag.');
@@ -244,7 +251,13 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
                 <ScalePicker value={scaleId} onChange={setScaleId} label="Which scale is this piece on?" />
                 <p className="mb-3 mt-1 text-sm text-ink-3">Remembered for the next piece. Change it when you move to another scale.</p>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <WeightField label="On the scale now" value={gross} onChange={setGross} hint={editing ? `Was ${fmtG(editing.grossG)} g` : undefined} />
+                  <WeightField
+                    label="On the scale now"
+                    value={gross}
+                    onChange={setGross}
+                    hint={editing ? `Was ${fmtG(editing.grossG)} g` : undefined}
+                    warning={scale ? capacityWarning(scale, gross) : null}
+                  />
                   <WeightField label="Stones, kemp, lac on this piece" value={stone} onChange={setStone} hint={editing ? `Was ${fmtG(editing.stoneG)} g` : undefined} />
                 </div>
                 <div className="mt-5 rounded-xl bg-gold-soft p-4">

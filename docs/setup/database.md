@@ -167,7 +167,7 @@ Test files are in `packages/api/test/db/` unless noted. "Staging" items wait on 
 Left open (not decided in EP-02):
 
 - **Human-id sequences.** Codes are stored as given; generating the next `TAG-`, `BATCH-`, `LD-` number per prefix and shop belongs to the stories that create those records.
-- **G10** (ceiling unit): storage is 0.0001 g; `UNITS_PER_G` (0.00001 g) stays in `shared` for the half-step ceiling until EP-23.
+- **G10** (ceiling unit). Decided (user, 2026-12-01): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The user chose the exact display over mockup 14's rounded "0.0007 g". See docs/setup/scales.md. `UNITS_PER_G` (0.00001 g) stays in `shared` for the prototype's in-memory ceiling only.
 - **G13** (customer history derived or stored): stored in `customer_history`, removable without changing `customers`.
 - **G14** (one parcel, many jobs): `parcels.job_id` stays nullable; a link table can be added later.
 - **Staging and production** (S1 AC5, every "deployed to staging"): D1a and EP-01-S12.

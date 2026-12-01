@@ -169,7 +169,7 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 
 - Q5d: for a gap above 0 and within the ceiling, release and log, or treat as mismatch?
 - Q5a (superseded) and Q5c: what are the largest and smallest parcels, to sanity-check the ceiling?
-- G10: which stored unit holds half-step ceilings, and how is 0.00065 g shown (mockup 14 shows 0.0007 g)?
+- G10: which stored unit holds half-step ceilings, and how is 0.00065 g shown (mockup 14 shows 0.0007 g)? Decided (user, 2026-12-01): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The user chose the exact display over mockup 14's rounded "0.0007 g". See docs/setup/scales.md. Use `computeCeilingFor` and `withinCeiling`.
 - G15: is per-tray stop and partial release in scope, and how are trays linked to pieces?
 - G4: what does "Is this like him?" show and over what period?
 - G23: is the accepted loss booked against the karigar ledger, and does it change his scorecard?

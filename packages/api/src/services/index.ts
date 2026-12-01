@@ -20,6 +20,7 @@ import { listPoolEntries } from '../pool/list-pool-entries.js';
 import { readCustodySummary } from '../pool/read-custody-summary.js';
 import { readGoldWithKarigar } from '../pool/read-gold-with-karigar.js';
 import { readPoolBalance } from '../pool/read-pool-balance.js';
+import { scaleHandlers } from '../scales/index.js';
 import { setSetting } from '../settings/set-setting.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { listJobRuns } from './list-job-runs.js';
@@ -57,5 +58,5 @@ export const handlers: Handlers<typeof contract> = {
  * and the live channel's operations (EP-07).
  */
 export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof contract> {
-  return { ...handlers, ...createUserHandlers(deps), ...createKarigarHandlers(deps), ...customerHandlers, ...liveHandlers };
+  return { ...handlers, ...createUserHandlers(deps), ...createKarigarHandlers(deps), ...customerHandlers, ...scaleHandlers, ...liveHandlers };
 }
