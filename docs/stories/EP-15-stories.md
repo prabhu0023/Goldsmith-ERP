@@ -88,7 +88,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
 ## EP-15-S4: System can reject a stored value that is not an active list entry
 
 - **Story ID:** EP-15-S4
-- **Status:** Partial: the shared check is built and tested; the manifest, tag and order-copy saves of EP-19 and EP-21 and the lead routing of EP-28 do not call it yet (FU-066)
+- **Status:** Partial: the shared check is built and tested and the order-copy create of EP-19 calls it; the manifest and tag saves of EP-21 and the lead routing of EP-28 do not call it yet (FU-066)
 - **Title:** System can reject a stored value that is not an active list entry
 - **As a:** System
 - **I want:** one shared server check that every new manifest row, tag and order copy names an active category, style and purity, that keeps a retired entry valid on a record that already holds it, and that lets a lead item hold free-text style until the item is routed
@@ -113,7 +113,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
 ## EP-15-S5: Staff can pick categories, styles and purities from server lists on every form
 
 - **Story ID:** EP-15-S5
-- **Status:** Partial: the pickers are built and used on `karigar-new` and the karigar edit drawer; `parcel-arrival`, `parcel-tag`, `lead-create` and `order-copy` get them with EP-19, EP-21 and EP-28 (FU-066)
+- **Status:** Partial: the pickers are used on `karigar-new`, the karigar edit drawer and `order-copy` (EP-19); `parcel-arrival`, `parcel-tag` and `lead-create` get them with EP-21 and EP-28 (FU-066)
 - **Title:** Staff can pick categories, styles and purities from server lists on every form
 - **As a:** Staff
 - **I want:** one shared picker for each list, loaded through the EP-08 data layer from List Reference, that offers active entries in the owner's sort order, shows purities as "22K (916)", and stores the entry id

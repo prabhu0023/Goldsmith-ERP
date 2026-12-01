@@ -41,7 +41,7 @@ These are proposed wordings for owner review (FU-063).
 
 ## Calling the checks from EP-19 and EP-21
 
-The manifest row, tag save and order-copy operations do not exist yet. They call these inside their own operation transaction, before they write:
+`createOrderCopyAndJob` (EP-19) calls `assertActiveReferences` for its purity, style and category. The manifest row and tag save of EP-21 do not exist yet. They call these inside their own operation transaction, before they write:
 
 - `assertActiveReferences(tx, shop, { categoryId?, styleId?, purityId?, inclusionTypeId? }, existing?)` in `packages/api/src/reference/reference-store.ts` returns the entry uuids keyed like the input. `existing` holds the record's current uuids, so a retired entry the record (or its manifest row) already holds stays valid. Each entry is locked `for share`. `resolveReference(tx, shop, list, code, { field, existingId })` does one entry.
 - `assertStyleForMake(styleId)` refuses routing a lead item to make while it has no style entry (EP-28).
@@ -51,7 +51,7 @@ The manifest row, tag save and order-copy operations do not exist yet. They call
 
 ## Web
 
-`packages/web/src/components/reference/ReferencePicker.tsx`: `ReferencePicker` and the `CategoryPicker`, `StylePicker`, `PurityPicker` and `InclusionTypePicker` wrappers. Each reads `listReference` with `includeRetired: true` through the EP-08 cache (`referenceQuery(list)`), offers the active entries in server order, labels purities "22K (916)", sends the entry code, shows a retired current value as "<name> (retired)" and offers no other retired entry. `limitTo` narrows the offer to a manifest's kinds with "· N of these still to tag". `SpecialtyChips` on `karigar-new` and the karigar edit drawer read the specialty list. The pickers are not yet on `parcel-arrival`, `parcel-tag`, `lead-create` or `order-copy` (EP-19, EP-21, EP-28).
+`packages/web/src/components/reference/ReferencePicker.tsx`: `ReferencePicker` and the `CategoryPicker`, `StylePicker`, `PurityPicker` and `InclusionTypePicker` wrappers. Each reads `listReference` with `includeRetired: true` through the EP-08 cache (`referenceQuery(list)`), offers the active entries in server order, labels purities "22K (916)", sends the entry code, shows a retired current value as "<name> (retired)" and offers no other retired entry. `limitTo` narrows the offer to a manifest's kinds with "· N of these still to tag". `SpecialtyChips` on `karigar-new` and the karigar edit drawer read the specialty list. `order-copy` (EP-19) uses `PurityPicker`, `StylePicker` and `CategoryPicker`. The pickers are not yet on `parcel-arrival`, `parcel-tag` or `lead-create` (EP-21, EP-28).
 
 ## Seed
 

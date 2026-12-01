@@ -26,7 +26,7 @@ All take the karigar code as `karigarId`. A refusal for the wrong role comes bef
 | `readKarigarScorecard` | owner | Loss, days late, finished jobs, last gaps, job ledger. Unknown code is `not_found`. |
 | `readMyKarigarProfile` | karigar | The caller's own record, found from their user row. Takes no id. `profile` is `null` when the account is not linked. |
 
-`assertKarigarActive(tx, shop, karigarCode)` and `readAllowanceInForce(client, shop, karigarCode)` in `active-check.ts` are for the order-copy and parcel-arrival work (FU-030). The first takes the karigar row `for share`, so a deactivation (`for update`) and a job insert for the same karigar cannot both succeed.
+`assertKarigarActive(tx, shop, karigarCode)` and `readAllowanceInForce(client, shop, karigarCode)` in `active-check.ts` are for the order-copy and parcel-arrival work. `createOrderCopyAndJob` and `readSuggestedGold` (EP-19) call `assertKarigarActive`, and the order copy keeps the allowance it was sent with (decision 1a); `KarigarPicker` is "Who makes it" on `order-copy` and the filter on `job-tracker`. Parcel arrival (EP-21) still has to call both (FU-030). The first takes the karigar row `for share`, so a deactivation (`for update`) and a job insert for the same karigar cannot both succeed.
 
 ### Sentences
 
@@ -44,7 +44,7 @@ All take the karigar code as `karigarId`. A refusal for the wrong role comes bef
 The migration and seed give each existing karigar the placeholder email `<code>@example.com`. Mail sent to it goes nowhere. Correct the email before giving a karigar portal access.
 ## Interim scorecard sources
 
-EP-18 (ledger), EP-19 (per-job allowance and settlement) and EP-23 (parcel gaps) are not merged, G4 and G23 are undecided (FU-029). Figures are computed on read from existing tables, in integers.
+EP-19 stores the per-job allowance (`order_copies.allowance_bp`) and the per-job settlement (`job_settlements`), but the scorecard does not read them yet; EP-23 (parcel gaps) is not built and G4 is undecided (FU-029). Figures are computed on read from existing tables, in integers.
 
 - Open job: `karigar_jobs.status <> 'handed_over'`. Gold with the karigar: sum of `gold_issued_units` of open jobs.
 - Finished job: `karigar_jobs.settled_at is not null`.
