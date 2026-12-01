@@ -543,6 +543,8 @@ export function initialState(): AppState {
       notifyChannels: { whatsapp: true, app: true, email: false },
       lateLeadAudience: 'staff_then_owner',
       autoSendWishes: false,
+      staffNotifyChannels: { whatsapp: false, app: true, email: false },
+      karigarNotifyChannels: { whatsapp: false, app: true, email: false },
     },
     lastScaleId: BENCH,
   };

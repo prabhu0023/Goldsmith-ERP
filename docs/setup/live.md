@@ -64,6 +64,7 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 | `metal_pool.changed` | Metal pool changed | metal_pool (id `metal-pool`) | `role:staff` + `role:owner` | no |
 | `user.access_changed` | User deactivated or role changed | user | `user:<id>` | no |
 | `user.list_changed` | User list changed | user | `role:owner` | no |
+| `notification.changed` | Notification changed (EP-11: a notice added to, or marked read in, the recipient's in-app list) | notification (id `NT-…`) | `user:<recipient>` | no |
 
 Holds were removed from v1, so there is no "piece held" event. A G26 event is one more entry in the registry; the transport does not change (S11 AC5).
 
@@ -77,6 +78,7 @@ Holds were removed from v1, so there is no "piece held" event. A G26 event is on
 | lead | `markLeadLost` |
 | karigar_job | `createOrderCopyAndJob`, or `readMyJob` for the karigar's own job only (`users.karigar_id = karigar_jobs.karigar_id`) |
 | metal_pool | `readPoolBalance` (staff and owner; a karigar may not call it) |
+| notification | `listMyNotifications` (every role; the audience is the recipient's own user channel) |
 | user | the user's own account events always pass (also when deactivated); an event about another user needs `listUsers` (owner), so `user.list_changed` reaches owners only |
 
 ## Publishing, sequence and replay

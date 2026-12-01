@@ -76,7 +76,7 @@ describe('karigar operations (EP-16)', () => {
   });
 });
 describe('setSetting contract (EP-06-S8)', () => {
-  it('declares the six settings keys, each with a value schema', () => {
+  it('declares the settings keys, each with a value schema', () => {
     expect([...SETTING_KEYS]).toEqual([
       'pricingEnabled',
       'leadSlaHours',
@@ -84,6 +84,8 @@ describe('setSetting contract (EP-06-S8)', () => {
       'notifyChannels',
       'lateLeadAudience',
       'autoSendWishes',
+      'staffNotifyChannels',
+      'karigarNotifyChannels',
     ]);
     expect(Object.keys(SETTING_VALUE_SCHEMAS)).toEqual([...SETTING_KEYS]);
   });

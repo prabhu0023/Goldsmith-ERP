@@ -22,7 +22,9 @@ interface EntryRow {
 
 /** The prototype defaults every new shop starts with (migration 0010). */
 const DEFAULTS = `pricing_enabled = false, lead_sla_hours = 8, require_edit_token = true, notify_whatsapp = true,
-  notify_app = true, notify_email = false, late_lead_audience = 'staff_then_owner', auto_send_wishes = false`;
+  notify_app = true, notify_email = false, late_lead_audience = 'staff_then_owner', auto_send_wishes = false,
+  staff_notify_whatsapp = false, staff_notify_app = true, staff_notify_email = false,
+  karigar_notify_whatsapp = false, karigar_notify_app = true, karigar_notify_email = false`;
 
 /** A value different from the default for each key. */
 const CHANGED: Record<SettingKey, unknown> = {
@@ -32,6 +34,9 @@ const CHANGED: Record<SettingKey, unknown> = {
   notifyChannels: { whatsapp: true, app: true, email: true },
   lateLeadAudience: 'owner_only',
   autoSendWishes: true,
+  // EP-11-S9: the owner sets staff and karigar channels per role.
+  staffNotifyChannels: { whatsapp: true, app: true, email: false },
+  karigarNotifyChannels: { whatsapp: false, app: true, email: true },
 };
 
 describeDb('setSetting is audited (EP-06-S8)', () => {

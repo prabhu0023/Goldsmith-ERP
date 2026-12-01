@@ -9,6 +9,10 @@ import { storageFromConfig } from './files/storage-config.js';
 import { productionJobs } from './jobs/production-jobs.js';
 import { createLiveChannel, type LiveChannel } from './live/live-channel.js';
 import { createScheduler, type Scheduler } from './jobs/scheduler.js';
+import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from './notifications/email-sender.js';
+import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
+import { notifyDeliverJob } from './notifications/notify-deliver.js';
+import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
 
@@ -78,27 +82,45 @@ async function start(): Promise<void> {
     };
     console.log(`[files] object storage bucket ${storage.bucket} ready`);
   }
+  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp is a stub until EP-12,
+  // and in production every WhatsApp send fails (and is reported) until then.
+  const email: EmailSender =
+    config.accountEmailMode === 'gmail' && config.gmail
+      ? gmailEmailSender(config.gmail)
+      : config.accountEmailMode === 'stub'
+        ? new StubEmailSender()
+        : disabledEmailSender;
+  const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
+  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp })] : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
-        ...productionJobs,
+        ...baseJobs,
         fileRetentionJob({
           storage,
           retention: { poDays: config.fileRetentionPoDays, standardDays: config.fileRetentionStandardDays },
           log: console.log,
         }),
       ]
-    : productionJobs;
+    : baseJobs;
   let scheduler: Scheduler | undefined;
   // The live channel (EP-07): one per process, serving GET /api/live (Server-Sent Events, D3).
   const live: LiveChannel | undefined = pool
     ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error })
+    : undefined;
+  // The notification consumer (EP-11): committed outbox rows to notifications.
+  const notifications: NotificationConsumer | undefined = pool
+    ? createNotificationConsumer({ pool, clock: systemClock })
     : undefined;
   const server = createApp(config, { pool, sessions, files, live }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();
       console.log('[live] channel started (GET /api/live)');
+    }
+    if (notifications) {
+      notifications.start();
+      console.log('[notify] notification consumer started');
     }
     if (config.jobsEnabled && pool) {
       scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs });
@@ -118,6 +140,7 @@ async function start(): Promise<void> {
     console.log(`[api] ${signal}: stopping`);
     // Open streams would keep server.close waiting: end them first.
     await live?.stop();
+    await notifications?.stop();
     await scheduler?.stop();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await pool?.end();

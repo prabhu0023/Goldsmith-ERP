@@ -156,6 +156,7 @@ describeDb('runDatabaseBackup', () => {
     } finally {
       if (shopId) {
         await pool.query('delete from settings where shop_id = $1', [shopId]);
+        await pool.query('delete from notification_templates where shop_id = $1', [shopId]);
         await pool.query('delete from locations where shop_id = $1', [shopId]);
         await pool.query('delete from shops where id = $1', [shopId]);
       }

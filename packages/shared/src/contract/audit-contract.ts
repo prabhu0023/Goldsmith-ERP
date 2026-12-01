@@ -128,6 +128,10 @@ export const OPERATION_AUDIT_KINDS = {
   joinParcelPresence: null,
   leaveParcelPresence: null,
   readRailBadges: null,
+  // Notifications (EP-11): not audited (epic section 13); marking read is exempt with a reason.
+  listMyNotifications: null,
+  markNotificationRead: null,
+  readNotificationDelivery: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
@@ -140,6 +144,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   unsubscribeLiveChannel: 'removes a channel from the open live stream, in memory only; no stored state changes',
   joinParcelPresence: 'records presence (join or heartbeat) in memory for the open stream; no stored state changes',
   leaveParcelPresence: 'removes in-memory presence for the open stream; no stored state changes',
+  markNotificationRead:
+    'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
 };
 /**
  * The sign-in operations (EP-04), served by the auth router (not wrapped). A reset request for an

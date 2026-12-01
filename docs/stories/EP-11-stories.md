@@ -9,7 +9,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S1: System can store a notification per recipient and channel with a dedupe key
 
 - **Story ID:** EP-11-S1
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can store a notification per recipient and channel with a dedupe key
 - **As a:** System
 - **I want:** one Notification row per recipient per channel, with kind, group, source event name, entity type and id, template id, variables, channel, status, attempts and a dedupe key built from the source event, the recipient and the channel
@@ -34,7 +34,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S2: System can render a notification from a template with variables
 
 - **Story ID:** EP-11-S2
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can render a notification from a template with variables
 - **As a:** System
 - **I want:** a Template per notification kind, with text holding named variables (for example batch id, grams, karigar name), filled from the notification's variables, with the same content used for app, WhatsApp and email
@@ -59,7 +59,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S3: System can pick recipients for each consumed event by role and setting
 
 - **Story ID:** EP-11-S3
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can pick recipients for each consumed event by role and setting
 - **As a:** System
 - **I want:** one recipient rule per consumed event kind that picks active users by role (EP-05) and reads `settings.lateLeadAudience`, then passes each recipient to channel routing
@@ -84,7 +84,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S4: Owner can get notified when a parcel is stopped
 
 - **Story ID:** EP-11-S4
-- **Status:** Not started
+- **Status:** Partial: the parcel stop and "Tell the owner" producers are EP-23 and EP-24; the rule is built and tested with emitted events (FU-050). The in-app list screen waits for G21 (FU-051).
 - **Title:** Owner can get notified when a parcel is stopped
 - **As a:** Owner
 - **I want:** a notice in the "your signature" group whenever a parcel is stopped on a mismatch or because someone raised a problem
@@ -109,7 +109,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S5: Owner can get notified when an edit is proposed
 
 - **Story ID:** EP-11-S5
-- **Status:** Not started
+- **Status:** Partial: the edit proposal producer is EP-25; the rule is built and tested with emitted events (FU-050).
 - **Title:** Owner can get notified when an edit is proposed
 - **As a:** Owner
 - **I want:** a notice in the "your signature" group when staff propose an edit to a tag in stock, naming the piece, the field and the proposer
@@ -134,7 +134,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S6: Staff can get notified first about a late lead
 
 - **Story ID:** EP-11-S6
-- **Status:** Not started
+- **Status:** Partial: AC4 (new-lead notice) needs the lead arrival event of EP-28 (`lead.alert` with `phase: 'arrived'`); the rule is built and tested with emitted events (FU-050).
 - **Title:** Staff can get notified first about a late lead
 - **As a:** Staff
 - **I want:** a notice when a lead passes its SLA while `lateLeadAudience` is `staff_then_owner`, before the owner hears about it
@@ -159,7 +159,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S7: System can escalate a late-lead notice to the owner after a wait
 
 - **Story ID:** EP-11-S7
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can escalate a late-lead notice to the owner after a wait
 - **As a:** System
 - **I want:** an EscalationTimer per late lead that, after the escalation wait, checks the lead's state and notifies the owner only if nobody has acted
@@ -184,7 +184,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S8: Karigar can get notified about changes and reminders on their own jobs
 
 - **Story ID:** EP-11-S8
-- **Status:** Not started
+- **Status:** Partial: AC1 and AC5 need the desk and karigar status changes of EP-19 and EP-20 (the actor in the event payload); the rule is built and tested with emitted events (FU-050).
 - **Title:** Karigar can get notified about changes and reminders on their own jobs
 - **As a:** Karigar
 - **I want:** a notice when the status of one of my jobs changes from the desk side, and a reminder when my job passes its agreed date
@@ -209,7 +209,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S9: System can route owner notifications to the channels he enabled
 
 - **Story ID:** EP-11-S9
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can route owner notifications to the channels he enabled
 - **As a:** System
 - **I want:** each owner recipient to get one Notification row per channel switched on in `settings.notifyChannels` (whatsapp, app, email), read when the event is processed
@@ -234,7 +234,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S10: User can see an in-app notification list and mark items read
 
 - **Story ID:** EP-11-S10
-- **Status:** Not started
+- **Status:** Partial: AC5 (loading and read error on the screen) waits for the notification centre screen and route (G21, FU-051); the operations are built.
 - **Title:** User can see an in-app notification list and mark items read
 - **As a:** Staff (also Owner and Karigar, each seeing only their own)
 - **I want:** a list of my in-app notifications, newest first, with an unread count, that updates live and lets me mark an item read
@@ -259,7 +259,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S11: Owner can see notifications grouped by the kind of answer needed
 
 - **Story ID:** EP-11-S11
-- **Status:** Not started
+- **Status:** Partial: the grouped list is built; the screen that shows it waits for G21 (FU-051), and the scrap request producer is EP-27 (FU-050).
 - **Title:** Owner can see notifications grouped by the kind of answer needed
 - **As a:** Owner
 - **I want:** my notification list split into four groups: your signature, someone stopped the line, running late, and for information
@@ -284,7 +284,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S12: System can send notifications by email
 
 - **Story ID:** EP-11-S12
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can send notifications by email
 - **As a:** System
 - **I want:** an email sender that takes each queued email Notification, renders it from its template, sends it to the recipient's email address and records sent or failed with the time, and that also sends the EP-04 account emails (activation link and password-reset link) to the address on the user record, whatever `notifyChannels` says
@@ -311,7 +311,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S13: System can hand WhatsApp notifications to the WhatsApp integration and record status
 
 - **Story ID:** EP-11-S13
-- **Status:** Not started
+- **Status:** Partial: the Meta WhatsApp Cloud API sender and its receipt handler are EP-12; until then a stub sends outside production and production WhatsApp sends fail and are reported (FU-049).
 - **Title:** System can hand WhatsApp notifications to the WhatsApp integration and record status
 - **As a:** System
 - **I want:** queued whatsapp Notification rows handed to a WhatsApp send interface with the recipient's phone, template reference and variables, and Update Delivery status called from its receipts
@@ -336,7 +336,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S14: System can retry failed deliveries and report final failures
 
 - **Story ID:** EP-11-S14
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can retry failed deliveries and report final failures
 - **As a:** System
 - **I want:** a failed WhatsApp or email send to be retried with backoff, and after the last attempt marked failed and passed to the alerting hook that EP-37 fills in
@@ -360,14 +360,14 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 
 ## Open questions affecting these stories
 
-Copied from the epic's section 17. Not answered here.
+Copied from the epic's section 17, with the answers the user gave while EP-11 was built.
 
-- A3: are staff warned about a late lead before the owner, as assumed? (EP-11-S3, S6, S7)
-- D8: which WhatsApp provider sends notifications, and which notification kinds need approved templates? (EP-11-S2, S9, S13)
-- Which events notify by WhatsApp, and which only in the app? (EP-11-S6, S9, S13)
-- How long is the escalation wait from staff to owner? (EP-11-S7)
-- Are there quiet hours when WhatsApp notifications are held? (EP-11-S7, S13)
-- G21: who owns the notification centre screen and its route id, given the navigation map shows it for all three roles? (EP-11-S4, S8, S10, S11)
-- G12: may staff change `notifyChannels` or `lateLeadAudience`? (EP-11-S9)
-- Do staff and karigars get their own channel preferences, or only the owner? (EP-11-S6, S8, S9)
-- D4a: which email provider sends the account emails and email alerts? (EP-11-S12)
+- A3: are staff warned about a late lead before the owner, as assumed? (EP-11-S3, S6, S7) Answered (EP-11 build): yes, staff first by default; the owner can switch to "Only me" (`lateLeadAudience`).
+- D8: which WhatsApp provider sends notifications, and which notification kinds need approved templates? (EP-11-S2, S9, S13) Answered: Meta WhatsApp Cloud API directly, built in EP-12; each kind with a Meta template name in `notification_templates` needs an approved template.
+- Which events notify by WhatsApp, and which only in the app? (EP-11-S6, S9, S13) Not answered, so the current reading holds: every owner notice except the info group, when its kind has a template reference.
+- How long is the escalation wait from staff to owner? (EP-11-S7) Answered: 4 hours (`settings.lead_escalation_minutes`, default 240).
+- Are there quiet hours when WhatsApp notifications are held? (EP-11-S7, S13) Answered: yes, 21:00 to 09:00 Asia/Kolkata; a WhatsApp notice made then is sent at 09:00. App, email and escalation timing are not held.
+- G21: who owns the notification centre screen and its route id, given the navigation map shows it for all three roles? (EP-11-S4, S8, S10, S11) Current reading: EP-11 builds the operations only; the screen and route wait for a screen epic (FU-051).
+- G12: may staff change `notifyChannels` or `lateLeadAudience`? (EP-11-S9) Answered: no, only the owner.
+- Do staff and karigars get their own channel preferences, or only the owner? (EP-11-S6, S8, S9) Answered: the owner sets them for each role (`staffNotifyChannels`, `karigarNotifyChannels`, app only by default).
+- D4a: which email provider sends the account emails and email alerts? (EP-11-S12) Answered: Gmail (`ACCOUNT_EMAIL_MODE=gmail`, docs/setup/notifications.md).

@@ -9,6 +9,9 @@ import { readAuditEntry } from '../audit/read-audit-entry.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
+import { listMyNotifications } from '../notifications/list-my-notifications.js';
+import { markNotificationRead } from '../notifications/mark-notification-read.js';
+import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
 import type { Handlers } from '../pipeline/registry.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
@@ -44,6 +47,9 @@ export const handlers: Handlers<typeof contract> = {
   listAuditEntries,
   readAuditEntry,
   readRailBadges,
+  listMyNotifications,
+  markNotificationRead,
+  readNotificationDelivery,
 };
 
 /**
