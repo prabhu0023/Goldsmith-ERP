@@ -1,3 +1,4 @@
+import { SETTING_DEFAULTS } from '@goldsmith/shared';
 import { describe, expect, it } from 'vitest';
 import { createActionController } from '../../query/action-controller';
 import { createConnectionStore } from '../../query/connection';
@@ -219,5 +220,31 @@ describe('customer drawer (EP-17-S5, S6, S7, S11, S12, S13)', () => {
     const html = renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries });
     expect(html).toContain('The customer could not be loaded.');
     expect(html).toContain('Try again');
+  });
+});
+
+describe('budget and spend behind the pricing switch (EP-17-S11)', () => {
+  it('EP-17-S11 AC5: with pricing switched on (readSettings) the add form and the drawer draw the sockets, still empty', async () => {
+    const fake = fakeApi();
+    const clock = fakeTimers();
+    const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    const settings = { ...SETTING_DEFAULTS, pricingEnabled: true };
+    fake.on('readSettings', () =>
+      ok({ ok: true, settings, leadSlaCounting: 'clock_hours', version: 2, updatedAt: null, updatedBy: null, location: { name: 'Main shop' } }),
+    );
+    fake.on('readCustomer', () => ok({ ok: true, customer: detail() }));
+    queries.subscribe(defineQuery({ op: 'readSettings', input: {} }), () => {});
+    queries.subscribe(defineQuery({ op: 'readCustomer', input: { customerId: 'CU-001' } }), () => {});
+    await flush();
+    const form = renderAs('Rajesh Verma', 'staff', <OnboardCustomer />, { queries });
+    const drawer = renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries });
+    for (const html of [form, drawer]) {
+      expect(html).toContain('Budget');
+      expect(html).toContain('Spend so far');
+      expect(html.match(/not set/g)).toHaveLength(2);
+      expect(html).not.toContain('₹');
+    }
+    // Pricing off (the same screens before the switch): no socket at all.
+    expect(renderAs('Rajesh Verma', 'staff', <OnboardCustomer />)).not.toContain('Spend so far');
   });
 });

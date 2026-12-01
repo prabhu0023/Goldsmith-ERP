@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { DAY, fmtTime, sameDay } from '@goldsmith/shared';
 import { wishesDueToday } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
+import { useQuery } from '../../query/use-query';
+import { AutoSendWishesSwitch } from '../settings/AutoSendWishesSwitch';
+import { settingsQuery } from '../settings/settings-queries';
 import type { Customer } from '@goldsmith/shared';
 import { Button, Card, Notice, PageHeader, SectionLabel, StatusChip, Textarea, cn } from '../ui';
 import { PhonePreview, fillName, firstName } from './util';
@@ -36,7 +39,8 @@ export function Wishes() {
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'live' | 'stop'; text: string } | null>(null);
 
-  const auto = state.settings.autoSendWishes;
+  // The stored switch from the server (EP-13-S7); the rest of the screen is still the prototype.
+  const auto = useQuery(settingsQuery).data?.settings.autoSendWishes ?? false;
   const owner = state.staff.find((m) => m.role === 'owner');
   const showroom = state.staff.find((m) => m.role === 'staff');
   const senders = [owner, showroom]
@@ -73,17 +77,7 @@ export function Wishes() {
               <p className="mt-1 text-sm text-ink-3">On, each morning's birthdays and anniversaries go out on WhatsApp without you lifting a finger.</p>
             </div>
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={auto}
-                aria-label="Send wishes automatically at 9 am"
-                onClick={() => actions.setSetting('autoSendWishes', !auto)}
-                className={cn('relative h-8 w-14 rounded-full border transition', auto ? 'border-live bg-live' : 'border-line-2 bg-closed-soft')}
-              >
-                <span aria-hidden className={cn('absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all', auto ? 'left-7' : 'left-0.5')} />
-              </button>
-              <span className="w-8 text-sm font-semibold text-ink-2">{auto ? 'On' : 'Off'}</span>
+              <AutoSendWishesSwitch />
               <Button onClick={() => setEditing(!editing)} aria-expanded={editing}>
                 {editing ? 'Done editing' : 'Edit the message'}
               </Button>

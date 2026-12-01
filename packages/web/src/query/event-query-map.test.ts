@@ -103,4 +103,8 @@ describe('event to query map (S8 AC2)', () => {
   it('EP-11-S10 AC2: notification changed refetches the in-app notification list', () => {
     expect(opsOf('notification.changed', { entityId: 'NT-2026-00001' })).toEqual(['listMyNotifications']);
   });
+
+  it('EP-13-S14 AC1/AC5: setting changed refetches the shop rules, their history and the lead inbox', () => {
+    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual(['readSettings', 'listSettingChanges', 'listLeads']);
+  });
 });

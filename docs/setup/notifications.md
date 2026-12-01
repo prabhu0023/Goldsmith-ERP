@@ -13,7 +13,7 @@ The engine turns committed events into notices for the right people, on the chan
 | Quiet hours | Hold 21:00 to 09:00 Asia/Kolkata, send in the morning | WhatsApp only. App and email are not held; escalation timing is not shifted. |
 | G21: notification centre screen | Current reading: EP-11 builds the API only | Screen and route wait for a screen epic (FU-051) |
 | G12: may staff change the notify settings? | No, only the owner | `setSetting` stays owner only |
-| Channels for staff and karigars | The owner sets them per role | `staffNotifyChannels`, `karigarNotifyChannels` (app only by default), audited as `setting_changed` |
+| Channels for staff and karigars | The owner sets them per role | `staffNotifyChannels`, `karigarNotifyChannels` (app only by default), audited as `setting_changed`; set on the `shop-settings` page (EP-13), where all three off is refused |
 | D4a: email provider | Gmail | `ACCOUNT_EMAIL_MODE=gmail` (below) |
 
 ## Tables

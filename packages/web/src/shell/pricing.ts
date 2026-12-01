@@ -1,5 +1,26 @@
+import { useCallback, useSyncExternalStore } from 'react';
+import { settingsQuery } from '../components/settings/settings-queries';
+import { useOptionalQuery } from '../query/QueryProvider';
+import { useOptionalSession } from './session-context';
+
+const NO_SNAPSHOT = null;
+const nothing = () => {};
+
 /**
- * Whether rupee figures show. Version 1 has no pricing, so this is false and the ValueSlot stays
- * dark. EP-13 and EP-42 feed it from the server's settings.
+ * Whether rupee figures show: the shop's `pricingEnabled` from Read Settings (EP-13-S9). False
+ * outside the signed-in shell, for a karigar (who may not read the settings), with no query cache
+ * and until the settings have arrived, so the ValueSlot stays dark rather than flash. A
+ * "Setting changed" event refetches the settings, so the sockets fill or collapse on their own.
  */
-export const usePricingEnabled = (): boolean => false;
+export function usePricingEnabled(): boolean {
+  const client = useOptionalQuery()?.client ?? null;
+  const session = useOptionalSession();
+  const reads = client !== null && session !== null && session.role !== 'karigar' && session.can('readSettings');
+  const subscribe = useCallback(
+    (listener: () => void) => (reads && client ? client.subscribe(settingsQuery, listener) : nothing),
+    [client, reads],
+  );
+  const getSnapshot = () => (reads && client ? client.getSnapshot(settingsQuery) : NO_SNAPSHOT);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return snapshot?.data?.settings.pricingEnabled === true;
+}

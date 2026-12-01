@@ -115,7 +115,9 @@ const MANIFEST: Record<string, Row> = {
   setMyLastScale: row('scales/last-scale.test.ts', 'scales/last-scale.test.ts', 'scales/last-scale.test.ts'),
   computeCeiling: row('scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts'),
   // Settings and audit
-  setSetting: row('audit/settings-audit.test.ts', 'audit/settings-audit.test.ts', 'audit/settings-audit.test.ts'),
+  readSettings: row('settings/read-settings.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (settings/read-settings.test.ts)' }, 'settings/read-settings.test.ts'),
+  setSetting: row('settings/set-setting.test.ts', 'settings/set-setting.test.ts', 'settings/set-setting.test.ts', 'settings/set-setting.test.ts'),
+  listSettingChanges: row('settings/list-setting-changes.test.ts', 'settings/list-setting-changes.test.ts', 'settings/list-setting-changes.test.ts', 'settings/list-setting-changes.test.ts'),
   listAuditEntries: row('audit/audit-log-reads.test.ts', 'audit/audit-log-reads.test.ts', 'audit/audit-log-reads.test.ts'),
   readAuditEntry: row('audit/audit-log-reads.test.ts', MATRIX_VALIDATION, 'audit/audit-log-reads.test.ts'),
   // Live

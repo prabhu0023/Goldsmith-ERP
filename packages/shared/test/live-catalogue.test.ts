@@ -33,7 +33,7 @@ const envelope = {
 };
 
 describe('live-event catalogue (EP-07-S11)', () => {
-  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08)', () => {
+  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08) and settings.changed (EP-13, G26)', () => {
     const audiences = Object.values(LIVE_CATALOGUE).map((e) => [
       e.name,
       e.audience({
@@ -58,6 +58,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
       ['User deactivated or role changed', { channels: [userChannel('u-target')] }],
       ['User list changed', { channels: [OWNER] }],
       ['Notification changed', { channels: [userChannel('u-recipient')] }],
+      ['Setting changed', { channels: [STAFF, OWNER] }],
     ]);
     // Each entry is keyed by its own topic.
     for (const [topic, e] of Object.entries(LIVE_CATALOGUE)) expect(e.topic).toBe(topic);
@@ -86,6 +87,9 @@ describe('live-event catalogue (EP-07-S11)', () => {
     expect(ENTITY_READ_PERMISSIONS.piece).toEqual(['readPiece']);
     // Staff and owner read the pool balance, so they receive 'Metal pool changed'; a karigar does not (EP-18-S12).
     expect(ENTITY_READ_PERMISSIONS.metal_pool).toEqual(['readPoolBalance']);
+    // EP-13-S14 AC4: staff and owner read the shop rules, so they receive 'Setting changed'; a karigar does not.
+    expect(ENTITY_READ_PERMISSIONS.setting).toEqual(['readSettings']);
+    expect(LIVE_CATALOGUE['settings.changed']).toMatchObject({ name: 'Setting changed', entityType: 'setting', refreshesBadges: false });
   });
 
   it('S2 rule: the envelope schema refuses an extra field', () => {

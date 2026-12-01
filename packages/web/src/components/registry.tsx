@@ -11,6 +11,7 @@ import { OnboardKarigar } from './people/OnboardKarigar';
 import { OnboardStaff } from './people/OnboardStaff';
 import { StaffDirectory } from './people/StaffDirectory';
 import { SecurityLog } from './settings/SecurityLog';
+import { ShopSettings } from './settings/ShopSettings';
 import { NotWiredYet } from './shell/NotWiredYet';
 import { useNavigation } from '../shell/navigation';
 /**
@@ -39,6 +40,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   karigars: Karigars,
   'karigar-new': OnboardKarigar,
   security: SecurityLog,
+  'shop-settings': ShopSettings,
   'metal-pool': MetalPoolPage,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,

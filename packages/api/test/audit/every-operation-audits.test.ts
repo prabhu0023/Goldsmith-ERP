@@ -191,7 +191,8 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     return () => h.asOwner('linkKarigarAccount', { karigarId: 'KG-74' });
   },
   async setSetting(h) {
-    return () => h.asOwner('setSetting', { key: 'autoSendWishes', value: true });
+    const { rows } = await h.pool.query<{ version: number }>('select version from settings where shop_id = $1', [h.shop.shopId]);
+    return () => h.asOwner('setSetting', { key: 'autoSendWishes', value: true, version: rows[0].version });
   },
   async createAttachment(h) {
     const jobId = await addKarigarJob(h.pool, h.shop, { code: 'MO-2026-601', dueDate: '2026-11-30T12:00:00+05:30' });
