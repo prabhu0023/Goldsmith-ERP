@@ -5,7 +5,12 @@
  * Last-Event-ID as EventSource does. `cutOff(ms)` stands in for a network cut: it aborts the open
  * stream and makes every open (and `isCut()` callers) fail until the time is up.
  */
-import { LIVE_STREAM_PATH, type LiveServerMessage, type LiveStreamSource, liveServerMessageSchema } from '@goldsmith/shared';
+import {
+  LIVE_PING_EVENT,
+  LIVE_STREAM_PATH,
+  type LiveServerMessage, type LiveStreamSource,
+  liveServerMessageSchema,
+} from '@goldsmith/shared';
 
 /** One parsed SSE frame: its `id` (if any) and its message (null for a comment or keep-alive). */
 export interface SseFrame {
@@ -13,7 +18,10 @@ export interface SseFrame {
   msg: LiveServerMessage | null;
 }
 
-/** Read an SSE body to its end, calling `onFrame` for every frame; each message is checked against the shared schema. */
+/**
+ * Read an SSE body to its end, calling `onFrame` for every frame; each message is checked against
+ * the shared schema. The keep-alive ping frame is skipped (it is not a protocol message).
+ */
 export async function readSseFrames(body: ReadableStream<Uint8Array>, onFrame: (frame: SseFrame) => void): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -26,11 +34,14 @@ export async function readSseFrames(body: ReadableStream<Uint8Array>, onFrame: (
       const frame = buffer.slice(0, at);
       buffer = buffer.slice(at + 2);
       let id: number | null = null;
+      let event: string | null = null;
       let data: string | null = null;
       for (const line of frame.split('\n')) {
         if (line.startsWith('id: ')) id = Number(line.slice(4));
+        if (line.startsWith('event: ')) event = line.slice(7);
         if (line.startsWith('data: ')) data = line.slice(6);
       }
+      if (event === LIVE_PING_EVENT) continue;
       onFrame({ id, msg: data === null ? null : liveServerMessageSchema.parse(JSON.parse(data)) });
     }
   }
