@@ -8,6 +8,7 @@ import type { UserHandlerDeps } from '../users/index.js';
 import { countSoldOutDesigns } from './count-sold-out-designs.js';
 import { createCreateDesign } from './create-design.js';
 import { listDesigns } from './list-designs.js';
+import { listSoldOutDesigns } from './list-sold-out-designs.js';
 import { readDesign } from './read-design.js';
 import { setPieceDesign } from './set-piece-design.js';
 import { createUpdateDesign } from './update-design.js';
@@ -20,5 +21,6 @@ export function createDesignHandlers(deps: UserHandlerDeps): Handlers<typeof con
     readDesign,
     listDesigns,
     countSoldOutDesigns,
+    listSoldOutDesigns,
   };
 }

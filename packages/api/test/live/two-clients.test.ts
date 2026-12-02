@@ -8,7 +8,6 @@
  */
 import {
   createLiveClient,
-  createLiveEntityCache,
   type LiveClient,
   type LiveEnvelope,
   type LivePresenceOther,
@@ -141,25 +140,22 @@ describeDb('EP-07-S12 two browsers receive each other\'s events', () => {
   });
 
   it('S12 AC1: Deepak bills TAG-8841; within 1 second Rajesh gets "Piece billed" and stops showing it as available', async () => {
-    // Rajesh's stock screen: the records come from a permission-checked read (readPiece, FU-013).
-    const cache = createLiveEntityCache({
-      fetchEntity: async (_type, id) => {
-        const res = await h.call('readPiece', { tagNo: id }, rajesh.token);
-        const piece = (res.body as { piece?: { tagNo: string; version: number; status: string } }).piece;
-        return res.status === 200 && piece ? { tagNo: piece.tagNo, version: piece.version, status: piece.status } : null;
-      },
+    // Rajesh's stock screen: the "Can sell" list from List Pieces (EP-22-S3), read again when an
+    // event arrives, as the web event map does (FU-013 closed by EP-22).
+    const canSell = async () => {
+      const res = await h.call('listPieces', { filter: 'can_sell', pageSize: 200 }, rajesh.token);
+      expect(res.status).toBe(200);
+      return (res.body.items as Array<{ tagNo: string }>).map((p) => p.tagNo);
+    };
+    let shown = await canSell();
+    let reads = 0;
+    const available = () => shown;
+    const off = rajesh.client.onEvent(() => {
+      const mine = ++reads;
+      void canSell().then((tags) => {
+        if (mine === reads) shown = tags;
+      });
     });
-    const { rows } = await h.pool.query<{ tag_no: string; version: number; status: string }>(
-      `select tag_no, version, status from pieces where shop_id = $1 and status = 'in_stock'`,
-      [h.shop.shopId],
-    );
-    for (const r of rows) cache.put('piece', r.tag_no, { tagNo: r.tag_no, version: r.version, status: r.status });
-    const available = () =>
-      cache
-        .values('piece')
-        .filter((p) => p.status === 'in_stock')
-        .map((p) => p.tagNo);
-    const off = rajesh.client.onEvent((e) => void cache.apply(e));
     expect(available()).toContain(TAG);
     const stockBefore = await stockBadge(rajesh);
 

@@ -119,6 +119,8 @@ export const AUDIT_ACTIONS = [
   'design_edited',
   'design_retired',
   'piece_design_set',
+  // EP-22 stock and piece lifecycle: every accepted piece state transition (S11).
+  'piece_state_changed',
   // EP-39 deletion requests.
   'deletion_request_recorded',
   'deletion_request_approved',
@@ -234,6 +236,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   design_edited: 'Design edited',
   design_retired: 'Design retired',
   piece_design_set: 'Piece design set',
+  piece_state_changed: 'Piece state changed',
   deletion_request_recorded: 'Deletion request recorded',
   deletion_request_approved: 'Deletion request approved',
   deletion_request_refused: 'Deletion request refused',
@@ -370,6 +373,7 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   design_edited: 'design',
   design_retired: 'design',
   piece_design_set: 'piece',
+  piece_state_changed: 'piece',
   deletion_request_recorded: 'deletion_request',
   deletion_request_approved: 'deletion_request',
   deletion_request_refused: 'deletion_request',
@@ -382,7 +386,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'leads'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'pieces', 'leads'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -394,8 +398,8 @@ export interface AuditGroup {
 }
 
 /**
- * The security log's filter groups: the prototype ones, Karigar jobs (EP-19-S14) and Parcels and
- * tagging (EP-21-S14). Other kinds
+ * The security log's filter groups: the prototype ones, Karigar jobs (EP-19-S14), Parcels and
+ * tagging (EP-21-S14) and Piece states (EP-22-S11). Other kinds
  * added since are under Everything only.
  */
 export const AUDIT_GROUPS: readonly AuditGroup[] = [
@@ -438,6 +442,7 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
       'qc_checked',
     ],
   },
+  { id: 'pieces', label: 'Piece states', kinds: ['piece_state_changed'] },
   { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late'] },
 ];
 

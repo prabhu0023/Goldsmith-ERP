@@ -53,7 +53,7 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 
 | Topic | Name | Entity | Audience | Badge refresh |
 | --- | --- | --- | --- | --- |
-| `piece.billed` | Piece billed by one staff member | piece | `role:staff` except the actor | yes |
+| `piece.billed` | Piece billed by one staff member | piece | `role:staff` + `role:owner` except the actor (EP-22-S7, S10) | yes |
 | `parcel.stopped` | Parcel stopped (mismatch or raised problem) | parcel | `role:owner` + `parcel:<code>` (EP-21-S13: the staff with the parcel open on the tag or check form, param `parcelId`) | yes |
 | `edit.proposed` | Edit proposed / token sent | piece_edit | `role:owner` | yes |
 | `edit.applied` | Edit applied | piece | `user:<proposer>` + `role:staff` | yes |
@@ -66,6 +66,10 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 | `user.list_changed` | User list changed | user | `role:owner` | no |
 | `notification.changed` | Notification changed (EP-11: a notice added to, or marked read in, the recipient's in-app list) | notification (id `NT-…`) | `user:<recipient>` | no |
 | `settings.changed` | Setting changed (G26, EP-13) | setting (id = the setting key) | `role:staff` + `role:owner` | no |
+| `parcel.released` | Parcel released into stock (G26, EP-22; once per parcel per transition) | parcel (id = the parcel code, parcel version) | `role:staff` + `role:owner` | yes |
+| `piece.scrapped` | Piece scrapped (G26, EP-22) | piece | `role:staff` + `role:owner` | yes |
+| `problem.raised` | Problem raised on a job or piece (G26, EP-22; a piece entering `stopped`) | piece | `role:staff` + `role:owner` | yes |
+| `problem.cleared` | Problem cleared (G26, EP-22; a stopped piece back to its previous state) | piece | `role:staff` + `role:owner` | yes |
 
 Holds were removed from v1, so there is no "piece held" event. A G26 event is one more entry in the registry; the transport does not change (S11 AC5).
 

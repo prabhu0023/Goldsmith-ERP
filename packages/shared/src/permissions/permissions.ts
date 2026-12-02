@@ -115,6 +115,9 @@ export const OPERATION_RULES = {
   stockOut: shopFloor,
   // A permission-checked read of one piece, for the web's live entity cache (EP-08, FU-013).
   readPiece: shopFloor,
+  // Stock (EP-22-S3, S4, S10): the stock list with its counts, and the pure gold on the floor.
+  listPieces: shopFloor,
+  readStockTotals: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
@@ -168,6 +171,7 @@ export const OPERATION_RULES = {
   readDesign: shopFloor,
   listDesigns: shopFloor,
   countSoldOutDesigns: shopFloor,
+  listSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
   // Decision 3b (EP-19-S6): staff or the owner may record these steps for the karigar; the

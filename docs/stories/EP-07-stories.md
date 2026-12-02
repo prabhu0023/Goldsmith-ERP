@@ -34,7 +34,7 @@ Role note: stories where the server publishes, filters, buffers or closes connec
 ## EP-07-S2: System can stamp each event with a sequence number, entity id and version
 
 - **Story ID:** EP-07-S2
-- **Status:** Partial: AC5 (stock screen shows the refetched piece) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
+- **Status:** Done. AC5 since EP-22: the `stock` screen and its drawer refetch `readPiece` and `listPieces` on the event (`packages/web/src/components/stock/stock-screens.test.tsx`, `packages/api/test/stock/live-stock.test.ts`).
 - **Title:** System can stamp each event with a sequence number, entity id and version
 - **As a:** System
 - **I want:** every published event to carry one envelope: sequence number, event name, entity type, entity id, entity version, emitted at (UTC) and audience, and no business values
@@ -257,7 +257,7 @@ Role note: stories where the server publishes, filters, buffers or closes connec
 ## EP-07-S11: System can carry each of the 10 catalogue events to its audience
 
 - **Story ID:** EP-07-S11
-- **Status:** Partial: AC4 (stock screen drops a billed piece live) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
+- **Status:** Done. AC4 since EP-22: a billed piece leaves the other staff member's `stock` list live and the seller gets no event (`packages/api/test/stock/live-stock.test.ts`, `packages/web/src/components/stock/stock-screens.test.tsx`, lane-a run in docs/setup/stock.md).
 - **Title:** System can carry each of the 10 catalogue events to its audience
 - **As a:** System
 - **I want:** the 10 catalogue events registered in the shared package with their entity type and audience channels, so that an emitting epic only names the event and the channel routes it
@@ -282,7 +282,7 @@ Role note: stories where the server publishes, filters, buffers or closes connec
 ## EP-07-S12: Developer can test two browsers receiving each other's events
 
 - **Story ID:** EP-07-S12
-- **Status:** Partial: AC1 runs against a stand-in read until the piece read of EP-22 exists (FU-013).
+- **Status:** Done. AC1 since EP-22 reads `listPieces` (Can sell) and rereads it on each event (`packages/api/test/live/two-clients.test.ts`).
 - **Title:** Developer can test two browsers receiving each other's events
 - **As a:** Developer
 - **I want:** an automated test that signs in two browsers as different staff on staging, makes a change in one and checks the other receives the event and refetches, plus a short manual demo script
