@@ -45,6 +45,7 @@ export * from './domain/sign-in-rules.js';
 export * from './domain/tag-rules.js';
 export * from './domain/weights.js';
 export * from './domain/whatsapp-rules.js';
+export * from './domain/wish-rules.js';
 export * from './live/live-catalogue.js';
 export * from './live/live-client.js';
 export * from './live/live-entity-cache.js';

@@ -97,6 +97,10 @@ export const AUDIT_ACTIONS = [
   // EP-12 WhatsApp templates.
   'whatsapp_template_registered',
   'whatsapp_template_status_changed',
+  // EP-33 wishes.
+  'wish_sent',
+  'wish_template_changed',
+  'wish_sender_changed',
   // EP-15 design master.
   'design_added',
   'design_edited',
@@ -199,6 +203,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   customer_erased: 'Customer erased',
   whatsapp_template_registered: 'WhatsApp template registered',
   whatsapp_template_status_changed: 'WhatsApp template status changed',
+  wish_sent: 'Wish sent',
+  wish_template_changed: 'Wish message changed',
+  wish_sender_changed: 'Wish senders changed',
   design_added: 'Design added',
   design_edited: 'Design edited',
   design_retired: 'Design retired',
@@ -232,6 +239,8 @@ export const AUDIT_ENTITY_TYPES = [
   'order_copy',
   'metal_pool',
   'whatsapp_template',
+  'wish_template',
+  'wish_sender',
   'design',
   'deletion_request',
   'access_review',
@@ -319,6 +328,9 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   customer_erased: 'customer',
   whatsapp_template_registered: 'whatsapp_template',
   whatsapp_template_status_changed: 'whatsapp_template',
+  wish_sent: 'wish',
+  wish_template_changed: 'wish_template',
+  wish_sender_changed: 'wish_sender',
   design_added: 'design',
   design_edited: 'design',
   design_retired: 'design',
@@ -408,7 +420,7 @@ export const TRANSITION_AUDIT_KINDS = {
   onboardCustomer: 'customer_onboarded',
   onboardKarigar: 'karigar_onboarded',
   onboardStaff: 'staff_onboarded',
-  sendWishes: 'wishes_sent',
+  sendWishes: 'wish_sent',
   sendBroadcast: 'broadcast_sent',
   upsertScale: 'scale_upserted',
 } as const satisfies Record<string, AuditAction>;
