@@ -39,7 +39,7 @@ Readings where the stories leave a gap:
 8. Secret variables are template positions (1-based) set at registration from `secretVariables`. For purpose `edit_token`, an omitted list makes the last variable secret. A send passes a secret value as `{ secret, reference }`, and the stored variables hold `{ ref: reference }` only. A plain string at a secret position is refused (`variables_missing`).
 9. The webhook verifies the call, then schedules one `whatsapp-webhook` job and answers 200. The job does the processing.
 10. Until EP-29 exists, inbound media is stored without a lead: `storeInboundFile` takes an optional `leadCode`, and without it the file is kept but not attached or audited. The file ids go in the intake handoff.
-11. Lead intake is the `LeadIntake` interface. The default `recordingLeadIntake` records the handoff and returns no lead, so `handed_to_lead_code` stays empty until EP-29 (FU-EP12-03).
+11. Lead intake is the `LeadIntake` interface. EP-29 implements it (`whatsappLeadIntake`): each message makes a `needs_glance` lead through `intakeInboundMessage`, its media is attached and `handed_to_lead_code` is set; the `whatsapp-lead-backfill` job hands over messages stored before EP-29 (FU-EP12-03 closed). See [leads.md](leads.md#ep-29-automatic-intake).
 12. A webhook call belongs to the installation's shop (`installationShop`). With no shop yet the webhook answers 500, so Meta retries.
 13. `/health` gets a `whatsapp: 'up' | 'down'` key only when a provider is configured. The 200 or 503 status still depends on the database and the shared rules only.
 14. The conversation window is Meta's customer-service window: 24 hours from the customer's message (`WHATSAPP_WINDOW_HOURS`).
@@ -163,7 +163,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S7 | 4 broadcast reply | `context.id` → outbound code | `inbound.test.ts` "AC4" |
 | S7 | 6 opt-out not handed over | keyword check | `inbound.test.ts` "AC1, S7 AC6" |
 | S8 | 1 image stored and handed over | `storeInboundFile` without a lead | `inbound-media.test.ts` "AC1" |
-| S8 | 2 open the image on `leads` | not built (EP-28, EP-29: FU-EP12-03) | |
+| S8 | 2 open the image on `leads` | EP-29 `test/leads/intake-whatsapp.test.ts`, `lead-review` (FU-EP12-03 closed) | |
 | S8 | 3 refused file noted | `inboundNotKeptNote` | `inbound-media.test.ts` "AC3" |
 | S8 | 4 one file on redelivery | inbound key `whatsapp:<wamid>:<media id>` | `inbound-media.test.ts` "AC4" |
 | S8 | 5 no provider URL | | `inbound-media.test.ts` "AC5" |
@@ -187,4 +187,4 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 
 ## Open items
 
-Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-EP12-01), EP-25's edit-token send and its audit entry (FU-EP12-02), EP-29's lead intake and media attachment (FU-EP12-03), the owner's open questions (FU-EP12-04), and the EP-37 failure and health alerts (FU-EP12-05). The wishes run and the broadcast queue that call the send are FU-035.
+Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-EP12-01), EP-25's edit-token send and its audit entry (FU-EP12-02), EP-29's lead intake and media attachment (FU-EP12-03, closed by EP-29), the owner's open questions (FU-EP12-04), and the EP-37 failure and health alerts (FU-EP12-05). The wishes run and the broadcast queue that call the send are FU-035.
