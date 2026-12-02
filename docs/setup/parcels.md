@@ -35,7 +35,7 @@ Audit kinds: `parcel_arrival_recorded`, `parcel_created_without_job`, `parcel_we
 | `parcel-tag` | `TagItem.tsx` | "Tag item 8 of 12" with the reserved tag number (`reserveTagNumber`), the kind picker limited to the manifest kinds with room, HUID checked on blur, purity, style, tray, empty weights, photos uploaded through `uploadImage` (`packages/web/src/api/files-client.ts`), presence, the frozen state, and a re-tag with `pieceId`. |
 | `parcel-qc` | `QcCheck.tsx` | "You re-weigh" with "Matches" or the differs sentence, the three questions, "Checked — on to piece 5", "Send this tag back to Deepak" with an optional reason, "Photo at tagging" through `readFileLinks`, "No photo", and "This parcel is stopped, so checks are paused.". |
 
-`parcel-match` and `parcel-clear` are still the prototype (FU-EP21-07). The read and the actions are declared in `packages/web/src/components/parcels/parcel-queries.ts`; every write refreshes `readParcel`, `listParcels` and `readRailBadges`.
+`parcel-match` and `parcel-clear` are still the prototype (FU-EP21-07). Every way into the check screen (`parcel-qc`) except a re-tag save goes through `parcel-match`, so a parcel created on the server (hand-over or no-job arrival) can be weighed and tagged but its checks can't be reached yet. The user chose to leave this to EP-23, which replaces `parcel-match` (FU-EP21-07). The read and the actions are declared in `packages/web/src/components/parcels/parcel-queries.ts`; every write refreshes `readParcel`, `listParcels` and `readRailBadges`.
 
 ## Decisions
 
@@ -117,4 +117,4 @@ Result of the run on the day this was written (two isolated Chrome contexts driv
 
 ## Follow-ups
 
-FU-EP21-01 (per-tray stop, EP-23), FU-EP21-02 (draft age), FU-EP21-03 (event content), FU-EP21-04 (verdict and release check, EP-23), FU-EP21-05 (stones in carats), FU-EP21-06 (Q5c limits), FU-EP21-07 (`parcel-match` and `parcel-clear` still the prototype), FU-EP21-08 (no notice to the named tagger on a send-back), FU-EP21-09 (parcel sheet print), FU-EP21-10 (proposed sentences and limits for owner review), FU-EP21-11 (EP-07 owner: the hub does not replay `parcel:<code>` events after a reconnect; the tag and check screens refetch instead). Their rows are added to `docs/followups.md` at the finish step.
+FU-EP21-01 (per-tray stop, EP-23), FU-EP21-02 (draft age), FU-EP21-03 (event content), FU-EP21-04 (verdict and release check, EP-23), FU-EP21-05 (stones in carats), FU-EP21-06 (Q5c limits), FU-EP21-07 (`parcel-match` and `parcel-clear` still the prototype; checks unreachable for server-made parcels until EP-23, user decision), FU-EP21-08 (no notice to the named tagger on a send-back), FU-EP21-09 (parcel sheet print), FU-EP21-10 (proposed sentences and limits for owner review), FU-EP21-11 (EP-07 owner: the hub does not replay `parcel:<code>` events after a reconnect; the tag and check screens refetch instead). Their rows are added to `docs/followups.md` at the finish step.
