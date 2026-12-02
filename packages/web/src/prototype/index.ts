@@ -15,8 +15,6 @@ import { ParcelMatch } from '../components/parcels/ParcelMatch';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
-import { EditApply } from '../components/stock/EditApply';
-import { EditPropose } from '../components/stock/EditPropose';
 import { ScrapDecision } from '../components/stock/ScrapDecision';
 import { StockOut } from '../components/stock/StockOut';
 
@@ -27,8 +25,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'lead-convert': ConvertLead,
   'order-copy': OrderCopyBuilder,
   'stock-out': StockOut,
-  'edit-propose': EditPropose,
-  'edit-apply': EditApply,
   'scrap-decision': ScrapDecision,
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,

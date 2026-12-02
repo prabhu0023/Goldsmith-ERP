@@ -38,8 +38,6 @@ const ALLOWED = [
   'components/problems/ProblemBanner.tsx',
   'components/problems/RaiseProblem.tsx',
   'components/settings/ScalesRules.tsx',
-  'components/stock/EditApply.tsx',
-  'components/stock/EditPropose.tsx',
   'components/stock/ScrapDecision.tsx',
   'components/stock/StockOut.tsx',
 ];

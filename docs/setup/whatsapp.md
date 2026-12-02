@@ -142,7 +142,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S2 | 2, 3 approved, rejected with reason | `applyTemplateStatus` | `templates.test.ts` "AC2", "AC3"; `receipts.test.ts` "S2 AC2, AC3: provider template status updates" |
 | S2 | 4 list, staff forbidden | `listWhatsAppTemplates` | `templates.test.ts` "AC4" |
 | S2 | 5 English only, no price | `checkTemplateText` | `templates.test.ts` "AC5", shared tests |
-| S3 | 1, 2 edit token to Sanjay, reference stored | `sendTemplateMessage` | `outbound.test.ts` "AC1, AC2, S11 AC1" (at the send function; EP-25's apply is FU-EP12-02) |
+| S3 | 1, 2 edit token to Sanjay, reference stored | `sendTemplateMessage` | `outbound.test.ts` "AC1, AC2, S11 AC1" (at the send function); EP-25 sends the edit token through it: `packages/api/test/edits/owner-agree-edit.test.ts` "holds a reference to the token record and no digits; the phone got the digits" |
 | S3 | 3 pending refused | approval check | `outbound.test.ts` "AC3" |
 | S3 | 4 too few values | variable count | `outbound.test.ts` "AC4" |
 | S3 | 5 one provider call per key | partial unique index | `outbound.test.ts` "AC5", `notify-handoff.test.ts` "S3 AC5, S12 AC1, AC2" |
@@ -179,7 +179,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S11 | 1 reference stored | secret positions | `outbound.test.ts` "AC1, AC2, S11 AC1", `templates.test.ts` "secret positions (EP-12-S11)" |
 | S11 | 2 no digits in logs | `redactWhatsAppText` | `outbound.test.ts` "S11" "AC2" |
 | S11 | 3 echoed error redacted | `redactWhatsAppText` | `outbound.test.ts` "S11" "AC3", `meta-cloud-provider.test.ts` "S11 AC3" |
-| S11 | 4 EP-25 audit holds the reference | not built (EP-25: FU-EP12-02) | stored messages: `security/no-secrets-in-logs.test.ts` "S11 AC4, AC5" |
+| S11 | 4 EP-25 audit holds the reference | EP-25 `edit_token_sent` entry with the token record id (`tokenReference`) | `packages/api/test/edits/owner-agree-edit.test.ts` "S5 AC1, S14 AC2", `edits/edit-audit.test.ts` "S14 AC1, AC2, AC5"; stored messages: `security/no-secrets-in-logs.test.ts` "S11 AC4, AC5" |
 | S12 | 1, 2 timeout, retry with the same key | `outbound.ts`, `notify-deliver.ts` | `outbound.test.ts` "S12" "AC1, AC2", `notify-handoff.test.ts` "S3 AC5, S12 AC1, AC2" |
 | S12 | 3 last attempt to the hook, no personal data | `reportFailure` | `outbound.test.ts` "AC3", `notify-handoff.test.ts` "S12 AC3" |
 | S12 | 4 failed receipt reported | `applyReceipt` | `receipts.test.ts` "AC3, S12 AC4" |

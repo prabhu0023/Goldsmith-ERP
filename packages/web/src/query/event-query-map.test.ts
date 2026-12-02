@@ -57,7 +57,7 @@ describe('event to query map (S8 AC2)', () => {
     for (const topic of topics) for (const op of opsOf(topic)) expect(known.has(op)).toBe(true);
   });
 
-  it('S8 AC3: piece billed refetches the piece, stock lists, stock totals, sold-out designs, Today, sale lists, suggestions and the badges', () => {
+  it('S8 AC3: piece billed refetches the piece, stock lists, stock totals, sold-out designs, Today, sale lists, suggestions, the edit reads and the badges', () => {
     expect(opsOf('piece.billed')).toEqual([
       'readPiece',
       'listPieces',
@@ -66,6 +66,9 @@ describe('event to query map (S8 AC2)', () => {
       'readTodayCards',
       'listSales',
       'listSuggestions',
+      'listEditProposals',
+      'readEditProposal',
+      'listPieceEditHistory',
       'readRailBadges',
     ]);
     expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
@@ -83,7 +86,7 @@ describe('event to query map (S8 AC2)', () => {
       expect.arrayContaining(['listParcels', 'readParcel']),
     );
     expect(opsOf('parcel.stopped')).toContain('listPieces');
-    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'readRailBadges']);
+    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory', 'readRailBadges']);
   });
 
   it('S16 AC2: exactly the topics that refresh badges name readRailBadges', () => {
@@ -96,6 +99,12 @@ describe('event to query map (S8 AC2)', () => {
     expect(opsOf('parcel.stopped')).toEqual(expect.arrayContaining(['readParcel', 'listDecisions', 'readTodayCards']));
   });
 
+  it('EP-25-S12: every edit event, a sale and a scrap refetch the edit queue, the proposal and the edit history', () => {
+    for (const op of ['listEditProposals', 'readEditProposal', 'listPieceEditHistory'] as const) expect(REAL_READS).toContain(op);
+    for (const topic of ['edit.proposed', 'edit.applied', 'piece.billed', 'piece.scrapped'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listEditProposals', 'readEditProposal', 'listPieceEditHistory']));
+    }
+  });
   it('edit applied refetches that piece by its tag', () => {
     expect(queriesForEvent(envelope('edit.applied'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
   });

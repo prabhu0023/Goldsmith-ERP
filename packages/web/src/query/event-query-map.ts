@@ -44,6 +44,9 @@ export const REAL_READS = [
   'listLeads',
   'readLead',
   'readLateLeads',
+  'listEditProposals',
+  'readEditProposal',
+  'listPieceEditHistory',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -81,12 +84,24 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readTodayCards,
     R.listSales,
     R.listSuggestions,
+    R.listEditProposals,
+    R.readEditProposal,
+    R.listPieceEditHistory,
     R.readRailBadges,
   ],
   // A stopped parcel's pieces count under With QC (EP-22-S8 AC5).
   'parcel.stopped': () => [R.readParcel, R.listParcels, R.listPieces, R.listDecisions, R.readTodayCards, R.readRailBadges],
-  'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
-  'edit.applied': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.readRailBadges],
+  // EP-25: a proposal, token, refusal or void changes the owner's queue, the proposal and the piece's edit history.
+  'edit.proposed': () => [R.listEditProposals, R.readEditProposal, R.listPieceEditHistory, R.listDecisions, R.readPiece, R.readRailBadges],
+  'edit.applied': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.listEditProposals,
+    R.readEditProposal,
+    R.listPieceEditHistory,
+    R.readRailBadges,
+  ],
   'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
   'karigar_job.status_changed': () => [
     R.readJob,
@@ -123,7 +138,18 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readTodayCards,
     R.readRailBadges,
   ],
-  'piece.scrapped': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.listSoldOutDesigns, R.listDecisions, R.readRailBadges],
+  // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11).
+  'piece.scrapped': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.listSoldOutDesigns,
+    R.listDecisions,
+    R.listEditProposals,
+    R.readEditProposal,
+    R.listPieceEditHistory,
+    R.readRailBadges,
+  ],
   'problem.raised': (e) => [
     thePiece(e),
     R.listPieces,

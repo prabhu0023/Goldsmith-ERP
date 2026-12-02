@@ -4,8 +4,10 @@ import { canOpenRoute } from '../../nav';
 import { queriesForEvent } from '../../query/event-query-map';
 import { createQueryClient, defineQuery, type QueryClient } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
+import { ed102Applied, historyPage } from '../../test-support/edit-items';
 import { renderAs } from '../../test-support/render-as';
 import { isPrototypeRoute, screenFor } from '../registry';
+import { pieceEditHistoryQuery } from './edit-queries';
 import { EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
 import { PieceList, reorderRoute, ShowroomStock, SoldOutList } from './ShowroomStock';
 import { askedLine, groupGrams, orderAnotherLabel, pieceQuery, SOLD_OUT_PAGE_SIZE, stockListInput, stockTotalsQuery, totalsLine } from './stock-queries';
@@ -180,8 +182,10 @@ describe('sold-out designs (EP-22-S9)', () => {
   });
 });
 describe('piece drawer (EP-22-S5, S7, S8)', () => {
-  const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) => cacheWith({ readPiece: (_i, n) => answer(n) }, [pieceQuery('TAG-8841')]);
-  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; no sale, edit or share button', async () => {
+  const TWO_EDITS = historyPage([ed102Applied(), ed102Applied({ editId: 'ED-090', field: 'huid', from: '', to: '9X82K1', deltaG: null, netBeforeG: null, netAfterG: null, proposedBy: { name: 'Deepak Rao' } })]);
+  const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) =>
+    cacheWith({ readPiece: (_i, n) => answer(n), listPieceEditHistory: () => ok(TWO_EDITS) }, [pieceQuery('TAG-8841'), pieceEditHistoryQuery('TAG-8841')]);
+  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25) but no sale or share button', async () => {
     const { queries } = await drawerCache(() => ok(facts()));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
     for (const text of [
@@ -204,14 +208,15 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     ]) {
       expect(html).toContain(text);
     }
-    expect(html).not.toMatch(/Add to a sale|Edit tag|Share|Value|₹/);
+    expect(html).toContain('>Edit tag</button>');
+    expect(html).not.toMatch(/Add to a sale|Share|Value|₹/);
   });
-  it('S5 AC3: each edit shows the old and new value, who asked and when; the state history names each move', () => {
-    const { edits, history } = facts().piece;
-    const html = renderAs('Rajesh Verma', 'staff', <EditHistory edits={edits} />);
-    expect(html).toContain('weight on the scale: 48.7000 g → 48.6500 g');
-    expect(html).toContain('Rajesh Verma · 20 Sep 2026, 11:30 IST');
-    expect(html).toContain('HUID: empty → 9X82K1');
+  it('S5 AC3: each edit shows the old and new value, who asked and the decision; the state history names each move', () => {
+    const { history } = facts().piece;
+    const html = renderAs('Rajesh Verma', 'staff', <EditHistory page={TWO_EDITS} />);
+    expect(html).toContain('Gross 48.6500 → 48.6100 g · Rajesh Verma · Applied by Sanjay Seth');
+    expect(html).toContain('ED-102 · 1 Oct 2026, 11:30 IST');
+    expect(html).toContain('HUID empty → 9X82K1 · Deepak Rao');
     const moves = renderAs('Rajesh Verma', 'staff', <StateHistory history={history} />);
     expect(moves).toContain('Draft → In showcase');
     expect(moves).toContain('Sanjay Seth · 18 Sep 2026, 10:30 IST');
