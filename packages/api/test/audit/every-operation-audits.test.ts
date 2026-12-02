@@ -131,6 +131,28 @@ const tag = {
   stoneG: '6.1000',
   scaleId: 'SC-BENCH',
 };
+/**
+ * A shop of its own for one match-gate case (EP-23): BATCH-2026-044 weighed at 84.5000 g with
+ * 6.1000 g stones and one item on its list, and that one tag saved at `grossG` (84.5000 matches;
+ * anything else stops the parcel). Returns staff and owner sessions and the parcel's version.
+ */
+const gateShop = async (h: Ctx, name: string, grossG: string) => {
+  const shop = await newShop(h.pool, name);
+  h.shops.push(shop.shopId);
+  const karigarId = await addKarigar(h.pool, shop, 'KG-02');
+  await insertScoped(h.pool, shop, 'scales', { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6_000_000, status: 'active' });
+  await addEntry(h.pool, shop, 'categories', { code: 'CAT-001', name: 'Temple Haram' });
+  await insertScoped(h.pool, shop, 'parcels', { code: 'BATCH-2026-044', karigar_id: karigarId, arrived_at: new Date() });
+  const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+  const owner = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Sanjay Seth', role: 'owner' }));
+  const one = { ...arrival, weighings: [{ scaleId: 'SC-BENCH', grossG: '84.5000', stoneG: '6.1000' }], manifest: [{ kindId: 'CAT-001', count: 1 }] };
+  expect((await h.call('recordParcelArrival', one, { session: staff })).status).toBe(200);
+  expect((await h.call('saveTag', { ...tag, grossG }, { session: staff })).status).toBe(200);
+  const version = async () =>
+    (await h.pool.query<{ version: number }>('select version from parcels where shop_id = $1 and code = $2', [shop.shopId, 'BATCH-2026-044'])).rows[0]
+      .version;
+  return { staff, owner, version };
+};
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
     await addLead(h.pool, h.shop, { code: 'LD-2026-601', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
@@ -471,10 +493,45 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const session = await taggingShop(h, 'Parcel audit shop F', true);
     return () => h.call('sendTagBack', { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', version: 1, reason: 'Re-weigh' }, { session });
   },
+  async releaseParcel(h) {
+    const { staff, version } = await gateShop(h, 'Match audit shop A', '84.5000');
+    const check = { scaleAgrees: true, hallmark: true, deductions: true };
+    expect((await h.call('qcTick', { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', reweighG: '84.5000', ...check }, { session: staff })).status).toBe(200);
+    const v = await version();
+    return () => h.call('releaseParcel', { parcelId: 'BATCH-2026-044', version: v }, { session: staff });
+  },
+  async ownerSendBack(h) {
+    const { owner, version } = await gateShop(h, 'Match audit shop B', '84.4000');
+    const v = await version();
+    return () => h.call('ownerSendBack', { parcelId: 'BATCH-2026-044', version: v }, { session: owner });
+  },
+  async ownerRecheckTag(h) {
+    const { owner, version } = await gateShop(h, 'Match audit shop C', '84.4000');
+    const v = await version();
+    return () => h.call('ownerRecheckTag', { parcelId: 'BATCH-2026-044', version: v, tagNo: 'TAG-9108' }, { session: owner });
+  },
+  async ownerAcceptLoss(h) {
+    const { owner, version } = await gateShop(h, 'Match audit shop D', '84.4000');
+    const v = await version();
+    return () => h.call('ownerAcceptLoss', { parcelId: 'BATCH-2026-044', version: v, reason: 'kemp stones lost in setting' }, { session: owner });
+  },
   async raiseProblem(h) {
     const session = await jobShop(h, 'KG-97');
     const id = await sentJob(h, session, 'KG-97');
     return () => h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session });
+  },
+  async clearProblem(h) {
+    const shop = await newShop(h.pool, 'Job audit shop KG-99');
+    h.shops.push(shop.shopId);
+    await addKarigar(h.pool, shop, 'KG-99');
+    await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
+    await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
+    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+    const owner = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Sanjay Seth', role: 'owner' }));
+    const id = await sentJob(h, staff, 'KG-99');
+    const raised = await h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session: staff });
+    expect(raised.status, JSON.stringify(raised.body)).toBe(200);
+    return () => h.call('clearProblem', { problemId: raised.body.id }, { session: owner });
   },
   async updateJobNote(h) {
     const shop = await newShop(h.pool, 'Job audit shop KG-98');

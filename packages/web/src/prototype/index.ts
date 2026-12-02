@@ -10,8 +10,6 @@ import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { StaffToday } from '../components/home/StaffToday';
 import { ConvertLead } from '../components/leads/ConvertLead';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
-import { OwnerClearMismatch } from '../components/parcels/OwnerClearMismatch';
-import { ParcelMatch } from '../components/parcels/ParcelMatch';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -26,8 +24,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'order-copy': OrderCopyBuilder,
   'stock-out': StockOut,
   'scrap-decision': ScrapDecision,
-  'parcel-match': ParcelMatch,
-  'parcel-clear': OwnerClearMismatch,
   scales: ScalesRules,
   broadcast: Broadcast,
   catalogue: CatalogueShare,

@@ -18,6 +18,6 @@ export function assertPieceWritable(piece: { tagNo: string; status: string }, fi
   if (piece.status === 'billed') throw new DomainError(PIECE_MESSAGES.billedLocked(piece.tagNo));
   if (piece.status === 'scrapped') throw new DomainError(PIECE_MESSAGES.scrapped(piece.tagNo));
   if (piece.status === 'stopped' && fields.some((f) => WEIGHT_FIELDS.has(f))) {
-    throw new DomainError(PIECE_MESSAGES.stopped(piece.tagNo));
+    throw new DomainError(PIECE_MESSAGES.stopped);
   }
 }

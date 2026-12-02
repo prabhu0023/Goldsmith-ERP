@@ -15,7 +15,7 @@ import { proposeEdit } from './propose-edit.js';
 import { readEditProposal } from './read-edit-proposal.js';
 import { refuseEdit } from './refuse-edit.js';
 export type { EditHandlerDeps } from './edit-deps.js';
-export { assertInStockForEdit, assertNotStopped, validateEditValue } from './edit-guards.js';
+export { assertInStockForEdit, validateEditValue } from './edit-guards.js';
 export {
   disabledEditTokenSender,
   type EditTokenMessage,

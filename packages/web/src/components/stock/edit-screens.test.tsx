@@ -133,7 +133,7 @@ describe('propose (EP-25-S2)', () => {
   });
   it('AC4: a piece not in stock cannot be proposed on; a stopped one gets the stopped sentence', () => {
     expect(asRajesh(<ProposeForm piece={{ ...PIECE, status: 'billed' }} open={null} />)).toContain('TAG-8841 is not in stock, so it cannot be edited.');
-    expect(asRajesh(<ProposeForm piece={{ ...PIECE, status: 'stopped' }} open={null} />)).toContain('TAG-8841 is stopped. Only the owner can clear it.');
+    expect(asRajesh(<ProposeForm piece={{ ...PIECE, status: 'stopped' }} open={null} />)).toContain('This piece is stopped. Only the owner can start it again.');
   });
   it('AC5: the drawer disables "Edit tag" while a proposal waits and says so; the WhatsApp line is shown', async () => {
     const { queries } = await cacheWith(

@@ -8,6 +8,8 @@ import { ed102Applied, historyPage } from '../../test-support/edit-items';
 import { renderAs } from '../../test-support/render-as';
 import { isPrototypeRoute, screenFor } from '../registry';
 import { pieceEditHistoryQuery } from './edit-queries';
+import { problemsOnQuery } from '../problems/problem-queries';
+import { problem } from '../problems/problem-test-support';
 import { EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
 import { PieceList, reorderRoute, ShowroomStock, SoldOutList } from './ShowroomStock';
 import { askedLine, groupGrams, orderAnotherLabel, pieceQuery, SOLD_OUT_PAGE_SIZE, stockListInput, stockTotalsQuery, totalsLine } from './stock-queries';
@@ -236,10 +238,31 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     const { queries } = await drawerCache(() => ok(billed));
     expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('Sold by Deepak Rao on 25 Sep 2026, 11:30 IST');
   });
+  it('EP-24-S4, S7 AC4: the drawer offers "Stop the line" on a piece in stock, not on a billed or scrapped one', async () => {
+    const live = await drawerCache(() => ok(facts()));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, live.queries)).toMatch(/<button[^>]*>.*Stop the line<\/button>/);
+    for (const status of ['billed', 'scrapped']) {
+      const closed = await drawerCache(() => ok(facts({ status })));
+      expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, closed.queries), status).not.toContain('Stop the line');
+    }
+  });
+  it('EP-24-S4 AC1, S9: a stopped piece shows its problem; only the owner gets the clear button', async () => {
+    const { queries } = await cacheWith(
+      {
+        readPiece: () => ok(facts({ status: 'stopped' })),
+        readProblemsOn: () => ok({ ok: true, problems: [problem({ targetKind: 'piece', targetId: 'TAG-8841', title: 'Rajesh Verma stopped TAG-8841' })] }),
+      },
+      [pieceQuery('TAG-8841'), problemsOnQuery('piece', 'TAG-8841')],
+    );
+    const staff = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(staff).toContain('Stopped: Two kemp stones are loose.');
+    expect(staff).not.toContain('Clear it and start again');
+    expect(renderAs('Sanjay Seth', 'owner', <PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, { queries })).toContain('Clear it and start again');
+  });
   it('S8 AC3: a stopped piece shows the stopped colour and that only the owner can clear it', async () => {
     const { queries } = await drawerCache(() => ok(facts({ status: 'stopped' })));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
-    expect(html).toContain('TAG-8841 is stopped. Only the owner can clear it.');
+    expect(html).toContain('This piece is stopped. Only the owner can start it again.');
     expect(html).toContain('bg-stop-soft');
     expect(html).not.toContain('Add to a sale');
   });

@@ -103,7 +103,7 @@ export function ProposeForm({ piece, open, initial = EMPTY }: { piece: PieceFact
           </p>
         </Card>
         {piece.status !== 'in_stock' ? (
-          <Notice tone="stop">{piece.status === 'stopped' ? PIECE_MESSAGES.stopped(piece.tagNo) : EDIT_MESSAGES.notInStock(piece.tagNo)}</Notice>
+          <Notice tone="stop">{piece.status === 'stopped' ? PIECE_MESSAGES.stopped : EDIT_MESSAGES.notInStock(piece.tagNo)}</Notice>
         ) : open ? (
           <Notice tone="wait">
             {EDIT_MESSAGES.alreadyOpen(piece.tagNo)} {openLine(open, piece.tagNo)} The owner has to decide that first.

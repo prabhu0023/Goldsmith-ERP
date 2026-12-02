@@ -12,12 +12,13 @@ import { auditChange } from '../audit/audit-writer.js';
 import { auditNoChange } from '../audit/audited-operation.js';
 import type { Handler } from '../pipeline/registry.js';
 import { assertParcelOpen, lockParcel } from './parcel-store.js';
-import { lockPiece } from './tag-write.js';
+import { assertPieceNotStopped, lockPiece } from './tag-write.js';
 export const qcTick: Handler<typeof contract.qcTick> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const parcel = await lockParcel(tx, ctx, input.parcelId);
   assertParcelOpen(parcel);
   const piece = await lockPiece(tx, ctx, input.tagNo);
+  assertPieceNotStopped(piece);
   if (piece === null || piece.parcel_id !== parcel.id) throw new DomainError(notInParcelMessage(input.tagNo.toUpperCase()));
   if (piece.retag_requested_at !== null) throw new DomainError(PARCEL_MESSAGES.sentBackRetagFirst);
   if (!(input.scaleAgrees && input.hallmark && input.deductions)) throw new DomainError(PARCEL_MESSAGES.confirmAllChecks);

@@ -6,7 +6,8 @@
  * two saves of one tag number "<tag> is already used on another piece.". A new tag on a stopped
  * parcel is always refused, even during an owner's re-check (S13 AC4). Who tagged, when, the job
  * and the karigar come from the server and the parcel. A create: the Idempotency-Key answers a
- * repeat with the same tag number.
+ * repeat with the same tag number. The server's verdict is stored on the parcel in the same
+ * transaction, and the save that leaves it mismatched stops it (EP-23-S2, S7, `syncParcelVerdict`).
  */
 import type { contract } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
@@ -14,6 +15,7 @@ import { insertScoped } from '../db/shop-context.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { Handler } from '../pipeline/registry.js';
 import { assertParcelOpen, lockParcel, recomputeStage } from './parcel-store.js';
+import { syncParcelVerdict } from './parcel-verdict.js';
 import { attachPhotos, checkNewPhotos, checkTag, tagAuditValues, tagColumns, withTagIndexes } from './tag-write.js';
 export const saveTag: Handler<typeof contract.saveTag> = async (tx, ctx, input) => {
   const parcel = await lockParcel(tx, ctx, input.parcelId);
@@ -35,6 +37,7 @@ export const saveTag: Handler<typeof contract.saveTag> = async (tx, ctx, input) 
   );
   await attachPhotos(tx, ctx, tag.tagNo, photos);
   const { stage } = await recomputeStage(tx, ctx, parcel);
+  await syncParcelVerdict(tx, ctx, parcel);
   await auditChange(tx, ctx, {
     kind: 'tag_saved',
     entityId: tag.tagNo,

@@ -35,6 +35,24 @@ describe('live bridge (S8, S9, S10, S11 AC4)', () => {
     await clock.advance(300);
     expect(fake.callsOf('readParcel')).toHaveLength(3);
   });
+  it('EP-24-S11, S12: parcel.stopped refetches the parcel and the open problems; parcel.problem_cleared refetches the parcel', async () => {
+    const { fake, clock, queries, l } = setup();
+    const parcel = parcelQuery('BATCH-2026-044');
+    const open = defineQuery({ op: 'listOpenProblems', input: {} });
+    fake.on('readParcel', () => ok({ ok: true, parcel: { id: 'BATCH-2026-044', version: 3 } }));
+    fake.on('listOpenProblems', () => ok({ ok: true, items: [], nextCursor: null, pageSize: 50 }));
+    queries.subscribe(parcel, () => {});
+    queries.subscribe(open, () => {});
+    await flush();
+    l.push('parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: 4 });
+    await clock.advance(300);
+    expect(fake.callsOf('readParcel')).toHaveLength(2);
+    expect(fake.callsOf('listOpenProblems')).toHaveLength(2);
+    l.push('parcel.problem_cleared', { entityId: 'BATCH-2026-044', entityVersion: 5 });
+    await clock.advance(300);
+    expect(fake.callsOf('readParcel')).toHaveLength(3);
+    expect(fake.callsOf('listOpenProblems')).toHaveLength(3);
+  });
   it('S9 AC2: an event invalidates the mapped read, which refetches once for a burst', async () => {
     const { fake, clock, queries, l } = setup();
     fake.on('listUsers', () => ok({ ok: true, items: [] }));

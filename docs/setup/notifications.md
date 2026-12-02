@@ -44,10 +44,11 @@ Recipients are users whose status is not `deactivated`, by role. A karigar is re
 | `karigar_job.status_changed` | `{ actorUserId? }` | the job's karigar, staff, owners | `job_status_changed` (info) |
 | `karigar_job.status_changed` | `{ reason: 'stopped', problemId }` | owners | `job_stopped` (stopped) |
 | `karigar_job.status_changed` | `{ reason: 'overdue' }` (from the overdue job) | skipped: the overdue notices cover it | |
+| `karigar_job.status_changed` | `{ reason: 'cleared' }` (EP-24 clear) | skipped: no notice for a clear | |
 | `karigar_job.overdue` | `{ jobId }` | staff, owners | `job_overdue` (late) |
 | `notify.karigar_job_overdue_reminder` | `{ jobId, overdueDays }` | the job's karigar | `job_overdue_reminder` (late) |
 
-The producers of `problemId`, `actorUserId`, `phase: 'arrived'` and the scrap request are later epics (FU-050). The tests emit those events with `emitLiveEvent` and `emitOutboxEvent`.
+The mismatch `parcel.stopped` (no `problemId`) is produced by EP-23 when a tag save stops a parcel, and again when a re-check save still mismatches ([match-gate.md](match-gate.md)). The `problemId` producers are EP-24's `raiseProblem` (`parcel.stopped` for a parcel, `karigar_job.status_changed` with `reason: 'stopped'` for a job; [problems.md](problems.md)); a piece stop (`problem.raised`) and every clear (`parcel.problem_cleared`, `problem.cleared`, `reason: 'cleared'`) send no notice. The producers of `actorUserId` and the scrap request are later epics (FU-050). The tests emit those events with `emitLiveEvent` and `emitOutboxEvent`.
 
 ## Templates
 

@@ -18,6 +18,8 @@ type Person = { id: string; token: string };
 const PARCEL = 'BATCH-2026-044';
 /** The four G26 events accepted in EP-22, to staff and the owner. */
 const EP22 = ['Parcel released into stock', 'Piece scrapped', 'Problem raised on a job or piece', 'Problem cleared'];
+/** EP-24-S12: the parcel half of "Problem cleared", to staff and the owner. */
+const EP24 = ['Problem cleared on a parcel'];
 
 describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11), settings.changed (EP-13) and the four EP-22 events', () => {
   let h: LiveHarness;
@@ -64,6 +66,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     await h.emit('piece.scrapped', { entityId: 'TAG-7001', entityVersion: 3 });
     await h.emit('problem.raised', { entityId: 'TAG-8802', entityVersion: 4 });
     await h.emit('problem.cleared', { entityId: 'TAG-8802', entityVersion: 5 });
+    await h.emit('parcel.problem_cleared', { entityId: PARCEL, entityVersion: 6 });
     await h.emit('settings.changed', { entityId: 'leadSlaHours', entityVersion: 2 });
     await streams.mahesh.ended;
     await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Setting changed');
@@ -80,6 +83,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Metal pool changed',
       'Notification changed',
       ...EP22,
+      ...EP24,
       'Setting changed',
     ]);
     expect(got('deepak')).toEqual([
@@ -90,6 +94,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Parcel handed over by karigar',
       'Metal pool changed',
       ...EP22,
+      ...EP24,
       'Setting changed',
     ]);
     // EP-22-S7, S10: a billing reaches the owner too, never the seller.
@@ -102,6 +107,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Metal pool changed',
       'User list changed',
       ...EP22,
+      ...EP24,
       'Setting changed',
     ]);
     expect(got('lakshmi')).toEqual(['Karigar job status changed']);

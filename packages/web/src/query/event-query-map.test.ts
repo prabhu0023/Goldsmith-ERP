@@ -118,10 +118,35 @@ describe('event to query map (S8 AC2)', () => {
       expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
     );
     expect(opsOf('parcel.handed_over')).toEqual(expect.arrayContaining(['listParcels', 'readTodayCards']));
-    expect(opsOf('tag.saved')).toEqual(['readParcel']);
+    expect(opsOf('tag.saved')).toEqual(['readParcel', 'readParcelVerdict']);
     expect(opsOf('metal_pool.changed')).toEqual(['readPoolBalance', 'listPoolEntries', 'readCustodySummary', 'readGoldWithKarigar', 'listKarigars', 'readKarigarScorecard']);
   });
 
+  it('EP-23-S3, S7, S13 AC5: tag.saved and parcel.stopped refetch the verdict; a job status change refetches the recent gaps', () => {
+    expect(opsOf('tag.saved')).toContain('readParcelVerdict');
+    expect(opsOf('parcel.stopped')).toContain('readParcelVerdict');
+    // EP-20-S7's reset after a send-back clears the verdict an open match screen shows.
+    expect(opsOf('parcel.handed_over')).toEqual(expect.arrayContaining(['readParcel', 'readParcelVerdict']));
+    expect(opsOf('karigar_job.status_changed')).toContain('readKarigarRecentGaps');
+    for (const op of ['readParcelVerdict', 'readKarigarRecentGaps'] as const) expect(REAL_READS).toContain(op);
+  });
+  it('EP-24-S8, S11, S12: every stop and clear refetches the problem banners and the owner\'s cards', () => {
+    for (const op of ['listOpenProblems', 'readProblemsOn'] as const) expect(REAL_READS).toContain(op);
+    for (const topic of ['parcel.stopped', 'parcel.problem_cleared', 'problem.raised', 'problem.cleared', 'karigar_job.status_changed'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['readProblemsOn', 'listOpenProblems']));
+    }
+    expect(opsOf('parcel.problem_cleared', { entityType: 'parcel', entityId: 'BATCH-2026-044' })).toEqual([
+      'readParcel',
+      'readParcelVerdict',
+      'listParcels',
+      'listPieces',
+      'listOpenProblems',
+      'readProblemsOn',
+      'listDecisions',
+      'readTodayCards',
+      'readRailBadges',
+    ]);
+  });
   it('EP-20-S11 AC1: a job status change refetches the karigar bench and job list, which are real reads', () => {
     expect(opsOf('karigar_job.status_changed')).toEqual(expect.arrayContaining(['readMyBench', 'listMyJobs', 'readMyJob']));
     for (const op of ['readMyBench', 'listMyJobs'] as const) expect(REAL_READS).toContain(op);

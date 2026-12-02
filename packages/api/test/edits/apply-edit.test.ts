@@ -122,7 +122,7 @@ describeDb('applyEdit (EP-25-S7)', () => {
     ]);
     expect(await apply(h, h.owner, code, digits)).toMatchObject({
       status: 422,
-      body: { code: 'rule_refused', message: PIECE_MESSAGES.stopped('TAG-8812') },
+      body: { code: 'rule_refused', message: PIECE_MESSAGES.stopped },
     });
     expect((await tokensOf(h, code))[0]).toMatchObject({ used_at: null, attempts: 0 });
     expect((await editRow(h, code)).status).toBe('token_sent');

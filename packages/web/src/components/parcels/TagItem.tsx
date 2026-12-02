@@ -15,6 +15,7 @@ import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
+import { ProblemBanner } from '../problems/ProblemBanner';
 import { CategoryPicker, PurityPicker, StylePicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, cn } from '../ui';
 import {
@@ -306,6 +307,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
           )}
         </aside>
         <div className="space-y-5">
+          <ProblemBanner targetKind="parcel" targetId={parcel.id} />
           {frozen && <Notice tone="stop">{frozen}</Notice>}
           {recheck && <Notice tone="wait">The owner asked for {editing?.tagNo} to be weighed again. Type the figures fresh off the scale.</Notice>}
           {editing?.retag && (

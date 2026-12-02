@@ -86,7 +86,8 @@ describeDb('EP-20-S8 raise a problem on a job', () => {
         reference: jobId,
         actor_name: 'Lakshmi Devi',
         actor_role: 'karigar',
-        before_value: null,
+        // EP-24-S13: the entry keeps the state before; changed fields only, so the new keys read null before.
+        before_value: { targetKind: null, targetId: null, text: null, stopped: false },
         after_value: { targetKind: 'job', targetId: jobId, text: LOOSE, stopped: true },
       },
     ]);

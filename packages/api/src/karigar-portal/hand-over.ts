@@ -8,7 +8,7 @@
  *
  * After a send-back (EP-20-S7) the job goes back in the same parcel, whether it is still on_bench
  * or the karigar marked it ready again first: its weighings, QC
- * ticks and draft pieces are deleted and the parcel is reset to stage 1, open, incomplete, in the
+ * ticks, item list and draft pieces are deleted and the parcel is reset to stage 1, open, incomplete, in the
  * same transaction. A parcel with a piece past draft, or a draft piece another record points at,
  * is refused and nothing changes.
  */
@@ -61,6 +61,8 @@ async function resetSentBackParcel(tx: Tx, ctx: OperationCtx, job: LockedJob): P
   }
   const weighings = await tx.client.query('delete from parcel_weighings where shop_id = $1 and parcel_id = $2', [ctx.shop.shopId, parcel.id]);
   await tx.client.query('delete from parcel_qc_ticks where shop_id = $1 and parcel_id = $2', [ctx.shop.shopId, parcel.id]);
+  // The next arrival records the item list again from position 0.
+  await tx.client.query('delete from parcel_manifest_rows where shop_id = $1 and parcel_id = $2', [ctx.shop.shopId, parcel.id]);
   // The job still names the sent-back parcel and handOverJob checks that resolution, so the job
   // moves before the parcel is reset.
   await handOverJob(tx, ctx, { jobCode: job.code, parcelCode: parcel.code });
@@ -75,6 +77,16 @@ async function resetSentBackParcel(tx: Tx, ctx: OperationCtx, job: LockedJob): P
       recheck_piece_id: null,
       verdict: 'incomplete',
       gap_net_units: null,
+      // The EP-23 verdict snapshot: with evaluated_at null, readParcelVerdict works it out again.
+      gap_gross_units: null,
+      gap_stone_units: null,
+      worst_gap_units: null,
+      ceiling_half_steps: null,
+      ceiling_line: null,
+      weighing_count: null,
+      expected_count: null,
+      tagged_count: null,
+      evaluated_at: null,
       loss_units: null,
       stopped_at: null,
       arrived_at: ctx.at,
@@ -82,6 +94,9 @@ async function resetSentBackParcel(tx: Tx, ctx: OperationCtx, job: LockedJob): P
   });
   if (pieceIds.length > 0) {
     await tx.client.query('delete from attachments where shop_id = $1 and piece_id = any($2)', [ctx.shop.shopId, pieceIds]);
+    // The first tags' state history goes with them (FU-EP23-09): a stopped then sent-back parcel's
+    // pieces moved draft → with_owner → draft (EP-23). Their piece_state_changed entries stay.
+    await tx.client.query('delete from piece_state_transitions where shop_id = $1 and piece_id = any($2)', [ctx.shop.shopId, pieceIds]);
     await tx.client.query('delete from pieces where shop_id = $1 and id = any($2)', [ctx.shop.shopId, pieceIds]);
   }
   await auditChange(tx, ctx, {

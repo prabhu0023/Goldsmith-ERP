@@ -2,7 +2,7 @@
  * Update Apply edit (EP-25-S7, S8, G18): the owner applies an open proposal and the piece takes
  * the new value. The transaction locks the piece, then the proposal (the order Update Piece state
  * and the void use), then, through the token check, the token row. In order:
- *   - the piece is not stopped (EP-24 seam) and its weights may be written (EP-22-S8: a billed or
+ *   - the piece is not stopped (EP-24-S2) and its weights may be written (EP-22-S8: a billed or
  *     scrapped piece is refused with its sentence, before any token work);
  *   - the proposal is still open and at the version the caller read;
  *   - the piece is in stock;
@@ -26,13 +26,14 @@ import {
 import { holdSecrets } from '../audit/audit-writer.js';
 import { StaleWriteError, updateVersioned } from '../db/versioned.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
+import { assertPieceNotStopped } from '../parcels/tag-write.js';
 import { ApiError, NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { withHuidUniqueViolations } from '../reference/tag-checks.js';
 import { readShopSettings } from '../settings/settings-store.js';
 import { assertPieceWritable, type FrozenPieceField } from '../stock/piece-guards.js';
 import { type EditHandlerDeps, limitsOf, poolOf, tokenSecretOf } from './edit-deps.js';
-import { assertInStockForEdit, assertNotStopped, validateEditValue } from './edit-guards.js';
+import { assertInStockForEdit, validateEditValue } from './edit-guards.js';
 import {
   auditValue,
   burnOpenTokens,
@@ -89,7 +90,7 @@ export function createApplyEdit(deps: EditHandlerDeps): Handler<typeof contract.
     const piece = await lockPieceForEdit(tx, ctx.shop, found.rows[0].tag_no);
     if (!piece) throw new NotFoundError('Edit', input.editId);
     const edit = await lockEdit(tx, ctx.shop, input.editId);
-    assertNotStopped(piece);
+    assertPieceNotStopped(piece);
     assertPieceWritable(piece, frozenFieldsOf(edit.field));
     if (!OPEN_EDIT_STATUSES.includes(edit.status)) throw new DomainError(EDIT_MESSAGES.alreadyDecided);
     if (input.version !== undefined && input.version !== edit.version) throw new StaleWriteError('PieceEdit', edit.code, input.version);

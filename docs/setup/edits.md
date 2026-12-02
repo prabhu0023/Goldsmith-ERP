@@ -22,7 +22,7 @@ Code: `packages/shared/src/domain/edits.ts` (fields, sentences, value rules), `p
 
 ## Sentences
 
-All in `EDIT_MESSAGES`: "Say why. The owner will read this." (reason under 3 characters after trimming), "That is already the {words}.", "{tag} is not in stock, so it cannot be edited.", "An edit is already waiting for the owner on {tag}.", "Stones cannot weigh more than the piece.", "Stone count must be a whole number.", "Type the new weight in grams, up to four decimals.", "Type the new value.", "This proposal has already been decided.", "Ask for a token first.", "That token has expired. Ask for a new one.", "That token is not right. Check the code on your WhatsApp.", "Too many wrong tokens. Ask for a new one.", "Too many codes sent. Wait a few minutes and try again.", "The code could not be sent. Try again.", "Only the owner can approve a tag edit.". A stopped piece gets "{tag} is stopped. Only the owner can clear it."; applying on a billed piece gets "{tag} is billed. Its weights are locked." (EP-22 `PIECE_MESSAGES`; the story's "frozen" wording is FU-EP25-05).
+All in `EDIT_MESSAGES`: "Say why. The owner will read this." (reason under 3 characters after trimming), "That is already the {words}.", "{tag} is not in stock, so it cannot be edited.", "An edit is already waiting for the owner on {tag}.", "Stones cannot weigh more than the piece.", "Stone count must be a whole number.", "Type the new weight in grams, up to four decimals.", "Type the new value.", "This proposal has already been decided.", "Ask for a token first.", "That token has expired. Ask for a new one.", "That token is not right. Check the code on your WhatsApp.", "Too many wrong tokens. Ask for a new one.", "Too many codes sent. Wait a few minutes and try again.", "The code could not be sent. Try again.", "Only the owner can approve a tag edit.". A stopped piece gets EP-24-S2's "This piece is stopped. Only the owner can start it again."; applying on a billed piece gets "{tag} is billed. Its weights are locked." (EP-22 `PIECE_MESSAGES`; the story's "frozen" wording is FU-EP25-05).
 
 ## Decisions
 
@@ -30,7 +30,7 @@ All in `EDIT_MESSAGES`: "Say why. The owner will read this." (reason under 3 cha
 - **A4**: a piece stays sellable while a proposal is open; the sale voids it.
 - **One open proposal per piece** (section 17 interim rule): a second one is refused with "An edit is already waiting for the owner on {tag}." under the piece row lock. "Edit tag" in the drawer is disabled while one is open.
 - **Withdraw** is not built. **Refusal reason** is optional, trimmed, stored in `refuse_reason`.
-- **EP-24 seam**: `assertNotStopped` in `packages/api/src/edits/edit-guards.ts` refuses a stopped piece on propose and apply, before any token work, so a stopped piece never uses up a token. EP-24-S2 replaces its body (FU-EP25-01).
+- **Stopped piece (EP-24-S2)**: propose and apply call EP-24's guard `assertPieceNotStopped` (`packages/api/src/parcels/tag-write.ts`) under the piece row lock, before any token work, so a stopped piece never uses up a token. The interim seam (FU-EP25-01) is gone since the EP-24 merge.
 - **Token**: `crypto.randomInt` padded to 6 digits, valid 10 minutes. Stored as HMAC-SHA256 keyed by `SESSION_SECRET` over `<token id>:<digits>`, compared with `timingSafeEqual`. The token reference in audit entries and in the WhatsApp message is the `edit_tokens.id` uuid. Agree and apply hold the digits with `holdSecrets` (FU-103). A new token burns the previous one (`reissued`).
 - **Wrong attempts** are counted on the token row by one autocommit statement, so the count survives the refused request. The 3rd wrong code burns the token (`too_many_attempts`).
 
@@ -69,12 +69,12 @@ Api tests are under `packages/api/test/edits/` unless named otherwise; web tests
 | Story | Where it is met | Test |
 | --- | --- | --- |
 | S1 storage and states | migration `20261202T2151_ep25_edit_proposals.sql` | `edit-schema.test.ts`; seed rows in `packages/api/test/db/seed.test.ts`; S1 AC4 in `refuse-edit.test.ts` |
-| S2 propose | `propose-edit.ts`, `EditPropose.tsx`, `PieceDrawer.tsx` | `propose-edit.test.ts` (AC1 to AC5 server); `components/stock/edit-screens.test.tsx` (AC1 "taking off 40 mg", AC4, AC5 panel line and disabled "Edit tag"). Partial: the EP-24-S2 guard (FU-EP25-01) |
+| S2 propose | `propose-edit.ts`, `EditPropose.tsx`, `PieceDrawer.tsx` | `propose-edit.test.ts` (AC1 to AC5 server); `components/stock/edit-screens.test.tsx` (AC1 "taking off 40 mg", AC4, AC5 panel line and disabled "Edit tag"). Stopped piece through the EP-24-S2 guard |
 | S3 value checks | `parseEditValue`, `checkEditAgainstPiece`, `validateEditValue` | `propose-edit.test.ts` (S3 AC1 to AC5); `packages/shared/test/edits.test.ts` |
 | S4 owner reads | `list-edit-proposals.ts`, `read-edit-proposal.ts`, `EditApply.tsx` | `edit-reads.test.ts` (AC1, AC3 to AC5); `edit-screens.test.tsx` (AC1 to AC3, AC5). The card on `decisions` waits for EP-32 (FU-EP25-03) |
 | S5 agree and token | `owner-agree-edit.ts`, `edit-token-sender.ts` | `owner-agree-edit.test.ts` (AC1 to AC5); `edit-screens.test.tsx` (AC1, AC5) |
 | S6 token stored hashed, 10 minutes | `edit-tokens.ts`, `jobs/handlers/edit-token-expiry.ts` | `owner-agree-edit.test.ts` (AC1, AC3); `edit-audit.test.ts` (AC2); `token-checks.test.ts` and `packages/api/test/jobs/edit-token-expiry.test.ts` (AC4) |
-| S7 apply | `apply-edit.ts` | `apply-edit.test.ts` (AC1 to AC5, rule off, apply against a sale); `edit-screens.test.tsx` (apply flow, rule on and off). Partial: the EP-24-S2 guard (FU-EP25-01) |
+| S7 apply | `apply-edit.ts` | `apply-edit.test.ts` (AC1 to AC5, rule off, apply against a sale); `edit-screens.test.tsx` (apply flow, rule on and off). Stopped piece through the EP-24-S2 guard |
 | S8 wrong, expired, reused token | `checkEnteredToken` | `token-checks.test.ts` (AC1 to AC5, two applies at once) |
 | S9 rate limits | `edit-token-rate-limit.ts`, attempts on the token row | `token-checks.test.ts` (AC1); `token-rate-limit.test.ts` (AC2 to AC4); `packages/api/test/config.test.ts` |
 | S10 refuse | `refuse-edit.ts` | `refuse-edit.test.ts` (AC1 to AC4); `edit-screens.test.tsx` (AC1 drawer line) |

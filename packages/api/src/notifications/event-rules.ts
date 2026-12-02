@@ -12,8 +12,8 @@
  *   - lead.sla_passed: staff first (with an escalation timer) or the owner only, from
  *     settings.late_lead_audience (S6, S7).
  *   - karigar_job.status_changed: the job's own karigar, staff and owner, never the actor (S8).
- *     `reason: 'overdue'` is skipped (the overdue notices cover it); `reason: 'stopped'` gives the
- *     owner a stopped notice.
+ *     `reason: 'overdue'` is skipped (the overdue notices cover it), as is `reason: 'cleared'`
+ *     (EP-24: a cleared problem sends no notice); `reason: 'stopped'` gives the owner a stopped notice.
  *   - karigar_job.overdue: staff and owner (late group).
  *   - notify.karigar_job_overdue_reminder: that job's karigar, once per job per day (S8 AC2).
  *
@@ -287,7 +287,8 @@ const overdueDaysOf = (job: JobRow, now: Date): number => {
 
 const jobStatusChanged: EventRule = async (tx, event, { shop, now }) => {
   const reason = text(event.payload.reason);
-  if (reason === 'overdue' || event.entityId === null) return;
+  // A cleared problem (EP-24-S12) sends no notice; the job unfreezes live.
+  if (reason === 'overdue' || reason === 'cleared' || event.entityId === null) return;
   const job = await jobByCode(tx.client, shop, event.entityId);
   if (!job) return;
   const actor = text(event.payload.actorUserId);
@@ -392,6 +393,7 @@ export const NOT_NOTIFIED_TOPICS: ReadonlySet<string> = new Set([
   'piece.scrapped',
   'problem.raised',
   'problem.cleared',
+  'parcel.problem_cleared',
   'wishes.run_requested',
   'ops.backup_failed',
 ]);

@@ -5,9 +5,9 @@
  *
  * Table (proposed from the prototype transitions, to confirm with EP-23, EP-24 and EP-27):
  *   draft      -> with_owner, in_stock, stopped
- *   with_owner -> in_stock, draft, scrapped
+ *   with_owner -> in_stock, draft, scrapped, stopped (EP-24-S4: a raised problem)
  *   in_stock   -> billed, scrapped, stopped
- *   stopped    -> its prevStatus only
+ *   stopped    -> its prevStatus only (the owner's clear, EP-24); any other move is refused
  *   billed, scrapped -> nothing
  * v1 has no holds, so no state reserves a piece. The sentences are proposed wording (FU-EP22-02).
  */
@@ -29,7 +29,7 @@ export const PIECE_STATE_WORDS: Record<PieceState, string> = {
 /** Where each state may go. A stopped piece goes back to its prevStatus only (checkPieceTransition). */
 export const PIECE_TRANSITIONS: Readonly<Record<PieceState, readonly PieceState[]>> = {
   draft: ['with_owner', 'in_stock', 'stopped'],
-  with_owner: ['in_stock', 'draft', 'scrapped'],
+  with_owner: ['in_stock', 'draft', 'scrapped', 'stopped'],
   in_stock: ['billed', 'scrapped', 'stopped'],
   stopped: [],
   billed: [],
@@ -47,7 +47,7 @@ export const PIECE_MESSAGES = {
   cannotGo: (tag: string, from: PieceState, to: PieceState) =>
     `${tag} cannot go from ${PIECE_STATE_WORDS[from]} to ${PIECE_STATE_WORDS[to]}.`,
   alreadyTaken: (tag: string) => `${tag} is already taken. It was billed a moment ago.`,
-  stopped: (tag: string) => `${tag} is stopped. Only the owner can clear it.`,
+  stopped: 'This piece is stopped. Only the owner can start it again.',
   billedLocked: (tag: string) => `${tag} is billed. Its weights are locked.`,
   scrapped: (tag: string) => `${tag} is scrapped.`,
 } as const;
@@ -61,12 +61,13 @@ export function nextPieceStates(from: PieceState, prev: PieceState | null): read
 /**
  * Null when `tag` may go from `from` (with `prev` when stopped) to `to`; otherwise the refusal
  * sentence. A second sale of a billed piece is "already taken" (S6); any other change to a billed
- * piece is "locked" (S8 AC2); a sale of a stopped piece is "only the owner can clear it" (S8 AC1).
+ * piece is "locked" (S8 AC2); any move of a stopped piece other than back to its `prev` (a sale, an
+ * edit, a scrap) is "stopped" (S8 AC1, EP-24-S2 AC3).
  */
 export function checkPieceTransition(tag: string, from: PieceState, prev: PieceState | null, to: PieceState): string | null {
   if (from === 'billed') return to === 'billed' ? PIECE_MESSAGES.alreadyTaken(tag) : PIECE_MESSAGES.billedLocked(tag);
   if (from === 'scrapped') return PIECE_MESSAGES.scrapped(tag);
   if (nextPieceStates(from, prev).includes(to)) return null;
-  if (from === 'stopped' && to === 'billed') return PIECE_MESSAGES.stopped(tag);
+  if (from === 'stopped') return PIECE_MESSAGES.stopped;
   return PIECE_MESSAGES.cannotGo(tag, from, to);
 }

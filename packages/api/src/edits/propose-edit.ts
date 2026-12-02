@@ -1,6 +1,6 @@
 /**
  * Create Edit proposal (EP-25-S2, S3): staff or the owner ask for a new value on one field of an
- * in-stock piece, with a reason. Under the piece's row lock: not stopped (EP-24 seam), in stock,
+ * in-stock piece, with a reason. Under the piece's row lock: not stopped (EP-24-S2), in stock,
  * no other open proposal on the piece (section 17 interim rule), a reason of at least three
  * characters, and a value right for its field. The proposal is stored as `proposed` with the
  * session user and the server time, audited `edit_proposed` and announced to the owner and the
@@ -10,16 +10,17 @@ import { type contract, DomainError, EDIT_MESSAGES, MIN_EDIT_REASON, normaliseTa
 import { nextCode } from '../db/codes.js';
 import { insertScoped } from '../db/shop-context.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
+import { assertPieceNotStopped } from '../parcels/tag-write.js';
 import { NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
-import { assertInStockForEdit, assertNotStopped, validateEditValue } from './edit-guards.js';
+import { assertInStockForEdit, validateEditValue } from './edit-guards.js';
 import { auditValue, changeWords, lockPieceForEdit, OPEN_EDIT_STATUSES, valueColumns, writeEditAudit } from './edit-store.js';
 export const proposeEdit: Handler<typeof contract.proposeEdit> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const tagNo = normaliseTagNumber(input.tagNo);
   const piece = await lockPieceForEdit(tx, ctx.shop, tagNo);
   if (!piece) throw new NotFoundError('Piece', tagNo);
-  assertNotStopped(piece);
+  assertPieceNotStopped(piece);
   assertInStockForEdit(piece);
   const open = await tx.client.query(
     'select 1 from piece_edits where shop_id = $1 and piece_id = $2 and status = any($3::text[]) limit 1',

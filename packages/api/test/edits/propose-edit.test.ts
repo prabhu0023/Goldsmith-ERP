@@ -95,7 +95,7 @@ describeDb('proposeEdit (EP-25-S2, S3)', () => {
     expect(res).toEqual(invalid('to', 'That is already the stone count.'));
     expect(await editsOnPiece(h, 'TAG-9012')).toEqual([]);
   });
-  it('S2 AC4: a piece in draft, with_owner, billed or scrapped is not in stock; a stopped one gets the stop sentence (EP-24 seam)', async () => {
+  it('S2 AC4: a piece in draft, with_owner, billed or scrapped is not in stock; a stopped one gets the EP-24-S2 stop sentence', async () => {
     for (const [i, status] of (['draft', 'with_owner', 'billed', 'scrapped'] as const).entries()) {
       const tag = `TAG-881${i}`;
       await addEditPiece(h, tag, { status });
@@ -106,7 +106,7 @@ describeDb('proposeEdit (EP-25-S2, S3)', () => {
     await addEditPiece(h, 'TAG-8899', { status: 'stopped' });
     for (const field of ['grossG', 'name'] as const) {
       const res = await propose(h, h.owner, { tagNo: 'TAG-8899', field, to: field === 'name' ? 'Kundan Choker' : '48.6100' });
-      expect(res, field).toEqual(ruleRefused(PIECE_MESSAGES.stopped('TAG-8899')));
+      expect(res, field).toEqual(ruleRefused(PIECE_MESSAGES.stopped));
     }
     expect(await editsOnPiece(h, 'TAG-8899')).toEqual([]);
   });

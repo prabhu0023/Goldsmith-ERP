@@ -114,8 +114,19 @@ const MANIFEST: Record<string, Row> = {
   updateTag: row('parcels/send-back.test.ts', MATRIX_VALIDATION, 'parcels/freeze.test.ts'),
   qcTick: row('parcels/qc-checks.test.ts', MATRIX_VALIDATION, 'parcels/qc-checks.test.ts', 'parcels/qc-checks.test.ts'),
   sendTagBack: row('parcels/send-back.test.ts', 'parcels/send-back.test.ts', 'parcels/send-back.test.ts'),
+  // Exact-match gate (EP-23)
+  readParcelVerdict: row('match-gate/verdict.test.ts', MATRIX_VALIDATION, 'match-gate/verdict.test.ts', 'match-gate/verdict.test.ts'),
+  releaseParcel: row('match-gate/release.test.ts', MATRIX_VALIDATION, 'match-gate/release.test.ts', 'match-gate/release.test.ts'),
+  ownerSendBack: row('match-gate/send-back.test.ts', MATRIX_VALIDATION, 'match-gate/send-back.test.ts', 'match-gate/send-back.test.ts'),
+  ownerRecheckTag: row('match-gate/recheck.test.ts', MATRIX_VALIDATION, 'match-gate/recheck.test.ts', 'match-gate/recheck.test.ts'),
+  ownerAcceptLoss: row('match-gate/accept-loss.test.ts', MATRIX_VALIDATION, 'match-gate/accept-loss.test.ts', 'match-gate/accept-loss.test.ts'),
+  readKarigarRecentGaps: row('match-gate/recent-gaps.test.ts', MATRIX_VALIDATION, 'match-gate/recent-gaps.test.ts', 'match-gate/recent-gaps.test.ts'),
   updateJobNote: row('karigar-portal/job-note.test.ts', MATRIX_VALIDATION, 'karigar-portal/job-note.test.ts'),
-  raiseProblem: row('karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts'),
+  // Stop the line (EP-24)
+  raiseProblem: row('problems/raise-parcel.test.ts', 'problems/raise-piece.test.ts', 'problems/raise-job.test.ts', 'problems/raise-job.test.ts'),
+  clearProblem: row('problems/clear.test.ts', MATRIX_VALIDATION, 'problems/clear.test.ts', 'problems/clear.test.ts'),
+  listOpenProblems: row('problems/reads.test.ts', 'problems/reads.test.ts', { na: 'no business rule: no open problem answers items: [] (problems/reads.test.ts)' }, 'problems/reads.test.ts'),
+  readProblemsOn: row('problems/reads.test.ts', MATRIX_VALIDATION, 'problems/reads.test.ts', 'problems/reads.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

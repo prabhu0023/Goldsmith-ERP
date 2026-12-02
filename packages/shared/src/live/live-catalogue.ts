@@ -172,6 +172,15 @@ export const LIVE_CATALOGUE = {
     audience: () => ({ channels: [STAFF, OWNER] }),
     refreshesBadges: true,
   }),
+  // EP-24-S12: the parcel half of G26 "Problem cleared". Emitted by clearProblem on a parcel; the
+  // payload carries the parcel's status after the clear (open, or still stopped).
+  'parcel.problem_cleared': entry<NoParams>({
+    topic: 'parcel.problem_cleared',
+    name: 'Problem cleared on a parcel',
+    entityType: 'parcel',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
 } as const satisfies LiveCatalogue;
 
 export type LiveTopic = keyof typeof LIVE_CATALOGUE;

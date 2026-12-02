@@ -1,6 +1,6 @@
 /**
  * The checks a proposal passes on propose, and again on apply (EP-25-S2, S3, S7): the piece is not
- * stopped, it is in stock, and the new value is right for its field and for the piece as it
+ * stopped (EP-24-S2's `assertPieceNotStopped`, called by the handlers), it is in stock, and the new value is right for its field and for the piece as it
  * stands now. Value refusals name the `to` input.
  */
 import {
@@ -9,7 +9,6 @@ import {
   EDIT_MESSAGES,
   type EditableField,
   type EditValue,
-  PIECE_MESSAGES,
   parseEditValue,
 } from '@goldsmith/shared';
 import type { ShopContext } from '../db/shop-context.js';
@@ -18,14 +17,6 @@ import type { Tx } from '../pipeline/operation-transaction.js';
 import { resolveReference } from '../reference/reference-store.js';
 import { assertHuidFree } from '../reference/tag-checks.js';
 import type { EditPiece } from './edit-store.js';
-/**
- * A stopped piece takes no edit, on any field, on propose and on apply, before any token work.
- * Interim seam until EP-24-S2 lands its stop guard: this uses EP-22's sentence
- * (PIECE_MESSAGES.stopped) and EP-24-S2 replaces the body (FU-EP25-01).
- */
-export function assertNotStopped(piece: { tagNo: string; status: string }): void {
-  if (piece.status === 'stopped') throw new DomainError(PIECE_MESSAGES.stopped(piece.tagNo));
-}
 /** Only an in-stock piece takes an edit (S2 AC4). */
 export function assertInStockForEdit(piece: { tagNo: string; status: string }): void {
   if (piece.status !== 'in_stock') throw new DomainError(EDIT_MESSAGES.notInStock(piece.tagNo));
