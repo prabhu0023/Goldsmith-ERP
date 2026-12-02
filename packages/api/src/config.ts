@@ -42,6 +42,14 @@ export const ENV_VARS = [
   { name: 'FILE_RETENTION_STANDARD_DAYS', required: false },
   { name: 'WHATSAPP_PHONE_NUMBER_ID', required: false },
   { name: 'WHATSAPP_ACCESS_TOKEN', required: false },
+  { name: 'WHATSAPP_DELIVERY_MODE', required: false },
+  { name: 'WHATSAPP_BUSINESS_ACCOUNT_ID', required: false },
+  { name: 'WHATSAPP_APP_SECRET', required: false },
+  { name: 'WHATSAPP_VERIFY_TOKEN', required: false },
+  { name: 'WHATSAPP_SENDERS', required: false },
+  { name: 'WHATSAPP_API_BASE_URL', required: false },
+  { name: 'WHATSAPP_OPT_OUT_KEYWORDS', required: false },
+  { name: 'WHATSAPP_OPT_OUT_WORDS', required: false },
   { name: 'EMAIL_IMAP_HOST', required: false },
   { name: 'EMAIL_IMAP_USER', required: false },
   { name: 'EMAIL_IMAP_PASSWORD', required: false },
@@ -61,10 +69,19 @@ export const ENV_VARS = [
   { name: 'ALERT_EMAIL', required: false },
   { name: 'ALERT_GROUP_MINUTES', required: false },
   { name: 'LOG_RETENTION_DAYS', required: false },
+  { name: 'API_RATE_WINDOW_SECONDS', required: false },
+  { name: 'API_RATE_PER_USER', required: false },
+  { name: 'API_RATE_PER_ADDRESS', required: false },
+  { name: 'ACCESS_REVIEW_INTERVAL_DAYS', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
 
+/** The opt-out replies until the word list is decided (EP-39-S5, FU-101). */
+export const DEFAULT_WHATSAPP_OPT_OUT_WORDS = ['STOP'] as const;
+
+/** The owner reviews who can sign in every 90 days (EP-39-S12). */
+export const DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS = 90;
 /** Largest request body the api parses (EP-03-S2): 100 kB. */
 export const DEFAULT_MAX_BODY_BYTES = 102400;
 /** How long a create's idempotency key is kept (EP-03-S8): 24 hours. */
@@ -83,6 +100,11 @@ export const DEFAULT_AUTH_LIMITS: AuthLimitsConfig = {
   resetPerPhone: 3,
   resetPerDevice: 10,
 };
+/**
+ * The general API limit per window (EP-39-S3, user-approved; provisional, tune in staging):
+ * 300 requests per signed-in user and 1200 per client address per 60 s.
+ */
+export const DEFAULT_API_RATE_LIMITS: ApiRateLimitsConfig = { windowSeconds: 60, perUser: 300, perAddress: 1200 };
 /** Object storage region when STORAGE_REGION is unset (S3-compatible stores accept any name). */
 export const DEFAULT_STORAGE_REGION = 'us-east-1';
 /** Largest uploaded file (EP-09, open item): 10 MB. */
@@ -106,6 +128,60 @@ const JOBS_POLL_INTERVAL_RANGE_MS = [1000, 60000] as const;
  * or not at all (EP-04-S4).
  */
 export type AccountEmailMode = 'stub' | 'gmail' | 'disabled';
+/**
+ * How WhatsApp messages go out (EP-12-S1): the EP-11 dev stub, the Meta WhatsApp Cloud API (D8),
+ * or not at all. Unset is stub outside production and disabled in production; stub is refused in
+ * production.
+ */
+export type WhatsAppMode = 'stub' | 'whatsapp' | 'disabled';
+/** Meta Graph API base when WHATSAPP_API_BASE_URL is unset. */
+export const DEFAULT_WHATSAPP_API_BASE_URL = 'https://graph.facebook.com/v21.0';
+/** Opt-out keywords when WHATSAPP_OPT_OUT_KEYWORDS is unset (EP-12-S10: STOP until decided). */
+export const DEFAULT_WHATSAPP_OPT_OUT_KEYWORDS = ['STOP'] as const;
+/** One sender number from WHATSAPP_SENDERS (EP-12-S1 AC5). */
+export interface WhatsAppSenderConfig {
+  displayName: string;
+  phoneE164: string;
+  /** Meta phone number id. */
+  providerAccountRef: string;
+}
+/** The Meta Cloud API settings; set only when whatsappMode is whatsapp. Never logged. */
+export interface WhatsAppConfig {
+  businessAccountId: string;
+  /** The default sender's phone number id (WHATSAPP_PHONE_NUMBER_ID). */
+  phoneNumberId: string;
+  accessToken: string;
+  appSecret: string;
+  verifyToken: string;
+  apiBaseUrl: string;
+  senders: WhatsAppSenderConfig[];
+  optOutKeywords: string[];
+}
+const WHATSAPP_REQUIRED = [
+  'WHATSAPP_BUSINESS_ACCOUNT_ID',
+  'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_ACCESS_TOKEN',
+  'WHATSAPP_APP_SECRET',
+  'WHATSAPP_VERIFY_TOKEN',
+  'WHATSAPP_SENDERS',
+] as const satisfies readonly EnvVarName[];
+/** `Name|+919800000000|<phone number id>` entries separated by `;`, or null when malformed. */
+export function parseWhatsAppSenders(text: string): WhatsAppSenderConfig[] | null {
+  const entries = text
+    .split(';')
+    .map((e) => e.trim())
+    .filter((e) => e !== '');
+  if (entries.length === 0) return null;
+  const senders: WhatsAppSenderConfig[] = [];
+  for (const entry of entries) {
+    const parts = entry.split('|').map((p) => p.trim());
+    if (parts.length !== 3) return null;
+    const [displayName, phoneE164, providerAccountRef] = parts;
+    if (displayName === '' || providerAccountRef === '' || !/^\+\d{10,15}$/.test(phoneE164)) return null;
+    senders.push({ displayName, phoneE164, providerAccountRef });
+  }
+  return senders;
+}
 export interface AuthLimitsConfig {
   windowMinutes: number;
   signInPerPhone: number;
@@ -114,6 +190,11 @@ export interface AuthLimitsConfig {
   resetPerDevice: number;
 }
 
+export interface ApiRateLimitsConfig {
+  windowSeconds: number;
+  perUser: number;
+  perAddress: number;
+}
 export interface Config {
   appEnv: AppEnv;
   appUrl: string;
@@ -154,6 +235,8 @@ export interface Config {
   fileRetentionStandardDays?: number;
   whatsappPhoneNumberId?: string;
   whatsappAccessToken?: string;
+  /** The whole-message replies that withdraw WhatsApp consent (EP-39-S5), compared ignoring case. */
+  whatsappOptOutWords: string[];
   emailImapHost?: string;
   emailImapUser?: string;
   emailImapPassword?: string;
@@ -166,6 +249,12 @@ export interface Config {
   accountEmailMode: AccountEmailMode;
   /** The Gmail account and app password; set only when accountEmailMode is gmail. Never logged. */
   gmail?: { user: string; appPassword: string };
+  /** stub keeps EP-11's dev stub, whatsapp sends through Meta, disabled refuses (EP-12-S1). */
+  whatsappMode: WhatsAppMode;
+  /** Set only when whatsappMode is whatsapp. */
+  whatsapp?: WhatsAppConfig;
+  /** Whole-message keywords that switch a customer's consent off (EP-12-S10). */
+  whatsappOptOutKeywords: string[];
   /** Minutes without an accepted operation after which a session ends. */
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
@@ -178,6 +267,10 @@ export interface Config {
   alertGroupMinutes: number;
   /** Days operational data is kept before the ops-retention job deletes it. */
   logRetentionDays: number;
+  /** Fixed-window general limit on every request per signed-in user and per client address. */
+  apiRateLimits: ApiRateLimitsConfig;
+  /** Days from one access review to the next, and from the reminder job's first run to the first (EP-39-S12). */
+  accessReviewIntervalDays: number;
 }
 
 export class ConfigError extends Error {
@@ -276,6 +369,21 @@ export function loadConfig(env: Env = process.env): Config {
     resetPerPhone: positive('AUTH_RESET_PER_PHONE', DEFAULT_AUTH_LIMITS.resetPerPhone, 'requests'),
     resetPerDevice: positive('AUTH_RESET_PER_DEVICE', DEFAULT_AUTH_LIMITS.resetPerDevice, 'requests'),
   };
+  const apiRateLimits: ApiRateLimitsConfig = {
+    windowSeconds: positive('API_RATE_WINDOW_SECONDS', DEFAULT_API_RATE_LIMITS.windowSeconds, 'seconds'),
+    perUser: positive('API_RATE_PER_USER', DEFAULT_API_RATE_LIMITS.perUser, 'requests'),
+    perAddress: positive('API_RATE_PER_ADDRESS', DEFAULT_API_RATE_LIMITS.perAddress, 'requests'),
+  };
+  const accessReviewIntervalDays = positive('ACCESS_REVIEW_INTERVAL_DAYS', DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS, 'days');
+  const optOutText = read('WHATSAPP_OPT_OUT_WORDS');
+  const whatsappOptOutWords =
+    optOutText === undefined
+      ? [...DEFAULT_WHATSAPP_OPT_OUT_WORDS]
+      : optOutText
+          .split(',')
+          .map((word) => word.trim())
+          .filter((word) => word !== '');
+  if (whatsappOptOutWords.length === 0) problems.push('WHATSAPP_OPT_OUT_WORDS must list at least one word');
   const storageEndpoint = read('STORAGE_ENDPOINT');
   if (storageEndpoint !== undefined && !URL.canParse(storageEndpoint)) {
     problems.push('STORAGE_ENDPOINT must be an absolute URL, e.g. http://localhost:8333');
@@ -309,6 +417,50 @@ export function loadConfig(env: Env = process.env): Config {
   const logRetentionDays = positive('LOG_RETENTION_DAYS', DEFAULT_LOG_RETENTION_DAYS, 'days');
   const accountEmailMode: AccountEmailMode =
     emailModeText === 'gmail' ? 'gmail' : emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
+  const whatsappModeText = read('WHATSAPP_DELIVERY_MODE');
+  if (whatsappModeText !== undefined && whatsappModeText !== 'stub' && whatsappModeText !== 'whatsapp') {
+    problems.push('WHATSAPP_DELIVERY_MODE must be stub, whatsapp or unset');
+  }
+  if (whatsappModeText === 'stub' && appEnv === 'production') {
+    problems.push('WHATSAPP_DELIVERY_MODE=stub is not allowed in production');
+  }
+  const whatsappMode: WhatsAppMode =
+    whatsappModeText === 'whatsapp' ? 'whatsapp' : whatsappModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
+  const whatsappApiBaseUrl = read('WHATSAPP_API_BASE_URL') ?? DEFAULT_WHATSAPP_API_BASE_URL;
+  if (!URL.canParse(whatsappApiBaseUrl)) problems.push('WHATSAPP_API_BASE_URL must be an absolute URL');
+  const parsedKeywords = (read('WHATSAPP_OPT_OUT_KEYWORDS') ?? '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter((k) => k !== '');
+  const whatsappOptOutKeywords = parsedKeywords.length > 0 ? parsedKeywords : [...DEFAULT_WHATSAPP_OPT_OUT_KEYWORDS];
+  let whatsapp: WhatsAppConfig | undefined;
+  if (whatsappMode === 'whatsapp') {
+    // The problems name the variable, never its value.
+    for (const name of WHATSAPP_REQUIRED) {
+      if (read(name) === undefined) problems.push(`${name} is required when WHATSAPP_DELIVERY_MODE=whatsapp`);
+    }
+    const sendersText = read('WHATSAPP_SENDERS');
+    const senders = sendersText === undefined ? null : parseWhatsAppSenders(sendersText);
+    if (sendersText !== undefined && senders === null) {
+      problems.push('WHATSAPP_SENDERS must list entries as Name|+phone|phone number id separated by ;');
+    }
+    const phoneNumberId = read('WHATSAPP_PHONE_NUMBER_ID');
+    if (senders && phoneNumberId !== undefined && !senders.some((s) => s.providerAccountRef === phoneNumberId)) {
+      problems.push('WHATSAPP_PHONE_NUMBER_ID must be the phone number id of one entry in WHATSAPP_SENDERS');
+    }
+    if (senders) {
+      whatsapp = {
+        businessAccountId: read('WHATSAPP_BUSINESS_ACCOUNT_ID') as string,
+        phoneNumberId: phoneNumberId as string,
+        accessToken: read('WHATSAPP_ACCESS_TOKEN') as string,
+        appSecret: read('WHATSAPP_APP_SECRET') as string,
+        verifyToken: read('WHATSAPP_VERIFY_TOKEN') as string,
+        apiBaseUrl: whatsappApiBaseUrl.replace(/\/+$/, ''),
+        senders,
+        optOutKeywords: whatsappOptOutKeywords,
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -335,6 +487,7 @@ export function loadConfig(env: Env = process.env): Config {
     fileRetentionStandardDays,
     whatsappPhoneNumberId: read('WHATSAPP_PHONE_NUMBER_ID'),
     whatsappAccessToken: read('WHATSAPP_ACCESS_TOKEN'),
+    whatsappOptOutWords,
     emailImapHost: read('EMAIL_IMAP_HOST'),
     emailImapUser: read('EMAIL_IMAP_USER'),
     emailImapPassword: read('EMAIL_IMAP_PASSWORD'),
@@ -343,11 +496,16 @@ export function loadConfig(env: Env = process.env): Config {
     jobsPollIntervalMs,
     accountEmailMode,
     ...(accountEmailMode === 'gmail' ? { gmail: { user: gmailUser as string, appPassword: gmailAppPassword as string } } : {}),
+    whatsappMode,
+    ...(whatsapp ? { whatsapp } : {}),
+    whatsappOptOutKeywords,
     sessionIdleMinutes,
     authLimits,
     releaseVersion: read('RELEASE_VERSION') ?? DEFAULT_RELEASE_VERSION,
     alertEmail,
     alertGroupMinutes,
     logRetentionDays,
+    apiRateLimits,
+    accessReviewIntervalDays,
   };
 }

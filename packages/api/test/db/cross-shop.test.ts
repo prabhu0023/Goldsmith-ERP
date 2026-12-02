@@ -89,8 +89,8 @@ describeDb('references stay inside one shop', () => {
     const { jobId, karigarId } = await addJob(a, 'MO-A');
     const copy = await pool.query<{ id: string }>(
       `insert into order_copies (shop_id, code, job_id, karigar_id, target_gross_units, target_net_units,
-         tolerance_units, gold_issued_units)
-       values ($1, 'OC-A', $2, $3, 845000, 784000, 5000, 800000) returning id`,
+         tolerance_units, gold_issued_units, allowance_bp)
+       values ($1, 'OC-A', $2, $3, 845000, 784000, 5000, 800000, 70) returning id`,
       [a.shopId, jobId, karigarId],
     );
     await expectPgError(addJob(b, 'MO-B', copy.rows[0].id), '23503');

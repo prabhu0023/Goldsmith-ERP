@@ -117,7 +117,8 @@ describeDb('EP-11-S1, S2, S9 notification store', () => {
         'select kind, subject, text, body from notification_templates where shop_id = $1',
         [shop.shopId],
       );
-      expect(rows.length).toBe(13);
+      // The 12 EP-11 kinds, ops_alert (EP-37), deletion_request_open (EP-39-S7) and access_review_due (EP-39-S12).
+      expect(rows.length).toBe(15);
       for (const t of rows) {
         const vars = templateVariables([t.subject, t.text, t.body].filter(Boolean).join(' '));
         for (const v of vars) expect(v, `${t.kind} uses ${v}`).not.toMatch(/price|rupee|amount|inr|rate|value|money/i);

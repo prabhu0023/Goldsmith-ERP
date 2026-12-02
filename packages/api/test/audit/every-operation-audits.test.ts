@@ -14,6 +14,9 @@ import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
+import { deletionRunJob } from '../../src/privacy/deletion-run.js';
+import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
+import { accessReviewReminderJob } from '../../src/users/access-review-reminder.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
 import {
@@ -24,8 +27,11 @@ import {
   manualClock,
   newJobsShop,
 } from '../jobs/job-test-helpers.js';
+import { addLedgerEntry } from '../pool/pool-api-helpers.js';
+import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
+import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
@@ -55,10 +61,48 @@ const ownersFile = async (h: Ctx, code: string) => {
   await h.pool.query('update stored_files set uploaded_by = $2 where id = $1', [id, h.ownerId]);
 };
 
+/** The send body of an order copy to karigar `karigarCode` (EP-19). */
+const jobSend = (karigarCode: string) => ({
+  title: 'Audit haram',
+  brief: 'Audit brief',
+  qty: 1,
+  purityId: 'PUR-901',
+  targetGrossG: '10.0000',
+  targetNetG: '9.0000',
+  toleranceG: '0.1000',
+  karigarId: karigarCode,
+  dueDate: '2026-11-28',
+  goldIssuedG: '10.0700',
+});
+/**
+ * A shop of its own for one job case (its pool, purity and karigar), with a staff session; the
+ * pool's own entries stay out of the measured shops, the job entries are in.
+ */
+const jobShop = async (h: Ctx, karigarCode: string): Promise<string> => {
+  const shop = await newShop(h.pool, `Job audit shop ${karigarCode}`);
+  h.shops.push(shop.shopId);
+  await addKarigar(h.pool, shop, karigarCode);
+  await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
+  await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
+  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+};
+const sentJob = async (h: Ctx, session: string, karigarCode: string): Promise<string> => {
+  const res = await h.call('createOrderCopyAndJob', jobSend(karigarCode), { session });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body.id as string;
+};
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
     await addLead(h.pool, h.shop, { code: 'LD-2026-601', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
     return () => h.call('markLeadLost', { leadId: 'LD-2026-601', reason: 'Went elsewhere.' }, { session: h.session });
+  },
+  async createLead(h) {
+    return () =>
+      h.call('createLead', { customerName: 'Mrs Nair', items: [{ name: 'Polki Choker', qty: 1 }] }, { session: h.session });
+  },
+  async startWorkingLead(h) {
+    await addLead(h.pool, h.shop, { code: 'LD-2026-611', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
+    return () => h.call('startWorkingLead', { leadId: 'LD-2026-611' }, { session: h.session });
   },
   async retryJobRun(h) {
     await h.pool.query(
@@ -88,6 +132,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async deactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Deepa Menon' });
     return () => h.asOwner('deactivateUser', { userId: id, version, reason: 'Left the shop' });
+  },
+  async recordAccessReview(h) {
+    const { id } = await userWith(h, { name: 'Lakshmi Rao' });
+    return () => h.asOwner('recordAccessReview', { reviewedUserIds: [h.ownerId, id] });
   },
   async reactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Anil Shah', status: 'deactivated' });
@@ -122,6 +170,21 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { code } = await addCustomer(h, { name: 'Anita Rao', phone: '+919800000703' });
     return () =>
       h.asOwner('eraseCustomer', { customerId: code, version: 1, deletionRequestRef: 'DPDP-2026-0801', reason: 'Asked in writing' });
+  },
+  async createWhatsAppTemplate(h) {
+    return () =>
+      h.asOwner('createWhatsAppTemplate', { name: 'audit_alert', purpose: 'alert', language: 'en', body: 'Job {{1}} is late.' });
+  },
+  async createDeletionRequest(h) {
+    const { code } = await addCustomer(h, { name: 'Kiran Desai', phone: '+919800000704' });
+    return () => h.call('createDeletionRequest', { customerId: code, receivedVia: 'counter' }, { session: h.session });
+  },
+  async decideDeletionRequest(h) {
+    const { code } = await addCustomer(h, { name: 'Sunita Bose', phone: '+919800000705' });
+    const recorded = await h.call('createDeletionRequest', { customerId: code, receivedVia: 'counter' }, { session: h.session });
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(200);
+    return () =>
+      h.asOwner('decideDeletionRequest', { requestId: recorded.body.id, version: 1, decision: 'refuse', reason: 'Order still open' });
   },
   async onboardKarigar(h) {
     return () =>
@@ -166,8 +229,8 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const jobId = await addKarigarJob(h.pool, h.shop, { code: 'MO-2026-601', dueDate: '2026-11-30T12:00:00+05:30' });
     await h.pool.query(
       `insert into order_copies (shop_id, code, job_id, karigar_id, target_gross_units, target_net_units,
-                                 tolerance_units, gold_issued_units)
-       select shop_id, 'OC-2026-601', id, karigar_id, 100000, 90000, 1000, 95000 from karigar_jobs where id = $1`,
+                                 tolerance_units, gold_issued_units, allowance_bp)
+       select shop_id, 'OC-2026-601', id, karigar_id, 100000, 90000, 1000, 95000, 70 from karigar_jobs where id = $1`,
       [jobId],
     );
     await ownersFile(h, 'FILE-2026-00601');
@@ -201,6 +264,83 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       [h.shop.shopId, karigarId],
     );
     return () => h.asOwner('createReturnEntry', { jobId: 'MO-2026-603', amountG: '2.5000' });
+  },
+  async createDesign(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });
+    await addEntry(h.pool, h.shop, 'styles', { code: 'STY-601', name: 'Audit Style 601' });
+    return () => h.call('createDesign', { name: 'Peacock Ruby Pendant', categoryId: 'CAT-601', styleId: 'STY-601' }, { session: h.session });
+  },
+  async updateDesign(h) {
+    const categoryId = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-602', name: 'Audit Haram 602' });
+    const styleId = await addEntry(h.pool, h.shop, 'styles', { code: 'STY-602', name: 'Audit Style 602' });
+    await h.pool.query(`insert into designs (shop_id, code, name, category_id, style_id) values ($1, 'DS-602', 'Kasu Mala', $2, $3)`, [
+      h.shop.shopId,
+      categoryId,
+      styleId,
+    ]);
+    return () => h.asOwner('updateDesign', { designId: 'DS-602', version: 1, name: 'Kasu Mala long' });
+  },
+  async setPieceDesign(h) {
+    const categoryId = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-603', name: 'Audit Haram 603' });
+    const styleId = await addEntry(h.pool, h.shop, 'styles', { code: 'STY-603', name: 'Audit Style 603' });
+    await h.pool.query(`insert into designs (shop_id, code, name, category_id, style_id) values ($1, 'DS-603', 'Jhumka', $2, $3)`, [
+      h.shop.shopId,
+      categoryId,
+      styleId,
+    ]);
+    await addPiece(h.pool, h.shop, 'TAG-6031');
+    return () => h.call('setPieceDesign', { tagNo: 'TAG-6031', designId: 'DS-603', version: 1 }, { session: h.session });
+  },
+  async createOrderCopyAndJob(h) {
+    const shop = await jobShop(h, 'KG-91');
+    return () => h.call('createOrderCopyAndJob', jobSend('KG-91'), { session: shop });
+  },
+  async acceptJob(h) {
+    const session = await jobShop(h, 'KG-92');
+    const id = await sentJob(h, session, 'KG-92');
+    return () => h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session });
+  },
+  async startJob(h) {
+    const session = await jobShop(h, 'KG-93');
+    const id = await sentJob(h, session, 'KG-93');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    return () => h.call('startJob', { jobId: id, version: 2 }, { session });
+  },
+  async markJobReady(h) {
+    const session = await jobShop(h, 'KG-94');
+    const id = await sentJob(h, session, 'KG-94');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
+    return () => h.call('markJobReady', { jobId: id, version: 3 }, { session });
+  },
+  async handOver(h) {
+    const session = await jobShop(h, 'KG-96');
+    const id = await sentJob(h, session, 'KG-96');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
+    expect((await h.call('markJobReady', { jobId: id, version: 3 }, { session })).status).toBe(200);
+    return () => h.call('handOver', { jobId: id, version: 4 }, { session });
+  },
+  async raiseProblem(h) {
+    const session = await jobShop(h, 'KG-97');
+    const id = await sentJob(h, session, 'KG-97');
+    return () => h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session });
+  },
+  async updateJobNote(h) {
+    const shop = await newShop(h.pool, 'Job audit shop KG-98');
+    h.shops.push(shop.shopId);
+    const karigarId = await addKarigar(h.pool, shop, 'KG-98');
+    await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
+    await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
+    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+    const karigar = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Lakshmi Devi', role: 'karigar', karigarId }));
+    const id = await sentJob(h, staff, 'KG-98');
+    return () => h.call('updateJobNote', { jobId: id, version: 1, benchNote: 'Kemp stones set deep as asked' }, { session: karigar });
+  },
+  async cancelJob(h) {
+    const session = await jobShop(h, 'KG-95');
+    const id = await sentJob(h, session, 'KG-95');
+    return () => h.call('cancelJob', { jobId: id, version: 1, reason: 'Customer changed the design' }, { session });
   },
   async createAdjustmentEntry(h) {
     return () => h.asOwner('createAdjustmentEntry', { adjustmentDeltaG: '1.0000', reason: 'Safe recount' });
@@ -265,7 +405,10 @@ describeDb('every state-changing operation audits (EP-06-S7 AC6)', () => {
 
   beforeAll(async () => {
     const installation = { shopId: '' };
-    const users = await startUsersHarness({ auth: { installationShop: async () => installation.shopId } });
+    const users = await startUsersHarness({
+      auth: { installationShop: async () => installation.shopId },
+      whatsapp: { provider: new FakeWhatsAppProvider() },
+    });
     installation.shopId = users.shop.shopId;
     h = Object.assign(users, { shops: [users.shop.shopId], installation });
   });
@@ -316,6 +459,9 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
+  'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
+  'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
+  'access-review-reminder': { exempt: 'schedules the next review row and creates notifications only' },
   'ops-retention': { exempt: 'deletes operational rows only (timings, request metrics, closed alerts); no business record changes (EP-37-S11)' },
 };
 
@@ -323,7 +469,15 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
 const retentionJob = () => fileRetentionJob({ storage: new MemoryStorage(), retention: { poDays: 30 }, log: () => {} });
 
 it('every production job is audited or exempt with a reason', () => {
-  const jobs = [...productionJobs, retentionJob()];
+  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup, deletion-run and
+  // access-review-reminder when a database is set, EP-39).
+  const jobs = [
+    ...productionJobs,
+    retentionJob(),
+    rateCounterCleanupJob,
+    deletionRunJob({ log: () => {} }),
+    accessReviewReminderJob({ intervalDays: 90 }),
+  ];
   expect(jobs.map((j) => j.name).sort()).toEqual(Object.keys(JOB_AUDIT).sort());
 });
 

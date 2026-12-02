@@ -30,18 +30,36 @@ const name = z.string().trim().min(1);
 const role = z.enum(['owner', 'staff', 'karigar']);
 const karigarId = z.string().trim().min(1);
 
-/** One karigar job as its karigar sees it: no customer, price or weight fields. */
-const myJob = z.object({
+/**
+ * One karigar job as its karigar sees it: the bench fields and the targets the piece must meet
+ * (EP-19-S5), no customer, lead, price or gold-issued figure.
+ */
+export const myJob = z.object({
   code: z.string(),
   title: z.string().nullable(),
   style: z.string().nullable(),
   qty: z.number().int().nullable(),
   purity: z.string().nullable(),
   status: z.enum(['sent', 'accepted', 'on_bench', 'ready', 'handed_over']),
+  /** Shop dates (YYYY-MM-DD), as the desk reads them. */
   dueDate: z.string().nullable(),
   confirmedDate: z.string().nullable(),
   stopped: z.boolean(),
+  /** When the job was cancelled (decision 2a), else null. A cancelled job keeps the status it had. */
+  cancelledAt: z.string().nullable(),
   referenceImageKey: z.string().nullable(),
+  /** The order copy's brief, or null for a job without one. */
+  brief: z.string().nullable(),
+  /** Four-decimal grams ("80.0000"). */
+  targetGrossG: z.string(),
+  targetNetG: z.string(),
+  toleranceG: z.string(),
+  /** The confirmed date, else the due date, as a shop date (YYYY-MM-DD). */
+  agreedDate: z.string().nullable(),
+  overdueDays: z.number().int(),
+  /** The karigar's latest note to the desk, else null. */
+  benchNote: z.string().nullable(),
+  version: z.number().int(),
 });
 
 export const userOperations = {

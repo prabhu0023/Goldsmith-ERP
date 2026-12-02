@@ -10,6 +10,7 @@ export const CLIENT_ROUTE_IDS = [
   'lead-create',
   'lead-convert',
   'order-copy',
+  'job-tracker',
   'stock',
   'metal-pool',
   'stock-out',

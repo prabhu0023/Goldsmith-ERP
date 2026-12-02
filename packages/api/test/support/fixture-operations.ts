@@ -176,7 +176,7 @@ export function createFixtureHandlers(options: FixtureOptions = {}): Handlers<Te
         customer_name: input.customerName,
         phone: input.phone ?? null,
         note: input.note ?? null,
-        taken_by_name: ctx.by.name,
+        taken_by: ctx.by.id,
         arrived_at: ctx.at,
       });
       for (const [position, item] of input.items.entries()) {

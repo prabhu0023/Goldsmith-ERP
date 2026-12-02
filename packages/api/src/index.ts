@@ -13,13 +13,22 @@ import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSende
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
 import { NOTIFY_DELIVER_JOB } from './notifications/notification-store.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
-import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
+import { installationShop } from './auth/installation-shop.js';
+import { loadShopContext } from './db/shop-context.js';
+import { syncSenderIdentities } from './whatsapp/sender-identities.js';
+import { whatsappWebhookJob } from './whatsapp/inbound.js';
+import { recordingLeadIntake } from './whatsapp/lead-intake.js';
+import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
 import { type AlertRoute, createAlertRoute, jobFailedAlert, sendFailedAlert } from './observability/alerts/alert-route.js';
 import { defaultLogger } from './observability/logger.js';
 import { OPS_RETENTION_JOB, opsRetentionJob } from './observability/ops-retention.js';
 import { createRequestMetrics, REQUEST_METRICS_FLUSH_MS } from './observability/request-metrics.js';
 import { systemClock } from './pipeline/server-clock.js';
+import { deletionRunJob } from './privacy/deletion-run.js';
+import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
+import { rateCounterCleanupJob } from './security/rate-counter-cleanup.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
+import { accessReviewReminderJob } from './users/access-review-reminder.js';
 
 /**
  * The api must not be able to change audit entries (EP-06-S1, FU-001): staging and production
@@ -87,15 +96,26 @@ async function start(): Promise<void> {
     };
     console.log(`[files] object storage bucket ${storage.bucket} ready`);
   }
-  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp is a stub until EP-12,
-  // and in production every WhatsApp send fails (and is reported) until then.
+  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp follows
+  // WHATSAPP_DELIVERY_MODE (EP-12): the Meta Cloud API, the dev stub, or off (every send fails).
   const email: EmailSender =
     config.accountEmailMode === 'gmail' && config.gmail
       ? gmailEmailSender(config.gmail)
       : config.accountEmailMode === 'stub'
         ? new StubEmailSender()
         : disabledEmailSender;
-  const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
+  const whatsapp = whatsAppFromConfig(config, { pool, clock: systemClock });
+  if (whatsapp.mode === 'whatsapp' && config.whatsapp && pool) {
+    // Every configured sender number exists as a SenderIdentity row (EP-12-S1 AC5).
+    try {
+      const shopId = await installationShop(pool);
+      if (shopId === null) console.log('[whatsapp] no shop yet: sender numbers are set up on the next start');
+      else await syncSenderIdentities(pool, await loadShopContext(pool, shopId), config.whatsapp.senders);
+    } catch (err) {
+      console.error(`[whatsapp] could not set up the sender numbers: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
   // Structured JSON log lines on stdout, one request id across api, jobs, notices and live (EP-37-S1).
   const logger = defaultLogger;
   // Alerts to the developer by email (ALERT_EMAIL) through the same sender, stored in ops_alerts (EP-37).
@@ -115,7 +135,31 @@ async function start(): Promise<void> {
   const configuredJobs = productionJobs.map((j) =>
     j.name === OPS_RETENTION_JOB ? opsRetentionJob({ retentionDays: config.logRetentionDays, logger }) : j,
   );
-  const baseJobs = pool ? [...configuredJobs, notifyDeliverJob({ pool, email, whatsapp, logger, reportDeliveryFailure })] : configuredJobs;
+  const notifyJobs = pool
+    ? [
+        ...configuredJobs,
+        notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender, logger, reportDeliveryFailure }),
+        rateCounterCleanupJob,
+        // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
+        deletionRunJob({ storage, log: console.log }),
+        // The access review reminder (EP-39-S12); its first run opens the first review.
+        accessReviewReminderJob({ intervalDays: config.accessReviewIntervalDays }),
+      ]
+    : configuredJobs;
+  // The webhook's work (EP-12-S7 to S10): stored messages, opt-outs, media, receipts, template status.
+  const baseJobs =
+    pool && whatsapp.mode === 'whatsapp' && whatsapp.provider && whatsapp.webhook
+      ? [
+          ...notifyJobs,
+          whatsappWebhookJob({
+            pool,
+            provider: whatsapp.provider,
+            intake: recordingLeadIntake(),
+            files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
+            optOutKeywords: whatsapp.webhook.optOutKeywords,
+          }),
+        ]
+      : notifyJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -149,7 +193,21 @@ async function start(): Promise<void> {
     if (pool && metrics) await metrics.flush(pool);
   };
   const flushTimer = setInterval(() => void flushMetrics(), REQUEST_METRICS_FLUSH_MS).unref();
-  const server = createApp(config, { pool, sessions, files, live, logger, alerts, metrics }).listen(config.port, () => {
+  // The general API limit (EP-39-S3), counted in the database so it holds across instances.
+  const rateLimiter = pool
+    ? createGeneralRateLimiter({ pool, clock: systemClock, limits: config.apiRateLimits, secret: config.sessionSecret })
+    : undefined;
+  const server = createApp(config, {
+    pool,
+    sessions,
+    files,
+    live,
+    rateLimiter,
+    whatsapp: { provider: whatsapp.provider, webhook: whatsapp.webhook },
+    logger,
+    alerts,
+    metrics,
+  }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();

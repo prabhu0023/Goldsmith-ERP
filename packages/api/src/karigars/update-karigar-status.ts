@@ -19,7 +19,7 @@ import { assertVersion, findLiveLinkedUserId, loadKarigarForUpdate } from './kar
 
 async function openJobCodes(tx: Tx, shopId: string, karigarId: string): Promise<string[]> {
   const { rows } = await tx.client.query<{ code: string }>(
-    `select code from karigar_jobs where shop_id = $1 and karigar_id = $2 and status <> 'handed_over' order by code`,
+    `select code from karigar_jobs where shop_id = $1 and karigar_id = $2 and status <> 'handed_over' and cancelled_at is null order by code`,
     [shopId, karigarId],
   );
   return rows.map((r) => r.code);

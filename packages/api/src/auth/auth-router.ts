@@ -252,7 +252,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         userId: session?.userId ?? null,
         clientAddress: clientAddressOf(req),
       });
-      if (!limit.allowed) throw new RateLimitedError();
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
       // (d)
       const input = parseInput(authContract[name as AuthOperationName].input, req.body);
       // (e), (f)

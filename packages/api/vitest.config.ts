@@ -16,5 +16,8 @@ const conditions = ['@goldsmith/source', 'node', 'development|production'];
 export default defineConfig({
   resolve: { conditions },
   ssr: { resolve: { conditions } },
-  test: { environment: 'node', globalSetup: ['test/db/global-setup.ts'] },
+  // hookTimeout: the after hooks that drop temp databases wait for the checkpoint every DROP DATABASE
+  // forces, which flushes the whole shared server's dirty buffers (every file and every lane), so
+  // under a full run one drop can take seconds and the default 10 s ran out (docs/setup/parallel-lanes.md).
+  test: { environment: 'node', globalSetup: ['test/db/global-setup.ts'], hookTimeout: 60_000 },
 });

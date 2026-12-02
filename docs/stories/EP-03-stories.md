@@ -259,7 +259,7 @@ Role note: this is a layer A infrastructure epic with no end user. Stories use "
 ## EP-03-S11: System can expose a rate-limit hook for EP-39 to fill in
 
 - **Story ID:** EP-03-S11
-- **Status:** Partial: the rate-limit hook is not called for GET /api/contract-version or an unknown operation name (FU-003, EP-39).
+- **Status:** Done
 - **Title:** System can expose a rate-limit hook for EP-39 to fill in
 - **As a:** System
 - **I want:** a named step in the request pipeline, before validation, where a rate limiter can count requests per caller and operation and refuse extra ones

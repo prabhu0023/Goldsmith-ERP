@@ -17,6 +17,8 @@ export const REAL_READS = [
   'listUsers',
   'readPiece',
   'readMyJob',
+  'listMyJobs',
+  'readMyBench',
   'listKarigars',
   'listKarigarPicker',
   'readKarigarScorecard',
@@ -25,9 +27,17 @@ export const REAL_READS = [
   'listPoolEntries',
   'readCustodySummary',
   'readGoldWithKarigar',
+  'listAttachments',
   'listMyNotifications',
+  'readJob',
+  'readJobTracker',
+  'readOverdueJobs',
+  'readJobSettlement',
   'readSettings',
   'listSettingChanges',
+  'listLeads',
+  'readLead',
+  'readLateLeads',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -43,9 +53,6 @@ export const PLANNED_READS = [
   'readParcel', // EP-21 parcel intake and tagging
   'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
-  'listLeads', // EP-28 leads inbox
-  'readJob', // EP-19 order copy and karigar jobs
-  'readKarigarJobs', // EP-20 karigar portal
 ] as const;
 
 export type ReadName = (typeof REAL_READS)[number] | (typeof PLANNED_READS)[number];
@@ -68,8 +75,21 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'parcel.stopped': () => [R.readParcel, R.listParcels, R.listDecisions, R.readTodayCards, R.readRailBadges],
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.readRailBadges],
-  'lead.alert': () => [R.listLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
-  'karigar_job.status_changed': () => [R.readJob, R.readKarigarJobs, R.readMyJob, R.listDecisions, R.listKarigars, R.readKarigarScorecard],
+  'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
+  'karigar_job.status_changed': () => [
+    R.readJob,
+    R.readJobTracker,
+    R.readOverdueJobs,
+    R.readJobSettlement,
+    R.readMyBench,
+    R.listMyJobs,
+    R.readMyJob,
+    R.readGoldWithKarigar,
+    R.listAttachments,
+    R.listDecisions,
+    R.listKarigars,
+    R.readKarigarScorecard,
+  ],
   'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
   'tag.saved': () => [R.readParcel],
   'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],

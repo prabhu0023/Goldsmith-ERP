@@ -2,8 +2,6 @@ import { KARIGAR_MESSAGES, normaliseIndianMobile, WASTAGE_MAX_BP, WASTAGE_MIN_BP
 import type { OperationResult } from '@goldsmith/shared';
 /** One row of the owner's karigar directory (listKarigars). `id` is the karigar code ("KG-04"). */
 export type KarigarRow = OperationResult<'listKarigars'>['items'][number];
-/** The specialties the add form offers; EP-15 makes this list the shop's own (FU-028). */
-export const SPECIALTY_CHOICES = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'] as const;
 /** What the directory says about a karigar's portal access. */
 export function accountLabel(status: KarigarRow['accountStatus']): string {
   switch (status) {

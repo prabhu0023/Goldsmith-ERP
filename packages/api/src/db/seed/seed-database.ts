@@ -11,6 +11,11 @@
  * before the transaction; inside it the prototype's piece photos, order copy reference images and
  * job reference images become attachment rows (no audit entries: seed data is not a user action).
  * Without storage the files are skipped.
+ *
+ * The five reference lists (EP-15-S2) are filled from the prototype values (purities, styles,
+ * specialties, inclusion types) and the distinct piece and manifest kinds (categories). Seeded
+ * text is mapped to entries by trimmed, case-insensitive name; a seeded value that matches no
+ * entry is added and named in one log line, so no reference is left empty.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -22,6 +27,10 @@ import {
   gramsToUnits,
   normaliseCustomerPhone,
   normaliseIndianMobile,
+  PROTOTYPE_INCLUSION_TYPES,
+  PROTOTYPE_PURITIES,
+  PROTOTYPE_STYLES,
+  REFERENCE_CODE_PREFIX,
 } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { AppEnv } from '../../config.js';
@@ -41,6 +50,11 @@ export const SEEDED_TABLES = [
   'locations',
   'settings',
   'scales',
+  'categories',
+  'styles',
+  'purities',
+  'inclusion_types',
+  'specialties',
   'karigars',
   'karigar_specialties',
   'staff_members',
@@ -142,6 +156,16 @@ function splitSpecialties(text: string | null): string[] {
     .filter((n) => n !== '');
   return [...new Set(names)];
 }
+type ListTable = 'categories' | 'styles' | 'purities' | 'inclusion_types' | 'specialties';
+const LIST_PREFIX: Record<ListTable, string> = {
+  categories: REFERENCE_CODE_PREFIX.categories,
+  styles: REFERENCE_CODE_PREFIX.styles,
+  purities: REFERENCE_CODE_PREFIX.purities,
+  inclusion_types: REFERENCE_CODE_PREFIX.inclusionTypes,
+  specialties: REFERENCE_CODE_PREFIX.specialties,
+};
+/** The match key of a list entry name: trimmed and lower-cased. */
+const nameKey = (name: string): string => name.trim().toLowerCase();
 /** Seed an empty database; returns the row count of every seeded table. */
 export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promise<Record<string, number>> {
   if (options.appEnv === 'production') throw new SeedRefusedError('db:seed is refused when APP_ENV=production');
@@ -219,6 +243,46 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
       });
     }
 
+    // Reference lists (EP-15-S2): entries by match key, per list, in the order they were added.
+    const listEntries: Record<ListTable, Map<string, string>> = {
+      categories: new Map(),
+      styles: new Map(),
+      purities: new Map(),
+      inclusion_types: new Map(),
+      specialties: new Map(),
+    };
+    const addedFromSeed: Record<ListTable, string[]> = { categories: [], styles: [], purities: [], inclusion_types: [], specialties: [] };
+    const addEntry = async (table: ListTable, name: string, extra: Record<string, unknown> = {}, fromSeed = false) => {
+      const key = nameKey(name);
+      const found = listEntries[table].get(key);
+      if (found) return found;
+      const code = await nextCode(client, ctx, { table, prefix: LIST_PREFIX[table] });
+      const row = await ins(table, { code, name: name.trim(), status: 'active', sort_order: listEntries[table].size + 1, ...extra });
+      listEntries[table].set(key, row.id as string);
+      if (fromSeed) addedFromSeed[table].push(name.trim());
+      return row.id as string;
+    };
+    /** The entry for seeded text; a value on no list is added. Empty text is no entry. */
+    const entryFor = async (table: ListTable, text: string | null | undefined): Promise<string | null> => {
+      if (!text || text.trim() === '') return null;
+      const found = listEntries[table].get(nameKey(text));
+      if (found) return found;
+      if (table === 'purities') throw new Error(`Seed purity ${text} is not a prototype purity; its fineness is unknown`);
+      if (table === 'inclusion_types') throw new Error(`Seed inclusion type ${text} has no unit`);
+      return addEntry(table, text, {}, true);
+    };
+    for (const p of PROTOTYPE_PURITIES) await addEntry('purities', p.label, { label: p.label, fineness: p.fineness });
+    for (const name of PROTOTYPE_STYLES) await addEntry('styles', name);
+    for (const name of PROTOTYPE_STYLES) await addEntry('specialties', name);
+    for (const it of PROTOTYPE_INCLUSION_TYPES) await addEntry('inclusion_types', it.name, { unit: it.unit });
+    for (const p of state.pieces) await entryFor('styles', p.style);
+    for (const p of state.pieces) await entryFor('categories', p.kind);
+    for (const pc of state.parcels) for (const m of pc.manifest) await entryFor('categories', m.kind);
+    for (const k of state.karigars) for (const name of splitSpecialties(k.specialty)) await entryFor('specialties', name);
+    const addedLines = (Object.keys(addedFromSeed) as ListTable[])
+      .filter((table) => addedFromSeed[table].length > 0)
+      .map((table) => `${table} ${addedFromSeed[table].join(', ')}`);
+    if (addedLines.length > 0) log(`Reference entries added from seed data: ${addedLines.join('; ')}.`);
     for (const k of state.karigars) {
       const karigarId = ref('karigar', k.id);
       await ins('karigars', {
@@ -233,7 +297,12 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         open_since: k.openSince,
       });
       for (const [position, specialty] of splitSpecialties(k.specialty).entries()) {
-        await ins('karigar_specialties', { karigar_id: karigarId, specialty, position });
+        await ins('karigar_specialties', {
+          karigar_id: karigarId,
+          specialty,
+          position,
+          specialty_id: await entryFor('specialties', specialty),
+        });
       }
     }
 
@@ -331,6 +400,9 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         collection: p.collection,
         style: p.style,
         purity: p.purity,
+        category_id: await entryFor('categories', p.kind),
+        style_id: await entryFor('styles', p.style),
+        purity_id: await entryFor('purities', p.purity),
         huid: p.huid === '' ? null : p.huid,
         gross_units: units(p.grossG, `piece ${p.id} gross`),
         stone_units: units(p.stoneG, `piece ${p.id} stone`),
@@ -404,7 +476,14 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         });
       }
       for (const [position, m] of pc.manifest.entries()) {
-        await ins('parcel_manifest_rows', { parcel_id: parcelId, position, code: m.id, kind: m.kind, item_count: m.count });
+        await ins('parcel_manifest_rows', {
+          parcel_id: parcelId,
+          position,
+          code: m.id,
+          kind: m.kind,
+          category_id: await entryFor('categories', m.kind),
+          item_count: m.count,
+        });
       }
       for (const [position, pieceTag] of pc.qcDone.entries()) {
         await ins('parcel_qc_ticks', { parcel_id: parcelId, piece_id: ref('piece', pieceTag), position });
@@ -413,6 +492,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
 
     for (const l of state.leads) {
       const leadId = ref('lead', l.id);
+      // The prototype keeps the taker's name; the schema keeps the user (EP-28-S1).
+      const takenBy = l.takenBy === null ? null : userByName.get(l.takenBy);
+      if (takenBy === undefined) throw new Error(`Seed lead ${l.id} is taken by unknown user ${l.takenBy}`);
+      const lost = l.state === 'lost';
       await ins('leads', {
         id: leadId,
         code: l.id,
@@ -425,8 +508,12 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         phone: l.phone,
         message: l.message,
         needed_by: time(l.neededBy),
-        taken_by_name: l.takenBy,
-        note: l.note,
+        taken_by: takenBy,
+        taken_at: l.state === 'being_worked' && takenBy !== null ? time(l.arrivedAt) : null,
+        // A lost lead's prototype note is its reason.
+        note: lost ? null : l.note,
+        lost_reason: lost ? l.note.trim() || 'Not recorded' : null,
+        sla_limit_hours: s.leadSlaHours,
       });
       for (const [position, item] of l.items.entries()) {
         await ins('lead_items', {
@@ -483,6 +570,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
 
     for (const o of state.orderCopies) {
       const orderCopyId = ref('orderCopy', o.id);
+      // The allowance in force at send is the karigar's (EP-19 decision 1a), read from the row above.
+      const allowance = await client.query<{ wastage_bp: number }>('select wastage_bp from karigars where id = $1', [
+        ref('karigar', o.karigarId),
+      ]);
       await ins('order_copies', {
         id: orderCopyId,
         code: o.id,
@@ -492,11 +583,13 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         brief: o.brief,
         qty: o.qty,
         purity: o.purity,
+        purity_id: await entryFor('purities', o.purity),
         target_gross_units: units(o.targetGrossG, `order copy ${o.id} target gross`),
         target_net_units: units(o.targetNetG, `order copy ${o.id} target net`),
         tolerance_units: units(o.toleranceG, `order copy ${o.id} tolerance`),
         gold_issued_units: units(o.goldIssuedG, `order copy ${o.id} gold issued`),
         karigar_id: ref('karigar', o.karigarId),
+        allowance_bp: allowance.rows[0].wastage_bp,
         due_date: time(o.dueDate),
         created_by_name: o.createdBy,
         created_at: time(o.createdAt),

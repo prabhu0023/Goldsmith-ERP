@@ -5,8 +5,11 @@
 import { z } from 'zod';
 import { gramsToUnits } from '../domain/weights.js';
 
-/** Parse a gram string to units; `allowNegative` decides whether a leading "-" is accepted. */
-function gramsField(allowNegative: boolean) {
+/**
+ * Parse a gram string to units; `allowNegative` decides whether a leading "-" is accepted. A
+ * `negativeMessage` of the field's own is a whole sentence, sent to the caller as it is.
+ */
+function gramsField(allowNegative: boolean, negativeMessage?: string) {
   return z.string().transform((text, ctx) => {
     const parsed = gramsToUnits(text);
     if (!parsed.ok) {
@@ -14,7 +17,11 @@ function gramsField(allowNegative: boolean) {
       return z.NEVER;
     }
     if (!allowNegative && parsed.units < 0) {
-      ctx.addIssue({ code: 'custom', message: 'Weight cannot be negative' });
+      ctx.addIssue(
+        negativeMessage === undefined
+          ? { code: 'custom', message: 'Weight cannot be negative' }
+          : { code: 'custom', message: negativeMessage, params: { sentence: true } },
+      );
       return z.NEVER;
     }
     return parsed.units;
@@ -34,6 +41,19 @@ export const weightG = gramsField(false);
  * Only fields whose key ends in `DeltaG` or `GapG` may use it (the contract tests enforce this).
  */
 export const signedWeightG = gramsField(true);
+const nonNegativeWeights = new WeakSet<z.ZodType>();
+/**
+ * `weightG` with its own sentence for a negative value ("Gold issued cannot be negative.").
+ * Otherwise the same rules: zero is allowed, more than four decimals is refused.
+ */
+export function nonNegativeWeightG(negativeMessage: string) {
+  const schema = gramsField(false, negativeMessage);
+  nonNegativeWeights.add(schema);
+  return schema;
+}
+/** True for a schema made by `nonNegativeWeightG` (the contract tests accept it as a weight field). */
+export const isNonNegativeWeightG = (schema: unknown): boolean =>
+  typeof schema === 'object' && schema !== null && nonNegativeWeights.has(schema as z.ZodType);
 
 /** Money socket: nullable rupees. No EP-03 operation uses it. */
 export const moneyINR = z.number().nullable();
@@ -59,3 +79,15 @@ export function pageResult<T extends z.ZodType>(item: T) {
     pageSize: z.number().int(),
   });
 }
+/** A list entry or design id, by its per-shop code; words ("Temple Haram") are refused (EP-15-S4 AC5). */
+const codeOf = (prefix: string) =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp(`^${prefix}-[0-9]+$`), `Pick an entry from the list (an id like ${prefix}-001).`);
+export const categoryCode = codeOf('CAT');
+export const styleCode = codeOf('STY');
+export const purityCode = codeOf('PUR');
+export const inclusionTypeCode = codeOf('INC');
+export const specialtyCode = codeOf('SPC');
+export const designCode = codeOf('DS');

@@ -162,13 +162,14 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 
 ## 17. Open decisions and questions
 
-- Should the karigar app be installable to the home screen? It needs only a web app manifest and icons, no offline support.
+- Should the karigar app be installable to the home screen? It needs only a web app manifest and icons, no offline support. Answered for v1: not built; S12a stays Deferred (user answer 6, [karigar-portal.md](../setup/karigar-portal.md#decisions)).
 - D5 is decided: a React web app opened in the phone browser ([decision record](../decisions/D5-D6-karigar-app.md)).
 - D6 is decided: online only, no offline mode in v1 ([decision record](../decisions/D5-D6-karigar-app.md)).
 - D4 is decided: phone and password, phone numbers unique, so a karigar cannot sign in on a shared phone number ([decision record](../decisions/D4-sign-in.md)).
-- G14: can one hand-over carry several jobs (mockup 12)?
-- G16: are bench voice notes ("Type or speak") in scope, and in which languages?
-- Should the karigar see the due date the desk asked for after confirming their own?
+- G14: can one hand-over carry several jobs (mockup 12)? Answered "not yet": one job per hand-over (the EP-19 stop-gap); EP-20-S13 is not built (user answer 1).
+- G16: are bench voice notes ("Type or speak") in scope, and in which languages? Answered "not yet": typed notes only; EP-20-S10b is not built (user answer 2).
+- Should the karigar see the due date the desk asked for after confirming their own? Answered: the desk's date shows only in the accept box on a sent job (user answer 4).
+- May staff and the owner hand over for a karigar? Answered yes, extending EP-19 decision 3b: `handOver` is open to everyone, and the audit actor is whoever pressed (user answer 3).
 
 ## 18. Candidate stories
 

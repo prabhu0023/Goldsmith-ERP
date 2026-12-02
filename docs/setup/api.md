@@ -6,16 +6,17 @@ The api (`packages/api`) serves every operation of the shared contract (`package
 
 | Method and path | Session | Answer |
 | --- | --- | --- |
-| `GET /health` | not needed | `{ status, service, env, api, database, shared }`; 200 when the database is up and the shared rules load, else 503. The database check runs on its own probe connection (not a pool slot) and times out after 2 s. |
-| `GET /api/contract-version` | needed | `{ ok: true, version }` (`CONTRACT_VERSION`). |
+| `GET /health` | not needed | `{ status, service, env, api, database, shared }`; 200 when the database is up and the shared rules load, else 503. The database check runs on its own probe connection (not a pool slot) and times out after 2 s. With a WhatsApp provider configured (EP-12) the body also has `whatsapp: 'up' \| 'down'`, which does not change the status. |
+| `GET /api/contract-version` | needed | `{ ok: true, version }` (`CONTRACT_VERSION`). The rate-limit hook counts it as `readContractVersion`, before the session check. |
 | `POST /api/ops/<operation>` | needed | The operation's result, e.g. `{ ok: true }`. JSON body = the operation's input. |
 | `POST /api/auth/<operation>` | depends on the operation | Sign-in operations (EP-04), see [Sign-in](#sign-in-ep-04). |
 | `GET /dev/mailbox`, `GET /dev/mailbox.json` | not needed | The account-email stub's mailbox; development and staging only. |
 | `POST /api/files?…`, `GET /api/files/<FILE-code>/<size>?exp=…&sig=…` | upload needed, download not (signed link) | File upload and download (EP-09), see [files.md](files.md). |
+| `GET /api/whatsapp/webhook`, `POST /api/whatsapp/webhook` | not needed (Meta's verify token, `X-Hub-Signature-256`) | Meta's subscription check and webhook (EP-12); mounted only with `WHATSAPP_DELIVERY_MODE=whatsapp`. See [whatsapp.md](whatsapp.md#webhook-webhook-routerts). |
 | `GET /api/live` | needed (cookie) | The live channel's Server-Sent Events stream (EP-07); 401 `unauthenticated` without a live session, 403 for a foreign `Origin`. See [live.md](live.md). |
 | `POST /api/dev/live/emit` | needed | The live channel's test-event stub `{ event, entityId }` (EP-07-S12); development and staging only, karigar refused. |
 
-Production registers one operation today: `markLeadLost` (`{ leadId, reason? }`).
+Production registers one operation today: `markLeadLost` (`{ leadId, reason }`; an empty reason is refused, EP-28).
 
 With file storage configured (EP-09) the api also registers `readFileLinks`, `createAttachment`, `deleteAttachment` and `listAttachments`; without it they answer `not_found`. Inputs, answers and refusal codes: [files.md](files.md).
 
@@ -24,9 +25,9 @@ With file storage configured (EP-09) the api also registers `readFileLinks`, `cr
 `POST /api/ops/<operation>` runs these steps in order (`packages/api/src/pipeline/operation-router.ts`):
 
 1. Body parsing: JSON only, at most `API_MAX_BODY_BYTES` (default 102400). Too large: 413; not JSON: 400.
-2. Look up the operation in the contract and the registered handlers. Unknown: `not_found`.
+2. Look up the operation in the contract and the registered handlers.
 3. Resolve the session from the `gs_session` cookie (EP-04). A session counts only when it has not ended or expired, its user is active and the user's role is still the role it was issued for.
-4. Rate-limit hook `{ operation, userId, clientAddress }`. Refused: `rate_limited`. The default allows everything; real limits are EP-39.
+4. Rate-limit hook `{ operation, userId, clientAddress }`. Refused: `rate_limited` (429) with a `Retry-After` header and "Too many requests. Try again in N seconds.". The api (`src/index.ts`) passes `createGeneralRateLimiter` (`src/security/general-rate-limiter.ts`, EP-39-S3); `createApp`'s default, used by most tests, allows everything. An unknown operation is counted as `unknownOperation` and then answers `not_found` (FU-003 closed).
 5. No session: `unauthenticated`. Then the permission hook with the session's actor (see Permissions below). Refused: `forbidden`, before the body is validated or a transaction opens.
 6. Validate the body against the operation's input schema. Unknown fields are dropped, so a client-sent `by`, `actor`, `at` or `time` never reaches the handler.
 7. Check the `Idempotency-Key` header (create operations only).
@@ -47,7 +48,7 @@ Every error body is `{ code, message }`, plus `field` for `validation`. The mess
 | `rule_refused` | 422 | A shared domain rule refused (`DomainError`). |
 | `pool_insufficient` | 422 | A metal pool posting would take the balance below zero (EP-18): "The metal pool does not have that much gold to issue." Nothing changes. |
 | `opening_exists` | 422 | The opening balance was recorded again after the metal pool already had entries (EP-18): "The metal pool already has entries. Record an adjustment instead." |
-| `rate_limited` | 429 | The rate-limit hook refused. |
+| `rate_limited` | 429 | The rate-limit hook refused. With the general limiter the answer carries `Retry-After: <seconds>`. |
 | `internal` | 500 | Anything unexpected: "Something went wrong on the server. Please try again." |
 
 The codes are the shared `ERROR_CODES` union, used by web and api.
@@ -93,6 +94,9 @@ Never name an api file after a shared module (`contract.ts`, `leads.ts`, `clock.
 - **`user.list_changed`.** Each of the seven user writes (`createUser`, `updateUserProfile`, `updateUserRole`, `deactivateUser`, `reactivateUser`, `unlockUser`, `linkKarigar`) also adds one `user.list_changed` row in the same transaction (`emitUserListChanged`, `packages/api/src/users/user-live.ts`): the user's id and version, no phone, name or email. It goes to `role:owner`, so an owner's other browser refreshes its staff list within about a second (EP-08). A rolled-back write adds nothing. `resendActivation` changes nothing a list shows and emits nothing.
 - **`user.access_changed`.** A role change or deactivation ends every open session of the user and adds one `user.access_changed` row to `outbox_events` in the same transaction: `{ userId, reason: 'deactivated' | 'role_changed', role?, at }`, ids only. The live channel (EP-07) delivers it as "User deactivated or role changed" to that user's open streams, then closes them (`closed access_changed`). The user's next request is refused as `unauthenticated` either way.
 
+## Leads (EP-28)
+Six operations, all `shopFloor` (staff and owner; a karigar is refused): `createLead`, `listLeads`, `readLead`, `startWorkingLead`, `readLateLeads` in `packages/shared/src/contract/leads-contract.ts` (handlers in `packages/api/src/leads/`) and `markLeadLost` (reason required: `rule_refused` "Say why the lead was lost."). Lead ids are codes (`LD-2026-214`, Asia/Kolkata year). The SLA counts clock hours from `leadSlaHours` and stops at `being_worked`; there is no automatic expiry. Each change writes its audit entry and emits `lead.alert`. Automatic intake calls `insertLead` from `packages/api/src/leads/index.ts`. Details and the acceptance map: [leads.md](leads.md).
+
 ## Customers (EP-17)
 Seven operations in `packages/shared/src/contract/customers-contract.ts`, handlers in `packages/api/src/customers/`. Staff and owner may call `createCustomer`, `updateCustomer`, `listCustomers`, `readCustomer`, `findCustomerByPhone` and `recordConsent`; `eraseCustomer` is owner only; a karigar is refused all seven. Customer ids are codes (`CU-001`). A duplicate phone is `validation` on field `phone`, a stale `version` is `conflict`, and an unknown, erased or other-shop customer is `not_found`. `createCustomer` and `updateCustomer` refuse any field they do not name. Other epics import `recordConsentEvent` and `findCustomerByPhone` from `packages/api/src/customers/index.ts`. Details, consent and erase rules and the acceptance map: [customers.md](customers.md).
 ## Scale registry (EP-14)
@@ -103,6 +107,12 @@ A request with the header `X-Background-Refresh: 1` (`BACKGROUND_REFRESH_HEADER`
 `readPiece` (read, shop floor: staff and owner, a karigar is refused `forbidden`, `packages/shared/src/contract/pieces-contract.ts`): `{ tagNo }` → `{ ok, piece: { tagNo, name, kind, collection, style, purity, huid, grossG, stoneG, stoneCount, size, status, version, inStockAt, soldAt, note } }`. Weights are four-decimal gram strings; there is no price field. An unknown tag, or one of another shop, answers `not_found`. It is the live entity cache's read for `piece` events (closes FU-013) and writes no audit entry.
 ## Metal pool (EP-18)
 Seven operations, all in `packages/shared/src/contract/pool-contract.ts`: `readPoolBalance` (staff and owner), `listPoolEntries`, `createOpeningEntry`, `createReturnEntry`, `createAdjustmentEntry`, `readCustodySummary` (owner only) and `readGoldWithKarigar` (owner, or a karigar for their own gold). Creates answer `{ ok, id }` with the `PL-001` style entry code and write `pool_opening_recorded`, `pool_return_recorded` or `pool_adjusted`; weights are four-decimal gram strings, signed for an entry's `deltaG`. The two new error codes are `pool_insufficient` and `opening_exists` (table above). Operations, rules, how EP-19 and EP-27 post inside their own transaction, and the open decisions: [metal-pool.md](metal-pool.md).
+## Reference data and designs (EP-15)
+Nine operations in `packages/shared/src/contract/reference-contract.ts` and `designs-contract.ts`: `listReference` (everyone; a karigar gets only the entries on own jobs), `reserveTagNumber` and `checkHuid` (staff and owner), and the design master `createDesign`, `setPieceDesign`, `readDesign`, `listDesigns`, `countSoldOutDesigns` (staff and owner) and `updateDesign` (owner only). List entries and designs go by per-shop codes (`CAT-001`, `STY-001`, `PUR-001`, `INC-001`, `SPC-001`, `DS-001`); words in place of a code are `validation`. Tag numbers are `TAG-MMYY-NNNN` from one shop counter. Operations, sentences, the checks EP-19 and EP-21 call inside their own transaction, the seed and the acceptance map: [reference-data.md](reference-data.md).
+## Order copy and karigar jobs (EP-19)
+Eleven operations in `packages/shared/src/contract/jobs-contract.ts`: `createOrderCopyAndJob` (a create, returns the `MO-2026-NNN` job code; it issues the gold through `postIssue` in the same transaction), `readJob`, `readSuggestedGold`, `readJobTracker`, `readOverdueJobs`, `readReorderDraft` and `cancelJob` (staff and owner), `acceptJob`, `startJob` and `markJobReady` (everyone; a karigar only on their own job, another karigar's is `not_found`), and `readJobSettlement` (owner only). Moves take the job's `version`. `handOverJob` and `settleJob` are internal functions for EP-20, EP-21 and EP-23. Operations, sentences, the decisions 1a, 2a, 3b and 4a and the acceptance map: [order-copy.md](order-copy.md).
+## Karigar portal (EP-20)
+Four operations in `packages/shared/src/contract/karigar-portal-contract.ts`: `readMyBench` and `updateJobNote` (karigar only, own jobs), `handOver` (a create, returns the `BATCH-YYYY-NNN` parcel code; the karigar on an own job, or staff and owner for the karigar) and `raiseProblem` (a create, returns the `PR-NNN` problem code; a karigar only on an own job). Operations, sentences, the user's answers and the acceptance map: [karigar-portal.md](karigar-portal.md).
 ## Live channel (EP-07)
 
 The browser's side of the live channel is ordinary operations, all with the rule `shopFloor` (staff and owner; a karigar is refused `forbidden`): `subscribeLiveChannel` / `unsubscribeLiveChannel` `{ connectionId, channel }`, `joinParcelPresence` (also the presence heartbeat) / `leaveParcelPresence` `{ connectionId, parcelId }`, and `readRailBadges` `{}` → `{ ok, badges: { decisions?, leads?, parcels?, stock? } }` for the caller's role. The browser makes these calls on its own, so they are declared `extendsSession: false` (an optional field of the operation definition): the router checks and row-locks the session but does not extend its idle expiry (EP-04-S12). A service records a live event with `emitLiveEvent(tx, shop, topic, …)` in its own transaction. Protocol, catalogue and timings: [live.md](live.md).
@@ -121,6 +131,13 @@ The browser's side of the live channel is ordinary operations, all with the rule
 - **`readNotificationDelivery`** (read, owner only, "Only the owner can see whether a message was delivered."): `{ id }` → `{ ok, deliveries: [{ channel, status, sentAt, readAt, attempts }] }` for the notice's event and recipient.
 - There is no operation that creates a notification or records a delivery receipt: both are internal (`src/notifications/notification-store.ts`).
 - Email: `ACCOUNT_EMAIL_MODE` is `stub`, `gmail` (needs `GMAIL_USER` and `GMAIL_APP_PASSWORD`) or unset (production: no email). Gmail sends the account emails and the notice emails. Details: [notifications.md](notifications.md).
+## WhatsApp (EP-12)
+
+- **`createWhatsAppTemplate`** (create, owner only, "Only the owner can register and list WhatsApp templates."): `{ name, purpose, language, body, secretVariables?, examples? }` → `{ ok, id }` (the template name). English only and no price, else `rule_refused` "WhatsApp templates in v1 are English only and carry no price."; a name taken already is `validation` on `name`. Submitted to Meta and stored `pending`; audit `whatsapp_template_registered`.
+- **`listWhatsAppTemplates`** (list, owner only): page → items `{ name, purpose, language, status, rejectionReason, updatedAt }`.
+- **`readWhatsAppMessageStatus`** (read, owner and staff): `{ id }` (`WA-2026-00042`) → `{ ok, message: { id, templateName, session, recipientType, status, sentAt, deliveredAt, readAt, failureReason } }`, no phone or values. Staff see only a broadcast message they requested, else `forbidden` "Only the owner can see this message's status."; an unknown code is `not_found`.
+- Sending is internal (`sendTemplateMessage`, `sendSessionMessage` in `src/whatsapp/outbound.ts`): `sendWhatsAppTemplate` and `sendWhatsAppSession` are not operations and answer `not_found`. Details: [whatsapp.md](whatsapp.md).
+
 ## Sign-in (EP-04)
 
 Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth/auth-router.ts`), because these calls may run without a session and set or clear the session cookie. The operations are declared in `packages/shared/src/contract/auth-contract.ts` (`authContract`); errors use the same `{ code, message, field? }` body. The shop of a public call is the installation's only shop, never the client's.
@@ -143,7 +160,7 @@ Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth
 - **Cookie:** `gs_session=<token>; Path=/; HttpOnly; SameSite=Lax`, plus `Secure` outside development. The token is 32 random bytes; only its sha256 is stored (`sessions.token_hash`).
 - **Expiry:** sliding; a session ends `SESSION_IDLE_MINUTES` (default 720) after the last accepted operation.
 - **Lockout:** 5 wrong passwords in a row lock the account (or an unknown phone) for 15 minutes: 422 "Too many wrong passwords. Try again after HH:MM." (Asia/Kolkata).
-- **Rate limits:** per hashed phone and per client address, in fixed windows stored in `auth_rate_counters`, for `signIn` and `requestPasswordReset`. Over a limit: 429 "Too many requests. Wait a few minutes and try again.".
+- **Rate limits:** per hashed phone and per client address, in fixed windows stored in `rate_limit_counters` (shared by every api instance, EP-39-S2; the old `auth_rate_counters` table is unused, FU-109), for `signIn` and `requestPasswordReset`. Over a limit: 429 "Too many requests. Wait a few minutes and try again.". The general API limit below applies as well.
 - **Links:** activation links last 24 hours and reset links 1 hour; each works once, and a new link replaces the earlier unused one. The token is in the URL fragment (`<APP_URL>/activate#token=…`, `<APP_URL>/reset-password#token=…`) and is stored only as its sha256.
 - **Account email:** `ACCOUNT_EMAIL_MODE=stub` (the default outside production) keeps the last 50 emails in the api's memory, readable at `http://localhost:<API_PORT>/dev/mailbox` (and `/dev/mailbox.json`); the console line names the subject and the masked address, never the link. In production the mode defaults to disabled (sending fails) and `stub` stops the server at startup. A real sender is EP-11-S12.
 
@@ -157,7 +174,22 @@ Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth
 | `AUTH_RESET_PER_PHONE` | 3 | Reset requests per phone per window. |
 | `AUTH_RESET_PER_DEVICE` | 10 | Reset requests per client address per window. |
 
-`SESSION_SECRET` keys the HMAC of phones and client addresses in the rate-limit and lockout tables.
+`SESSION_SECRET` keys the HMAC of phones and client addresses in the rate-limit and lockout tables. Rotating it: [secrets-rotation.md](secrets-rotation.md).
+## General API limit (EP-39-S3)
+Every call of the rate-limit hook (operations, `/api/auth/*`, `/api/files/*`, `GET /api/contract-version`, unknown operations) is counted per signed-in user and per client address (HMAC of the address) in a fixed window, in `rate_limit_counters`. `readHealth` (`/health`) is never counted. Over either limit: 429 `rate_limited` with `Retry-After`. The values are provisional; tune them in staging (FU-108).
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `API_RATE_WINDOW_SECONDS` | 60 | Length of the window. |
+| `API_RATE_PER_USER` | 300 | Requests per signed-in user per window. |
+| `API_RATE_PER_ADDRESS` | 1200 | Requests per client address per window. |
+The `rate-counter-cleanup` job deletes expired counters every 60 minutes.
+## Security and privacy (EP-39)
+- **`listConsentHistory`** (list, staff and owner): `{ customerId, cursor?, pageSize? }` → a customer's consent ledger, newest first: `{ kind, source, channel, at, atLocal, recordedBy, evidenceRef }`. An erased or unknown customer answers `not_found`.
+- **`createDeletionRequest`** (create, staff and owner): `{ customerId, receivedVia: 'counter' }` → `{ ok, id }` (`DR-001`). A second open request for the customer answers `rule_refused`. The owners get a `deletion_request_open` notice.
+- **`listDeletionRequests`** (list, staff and owner): `{ cursor?, pageSize?, status?, customerId? }`.
+- **`decideDeletionRequest`** (command, owner only): `{ requestId, version, decision: 'approve' | 'refuse', reason }`. An empty reason is `validation` "Give a reason."; a decided request is `conflict`. Approval schedules the `deletion-run` job, which erases the customer, clears the linked leads, deletes their files and marks the request `done`.
+- **`readAccessReview`** (read, owner only) and **`recordAccessReview`** (command, owner only, `{ reviewedUserIds }`): the access review list and "Mark review done"; the `access-review-reminder` job tells the owners when a review is due (`ACCESS_REVIEW_INTERVAL_DAYS`, default 90).
+- Rules, the audit secret guard, the functions other epics call and the acceptance map: [security.md](security.md).
 
 ## Observability (EP-37)
 Every response carries the header `X-Request-Id`, the id the api made for the request; a browser's own `X-Request-Id` is ignored. The same id is on the request's JSON log line and on every notification, job, send and live publish line it causes ([observability.md](observability.md)).
