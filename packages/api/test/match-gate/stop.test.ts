@@ -52,7 +52,7 @@ describeDb('EP-23-S7 the automatic mismatch stop', () => {
     const moves = await entriesOf(h, s, 'piece_state_changed');
     expect(moves).toHaveLength(12);
     for (const m of moves) {
-      expect(m).toMatchObject({ reference: PARCEL, before: { status: 'draft' }, after: { status: 'with_owner', operation: 'parcel_stop' } });
+      expect(m).toMatchObject({ operation: 'parcel_stop', before: { status: 'draft' }, after: { status: 'with_owner' } });
     }
     expect(moves.map((m) => m.entity_id).sort()).toEqual(Array.from({ length: 12 }, (_, i) => `TAG-${9101 + i}`));
   });

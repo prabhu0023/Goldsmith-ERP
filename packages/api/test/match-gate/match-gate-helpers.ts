@@ -90,16 +90,18 @@ export async function pieceStatuses(h: Harness, s: ParcelShop, parcelId: string)
   return rows.map((r) => r.status);
 }
 
-/** Audit entries of one kind in the shop, oldest first. */
+/** Audit entries of one kind in the shop, oldest first; `operation` is a piece move's calling operation (EP-22 detail). */
 export async function entriesOf(h: Harness, s: ParcelShop, kind: string) {
   const { rows } = await h.pool.query<{
     entity_id: string;
     reference: string | null;
     reason: string | null;
+    operation: string | null;
     before: Record<string, unknown> | null;
     after: Record<string, unknown> | null;
   }>(
-    `select entity_id, reference, reason, before_value as before, after_value as after from audit_entries
+    `select entity_id, reference, reason, case when kind = 'piece_state_changed' then detail::jsonb ->> 'operation' end as operation,
+            before_value as before, after_value as after from audit_entries
       where shop_id = $1 and kind = $2 order by at, id`,
     [s.shop.shopId, kind],
   );

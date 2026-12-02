@@ -85,7 +85,7 @@ describeDb('EP-23-S10 the owner points to one tag to re-check', () => {
       before: { resolution: null, status: 'with_owner', checked: true },
       after: { resolution: 'rechecking', status: 'draft', checked: false, grossG: 400_000, stoneG: 30_000 },
     });
-    const moves = (await entriesOf(h, s, 'piece_state_changed')).filter((m) => m.after?.operation === 'parcel_recheck');
+    const moves = (await entriesOf(h, s, 'piece_state_changed')).filter((m) => m.operation === 'parcel_recheck');
     expect(moves.map((m) => m.entity_id)).toEqual(['TAG-9108']);
     const saved = await outboxOf(h, s, 'tag.saved');
     expect(saved.at(-1)).toMatchObject({ entity_id: 'TAG-9108', entity_version: await pieceVersion(h, s, 'TAG-9108') });

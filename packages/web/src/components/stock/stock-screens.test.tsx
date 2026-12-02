@@ -234,7 +234,7 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
   it('S8 AC3: a stopped piece shows the stopped colour and that only the owner can clear it', async () => {
     const { queries } = await drawerCache(() => ok(facts({ status: 'stopped' })));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
-    expect(html).toContain('TAG-8841 is stopped. Only the owner can clear it.');
+    expect(html).toContain('This piece is stopped. Only the owner can start it again.');
     expect(html).toContain('bg-stop-soft');
     expect(html).not.toContain('Add to a sale');
   });

@@ -1,4 +1,4 @@
-import { fmtAuditTime } from '@goldsmith/shared';
+import { fmtAuditTime, PIECE_MESSAGES } from '@goldsmith/shared';
 import type { EditableField } from '@goldsmith/shared';
 import type { ReactNode } from 'react';
 import { useQuery } from '../../query/use-query';
@@ -75,7 +75,7 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
             {sold && <>{sold}. Sale date {fmtAuditTime(piece.soldAt ?? '')}. </>}Its weights are locked.
           </Notice>
         )}
-        {piece.status === 'stopped' && <Notice tone="stop">{piece.tagNo} is stopped. Only the owner can clear it.</Notice>}
+        {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}
         {piece.status === 'scrapped' && <Notice tone="stop">{piece.tagNo} is scrapped. Its weights are locked.</Notice>}
       </div>
       <DrawerSection title="The facts" defaultOpen>

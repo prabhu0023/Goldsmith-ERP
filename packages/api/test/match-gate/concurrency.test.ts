@@ -85,7 +85,7 @@ describeDb('EP-23-S12 release is serialised against tag saves on the parcel lock
     const { rows } = await h.pool.query<{ n: number }>('select count(*)::int as n from job_settlements where shop_id = $1', [s.shop.shopId]);
     expect(rows[0].n).toBe(1);
     const moves = await h.pool.query<{ n: number }>(
-      `select count(*)::int as n from audit_entries where shop_id = $1 and kind = 'piece_state_changed' and after_value ->> 'operation' = 'parcel_release'`,
+      `select count(*)::int as n from audit_entries where shop_id = $1 and kind = 'piece_state_changed' and detail::jsonb ->> 'operation' = 'parcel_release'`,
       [s.shop.shopId],
     );
     expect(moves.rows[0].n).toBe(12);
