@@ -37,6 +37,8 @@ export const createOrderCopyAndJob = defineAction({
 export const acceptJob = defineAction({ op: 'acceptJob', affects: () => JOB_READS });
 export const startJob = defineAction({ op: 'startJob', affects: () => JOB_READS });
 export const markJobReady = defineAction({ op: 'markJobReady', affects: () => JOB_READS });
+/** Staff or the owner hand a ready job over for the karigar (decision 3b, EP-20 user answer 3). */
+export const handOverJob = defineAction({ op: 'handOver', affects: () => JOB_READS });
 export const cancelJob = defineAction({ op: 'cancelJob', affects: () => [...JOB_READS, ...GOLD_READS] });
 /** "1 day", "3 days". */
 export const days = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;

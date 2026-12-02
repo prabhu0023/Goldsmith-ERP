@@ -106,6 +106,18 @@ describeDb('ops CLI', () => {
     expect(second.code).toBe(1);
     expect(readFileSync(store.locate('alerts.jsonl'), 'utf8').trim().split('\n')).toHaveLength(1);
   }, 90000);
+  it('a bad alert email setting does not stop backups: backup-list runs and a failed dump still records its alert line', async () => {
+    const f = folderFor();
+    const bad = { ALERT_EMAIL: 'not-an-email' };
+    const list = await cli(['backup-list'], f, bad);
+    expect(list).toMatchObject({ code: 0 });
+    expect(list.stdout).toContain('No backups recorded.');
+    const r = await cli(['backup-db'], f, { ...bad, BACKUP_PG_CONTAINER: 'gs-no-such-container' });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('Alert sink alert route failed: ALERT_EMAIL must be an email address');
+    expect(r.stderr.trim().split('\n').at(-1)).toMatch(/^Error: pg_dump failed/);
+    expect(readFileSync(laneFolder(f).locate('alerts.jsonl'), 'utf8').trim().split('\n')).toHaveLength(1);
+  }, 90000);
   it('backup-db without a key exits 1 naming the variable and records the failure', async () => {
     const f = folderFor();
     const r = await cli(['backup-db'], f, { BACKUP_ENCRYPTION_KEY: '' });

@@ -9,11 +9,16 @@ import { readAuditEntry } from '../audit/read-audit-entry.js';
 import { createDesignHandlers } from '../designs/index.js';
 import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
+import { karigarPortalHandlers } from '../karigar-portal/index.js';
+import { leadHandlers } from '../leads/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
 import { listMyNotifications } from '../notifications/list-my-notifications.js';
 import { markNotificationRead } from '../notifications/mark-notification-read.js';
 import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
+import { createClientReportHandlers } from '../observability/client-reports.js';
+import { defaultLogger, type Logger } from '../observability/logger.js';
+import { DEFAULT_RELEASE_VERSION } from '../config.js';
 import type { Handlers } from '../pipeline/registry.js';
 import { privacyHandlers } from '../privacy/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
@@ -72,23 +77,32 @@ export const handlers: Handlers<typeof contract> = {
 export interface ServiceHandlerDeps extends UserHandlerDeps {
   /** The WhatsApp provider for template registration (EP-12-S2); unset when WhatsApp is disabled. */
   whatsappProvider?: WhatsAppProvider;
+  /** Where client error reports are written (EP-37-S3); defaults to stdout JSON lines. */
+  logger?: Logger;
+  /** The deployed release named in client error reports (RELEASE_VERSION). */
+  release?: string;
 }
 /**
  * Every production handler, including the user operations, which need the account mailer (EP-05),
- * the live channel's operations (EP-07) and the WhatsApp template operations (EP-12).
+ * the live channel's operations (EP-07), the WhatsApp template operations (EP-12) and the client
+ * reports, which need the logger and release (EP-37).
  */
 export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof contract> {
+  const reports = createClientReportHandlers({ logger: deps.logger ?? defaultLogger, release: deps.release ?? DEFAULT_RELEASE_VERSION });
   return {
     ...handlers,
     ...createUserHandlers(deps),
     ...createKarigarHandlers(deps),
     ...createDesignHandlers(deps),
     ...createJobHandlers(deps),
+    ...karigarPortalHandlers,
     ...customerHandlers,
+    ...leadHandlers,
     ...privacyHandlers,
     ...scaleHandlers,
     ...liveHandlers,
     ...createWhatsAppHandlers({ provider: deps.whatsappProvider }),
     ...createWishHandlers({ provider: deps.whatsappProvider }),
+    ...reports,
   };
 }

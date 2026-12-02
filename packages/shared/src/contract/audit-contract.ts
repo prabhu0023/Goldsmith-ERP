@@ -78,6 +78,12 @@ export const auditOperations = {
 
 export const OPERATION_AUDIT_KINDS = {
   markLeadLost: ['lead_lost'],
+  // Leads (EP-28): a photo attached on create writes its own file_attached entry (EP-09).
+  createLead: ['lead_created', 'file_attached'],
+  listLeads: null,
+  readLead: null,
+  startWorkingLead: ['lead_work_started'],
+  readLateLeads: null,
   listJobRuns: null,
   retryJobRun: ['job_run_retried'],
   createUser: ['user_added', 'activation_link_sent'],
@@ -180,6 +186,15 @@ export const OPERATION_AUDIT_KINDS = {
   cancelJob: ['job_cancelled'],
   readJobSettlement: null,
   readReorderDraft: null,
+  // Karigar portal (EP-20). A hand-over writes job_handed_over and parcel_created, or after a
+  // send-back (S7) parcel_reset_after_send_back.
+  handOver: ['job_handed_over', 'parcel_created', 'parcel_reset_after_send_back'],
+  readMyBench: null,
+  updateJobNote: ['job_note_updated'],
+  raiseProblem: ['problem_raised'],
+  // Client telemetry (EP-37): exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
+  createClientErrorReport: null,
+  createClientTiming: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
@@ -197,6 +212,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  createClientErrorReport: 'operational telemetry, not a business change (EP-37 epic section 9)',
+  createClientTiming: 'operational telemetry, not a business change (EP-37 epic section 9)',
   setMyLastScale:
     "remembers the caller's own picker choice for the session; a preference, not a shop record (EP-14-S9: no audit entry)",
 };

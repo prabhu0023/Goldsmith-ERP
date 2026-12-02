@@ -39,6 +39,12 @@ const ok = 'No input to validate.';
 const MANIFEST: Record<string, Row> = {
   // Leads and jobs
   markLeadLost: row('services/mark-lead-lost.test.ts', 'services/mark-lead-lost.test.ts', 'services/mark-lead-lost.test.ts'),
+  // Leads (EP-28)
+  createLead: row('leads/create-lead.test.ts', 'leads/create-lead.test.ts', 'leads/create-lead.test.ts', 'leads/create-lead.test.ts'),
+  listLeads: row('leads/inbox.test.ts', 'leads/inbox.test.ts', { na: 'no business rule: every tab is a list, an empty one answers items: [] (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
+  readLead: row('leads/inbox.test.ts', MATRIX_VALIDATION, 'leads/inbox.test.ts', 'leads/inbox.test.ts'),
+  startWorkingLead: row('leads/start-working.test.ts', MATRIX_VALIDATION, 'leads/start-working.test.ts', 'leads/start-working.test.ts'),
+  readLateLeads: row('leads/inbox.test.ts', { na: ok }, { na: 'no business rule: no late lead answers count 0 and sentence null (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   // Users
@@ -92,6 +98,11 @@ const MANIFEST: Record<string, Row> = {
   cancelJob: row('karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts'),
   readJobSettlement: row('karigar-jobs/settle.test.ts', MATRIX_VALIDATION, 'karigar-jobs/settle.test.ts', 'karigar-jobs/settle.test.ts'),
   readReorderDraft: row('karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts'),
+  // Karigar portal (EP-20)
+  handOver: row('karigar-portal/hand-over.test.ts', MATRIX_VALIDATION, 'karigar-portal/hand-over.test.ts'),
+  readMyBench: row('karigar-portal/my-bench.test.ts', { na: ok }, { na: 'no business rule; the bench is filtered to the caller, not refused (karigar-portal/karigar-allow-list.test.ts)' }, 'karigar-portal/karigar-allow-list.test.ts'),
+  updateJobNote: row('karigar-portal/job-note.test.ts', MATRIX_VALIDATION, 'karigar-portal/job-note.test.ts'),
+  raiseProblem: row('karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),
@@ -150,6 +161,9 @@ const MANIFEST: Record<string, Row> = {
   updateWishTemplate: row('wishes/wish-templates.test.ts', MATRIX_VALIDATION, 'wishes/wish-templates.test.ts', 'wishes/wish-templates.test.ts'),
   readWishPreview: row('wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts'),
   listSentWishes: row('wishes/sent-wishes.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: a day with no wishes answers todayCount 0 (wishes/sent-wishes.test.ts)' }, 'wishes/sent-wishes.test.ts'),
+  // Client telemetry (EP-37)
+  createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
+  createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

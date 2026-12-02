@@ -78,6 +78,8 @@ describe('event to query map (S8 AC2)', () => {
   it('the other events follow epic section 11', () => {
     expect(opsOf('edit.proposed')).toEqual(expect.arrayContaining(['listDecisions', 'readPiece']));
     expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['listLeads', 'readTodayCards', 'listDecisions']));
+    // EP-28-S13: an open lead drawer and the late-lead list follow the lead too.
+    expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['readLead', 'readLateLeads']));
     expect(opsOf('karigar_job.status_changed')).toEqual(
       expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
     );
@@ -86,6 +88,15 @@ describe('event to query map (S8 AC2)', () => {
     expect(opsOf('metal_pool.changed')).toEqual(['readPoolBalance', 'listPoolEntries', 'readCustodySummary', 'readGoldWithKarigar', 'listKarigars', 'readKarigarScorecard']);
   });
 
+  it('EP-20-S11 AC1: a job status change refetches the karigar bench and job list, which are real reads', () => {
+    expect(opsOf('karigar_job.status_changed')).toEqual(expect.arrayContaining(['readMyBench', 'listMyJobs', 'readMyJob']));
+    for (const op of ['readMyBench', 'listMyJobs'] as const) expect(REAL_READS).toContain(op);
+    expect(PLANNED_READS as readonly string[]).not.toContain('readKarigarJobs');
+  });
+  it('EP-20-S9, S10a: a job status change also refetches the gold with the karigar and the job attachments', () => {
+    expect(opsOf('karigar_job.status_changed')).toEqual(expect.arrayContaining(['readGoldWithKarigar', 'listAttachments']));
+    expect(REAL_READS).toContain('listAttachments');
+  });
   it('EP-19-S7: the job reads are real contract reads, not planned ones', () => {
     for (const op of ['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement'] as const) {
       expect(REAL_READS).toContain(op);

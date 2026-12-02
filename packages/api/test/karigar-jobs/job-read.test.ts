@@ -51,6 +51,7 @@ describeDb('EP-19-S5 the karigar receives the sent job', () => {
         toleranceG: '0.5000',
         agreedDate: '2026-11-28',
         overdueDays: 0,
+        benchNote: null,
         version: 1,
       },
     ]);
@@ -121,6 +122,7 @@ describeDb('EP-19-S5 the karigar receives the sent job', () => {
           allowanceBp: 70,
           brief: 'Chettinad long haram, Goddess Lakshmi centre',
           referenceImageFileIds: ['FILE-2026-00911'],
+          benchNote: null,
           designId: null,
           cancelledAt: null,
           settledAt: null,

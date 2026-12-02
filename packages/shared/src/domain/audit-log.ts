@@ -69,6 +69,10 @@ export const AUDIT_ACTIONS = [
   'job_handed_over',
   'job_cancelled',
   'job_settled',
+  // EP-20 karigar portal.
+  'parcel_created',
+  'parcel_reset_after_send_back',
+  'job_note_updated',
   'parcel_arrived',
   'tag_saved',
   'qc_ticked',
@@ -179,6 +183,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   job_handed_over: 'Job handed over',
   job_cancelled: 'Job cancelled',
   job_settled: 'Job settled',
+  parcel_created: 'Parcel made at hand-over',
+  parcel_reset_after_send_back: 'Parcel reset after send-back',
+  job_note_updated: 'Bench note updated',
   parcel_arrived: 'Parcel arrived',
   tag_saved: 'Tag saved',
   qc_ticked: 'QC ticked',
@@ -305,6 +312,9 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   job_handed_over: 'job',
   job_cancelled: 'job',
   job_settled: 'job',
+  parcel_created: 'parcel',
+  parcel_reset_after_send_back: 'parcel',
+  job_note_updated: 'job',
   parcel_arrived: 'parcel',
   tag_saved: 'piece',
   qc_ticked: 'piece',
@@ -350,7 +360,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'leads'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -384,10 +394,14 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
       'job_handed_over',
       'job_cancelled',
       'job_settled',
+      'parcel_created',
+      'parcel_reset_after_send_back',
+      'job_note_updated',
       'job_marked_overdue',
       'job_reminder_sent',
     ],
   },
+  { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late'] },
 ];
 
 /** The kinds a group shows; Everything shows every kind. */

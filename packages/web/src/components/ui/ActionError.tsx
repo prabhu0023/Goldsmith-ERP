@@ -31,7 +31,7 @@ export function ActionError({
       <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
       <span>{maybeNotSaved ? MAYBE_NOT_SAVED_MESSAGE : refusal?.message}</span>
       {maybeNotSaved && onRetry && (
-        <ActionButton size="sm" onClick={onRetry} disabled={busy}>
+        <ActionButton size={size === 'karigar' ? 'lg' : 'sm'} stateSize={size} onClick={onRetry} disabled={busy}>
           {busy ? 'Trying again…' : 'Try again'}
         </ActionButton>
       )}

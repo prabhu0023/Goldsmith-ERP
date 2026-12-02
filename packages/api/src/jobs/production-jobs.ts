@@ -5,6 +5,7 @@ import { leadSlaBreachJob, leadSlaTimersJob } from './handlers/lead-sla.js';
 import { wishesJob } from './handlers/wishes-9am.js';
 import type { JobDefinition } from './job-definition.js';
 import { leadEscalationJob } from '../notifications/lead-escalation.js';
+import { opsRetentionJob } from '../observability/ops-retention.js';
 
 export const productionJobs: JobDefinition[] = [
   leadSlaTimersJob,
@@ -13,4 +14,6 @@ export const productionJobs: JobDefinition[] = [
   editTokenExpiryJob,
   wishesJob,
   leadEscalationJob,
+  // LOG_RETENTION_DAYS is applied by index.ts; the default (30 days) is used elsewhere.
+  opsRetentionJob(),
 ];

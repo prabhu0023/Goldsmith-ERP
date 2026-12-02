@@ -3,6 +3,7 @@ import type { CurrentSession } from '../auth/gate-state';
 import type { GateActions } from '../auth/AuthGate';
 import { AppShell } from '../components/shell/AppShell';
 import { browserTimers } from '../live/browser-stream';
+import { ScreenTiming } from '../observability/ScreenTiming';
 import { LiveProvider } from '../live/LiveProvider';
 import { QueryProvider } from '../query/QueryProvider';
 import { ConnectionProvider } from '../query/use-connection';
@@ -20,14 +21,15 @@ export function SignedInApp({ session, actions }: { session: CurrentSession; act
   const [runtime, setRuntime] = useState<SignedInRuntime | null>(null);
   const { endSession, signOut } = actions;
   const userId = session.user.userId;
+  const landingRoute = session.landingRoute;
   useEffect(() => {
     // Created in the effect, so a remount (StrictMode included) gets fresh state and no listener leaks.
-    const created = createSignedInRuntime({ userId, onSessionEnded: endSession, timers: browserTimers });
+    const created = createSignedInRuntime({ userId, onSessionEnded: endSession, timers: browserTimers, initialRoute: landingRoute });
     setRuntime(created);
     return () => {
       created.dispose();
     };
-  }, [userId, endSession]);
+  }, [userId, endSession, landingRoute]);
   if (!runtime) return null;
   return (
     <ConnectionProvider store={runtime.connection}>
@@ -38,6 +40,8 @@ export function SignedInApp({ session, actions }: { session: CurrentSession; act
               <PrototypeStoreProvider>
                 <AppShell />
               </PrototypeStoreProvider>
+              {/* After the shell, so the screen's queries have started when it waits (EP-37-S8). */}
+              <ScreenTiming reporter={runtime.timing} onRoute={runtime.setRoute} />
             </NavigationProvider>
           </LiveProvider>
         </SessionProvider>

@@ -18,14 +18,11 @@ export const ROLE_IDS = ['owner', 'staff', 'karigar'] as const satisfies readonl
  * feature epic that ports one into the contract deletes it from here; its rule stays.
  */
 export const PLANNED_OPERATIONS = [
-  'createLead',
   'confirmLead',
-  'startWorkingLead',
   'routeLeadItemToStock',
   'releaseHold',
   'confirmDueDate',
   'addBenchPhoto',
-  'handOver',
   'recordParcelArrival',
   'saveTag',
   'qcTick',
@@ -34,7 +31,6 @@ export const PLANNED_OPERATIONS = [
   'ownerSendBack',
   'ownerRecheckTag',
   'ownerAcceptLoss',
-  'raiseProblem',
   'clearProblem',
   'proposeEdit',
   'ownerAgreeEdit',
@@ -91,6 +87,10 @@ export const OPERATION_RULES = {
   confirmLead: shopFloor,
   startWorkingLead: shopFloor,
   markLeadLost: shopFloor,
+  // The lead inbox and the late-leads summary (EP-28); a karigar never sees a lead.
+  listLeads: shopFloor,
+  readLead: shopFloor,
+  readLateLeads: shopFloor,
   routeLeadItemToStock: shopFloor,
   releaseHold: shopFloor,
   createOrderCopyAndJob: shopFloor,
@@ -170,6 +170,8 @@ export const OPERATION_RULES = {
   acceptJob: everyone,
   startJob: everyone,
   markJobReady: everyone,
+  // User answer 3 (EP-20-S6): staff or the owner may hand over for a karigar without a phone.
+  handOver: everyone,
   // Every picker's words (EP-15-S1); the handler gives a karigar only the entries on own jobs.
   listReference: everyone,
   // Everyone here; a karigar only on own jobs, which the file service decides (EP-09
@@ -180,12 +182,16 @@ export const OPERATION_RULES = {
   // Each caller's own notices (EP-11-S10); the handler scopes them to the session's user.
   listMyNotifications: everyone,
   markNotificationRead: everyone,
+  // Client telemetry (EP-37-S3, S7, S8): every signed-in screen reports its own errors and timings.
+  createClientErrorReport: everyone,
+  createClientTiming: everyone,
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
+  readMyBench: karigarOnly,
+  updateJobNote: karigarOnly,
   confirmDueDate: karigarOnly,
   addBenchPhoto: karigarOnly,
-  handOver: karigarOnly,
   // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
   readGoldWithKarigar: { roles: ['owner', 'karigar'], refusal: 'Only the owner or the karigar can see the gold with a karigar.' },
   readMyKarigarProfile: { roles: KARIGAR, refusal: 'Only a karigar can read their own profile.' },
