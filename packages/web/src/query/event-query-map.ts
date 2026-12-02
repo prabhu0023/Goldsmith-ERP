@@ -105,7 +105,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readKarigarScorecard,
     R.readKarigarRecentGaps,
   ],
-  'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
+  'parcel.handed_over': () => [R.listParcels, R.readParcel, R.readParcelVerdict, R.readTodayCards, R.readRailBadges],
   'tag.saved': () => [R.readParcel, R.readParcelVerdict],
   'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],
   // The signed-in user's own access ended: nothing to refetch, the bridge ends the session. For

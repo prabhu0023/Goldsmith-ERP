@@ -113,6 +113,23 @@ describeDb('EP-23-S9 the owner sends a stopped parcel back', () => {
     expect(again, JSON.stringify(again.body)).toEqual({ status: 200, body: { ok: true, id: code } });
     expect(await parcel()).toMatchObject({ code, stage: 1, status: 'open', resolution: null, verdict: 'incomplete', weighings: 0, pieces: 0 });
     expect((await h.pool.query<{ n: number }>('select count(*)::int as n from parcels where shop_id = $1', [s.shop.shopId])).rows[0].n).toBe(parcels);
+    // The verdict snapshot of the stopped parcel is gone with its tags and weighings.
+    const read = await h.call('readParcelVerdict', { parcelId: code }, { session: s.staff });
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect(read.body.verdict).toMatchObject({ verdict: 'incomplete', status: 'open', tagged: 0, expected: 0 });
+    // The reset parcel is weighed in again with its item list.
+    const reweighed = await h.call(
+      'recordParcelArrival',
+      {
+        parcelId: code,
+        version: await parcelVersion(),
+        weighings: [{ scaleId: 'SC-BENCH', grossG: '160.0000', stoneG: '10.0000' }],
+        manifest: [{ kindId: 'CAT-001', count: 2 }],
+      },
+      { session: s.staff },
+    );
+    expect(reweighed.status, JSON.stringify(reweighed.body)).toBe(200);
+    expect(await parcel()).toMatchObject({ code, status: 'open', verdict: 'incomplete', weighings: 1, pieces: 0 });
   });
   it('S9 AC3: Rajesh (staff) is refused with forbidden and nothing changes', async () => {
     const { s, parcelId } = await stoppedJobParcel();
