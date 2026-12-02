@@ -119,6 +119,10 @@ export const OPERATION_RULES = {
   readStockTotals: shopFloor,
   // Stock-out (EP-26-S6): the seller picker, active staff and the owner.
   listSellers: shopFloor,
+  // Stock-out reads (EP-26-S4, S11, S13).
+  listStockOuts: shopFloor,
+  readStockOut: shopFloor,
+  readStockOutToday: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).

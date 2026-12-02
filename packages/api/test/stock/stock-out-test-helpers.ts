@@ -3,14 +3,14 @@
  * central permission check run) with Rajesh Verma (staff, `h.session`), Deepak Rao (staff), Sanjay
  * Seth (owner, `h.owner`) and a karigar user.
  */
-import { newSession, newUser } from '../support/api-harness.js';
+import { type HarnessOptions, newSession, newUser } from '../support/api-harness.js';
 import { startUsersHarness, type UsersHarness } from '../users/user-test-helpers.js';
 export interface StockOutHarness extends UsersHarness {
   deepak: { id: string; session: string };
   karigar: { id: string; session: string };
 }
-export async function startStockOutHarness(): Promise<StockOutHarness> {
-  const h = await startUsersHarness();
+export async function startStockOutHarness(options: HarnessOptions = {}): Promise<StockOutHarness> {
+  const h = await startUsersHarness(options);
   const deepakId = await newUser(h.pool, h.shop, { name: 'Deepak Rao', role: 'staff' });
   const karigarId = await newUser(h.pool, h.shop, { name: 'Lakshmi Devi', role: 'karigar' });
   return Object.assign(h, {

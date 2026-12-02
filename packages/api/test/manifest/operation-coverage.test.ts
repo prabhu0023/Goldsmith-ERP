@@ -128,6 +128,9 @@ const MANIFEST: Record<string, Row> = {
   readStockTotals: row('stock/stock-totals.test.ts', { na: ok }, { na: 'no business rule; an empty floor answers 0 pieces and 0.0000 g (stock/stock-totals.test.ts)' }, 'stock/stock-totals.test.ts'),
   // Stock-out (EP-26)
   stockOut: row('stock/stock-out.test.ts', 'stock/stock-out.test.ts', 'stock/stock-out.test.ts', 'stock/stock-out.test.ts'),
+  listStockOuts: row('stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', { na: 'no business rule; a shop with no stock-outs answers an empty page (stock/stock-out-reads.test.ts)' }, 'stock/stock-out-reads.test.ts'),
+  readStockOut: row('stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts'),
+  readStockOutToday: row('stock/stock-out-reads.test.ts', { na: ok }, { na: 'no business rule; a day with no sales answers 0 pieces and 0.0000 g (stock/stock-out-reads.test.ts)' }, 'stock/stock-out-reads.test.ts'),
   listSellers: row('stock/list-sellers.test.ts', MATRIX_VALIDATION, { na: 'no business rule; an empty shop answers an empty page (stock/list-sellers.test.ts)' }, 'stock/list-sellers.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),

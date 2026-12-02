@@ -4,7 +4,10 @@
  * the tax invoice number. The input is strict, so a price or amount field is refused as
  * validation (pricing is off in v1). Empty lists and blank text pass validation on purpose: the
  * handler answers them with the prototype sentences as `rule_refused`. `listSellers` is the
- * seller picker: active staff and the owner.
+ * seller picker: active staff and the owner. The reads (EP-26-S4, S11, S13): `listStockOuts` pages
+ * the sales newest first, `readStockOut` is one record with its pieces, and `readStockOutToday`
+ * counts today's pieces out and their pure gold (Asia/Kolkata day). Weights are four-decimal gram
+ * strings; no read has an amount or value (pricing is off in v1).
  */
 import { z } from 'zod';
 import { createdResult, pageInput, pageResult } from './contract-fields.js';
@@ -14,6 +17,36 @@ const sellerItem = z.object({
   userId: z.string(),
   name: z.string(),
   role: z.enum(['staff', 'owner']),
+});
+const person = z.object({ userId: z.string(), name: z.string() });
+const stockOutItem = z.object({
+  id: z.string(),
+  at: z.iso.datetime(),
+  sellerName: z.string(),
+  actorName: z.string(),
+  reference: z.string(),
+  invoiceNo: z.string(),
+  pieceCount: z.number().int(),
+  pureGoldG: z.string(),
+});
+const stockOutRecord = z.object({
+  id: z.string(),
+  at: z.iso.datetime(),
+  seller: person,
+  actor: person,
+  reference: z.string(),
+  invoiceNo: z.string(),
+  pieceCount: z.number().int(),
+  pureGoldG: z.string(),
+  pieces: z.array(
+    z.object({
+      tagNo: z.string(),
+      name: z.string(),
+      purity: z.string().nullable(),
+      huid: z.string().nullable(),
+      pureGoldG: z.string(),
+    }),
+  ),
 });
 export const stockOutOperations = {
   stockOut: defineOperation({
@@ -35,6 +68,27 @@ export const stockOutOperations = {
     kind: 'list',
     input: z.object({ ...pageInput }),
     result: pageResult(sellerItem),
+    errors: ERROR_CODES,
+  }),
+  listStockOuts: defineOperation({
+    name: 'listStockOuts',
+    kind: 'list',
+    input: z.object({ ...pageInput }),
+    result: pageResult(stockOutItem),
+    errors: ERROR_CODES,
+  }),
+  readStockOut: defineOperation({
+    name: 'readStockOut',
+    kind: 'read',
+    input: z.object({ stockOutId: z.string().trim().min(1) }),
+    result: z.object({ ok: z.literal(true), stockOut: stockOutRecord }),
+    errors: ERROR_CODES,
+  }),
+  readStockOutToday: defineOperation({
+    name: 'readStockOutToday',
+    kind: 'read',
+    input: z.object({}),
+    result: z.object({ ok: z.literal(true), piecesOut: z.number().int(), pureGoldG: z.string() }),
     errors: ERROR_CODES,
   }),
 } as const;

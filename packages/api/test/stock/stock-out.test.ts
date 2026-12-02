@@ -270,7 +270,7 @@ describeDb('Create Stock-out (EP-26)', () => {
         'select status from pieces where tag_no = any($1::text[]) order by tag_no',
         [sale.tagNos],
       );
-      const header = await tx.client.query('select 1 from stock_outs where code = $1', [sale.stockOutCode]);
+      const header = await tx.client.query('select 1 from stock_outs where shop_id = $1 and code = $2', [h.shop.shopId, sale.stockOutCode]);
       seen.push({ statuses: pieces.rows.map((r) => r.status), stockOut: header.rowCount ?? 0 });
     };
     const res = await sell(['TAG-8102', 'TAG-8101']);

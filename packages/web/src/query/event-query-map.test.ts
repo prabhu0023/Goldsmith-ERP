@@ -64,7 +64,9 @@ describe('event to query map (S8 AC2)', () => {
       'readStockTotals',
       'listSoldOutDesigns',
       'readTodayCards',
-      'listSales',
+      'listStockOuts',
+      'readStockOut',
+      'readStockOutToday',
       'listSuggestions',
       'readRailBadges',
     ]);

@@ -44,6 +44,9 @@ export const REAL_READS = [
   'listLeads',
   'readLead',
   'readLateLeads',
+  'listStockOuts',
+  'readStockOut',
+  'readStockOutToday',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -52,7 +55,6 @@ export const REAL_READS = [
  */
 export const PLANNED_READS = [
   'readTodayCards', // EP-31 staff Today home
-  'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31
   'listDecisions', // EP-32 owner Decisions home
 ] as const;
@@ -79,7 +81,9 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readStockTotals,
     R.listSoldOutDesigns,
     R.readTodayCards,
-    R.listSales,
+    R.listStockOuts,
+    R.readStockOut,
+    R.readStockOutToday,
     R.listSuggestions,
     R.readRailBadges,
   ],
