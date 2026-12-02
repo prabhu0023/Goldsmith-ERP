@@ -1,6 +1,6 @@
 # Follow-ups
 
-Review findings that were accepted but not fixed in the pull request that raised them. Each row names the epic or story that owns the fix. Remove a row when the owning work lands, and name the pull request that closed it.
+Review findings that were accepted but not fixed in the pull request that raised them. Each row names the epic or story that owns the fix. Remove a row when the owning work lands, and name the pull request that closed it. New rows use a per-epic ID, `FU-EPxx-NN` (e.g. `FU-EP19-01`); existing `FU-NNN` IDs stay as they are (docs/setup/parallel-lanes.md).
 
 | ID | Description | Owning epic / story | Source PR |
 | --- | --- | --- | --- |
