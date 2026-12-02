@@ -8,7 +8,6 @@ import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
 import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { StaffToday } from '../components/home/StaffToday';
-import { KarigarPhone } from '../components/karigar/KarigarPhone';
 import { ConvertLead } from '../components/leads/ConvertLead';
 import { LeadReview } from '../components/leads/LeadReview';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
@@ -50,7 +49,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   wishes: Wishes,
   broadcast: Broadcast,
   catalogue: CatalogueShare,
-  'k-jobs': KarigarPhone,
 };
 
 export { KarigarFrame, PrototypeNotice, PrototypeStoreProvider } from './prototype-parts';

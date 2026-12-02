@@ -25,7 +25,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-17](stories/EP-17-stories.md) | 14 | 10 | 4 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
-| [EP-20](stories/EP-20-stories.md) | 15 | 0 | 0 | 13 | 2 | 0 |
+| [EP-20](stories/EP-20-stories.md) | 15 | 5 | 6 | 2 | 2 | 0 |
 | [EP-21](stories/EP-21-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-22](stories/EP-22-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-23](stories/EP-23-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 204 | 71 | 266 | 6 | 39 |
+| Total | 586 | 209 | 77 | 255 | 6 | 39 |
 
 ## Partial stories
 
@@ -95,7 +95,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
 - EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
 - EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
-- EP-16-S12 Karigar can see their own profile: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20). AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
+- EP-16-S12 Karigar can see their own profile: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
 - EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34; AC2 (the send-time consent check, EP-12-S5) and AC3 (the STOP keyword handler, EP-12-S10) are met (FU-035).
@@ -107,6 +107,12 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-19-S8 Staff can see the job tracker with an overdue lane: the tracker answers every lane in one read; the cursor per lane above 100 jobs is not built (FU-074). An overdue job shows in its status lane and in Overdue.
 - EP-19-S10 Owner can see overdue jobs on Decisions: Read Overdue jobs and the card are built; the `decisions` page around the card is still the EP-32 prototype (FU-079).
 - EP-19-S13 Staff can start an order copy from a sold-out design (G3): Read Reorder draft and the `designId` param on `order-copy` are built; the "Order another from Vijay" button on `stock` waits for EP-22 (FU-079), and the seed has no sold-out design (FU-070).
+- EP-20-S1 System can limit every karigar read to the signed-in karigar's jobs: AC3 is unreachable because the database refuses a karigar user with no linked karigar record; the test asserts that refusal (FU-EP20-04, same as FU-033).
+- EP-20-S6 Karigar can hand over a ready job and create the parcel: AC2's staff `parcels` screen still reads the prototype store until EP-21; the `parcel.handed_over` event reaching the staff stream is tested (FU-EP20-05, EP-21).
+- EP-20-S7 Karigar can hand over again after a send-back: AC5's staff `parcels` screen still reads the prototype store until EP-21; the `parcel.handed_over` event for the reset parcel reaching the staff stream is tested (FU-EP20-05, EP-21).
+- EP-20-S8 Karigar can raise a problem on a job: AC4's owner `decisions` screen is still prototype until EP-32; the owner stream event and the EP-11-S4 `job_stopped` notice are tested (FU-EP20-05, EP-32). "Problem raised" (G26, proposed) is not emitted.
+- EP-20-S9 Karigar can see gold with me: AC5: another karigar's code answers `not_found` (the EP-18-S11 rule) instead of being ignored (FU-EP20-03).
+- EP-20-S10a Karigar can add a photo and a note (part 1: bench photo and typed note): the bench photo is an EP-09 attachment (owner `job`, role `bench`) audited as `file_attached`, not a `job_media` row with `job_photo_added` (FU-EP20-02); the note limit is 500 characters, not the proposed 1,000 (FU-EP20-01); the desk reads the note on `readJob` and the photo on `listAttachments`, but no staff screen shows them yet (FU-EP20-05).
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).

@@ -313,6 +313,30 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
     return () => h.call('markJobReady', { jobId: id, version: 3 }, { session });
   },
+  async handOver(h) {
+    const session = await jobShop(h, 'KG-96');
+    const id = await sentJob(h, session, 'KG-96');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
+    expect((await h.call('markJobReady', { jobId: id, version: 3 }, { session })).status).toBe(200);
+    return () => h.call('handOver', { jobId: id, version: 4 }, { session });
+  },
+  async raiseProblem(h) {
+    const session = await jobShop(h, 'KG-97');
+    const id = await sentJob(h, session, 'KG-97');
+    return () => h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session });
+  },
+  async updateJobNote(h) {
+    const shop = await newShop(h.pool, 'Job audit shop KG-98');
+    h.shops.push(shop.shopId);
+    const karigarId = await addKarigar(h.pool, shop, 'KG-98');
+    await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
+    await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
+    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+    const karigar = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Lakshmi Devi', role: 'karigar', karigarId }));
+    const id = await sentJob(h, staff, 'KG-98');
+    return () => h.call('updateJobNote', { jobId: id, version: 1, benchNote: 'Kemp stones set deep as asked' }, { session: karigar });
+  },
   async cancelJob(h) {
     const session = await jobShop(h, 'KG-95');
     const id = await sentJob(h, session, 'KG-95');

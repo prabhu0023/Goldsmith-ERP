@@ -44,9 +44,12 @@ const OWNER_EXTRAS = [
   'updateDesign',
 ];
 
-const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'confirmDueDate', 'addBenchPhoto', 'handOver'];
-/** Job steps a karigar takes on their own job, which staff or the owner may record for them (EP-19 decision 3b). */
-const JOB_STEP_OPS = ['acceptJob', 'startJob', 'markJobReady'];
+const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'readMyBench', 'updateJobNote', 'confirmDueDate', 'addBenchPhoto'];
+/**
+ * Job steps a karigar takes on their own job, which staff or the owner may record for them (EP-19
+ * decision 3b; the hand-over by EP-20 user answer 3).
+ */
+const JOB_STEP_OPS = ['acceptJob', 'startJob', 'markJobReady', 'handOver'];
 
 /** File operations a karigar may call; the file service limits them to own jobs (EP-09). */
 const KARIGAR_OWN_JOB_FILE_OPS = ['readFileLinks', 'createAttachment', 'listAttachments'];
@@ -113,6 +116,7 @@ describe('permission list (EP-05-S1)', () => {
       'listReference',
       'readFileLinks',
       'readGoldWithKarigar',
+      'readMyBench',
       'readMyJob',
       'readMyKarigarProfile',
     ]);
@@ -165,7 +169,7 @@ describe('permission list (EP-05-S1)', () => {
       expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
     }
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('createOrderCopyAndJob');
-    expect(PLANNED_OPERATIONS as readonly string[]).toContain('handOver');
+    expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('handOver');
   });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);

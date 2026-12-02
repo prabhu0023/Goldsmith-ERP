@@ -5,6 +5,7 @@ import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
 import { JobTracker } from './jobs/JobTracker';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
+import { KarigarPortal } from './karigar/KarigarPortal';
 import { MetalPoolPage } from './pool/MetalPoolPage';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
@@ -48,6 +49,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'lead-create': LeadCreate,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
+  'k-jobs': KarigarPortal,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

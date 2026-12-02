@@ -54,7 +54,7 @@ export function assertJobVersion(job: LockedJob, expectedVersion: number): void 
 export const JOB_DESK_SELECT = `
   select j.id, j.code, j.title, j.style, j.qty, j.purity, j.status, j.stopped, j.sent_at, j.due_date,
          j.confirmed_date, j.target_gross_units, j.target_net_units, j.tolerance_units, j.gold_issued_units,
-         j.cancelled_at, j.settled_at, j.version,
+         j.bench_note, j.cancelled_at, j.settled_at, j.version,
          k.code as karigar_code, k.name as karigar_name,
          oc.code as order_copy_code, oc.allowance_bp, oc.brief, d.code as design_code,
          array(
@@ -85,6 +85,7 @@ export interface DeskJobRow {
   target_net_units: number;
   tolerance_units: number;
   gold_issued_units: number;
+  bench_note: string | null;
   cancelled_at: Date | null;
   settled_at: Date | null;
   version: number;
@@ -135,6 +136,7 @@ export function toDeskJob(row: DeskJobRow, now: Date): DeskJob {
     allowanceBp: row.allowance_bp,
     brief: row.brief,
     referenceImageFileIds: row.reference_file_ids,
+    benchNote: row.bench_note,
     designId: row.design_code,
     cancelledAt: row.cancelled_at?.toISOString() ?? null,
     settledAt: row.settled_at?.toISOString() ?? null,
@@ -145,17 +147,19 @@ export function toDeskJob(row: DeskJobRow, now: Date): DeskJob {
 /**
  * Record "Karigar job status changed" (EP-19-S7) in the operation's transaction, for staff, the
  * owner and the karigar user linked to the job. The envelope carries the job code and version only.
+ * `payload` is merged over `{ status }` for the notification rules (EP-20-S8 sends
+ * `{ reason: 'stopped', problemId }`).
  */
 export async function emitJobChanged(
   tx: Tx,
   ctx: OperationCtx,
-  job: { code: string; karigarId: string; version: number; status: JobStatus },
+  job: { code: string; karigarId: string; version: number; status: JobStatus; payload?: Record<string, unknown> },
 ): Promise<void> {
   await emitLiveEvent(tx, ctx.shop, 'karigar_job.status_changed', {
     entityId: job.code,
     entityVersion: job.version,
     at: ctx.at,
-    payload: { status: job.status },
+    payload: { status: job.status, ...job.payload },
     karigarUserId: await karigarUserIdOf(tx.client, ctx.shop, job.karigarId),
   });
 }

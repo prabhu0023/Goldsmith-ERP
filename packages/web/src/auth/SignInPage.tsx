@@ -11,9 +11,9 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
   return (
     <main className="flex min-h-screen items-start justify-center bg-paper px-4 py-10 sm:items-center">
       <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-6">
-        <p className="text-xs font-bold uppercase tracking-[0.1em] text-ink-4">JGD</p>
+        <p className="text-[15px] font-bold uppercase tracking-[0.1em] text-ink-4">JGD</p>
         <h1 className="mt-1 text-2xl font-semibold text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-3">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-[15px] text-ink-3">{subtitle}</p>}
         <div className="mt-6 space-y-4">{children}</div>
       </div>
     </main>
@@ -29,7 +29,10 @@ interface Props {
   onForgot: () => void;
 }
 const signIn = defineAuthAction({ op: 'signIn' });
-/** Phone and password sign-in (EP-04-S3); the server's sentence is shown as is. */
+/**
+ * Phone and password sign-in (EP-04-S3); the server's sentence is shown as is. Karigars sign in
+ * here on the phone, so every target is 56 px and no text is below 15 px (EP-20-S2 AC2, AC3).
+ */
 export function SignInPage({ notice, onSignedIn, onForgot }: Props) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -50,9 +53,13 @@ export function SignInPage({ notice, onSignedIn, onForgot }: Props) {
   };
   return (
     <AuthFrame title="Sign in" subtitle="Use the phone number the shop registered for you.">
-      {notice && <Notice tone="wait">{notice}</Notice>}
+      {notice && (
+        <Notice tone="wait" size="karigar">
+          {notice}
+        </Notice>
+      )}
       <form className="space-y-4" onSubmit={submit} noValidate>
-        <Field label="Phone number" error={errors.phoneError}>
+        <Field label="Phone number" error={errors.phoneError} size="karigar">
           <input
             className={authInputCls}
             type="tel"
@@ -64,7 +71,7 @@ export function SignInPage({ notice, onSignedIn, onForgot }: Props) {
             placeholder="98410 11111"
           />
         </Field>
-        <Field label="Password" error={errors.passwordError}>
+        <Field label="Password" error={errors.passwordError} size="karigar">
           <input
             className={authInputCls}
             type="password"
@@ -74,15 +81,15 @@ export function SignInPage({ notice, onSignedIn, onForgot }: Props) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </Field>
-        <ActionError refusal={action.refusal?.field === 'phone' ? null : action.refusal} />
-        <ActionButton type="submit" variant="primary" size="lg" block busy={action.busy}>
+        <ActionError refusal={action.refusal?.field === 'phone' ? null : action.refusal} size="karigar" />
+        <ActionButton type="submit" variant="primary" size="lg" block busy={action.busy} stateSize="karigar">
           Sign in
         </ActionButton>
       </form>
       <Button variant="quiet" size="lg" block onClick={onForgot}>
         Forgot password
       </Button>
-      <p className="text-[13px] text-ink-3">Karigars: this is also your job portal. Sign in with the phone number your shop has for you.</p>
+      <p className="text-[15px] text-ink-3">Karigars: this is also your job portal. Sign in with the phone number your shop has for you.</p>
     </AuthFrame>
   );
 }

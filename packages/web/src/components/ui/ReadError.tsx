@@ -33,7 +33,7 @@ export function ReadError({
       <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
       <span>{forbidden ? FORBIDDEN_SENTENCE : label ? `The ${label} could not be loaded. ${message}` : message}</span>
       {!forbidden && onRetry && (
-        <Button size="sm" onClick={onRetry} disabled={busy}>
+        <Button size={size === 'karigar' ? 'lg' : 'sm'} onClick={onRetry} disabled={busy}>
           {busy ? 'Trying again…' : 'Try again'}
         </Button>
       )}

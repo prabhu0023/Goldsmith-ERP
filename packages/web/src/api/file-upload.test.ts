@@ -1,39 +1,52 @@
-import { describe, expect, it } from 'vitest';
-import { uploadFile } from './file-upload';
-import { NETWORK_MESSAGE } from './http';
-const photo = () => Object.assign(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), { name: 'choker 1.jpg' });
-const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-describe('uploadFile (EP-09 Create File, EP-28-S4)', () => {
-  it('posts the raw bytes with the name, the purpose and an Idempotency-Key, and returns the file id', async () => {
-    const seen: { url: string; init: RequestInit }[] = [];
+import { describe, expect, it, vi } from 'vitest';
+import { createUploader, uploadUrl } from './file-upload';
+const reply = (status: number, body: unknown) =>
+  vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+const bench = { name: 'bench.jpg', purpose: 'image' as const, target: { ownerType: 'job' as const, ownerId: 'MO-2026-118', role: 'bench' as const } };
+const photo = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' });
+const keys = () => {
+  let n = 0;
+  return () => `k${++n}`;
+};
+describe('file upload client (EP-09-S2, EP-20-S10a)', () => {
+  it('S10a AC1: posts the raw photo to /api/files with the job bench target and an Idempotency-Key, and answers the file id', async () => {
+    const fetchFn = reply(200, { ok: true, id: 'FILE-2026-00012' });
     const file = photo();
-    const result = await uploadFile(file, {
-      newKey: () => 'key-1',
-      fetchFn: async (url, init) => {
-        seen.push({ url, init });
-        return answer(200, { ok: true, id: 'FILE-2026-00001' });
-      },
-    });
-    expect(result).toEqual({ ok: true, data: { ok: true, id: 'FILE-2026-00001' } });
-    expect(seen[0]?.url).toBe('/api/files?name=choker+1.jpg&purpose=image');
-    expect(seen[0]?.init.method).toBe('POST');
-    expect(seen[0]?.init.body).toBe(file);
-    expect(seen[0]?.init.headers).toMatchObject({ 'Idempotency-Key': 'key-1' });
+    const answer = await createUploader({ fetchFn, newKey: keys() }).upload(file, bench);
+    expect(answer).toEqual({ ok: true, data: { ok: true, id: 'FILE-2026-00012' } });
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe('/api/files?name=bench.jpg&purpose=image&ownerType=job&ownerId=MO-2026-118&role=bench');
+    expect(init).toMatchObject({ method: 'POST', credentials: 'same-origin', body: file });
+    expect(init.headers).toEqual({ 'content-type': 'image/jpeg', 'Idempotency-Key': 'k1' });
+    expect(uploadUrl({ name: 'a b.png', purpose: 'image' })).toBe('/api/files?name=a+b.png&purpose=image');
   });
-  it('S4 AC3: a refusal comes back with the server sentence and code', async () => {
-    const result = await uploadFile(photo(), {
-      newKey: () => 'k',
-      fetchFn: async () => answer(413, { code: 'validation', message: 'This file is too large.', field: 'file' }),
+  it('keeps the Idempotency-Key for a retry after a network failure; an answer or another file starts a new key', async () => {
+    let calls = 0;
+    const fetchFn = vi.fn(async (_url: string, _init: RequestInit) => {
+      calls += 1;
+      if (calls === 1) throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify({ ok: true, id: `FILE-2026-0000${calls}` }), { status: 200 });
     });
-    expect(result).toEqual({ ok: false, code: 'validation', message: 'This file is too large.', field: 'file' });
+    const uploader = createUploader({ fetchFn, newKey: keys() });
+    const file = photo();
+    const lost = await uploader.upload(file, bench);
+    expect(lost).toMatchObject({ ok: false, network: true, message: 'Cannot reach the server. Check the connection and try again.' });
+    await uploader.upload(file, bench);
+    await uploader.upload(file, bench);
+    await uploader.upload(photo(), bench);
+    const sentKeys = fetchFn.mock.calls.map(([, init]) => (init.headers as Record<string, string>)['Idempotency-Key']);
+    expect(sentKeys).toEqual(['k1', 'k1', 'k2', 'k3']);
   });
-  it('a lost connection is a network failure', async () => {
-    const result = await uploadFile(photo(), {
-      newKey: () => 'k',
-      fetchFn: async () => {
-        throw new TypeError('failed');
-      },
+  it('S10a AC3: a file too large or not an image answers the server sentence on the file field', async () => {
+    const large = 'The file is larger than 10 MB, the largest allowed.';
+    expect(await createUploader({ fetchFn: reply(413, { code: 'validation', message: large, field: 'file' }) }).upload(photo(), bench)).toEqual({
+      ok: false,
+      code: 'validation',
+      message: large,
+      field: 'file',
     });
-    expect(result).toEqual({ ok: false, code: 'internal', message: NETWORK_MESSAGE, network: true });
+    const type = 'Only JPEG, PNG and WebP images can be uploaded.';
+    const answer = await createUploader({ fetchFn: reply(415, { code: 'validation', message: type, field: 'file' }) }).upload(new Blob(['%PDF']), bench);
+    expect(answer).toMatchObject({ ok: false, message: type, field: 'file' });
   });
 });
