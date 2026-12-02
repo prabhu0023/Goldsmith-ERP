@@ -164,6 +164,8 @@ export const OPERATION_AUDIT_KINDS = {
   // send-back (S7) parcel_reset_after_send_back.
   handOver: ['job_handed_over', 'parcel_created', 'parcel_reset_after_send_back'],
   readMyBench: null,
+  updateJobNote: ['job_note_updated'],
+  raiseProblem: ['problem_raised'],
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**

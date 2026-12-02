@@ -33,7 +33,6 @@ export const PLANNED_OPERATIONS = [
   'ownerSendBack',
   'ownerRecheckTag',
   'ownerAcceptLoss',
-  'raiseProblem',
   'clearProblem',
   'proposeEdit',
   'ownerAgreeEdit',
@@ -171,6 +170,7 @@ export const OPERATION_RULES = {
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
   readMyBench: karigarOnly,
+  updateJobNote: karigarOnly,
   confirmDueDate: karigarOnly,
   addBenchPhoto: karigarOnly,
   // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
