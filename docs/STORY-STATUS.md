@@ -33,7 +33,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-25](stories/EP-25-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-26](stories/EP-26-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
-| [EP-28](stories/EP-28-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
+| [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-30](stories/EP-30-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
 | [EP-31](stories/EP-31-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
