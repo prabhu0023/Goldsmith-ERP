@@ -8,7 +8,8 @@
  *      handoff finds the first row and answers its lead (S3 AC3).
  *   2. Under an advisory lock on (shop, channel, sender, text hash) a copy is found: the earliest
  *      first row with the same email Message-ID at any time (S12 AC1), else with the same sender
- *      and the same non-empty normalised text received no earlier than 30 minutes before (S12 AC2).
+ *      and the same non-empty normalised text and attachments received no earlier than 30 minutes
+ *      before (S12 AC2).
  *      A copy is linked to the first (duplicate_of, lead_id) and makes no lead, timer, event or
  *      audit entry. Two workers with the same copy at once wait on the lock (S12 AC5).
  *   3. Otherwise the customer is matched by the WhatsApp sender phone (EP-17, active customers
@@ -71,10 +72,18 @@ const INTAKE_ACTORS: Record<IntakeChannel, string> = {
   email: systemActorName(SYSTEM_ACTORS.emailIntake),
 };
 const UNKNOWN_SENDER = 'Unknown sender';
-/** SHA-256 of the text trimmed, with runs of white space as one space, in lower case; null when empty. */
-export function intakeContentHash(text: string | null): string | null {
+/**
+ * SHA-256 of the text trimmed, with runs of white space as one space, in lower case, followed by
+ * the sorted attachment file codes (S12: "text plus attachment hashes"), so the same caption on a
+ * different photo is not a copy. Null when there is no text: a photo alone never matches.
+ */
+export function intakeContentHash(text: string | null, fileCodes: readonly string[] = []): string | null {
   const normalised = (text ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-  return normalised === '' ? null : createHash('sha256').update(normalised).digest('hex');
+  if (normalised === '') return null;
+  const files = [...new Set(fileCodes)].sort();
+  return createHash('sha256')
+    .update(files.length === 0 ? normalised : `${normalised}\n${files.join('\n')}`)
+    .digest('hex');
 }
 const nonEmpty = (text: string | null): string | null => {
   const trimmed = text?.trim() ?? '';
@@ -173,7 +182,7 @@ async function filesOf(tx: Tx, shop: ShopContext, codes: readonly string[]): Pro
 export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date, given: InboundMessageInput): Promise<IntakeResult> {
   // A phone is kept as the shop reads it ("+91 98401 55504"), on the message and the lead (S1 AC1, S3 AC1).
   const input = { ...given, senderPhone: given.senderPhone === null ? null : intakePhoneLabel(given.senderPhone) };
-  const hash = intakeContentHash(input.text);
+  const hash = intakeContentHash(input.text, input.fileCodes);
   await tx.client.query(
     `insert into inbound_messages (shop_id, channel, provider_message_id, email_message_id, thread_id, sender_phone,
        sender_address, sender_name, subject, received_at, raw_text, attachment_file_ids, not_kept_notes, content_hash)

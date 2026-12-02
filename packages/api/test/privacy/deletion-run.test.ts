@@ -276,6 +276,63 @@ describeDb('deletion run (EP-39-S9)', () => {
     );
     expect(rows).toEqual([{ owner_type: 'piece', removed_at: null }]);
   });
+  it('EP-29 intake data on the linked leads is erased: message, field values, intake messages and a copy’s file', async () => {
+    const storage = new MemoryStorage();
+    const n = ++seq;
+    const customer = await addCustomer(h, { name: 'Meera Iyer', phone: '+919884021612' });
+    const { rows: leadRows } = await h.pool.query<{ id: string }>(
+      `insert into leads (shop_id, code, source, state, arrived_at, customer_name, phone, message)
+       values ($1, $2, 'whatsapp', 'needs_glance', now(), 'Meera Iyer', '+91 98840 21612', 'Meera here, temple necklace please') returning id`,
+      [h.shop.shopId, `LD-2026-${n}01`],
+    );
+    const leadId = leadRows[0].id;
+    await h.pool.query(
+      `insert into lead_fields (shop_id, lead_id, position, field_key, label, value, flagged, corrected_value)
+       values ($1, $2, 0, 'customer', 'Customer', 'Meera Iyer', false, 'Meera I.'),
+              ($1, $2, 1, 'items', 'What they want', 'Meera here, temple necklace please', true, null)`,
+      [h.shop.shopId, leadId],
+    );
+    // A copy's photo is kept on its intake message only, not attached to the lead.
+    const copyFile = await addStoredFile(h.pool, h.shop, `FILE-2026-${n}0009`, { retentionClass: 'po' });
+    const { rows: keyRows } = await h.pool.query<{ storage_key: string }>('select storage_key from stored_files where id = $1', [copyFile]);
+    await storage.put(keyRows[0].storage_key, Buffer.from('jpeg'), 'image/jpeg');
+    const { rows: first } = await h.pool.query<{ id: string }>(
+      `insert into inbound_messages (shop_id, channel, provider_message_id, sender_phone, sender_name, received_at, raw_text, content_hash, lead_id)
+       values ($1, 'whatsapp', $2, '+91 98840 21612', 'Meera', now(), 'Meera here, temple necklace please', 'h1', $3) returning id`,
+      [h.shop.shopId, `wamid.E${n}.1`, leadId],
+    );
+    await h.pool.query(
+      `insert into inbound_messages (shop_id, channel, provider_message_id, sender_phone, sender_name, received_at, raw_text,
+         content_hash, attachment_file_ids, lead_id, duplicate_of)
+       values ($1, 'whatsapp', $2, '+91 98840 21612', 'Meera', now(), 'Meera here, temple necklace please', 'h1', $3, $4, $5)`,
+      [h.shop.shopId, `wamid.E${n}.2`, [`FILE-2026-${n}0009`], leadId, first[0].id],
+    );
+    const recorded = await h.asStaff('createDeletionRequest', { customerId: customer.code, receivedVia: 'counter' });
+    const requestId = String(recorded.body.id);
+    const approved = await h.asOwner('decideDeletionRequest', { requestId, version: 1, decision: 'approve', reason: 'Asked' });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    await scheduler(storage).run.tick();
+    expect(await request(requestId)).toMatchObject({ status: 'done', scope: { leads: 1, files: 1 } });
+    const lead = await h.pool.query('select customer_name, phone, message from leads where id = $1', [leadId]);
+    expect(lead.rows).toEqual([{ customer_name: null, phone: null, message: null }]);
+    const fields = await h.pool.query('select value, corrected_value from lead_fields where lead_id = $1 order by position', [leadId]);
+    expect(fields.rows).toEqual([
+      { value: null, corrected_value: null },
+      { value: null, corrected_value: null },
+    ]);
+    const messages = await h.pool.query(
+      `select sender_phone, sender_address, sender_name, subject, raw_text, content_hash, lead_id
+         from inbound_messages where shop_id = $1 and lead_id = $2 order by provider_message_id`,
+      [h.shop.shopId, leadId],
+    );
+    expect(messages.rows).toEqual([
+      { sender_phone: 'erased', sender_address: null, sender_name: null, subject: null, raw_text: null, content_hash: null, lead_id: leadId },
+      { sender_phone: 'erased', sender_address: null, sender_name: null, subject: null, raw_text: null, content_hash: null, lead_id: leadId },
+    ]);
+    expect(storage.objects.has(keyRows[0].storage_key)).toBe(false);
+    const removed = await h.pool.query<{ removed_at: Date | null }>('select removed_at from stored_files where id = $1', [copyFile]);
+    expect(removed.rows[0].removed_at).not.toBeNull();
+  });
   it('a run with files to remove and no file storage fails and leaves the request approved', async () => {
     const s = await seed(new MemoryStorage(), '+919884021309');
     await expect(

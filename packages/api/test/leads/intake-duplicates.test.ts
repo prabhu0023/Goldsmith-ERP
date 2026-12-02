@@ -5,13 +5,13 @@
  */
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { type InboundMessageInput, intakeInboundMessage } from '../../src/leads/intake.js';
+import { type InboundMessageInput, intakeContentHash, intakeInboundMessage } from '../../src/leads/intake.js';
 import { runInTransaction } from '../../src/pipeline/operation-transaction.js';
-import { describeDb, testPool } from '../db/db-test-helpers.js';
+import { addStoredFile, describeDb, testPool } from '../db/db-test-helpers.js';
 import { jpeg } from '../files/test-images.js';
 import { releaseTogether } from '../support/concurrency.js';
 import { imageMessage, inboundOf, MESSAGE_AT, messagesChange, metaBody, runWebhookHandler, textMessage } from '../whatsapp/whatsapp-test-helpers.js';
-import { auditsOf, intakeRowsOf, leadAlertsOf, leadsOf, RAMESH_WA, slaTimerCount, startIntake, UNKNOWN_WA } from './intake-test-helpers.js';
+import { attachmentsOf, auditsOf, intakeRowsOf, leadAlertsOf, leadsOf, RAMESH_WA, slaTimerCount, startIntake, UNKNOWN_WA } from './intake-test-helpers.js';
 const TEXT = 'Need 2 temple haram, around 80g each';
 const MIN = 60_000;
 describeDb('EP-29-S12 duplicate messages', () => {
@@ -61,6 +61,40 @@ describeDb('EP-29-S12 duplicate messages', () => {
     s.clock.advance(MIN);
     await s.deliver(imageMessage('wamid.DP.2', UNKNOWN_WA, 'm-2'));
     expect(await leadsOf(pool, s.shop)).toHaveLength(2);
+  });
+  it('the same text with a different attachment from one sender is two leads, each with its file; the same text and file is a copy', async () => {
+    const s = await startIntake(pool, 'Dup same text');
+    for (const code of ['FILE-2026-00101', 'FILE-2026-00102', 'FILE-2026-00103']) {
+      await addStoredFile(pool, s.shop, code, { retentionClass: 'po' });
+    }
+    const email = (sesId: string, minutes: number, fileCodes: string[]): InboundMessageInput => ({
+      channel: 'email',
+      providerMessageId: sesId,
+      emailMessageId: `<${sesId}@srimurugan.example>`,
+      threadId: null,
+      senderPhone: null,
+      senderAddress: 'orders@srimurugan.example',
+      senderName: 'Sri Murugan Jewellers',
+      subject: 'Design',
+      receivedAt: new Date(new Date(MESSAGE_AT).getTime() + minutes * MIN),
+      text: 'Price for this one?',
+      fileCodes,
+      notKeptNotes: [],
+      repliedToOutboundCode: null,
+    });
+    const run = (input: InboundMessageInput) => runInTransaction(pool, (tx) => intakeInboundMessage(tx, s.shop.ctx, input.receivedAt, input), () => {});
+    expect(await run(email('ses-t1', 0, ['FILE-2026-00101']))).toEqual({ leadCode: 'LD-2026-001', duplicate: false });
+    expect(await run(email('ses-t2', 2, ['FILE-2026-00102']))).toEqual({ leadCode: 'LD-2026-002', duplicate: false });
+    // The order of the files does not matter: the same text and files is still a copy.
+    expect(await run(email('ses-t3', 4, ['FILE-2026-00102', 'FILE-2026-00102']))).toEqual({ leadCode: 'LD-2026-002', duplicate: true });
+    expect((await attachmentsOf(pool, s.shop, 'LD-2026-001')).map((a) => a.file)).toEqual(['FILE-2026-00101']);
+    expect((await attachmentsOf(pool, s.shop, 'LD-2026-002')).map((a) => a.file)).toEqual(['FILE-2026-00102']);
+    // Text alone keeps the hash it had before attachments were part of it.
+    expect(intakeContentHash('Price for this one?', [])).toBe(intakeContentHash(' price  for this ONE? '));
+    expect(intakeContentHash('Price for this one?', ['FILE-2026-00102', 'FILE-2026-00101'])).toBe(
+      intakeContentHash('Price for this one?', ['FILE-2026-00101', 'FILE-2026-00102']),
+    );
+    expect(intakeContentHash(null, ['FILE-2026-00101'])).toBeNull();
   });
   it('AC5: two workers with two copies at the same moment give exactly one lead', async () => {
     const s = await startIntake(pool, 'Dup AC5');
