@@ -67,7 +67,7 @@ export function ItemsEditor({ rows, onChange, weightFlagged, errors = {} }: Prop
     <div className="space-y-3">
       {rows.map((r, i) => (
         <div key={r.key} className="grid grid-cols-[1fr_5rem] gap-2 rounded-lg border border-line bg-paper p-3 sm:grid-cols-[1fr_9rem_5rem_9rem_auto]">
-          <Field label={i === 0 ? 'Item' : 'Item ' + (i + 1)} className="col-span-2 sm:col-span-1" error={errors[`${r.key}.name`]}>
+          <Field label={i === 0 ? 'Item' : `Item ${i + 1}`} className="col-span-2 sm:col-span-1" error={errors[`${r.key}.name`]}>
             <Input value={r.name} onChange={(e) => set(r.key, { name: e.target.value })} placeholder="Temple Haram" />
           </Field>
           <Field label="Style" className="col-span-2 sm:col-span-1" error={errors[`${r.key}.style`]}>
