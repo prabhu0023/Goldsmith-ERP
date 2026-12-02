@@ -52,6 +52,9 @@ interface UserRow {
 export async function signIn(tx: Tx, deps: SignInDeps, req: SignInRequest): Promise<SignInOutcome> {
   const { client } = tx;
   const { shopId, at, deviceLabel } = req;
+  // The submitted password is not held for the audit secret guard (EP-39-S10): the entries written
+  // here never take it, but they carry the user's name and the caller's device label, and a refused
+  // entry would roll back the failure count and the sign_in_failed entry.
   const { rows } = await client.query<UserRow>(
     `select id, name, role, status, password_hash from users
       where shop_id = $1 and phone_e164 = $2 and status <> 'deactivated'`,

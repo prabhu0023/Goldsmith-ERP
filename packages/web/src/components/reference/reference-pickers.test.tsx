@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { createQueryClient, type QueryClient } from '../../query/query-client';
+import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
+import { renderAs } from '../../test-support/render-as';
+import { CategoryPicker, PurityPicker, referenceQuery, StylePicker } from './ReferencePicker';
+const entry = (id: string, name: string, sortOrder: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  status: 'active',
+  sortOrder,
+  version: 1,
+  ...extra,
+});
+const purities = [
+  entry('PUR-001', '24K', 1, { label: '24K', fineness: 999 }),
+  entry('PUR-002', '22K', 2, { label: '22K', fineness: 916 }),
+  entry('PUR-003', '18K', 3, { label: '18K', fineness: 750 }),
+  entry('PUR-004', '14K', 4, { label: '14K', fineness: 585 }),
+];
+const styles = [
+  entry('STY-001', 'Chettinad', 1),
+  entry('STY-002', 'Temple', 2),
+  entry('STY-005', 'Antique', 5, { status: 'retired' }),
+  entry('STY-003', 'Kundan', 6),
+];
+/** A cache whose read of `list` has been answered by `answer` (a function, so a test can change it). */
+async function cache(list: 'purities' | 'styles' | 'categories', answer: () => ReturnType<typeof ok>) {
+  const fake = fakeApi();
+  const clock = fakeTimers();
+  const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+  fake.on('listReference', () => answer());
+  queries.subscribe(referenceQuery(list), () => {});
+  await flush();
+  return { queries, fake };
+}
+const options = (html: string) => [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+const render = (node: React.ReactNode, queries: QueryClient) => renderAs('Rajesh Verma', 'staff', node, { queries });
+describe('reference pickers (EP-15-S5)', () => {
+  it('AC1: the purity picker offers the four purities in order as "22K (916)", each sending its code', async () => {
+    const { queries, fake } = await cache('purities', () => ok({ ok: true, entries: purities }));
+    const html = render(<PurityPicker label="Purity" value="" onChange={() => {}} />, queries);
+    expect(options(html)).toEqual([
+      ['', 'Pick a purity'],
+      ['PUR-001', '24K (999)'],
+      ['PUR-002', '22K (916)'],
+      ['PUR-003', '18K (750)'],
+      ['PUR-004', '14K (585)'],
+    ]);
+    expect(fake.callsOf('listReference')[0].input).toEqual({ list: 'purities', includeRetired: true });
+  });
+  it('AC2: an entry added on the server is offered after the next read', async () => {
+    let entries = [entry('CAT-001', 'Temple Haram', 1)];
+    const { queries } = await cache('categories', () => ok({ ok: true, entries }));
+    expect(render(<CategoryPicker label="Kind" value="" onChange={() => {}} />, queries)).not.toContain('Vanki');
+    entries = [...entries, entry('CAT-012', 'Vanki', 2)];
+    await queries.refetch(referenceQuery('categories'));
+    expect(options(render(<CategoryPicker label="Kind" value="" onChange={() => {}} />, queries))).toContainEqual(['CAT-012', 'Vanki']);
+  });
+  it('AC3: a retired current value shows marked as retired, and is not offered for another record', async () => {
+    const { queries } = await cache('styles', () => ok({ ok: true, entries: styles }));
+    const editing = options(render(<StylePicker label="Style" value="STY-005" onChange={() => {}} />, queries));
+    expect(editing).toContainEqual(['STY-005', 'Antique (retired)']);
+    expect(editing.map(([, text]) => text)).toEqual(['Pick a style', 'Antique (retired)', 'Chettinad', 'Temple', 'Kundan']);
+    const fresh = options(render(<StylePicker label="Style" value="" onChange={() => {}} />, queries));
+    expect(fresh.map(([v]) => v)).not.toContain('STY-005');
+  });
+  it('AC4: while the list loads it shows the loading state; a failed read shows the error with Try again', async () => {
+    const pending = renderAs('Rajesh Verma', 'staff', <PurityPicker label="Purity" value="" onChange={() => {}} />);
+    expect(pending).toContain('Loading the purity list…');
+    expect(pending).toContain('role="status"');
+    const { queries } = await cache('purities', () => networkFail());
+    const failed = render(<PurityPicker label="Purity" value="" onChange={() => {}} />, queries);
+    expect(failed).toContain('The purity list could not be loaded.');
+    expect(failed).toContain('Try again');
+    const refused = await cache('purities', () => fail('forbidden', 'A karigar can only work on their own jobs.'));
+    expect(render(<PurityPicker label="Purity" value="" onChange={() => {}} />, refused.queries)).not.toContain('Try again');
+  });
+  it('AC5: on a tag, the category picker offers only the manifest kinds with how many are still to tag', async () => {
+    const kinds = [entry('CAT-001', 'Temple Haram · Chettinad', 1), entry('CAT-002', 'Kundan Choker', 2), entry('CAT-003', 'Polki Kada', 3)];
+    const { queries } = await cache('categories', () => ok({ ok: true, entries: kinds }));
+    const html = render(
+      <CategoryPicker label="Kind of item" value="" onChange={() => {}} limitTo={[{ id: 'CAT-001', remaining: 1 }, { id: 'CAT-003', remaining: 2 }]} />,
+      queries,
+    );
+    expect(options(html)).toEqual([
+      ['', 'Pick a category'],
+      ['CAT-001', 'Temple Haram · Chettinad · 1 of these still to tag'],
+      ['CAT-003', 'Polki Kada · 2 of these still to tag'],
+    ]);
+  });
+});

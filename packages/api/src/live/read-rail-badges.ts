@@ -47,7 +47,8 @@ export const readRailBadges: Handler<typeof contract.readRailBadges> = async (tx
   );
   const jobs = await tx.client.query<{ status: JobStatus; due_date: Date | null; confirmed_date: Date | null }>(
     `select status, due_date, confirmed_date from karigar_jobs
-      where shop_id = $1 and status <> 'handed_over' and coalesce(confirmed_date, due_date) is not null`,
+      where shop_id = $1 and status <> 'handed_over' and cancelled_at is null
+        and coalesce(confirmed_date, due_date) is not null`,
     [shopId],
   );
   const slaHours = c.lead_sla_hours ?? 8;

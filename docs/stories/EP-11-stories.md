@@ -311,7 +311,7 @@ Role note: this is a layer A platform epic. Stories where the service turns even
 ## EP-11-S13: System can hand WhatsApp notifications to the WhatsApp integration and record status
 
 - **Story ID:** EP-11-S13
-- **Status:** Partial: the Meta WhatsApp Cloud API sender and its receipt handler are EP-12; until then a stub sends outside production and production WhatsApp sends fail and are reported (FU-049).
+- **Status:** Done
 - **Title:** System can hand WhatsApp notifications to the WhatsApp integration and record status
 - **As a:** System
 - **I want:** queued whatsapp Notification rows handed to a WhatsApp send interface with the recipient's phone, template reference and variables, and Update Delivery status called from its receipts

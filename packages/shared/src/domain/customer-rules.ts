@@ -11,6 +11,10 @@ export type ConsentKind = (typeof CONSENT_KINDS)[number];
 export const CONSENT_SOURCES = ['counter', 'whatsapp_reply', 'form', 'import'] as const;
 export type ConsentSource = (typeof CONSENT_SOURCES)[number];
 /** The sources staff can name when they record consent. */
+/** The channels a consent entry can be for (EP-39-S1): WhatsApp only in v1. */
+export const CONSENT_CHANNELS = ['whatsapp'] as const;
+export type ConsentChannel = (typeof CONSENT_CHANNELS)[number];
+
 export const STAFF_CONSENT_SOURCES = ['counter', 'form'] as const;
 export type StaffConsentSource = (typeof STAFF_CONSENT_SOURCES)[number];
 /** The name an erased customer keeps (EP-17-S13). */

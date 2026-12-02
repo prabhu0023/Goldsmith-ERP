@@ -31,5 +31,5 @@ export const listMyJobs: Handler<typeof contract.listMyJobs> = async (tx, ctx, i
   const page = rows.slice(0, pageSize);
   const last = page.at(-1);
   const nextCursor = rows.length > pageSize && last ? encodeTextCursor([last.code, last.id]) : null;
-  return { ok: true, items: page.map(toMyJob), nextCursor, pageSize };
+  return { ok: true, items: page.map((row) => toMyJob(row, ctx.at)), nextCursor, pageSize };
 };

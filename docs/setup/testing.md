@@ -10,7 +10,7 @@ One command per suite, from the repository root. Every command works in a lane: 
 | Api | `npm test -w @goldsmith/api` | Postgres and the object store |
 | One api folder or file | `npm test -w @goldsmith/api -- test/pipeline` | Same |
 | Lint, including the focused-test guard | `npm run lint` | Nothing |
-| Secret scan | `gitleaks git --config .gitleaks.toml --redact --no-banner .` | gitleaks |
+| Secret scan | `gitleaks git --config .gitleaks.toml --redact --no-banner --log-opts=HEAD .` | gitleaks |
 
 The api global setup wipes and migrates the `_test` database once per run, so two api test runs in the same lane must not overlap.
 

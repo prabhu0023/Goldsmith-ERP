@@ -21,6 +21,8 @@ export interface PoolEntryInput {
   note?: string | null;
   /** The job or piece the entry is about; set both fields or none. */
   ref?: { type: PoolRefType; id: string } | null;
+  /** Why the entry was posted, where one entry per cause is allowed: the gold of a cancelled job (EP-19-S11). */
+  cause?: 'job_cancelled' | null;
 }
 
 export interface PostedEntry {
@@ -60,6 +62,7 @@ export async function postPoolEntry(tx: Tx, ctx: OperationCtx, input: PoolEntryI
     note: input.note ?? null,
     ref_type: ref?.type ?? null,
     ref_id: ref?.id ?? null,
+    cause: input.cause ?? null,
     actor_id: ctx.by.id,
     actor_name: ctx.by.name,
   });

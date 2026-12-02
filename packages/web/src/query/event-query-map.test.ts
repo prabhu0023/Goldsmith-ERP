@@ -80,12 +80,20 @@ describe('event to query map (S8 AC2)', () => {
     expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['listLeads', 'readTodayCards', 'listDecisions']));
     // EP-28-S13: an open lead drawer and the late-lead list follow the lead too.
     expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['readLead', 'readLateLeads']));
-    expect(opsOf('karigar_job.status_changed')).toEqual(expect.arrayContaining(['readJob', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']));
+    expect(opsOf('karigar_job.status_changed')).toEqual(
+      expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
+    );
     expect(opsOf('parcel.handed_over')).toEqual(expect.arrayContaining(['listParcels', 'readTodayCards']));
     expect(opsOf('tag.saved')).toEqual(['readParcel']);
     expect(opsOf('metal_pool.changed')).toEqual(['readPoolBalance', 'listPoolEntries', 'readCustodySummary', 'readGoldWithKarigar', 'listKarigars', 'readKarigarScorecard']);
   });
 
+  it('EP-19-S7: the job reads are real contract reads, not planned ones', () => {
+    for (const op of ['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement'] as const) {
+      expect(REAL_READS).toContain(op);
+      expect(PLANNED_READS as readonly string[]).not.toContain(op);
+    }
+  });
   it('S15 AC5: another user\'s change refetches the user list; the signed-in user\'s own access event refetches nothing', () => {
     expect(opsOf('user.access_changed', { entityId: 'u-other' })).toEqual(['listUsers']);
     expect(opsOf('user.access_changed', { entityId: me.userId })).toEqual([]);

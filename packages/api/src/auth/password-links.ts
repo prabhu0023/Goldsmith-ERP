@@ -13,6 +13,7 @@
  */
 import { AUTH_MESSAGES, DomainError } from '@goldsmith/shared';
 import type pg from 'pg';
+import { holdSecrets } from '../audit/audit-writer.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import { recordAccountEmail } from '../notifications/notification-store.js';
@@ -65,6 +66,8 @@ export async function issuePasswordLink(tx: Tx, req: IssueLinkRequest): Promise<
     [shopId, userId, purpose, at],
   );
   const token = generateSecret();
+  // The plain token and the link must not reach an audit entry of this transaction (EP-39-S10).
+  holdSecrets(tx.client, [token]);
   const expiresAt = new Date(at.getTime() + HOURS[purpose] * 3600_000);
   const { rows } = await tx.client.query<{ id: string }>(
     `insert into password_links (shop_id, user_id, purpose, token_hash, created_at, expires_at)

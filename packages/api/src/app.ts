@@ -27,6 +27,8 @@ import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
+import type { WhatsAppAppDeps } from './whatsapp/index.js';
+import { createWhatsAppWebhookRouter } from './whatsapp/webhook-router.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
 const PROBE_SCALE: Scale = { id: 'probe', name: 'Probe scale', readabilityG: 0.0001, capacityG: 1 };
@@ -61,6 +63,8 @@ export interface AppDeps {
   files?: FilesDeps;
   /** The live channel (EP-07); its stream is served only when given. */
   live: Pick<LiveChannel, 'router'>;
+  /** WhatsApp (EP-12): the provider for templates and the /health whatsapp key, and the webhook. */
+  whatsapp: WhatsAppAppDeps;
 }
 
 /** The sign-in dependencies from config, with `overrides` on top. */
@@ -93,7 +97,13 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   // Account emails mark their notification row sent or failed (EP-11-S12 AC6).
   const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock) } : configured;
   const handlers = deps.handlers ?? {
-    ...createServiceHandlers({ mailer: auth.mailer, appUrl: auth.appUrl, log }),
+    ...createServiceHandlers({
+      mailer: auth.mailer,
+      appUrl: auth.appUrl,
+      log,
+      accessReviewIntervalDays: config.accessReviewIntervalDays,
+      whatsappProvider: deps.whatsapp?.provider,
+    }),
     // The file operations (EP-09) are served only when object storage is configured.
     ...(deps.files ? createFileHandlers(deps.files) : {}),
   };
@@ -113,10 +123,13 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
         userId: session?.userId ?? null,
         clientAddress: clientAddressOf(req),
       });
-      if (!limit.allowed) throw new RateLimitedError();
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
       const database = await checkDatabase(pool, healthTimeoutMs);
       const shared = sharedRulesOk();
       const ok = database === 'up' && shared;
+      // The WhatsApp provider is reported, never a credential, and does not decide the status (EP-12-S1 AC4).
+      const provider = deps.whatsapp?.provider;
+      const whatsapp = provider ? await withTimeout(provider.ping(), healthTimeoutMs, 'down' as const) : undefined;
       res.status(ok ? 200 : 503).json({
         status: ok ? 'ok' : 'error',
         service: 'api',
@@ -124,6 +137,7 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
         api: 'up',
         database,
         shared: shared ? 'ok' : 'error',
+        ...(whatsapp ? { whatsapp } : {}),
       });
     } catch (err) {
       next(err);
@@ -168,10 +182,27 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
       }),
     );
   }
+  // The inbound WhatsApp webhook (EP-12-S6): signed by Meta, no session; whatsapp mode only.
+  const webhook = deps.whatsapp?.webhook;
+  if (webhook) {
+    app.use(
+      createWhatsAppWebhookRouter({
+        pool,
+        clock,
+        rateLimiter,
+        appSecret: webhook.appSecret,
+        verifyToken: webhook.verifyToken,
+        installationShop: auth.installationShop,
+        maxBodyBytes: config.maxBodyBytes,
+        log: webhook.log ?? console.warn,
+      }),
+    );
+  }
   app.use((_req, _res, next) => next(new ApiError('not_found', 'Nothing is here.')));
 
   const sendError: ErrorRequestHandler = (err, _req, res, _next) => {
-    const { status, body } = toErrorResponse(err, log);
+    const { status, body, headers } = toErrorResponse(err, log);
+    if (headers) res.set(headers);
     res.status(status).json(body);
   };
   app.use(sendError);

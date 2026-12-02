@@ -113,7 +113,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S5: Owner can change a karigar's wastage allowance, audited
 
 - **Story ID:** EP-16-S5
-- **Status:** Partial: AC4 (the allowance of a job already open) needs the per-job allowance of EP-19 (FU-029, EP-19).
+- **Status:** Done (AC4 through EP-19 decision 1a: a job keeps the allowance copied onto its order copy at send)
 - **Title:** Owner can change a karigar's wastage allowance, audited
 - **As a:** Owner
 - **I want:** a separate Update Karigar wastage operation that changes a karigar's allowance within 0.6% to 1.2% and records the old and new value, with an optional reason
@@ -188,7 +188,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S8: Staff can pick only active karigars on the order copy and parcel forms
 
 - **Story ID:** EP-16-S8
-- **Status:** Partial: the picker and the active check are built but not yet used on `order-copy` and `parcel-arrival` (FU-030, EP-19, EP-21).
+- **Status:** Partial: the picker and the active check are used on `order-copy` (EP-19); `parcel-arrival` does not use them yet (FU-030, EP-21).
 - **Title:** Staff can pick only active karigars on the order copy and parcel forms
 - **As a:** Staff
 - **I want:** a karigar picker on `order-copy` and `parcel-arrival` that lists only active karigars with name, code, specialties and allowance, and no phone, location or scorecard, plus a shared server check that refuses an inactive or unknown karigar on those forms

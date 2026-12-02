@@ -68,9 +68,17 @@ export class ForbiddenError extends ApiError {
 }
 
 export class RateLimitedError extends ApiError {
-  constructor() {
-    super('rate_limited', 'Too many requests. Please wait a minute and try again.');
+  /** Seconds until the caller may try again; sent as the Retry-After header when set (EP-39-S3). */
+  readonly retryAfterSeconds?: number;
+  constructor(retryAfterSeconds?: number) {
+    super(
+      'rate_limited',
+      retryAfterSeconds === undefined
+        ? 'Too many requests. Please wait a minute and try again.'
+        : `Too many requests. Try again in ${retryAfterSeconds} seconds.`,
+    );
     this.name = 'RateLimitedError';
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -100,6 +108,8 @@ const nounOf = (entity: string): string => NOUNS[entity] ?? 'record';
 export interface ErrorResponse {
   status: number;
   body: ApiErrorBody;
+  /** Response headers to set with the body (Retry-After on a rate-limit refusal). */
+  headers?: Record<string, string>;
 }
 
 export type ErrorLog = (message: string, err: unknown) => void;
@@ -130,6 +140,9 @@ export function toErrorResponse(err: unknown, log: ErrorLog): ErrorResponse {
   if (err instanceof ApiError) {
     const body: ApiErrorBody = { code: err.code, message: err.message };
     if (err.code === 'validation' && err.field !== undefined) body.field = err.field;
+    if (err instanceof RateLimitedError && err.retryAfterSeconds !== undefined) {
+      return { status: err.status, body, headers: { 'Retry-After': String(err.retryAfterSeconds) } };
+    }
     return { status: err.status, body };
   }
   if (err instanceof DomainError) {

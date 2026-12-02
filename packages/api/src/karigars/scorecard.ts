@@ -59,7 +59,7 @@ export async function loadScorecards(
   if (karigarIds.length === 0) return cards;
   const figures = await client.query<FigureRow>(
     `with per_job as (
-       select j.karigar_id, j.status, j.gold_issued_units, j.settled_at,
+       select j.karigar_id, j.status, j.gold_issued_units, j.settled_at, j.cancelled_at,
               coalesce(pj.loss, 0) as loss,
               case when j.settled_at is null then 0
                    else coalesce(greatest(0,
@@ -75,8 +75,8 @@ export async function loadScorecards(
         where j.shop_id = $1 and j.karigar_id = any($2::uuid[])
      )
      select karigar_id,
-            (count(*) filter (where status <> 'handed_over'))::int as open_jobs,
-            coalesce(sum(gold_issued_units) filter (where status <> 'handed_over'), 0)::text as gold_with,
+            (count(*) filter (where status <> 'handed_over' and cancelled_at is null))::int as open_jobs,
+            coalesce(sum(gold_issued_units) filter (where status <> 'handed_over' and cancelled_at is null), 0)::text as gold_with,
             (count(*) filter (where settled_at is not null))::int as finished_jobs,
             coalesce(sum(gold_issued_units) filter (where settled_at is not null), 0)::text as issued_finished,
             coalesce(sum(loss) filter (where settled_at is not null), 0)::text as loss_finished,
