@@ -8,7 +8,9 @@ import { expect, it } from 'vitest';
 import { recordConsentEvent } from '../../src/customers/record-consent.js';
 import { withTransaction } from '../../src/db/transaction.js';
 import { notApprovedSentence } from '../../src/whatsapp/outbound.js';
+import { wishSendJob } from '../../src/wishes/wish-send-job.js';
 import { appRolePool, describeDb, expectPgError } from '../db/db-test-helpers.js';
+import { makeScheduler } from '../jobs/job-test-helpers.js';
 import { newSession } from '../support/api-harness.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 import { DEFAULT_SENDER_REF, outboundOf } from '../whatsapp/whatsapp-test-helpers.js';
@@ -162,8 +164,8 @@ describeDb('Send wishes now (EP-33-S4, S5, S10, S13)', () => {
         wish: {
           id: 'WS-2026-00001',
           status: 'sent',
-          sentAt: '2026-03-14T03:00:00.000Z',
-          sentAtLocal: '2026-03-14T08:30:00.000+05:30',
+          sentAt: '2026-03-14T03:30:00.000Z',
+          sentAtLocal: '2026-03-14T09:00:00.000+05:30',
           failureReason: null,
           senderName: 'Sanjay (Owner)',
         },
@@ -182,6 +184,71 @@ describeDb('Send wishes now (EP-33-S4, S5, S10, S13)', () => {
       },
       { approved: false },
     ));
+  it('EP-11 quiet hours: a Send now at 08:30 is queued and reaches the provider at 09:00', () =>
+    withShop(async (s) => {
+      const priya = await addWishCustomer(s.h, PRIYA);
+      const res = await send(s.h, [birthday(priya.code)]);
+      expect((res.body.results as Array<Record<string, unknown>>)[0]).toMatchObject({ outcome: 'queued', wishId: 'WS-2026-00001' });
+      const { rows: jobs } = await s.h.pool.query(`select due_at from pending_jobs where shop_id = $1 and job_name = 'wish-send'`, [s.h.shop.shopId]);
+      expect(jobs).toEqual([{ due_at: new Date('2026-03-14T03:30:00Z') }]);
+      // 08:59: still held (the scheduler directly; runWishJobs would move the clock to 09:00).
+      const job = wishSendJob({ outbound: outboundDeps(s.h, s.fake), log: () => {} });
+      s.h.clock.set(new Date('2026-03-14T03:29:00Z'));
+      await makeScheduler(s.h.pool, s.h.clock, s.h.shop, [job]).tick();
+      expect(s.fake.calls).toEqual([]);
+      expect((await wishRows(s.h))[0]).toMatchObject({ delivery_status: 'queued' });
+      s.h.clock.set(new Date('2026-03-14T03:30:00Z'));
+      await makeScheduler(s.h.pool, s.h.clock, s.h.shop, [job]).tick();
+      expect(s.fake.delivered).toHaveLength(1);
+      expect((await wishRows(s.h))[0]).toMatchObject({ delivery_status: 'sent', sent_at: new Date('2026-03-14T03:30:00Z') });
+    }));
+  it('EP-11 quiet hours: a Send now at 21:00 or later is refused with the sentence; no row, audit or provider call', () =>
+    withShop(async (s) => {
+      const priya = await addWishCustomer(s.h, PRIYA);
+      // 20:59 is still allowed; the check below is at 21:00 and 23:30 on the occasion day.
+      for (const at of ['2026-03-14T15:30:00Z', '2026-03-14T18:00:00Z']) {
+        s.h.clock.set(new Date(at));
+        const res = await send(s.h, [birthday(priya.code)]);
+        expect(res.status).toBe(200);
+        expect(res.body.results).toEqual([
+          {
+            customerId: priya.code,
+            occasion: 'birthday',
+            outcome: 'refused',
+            message: 'WhatsApp quiet hours run from 21:00 to 09:00, so no wish was sent.',
+            wishId: null,
+          },
+        ]);
+      }
+      await runWishJobs(s.h, outboundDeps(s.h, s.fake));
+      expect(await wishRows(s.h)).toEqual([]);
+      expect(await wishAudit(s.h)).toEqual([]);
+      expect(s.fake.calls).toEqual([]);
+      s.h.clock.set(new Date('2026-03-14T15:29:00Z'));
+      const before = await send(s.h, [birthday(priya.code)]);
+      expect((before.body.results as Array<Record<string, unknown>>)[0]).toMatchObject({ outcome: 'queued' });
+      await runWishJobs(s.h, outboundDeps(s.h, s.fake));
+      expect(s.fake.delivered).toHaveLength(1);
+    }));
+  it('EP-33-S7: with both wish slots switched off, Send now is refused and nothing goes from the EP-12 default sender', async () => {
+    const h = await startWishesHarness();
+    const fake = new FakeWhatsAppProvider();
+    try {
+      await setSlots(h, { 1: { ...SANJAY_SLOT, active: false, isDefault: false }, 2: { ...RAJESH_SLOT, active: false } });
+      await approveWishTemplates(h, fake);
+      const priya = await addWishCustomer(h, PRIYA);
+      const res = await send(h, [birthday(priya.code)]);
+      expect(res.body.results).toEqual([
+        { customerId: priya.code, occasion: 'birthday', outcome: 'refused', message: 'No wish sender is switched on, so no wish was sent.', wishId: null },
+      ]);
+      h.clock.set(new Date('2026-03-14T03:30:00Z'));
+      await runWishJobs(h, outboundDeps(h, fake));
+      expect(await wishRows(h)).toEqual([]);
+      expect(fake.calls).toEqual([]);
+    } finally {
+      await h.close();
+    }
+  });
   it('EP-33-S4: with no wish slot set the wish goes from the EP-12 default sender', async () => {
     const h = await startWishesHarness();
     const fake = new FakeWhatsAppProvider();

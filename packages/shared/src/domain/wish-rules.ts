@@ -27,6 +27,8 @@ export const WISH_MESSAGES = {
   notConnected: 'WhatsApp is not connected, so the wish was not sent.',
   sendersStale: 'The senders were changed a moment ago. Check and save again.',
   defaultNotActive: 'Choose a default sender that is switched on.',
+  quietHours: 'WhatsApp quiet hours run from 21:00 to 09:00, so no wish was sent.',
+  noActiveSender: 'No wish sender is switched on, so no wish was sent.',
 } as const;
 /** Month and day of a YYYY-MM-DD date (a dob or an anniversary). */
 export function monthDayOf(isoDate: string): { month: number; day: number } {

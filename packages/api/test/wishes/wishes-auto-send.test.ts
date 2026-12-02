@@ -10,8 +10,9 @@ import { recordConsentEvent } from '../../src/customers/record-consent.js';
 import { withTransaction } from '../../src/db/transaction.js';
 import { wishesJob } from '../../src/jobs/handlers/wishes-9am.js';
 import { scheduleJob } from '../../src/jobs/job-store.js';
+import { wishSendJob } from '../../src/wishes/wish-send-job.js';
 import { describeDb } from '../db/db-test-helpers.js';
-import { runsOf } from '../jobs/job-test-helpers.js';
+import { makeScheduler, runsOf } from '../jobs/job-test-helpers.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 import {
   ARJUN_KAVYA,
@@ -23,7 +24,6 @@ import {
   PRIYA,
   RAJESH_SLOT,
   RAVI,
-  runWishJobs,
   SANJAY_REF,
   SANJAY_SLOT,
   setSlots,
@@ -35,7 +35,7 @@ import {
 interface Setup {
   h: WishesHarness;
   fake: FakeWhatsAppProvider;
-  /** One scheduler tick over wishes-9am and wish-send. */
+  /** One scheduler tick over wishes-9am and wish-send at the clock's time (it is not moved to 09:00). */
   tick(): Promise<number>;
 }
 async function withShop(fn: (s: Setup) => Promise<void>, opts: { autoSend?: boolean } = {}): Promise<void> {
@@ -45,7 +45,8 @@ async function withShop(fn: (s: Setup) => Promise<void>, opts: { autoSend?: bool
     await setSlots(h, { 1: SANJAY_SLOT, 2: RAJESH_SLOT });
     await approveWishTemplates(h, fake);
     await h.pool.query('update settings set auto_send_wishes = $2 where shop_id = $1', [h.shop.shopId, opts.autoSend ?? true]);
-    await fn({ h, fake, tick: () => runWishJobs(h, outboundDeps(h, fake), [wishesJob]) });
+    const jobs = [wishesJob, wishSendJob({ outbound: outboundDeps(h, fake), log: () => {} })];
+    await fn({ h, fake, tick: () => makeScheduler(h.pool, h.clock, h.shop, jobs).tick() });
   } finally {
     await h.close();
   }
@@ -98,6 +99,8 @@ describeDb('Wishes at 9 am (EP-33-S9)', () => {
       const res = await s.h.call('sendWishes', { items: [{ customerId: priya.code, occasion: 'birthday' }] }, { session: s.h.session });
       expect(res.status).toBe(200);
       await s.tick();
+      // Quiet hours (EP-11): the 08:40 send is held until 09:00.
+      expect(s.fake.calls).toEqual([]);
       await atNine(s);
       expect(await wishRows(s.h)).toEqual([expect.objectContaining({ sent_by_user_id: s.h.userId, delivery_status: 'sent' })]);
       expect(s.fake.delivered).toHaveLength(1);
@@ -111,6 +114,18 @@ describeDb('Wishes at 9 am (EP-33-S9)', () => {
       await atNine(s);
       expect((await wishRows(s.h)).map((w) => w.customer_code)).toEqual([priya.code]);
       expect(s.fake.delivered.map((d) => d.to)).toEqual(['+919841011111']);
+    }));
+  it('EP-33-S7: with both wish slots switched off the 9 am run queues and sends nothing', () =>
+    withShop(async (s) => {
+      await s.h.pool.query(
+        'update whatsapp_sender_identities set active = false, wish_default = false where shop_id = $1 and wish_sender_slot is not null',
+        [s.h.shop.shopId],
+      );
+      await addWishCustomer(s.h, PRIYA);
+      await atNine(s);
+      expect(await runsOf(s.h.pool, s.h.shop, 'wishes-9am')).toEqual([expect.objectContaining({ result: 'ok' })]);
+      expect(await wishRows(s.h)).toEqual([]);
+      expect(s.fake.calls).toEqual([]);
     }));
   it('EP-33-S9 AC4: with auto-send off the run is ok and sends nothing', () =>
     withShop(

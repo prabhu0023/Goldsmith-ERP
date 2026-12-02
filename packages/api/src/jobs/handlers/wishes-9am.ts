@@ -50,8 +50,16 @@ export const wishesJob: JobDefinition = {
     for (const item of items) {
       await tx.client.query('savepoint wish_item');
       try {
-        await queueWish(tx.client, ctx.shop, { customerCode: item.customerId, occasion: item.kind, date, actor: { kind: 'system' }, now: ctx.now });
+        const queued = await queueWish(tx.client, ctx.shop, {
+          customerCode: item.customerId,
+          occasion: item.kind,
+          date,
+          actor: { kind: 'system' },
+          now: ctx.now,
+        });
         await tx.client.query('release savepoint wish_item');
+        // Codes only: a refusal sentence may carry the customer's name.
+        if (queued.outcome === 'refused') console.error(`[wishes] the 9 am wish for ${item.customerId} was refused`);
       } catch {
         await tx.client.query('rollback to savepoint wish_item');
         console.error(`[wishes] the 9 am wish for ${item.customerId} could not be queued`);

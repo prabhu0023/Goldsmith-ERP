@@ -84,7 +84,7 @@ Role note: stories where the server stores, builds, checks, sends or audits on i
 ## EP-33-S4: Staff can send a wish now to opted-in customers
 
 - **Story ID:** EP-33-S4
-- **Status:** Done.
+- **Status:** Done. WhatsApp quiet hours (EP-11, user decision 2026-12-03): a Send now before 09:00 is queued and goes at 09:00; from 21:00 it is refused with "WhatsApp quiet hours run from 21:00 to 09:00, so no wish was sent."
 - **Title:** Staff can send a wish now to opted-in customers
 - **As a:** Staff
 - **I want:** to press "Send now" on one row, or select several of today's rows and send them together, so the server creates one wish per customer and occasion and sends it through the approved WhatsApp template from the chosen sender
@@ -157,7 +157,7 @@ Role note: stories where the server stores, builds, checks, sends or audits on i
 ## EP-33-S7: Owner can choose the two sender identities
 
 - **Story ID:** EP-33-S7
-- **Status:** Done. The owner's name for a slot is the wish display name; the customer's phone shows the sending number's WhatsApp profile. With no slot set, EP-12's default sender is used.
+- **Status:** Done. The owner's name for a slot is the wish display name; the customer's phone shows the sending number's WhatsApp profile. With no slot set, EP-12's default sender is used; with slots set and none switched on, a wish is refused ("No wish sender is switched on, so no wish was sent.") and the 9 am run sends none (user decision 2026-12-03).
 - **Title:** Owner can choose the two sender identities
 - **As a:** Owner
 - **I want:** to set which two sender identities wishes come from, give each a display name, mark one as the default for the 9 am run, and see both under "SENT FROM" on `wishes`

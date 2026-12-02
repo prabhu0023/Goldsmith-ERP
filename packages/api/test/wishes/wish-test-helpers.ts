@@ -5,7 +5,7 @@
  * taken home; the wish templates approved with Meta; the EP-12 sender numbers in wish slots; and
  * the wish-send job run through the scheduler with a FakeWhatsAppProvider (never the Meta API).
  */
-import { wishMetaBody } from '@goldsmith/shared';
+import { whatsappSendAt, wishMetaBody } from '@goldsmith/shared';
 import { makeScheduler } from '../jobs/job-test-helpers.js';
 import type { JobDefinition } from '../../src/jobs/job-definition.js';
 import type { OutboundDeps } from '../../src/whatsapp/outbound.js';
@@ -129,8 +129,14 @@ export const SANJAY_REF = 'pn-1002';
 export function outboundDeps(h: WishesHarness, fake: FakeWhatsAppProvider): OutboundDeps {
   return { pool: h.pool, provider: fake, clock: h.clock, defaultSenderRef: DEFAULT_SENDER_REF, log: () => {} };
 }
-/** One scheduler tick over the wish jobs (wish-send, plus any given). */
+/**
+ * One scheduler tick over the wish jobs (wish-send, plus any given). Inside the WhatsApp quiet
+ * hours the clock first moves to their end, when a queued wish is due (a send at 08:30 goes at
+ * 09:00); the quiet-hours tests in send-wishes.test.ts call the scheduler directly.
+ */
 export function runWishJobs(h: WishesHarness, deps: OutboundDeps, extra: readonly JobDefinition[] = []): Promise<number> {
+  const due = whatsappSendAt(h.clock.now().getTime());
+  if (due > h.clock.now().getTime()) h.clock.set(new Date(due));
   return makeScheduler(h.pool, h.clock, h.shop, [...extra, wishSendJob({ outbound: deps, log: () => {} })]).tick();
 }
 export interface WishRow {

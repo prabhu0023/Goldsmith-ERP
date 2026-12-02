@@ -1,12 +1,17 @@
 /**
  * The one wish send path (EP-33-S4, S5, S9, S10, S13), used by Send now and by the 9 am run, in
  * the caller's transaction. In order:
+ *   0. WhatsApp quiet hours (EP-11, 21:00 to 09:00 Asia/Kolkata): from 21:00 a wish is refused, so
+ *      none goes out at night or after its day; before 09:00 it is queued and its job is due at
+ *      09:00 (whatsappSendAt);
  *   1. the customer row is locked, so two sends for one customer run one after the other (S10 AC2);
  *      a missing or erased customer is refused;
  *   2. the occasion must be on `date` (Asia/Kolkata): tomorrow's and other days' are refused (S4 AC3);
  *   3. consent from the ledger, read now (EP-39 consentAtSend): not opted in is skipped and stores
  *      nothing, so a later opt-in can still be wished the same day (S5 AC1, AC4);
- *   4. the latest approved template version; none approved is refused with EP-12's sentence;
+ *   4. the latest approved template version; none approved is refused with EP-12's sentence; the
+ *      sender is the named slot or the default slot; with wish slots set but none switched on the
+ *      wish is refused (with no slot set, EP-12's default sender is used);
  *   5. the row is claimed on the unique key (customer, occasion, year): an existing wish answers
  *      "already wished this year"; a failed one is set back to queued and sent again on the same
  *      row (S10 AC5);
@@ -19,9 +24,13 @@ import {
   addShopDays,
   monthDayOf,
   occasionYear,
+  QUIET_HOURS,
   type RoleId,
+  shopDate,
+  shopDateTime,
   WISH_MESSAGES,
   type WishOccasion,
+  whatsappSendAt,
 } from '@goldsmith/shared';
 import type pg from 'pg';
 import { appendAudit, type AuditActor, SYSTEM_ACTORS } from '../audit/audit-writer.js';
@@ -67,6 +76,7 @@ export async function queueWish(client: pg.PoolClient, shop: ShopContext, input:
     message,
     wishId,
   });
+  if (now.getTime() >= shopDateTime(shopDate(now.getTime()), QUIET_HOURS.fromHour, 0)) return result('refused', WISH_MESSAGES.quietHours);
   const { rows } = await client.query<{ id: string; code: string; name: string; dob: string | null; anniversary: string | null; status: string }>(
     `select id, code, name, dob::text as dob, anniversary::text as anniversary, status
        from customers where shop_id = $1 and code = $2 for update`,
@@ -91,6 +101,7 @@ export async function queueWish(client: pg.PoolClient, shop: ShopContext, input:
     input.senderSlot === undefined
       ? slots.find((s) => s.wish_default && s.active)
       : slots.find((s) => s.wish_sender_slot === input.senderSlot);
+  if (slots.length > 0 && !sender?.active) return result('refused', WISH_MESSAGES.noActiveSender);
   const year = occasionYear(date);
   const userId = input.actor.kind === 'user' ? input.actor.id : null;
   const choice = [sender?.id ?? null, template.id, template.version, userId];
@@ -157,7 +168,7 @@ export async function queueWish(client: pg.PoolClient, shop: ShopContext, input:
   await scheduleJob(client, shop, {
     jobName: WISH_SEND_JOB,
     runKey,
-    dueAt: now,
+    dueAt: new Date(whatsappSendAt(now.getTime())),
     maxAttempts: WISH_SEND_MAX_ATTEMPTS,
     now,
     payload: { wishId: wishCode },

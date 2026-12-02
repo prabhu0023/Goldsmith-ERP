@@ -15,7 +15,7 @@ Decisions the owner made:
 | Question | Answer | Where it shows |
 | --- | --- | --- |
 | Send time | Fixed at 9 am (EP-13) | `wishes-9am` runs daily 09:00 Asia/Kolkata; no `wishSendTime` key |
-| Quiet hours | 21:00 to 09:00 IST (EP-11) | Not changed here |
+| Quiet hours | 21:00 to 09:00 IST (EP-11); for wishes the user decided on 2026-12-03: hold before 09:00, refuse from 21:00 | `queueWish` refuses from 21:00 ("WhatsApp quiet hours run from 21:00 to 09:00, so no wish was sent."); before 09:00 the `wish-send` job is due at `whatsappSendAt` (09:00) |
 | Provider | Meta Cloud API through EP-12 | Every send goes through `sendTemplateMessage` |
 | Consent and opt-out | EP-17 / EP-39 ledger; `STOP` only | `consentAtSend` in `queueWish`, and EP-12-S5's check again at the send |
 | Who changes settings, messages and senders | The owner only | `updateWishTemplate`, `updateWishSenders` are `ownerOnly`; the switch is EP-13's `setSetting` |
@@ -24,7 +24,7 @@ Readings where the stories leave a gap:
 1. **Sending is a job.** No provider call runs in a request. `queueWish` (used by "Send now" and the 9 am run) locks the customer row, checks the occasion is today, checks consent with `consentAtSend`, finds the latest approved message version, inserts the `wishes` row (one per customer, occasion and year), writes `wish_sent` (or `wish_resent` when a failed row is queued again) and schedules one `wish-send` job.
 2. **`kind` is the occasion column.** The existing `wishes.kind` column is kept (renaming breaks EP-02 tests, the seed and `ops/sends-after.ts`); the contract calls it `occasion`.
 3. **"Send now" is a command, not a create.** A create replay answers only `{ ok, id }` and would lose the per-customer outcomes. A retry is safe: the one-per-year rule answers "already wished this year" and sends nothing.
-4. **Sender fallback.** With no wish slot set, a wish goes from EP-12's default sender. `active` applies to wish slots only.
+4. **Sender fallback.** With no wish slot set, a wish goes from EP-12's default sender. With slots set and none switched on, `queueWish` refuses the wish ("No wish sender is switched on, so no wish was sent.") and the 9 am run logs the customer code (user decision 2026-12-03). `active` applies to wish slots only.
 5. **Wish display name.** `syncSenderIdentities` overwrites `display_name` from `WHATSAPP_SENDERS` on every start, so the owner's name for a slot is the separate `wish_display_name`. The screen and preview show it; the customer's phone shows the sending number's WhatsApp profile.
 6. **Message version names.** Version 1 is registered as `wish_birthday` / `wish_anniversary`; later versions as `wish_<occasion>_v<n>`. A send uses the latest version whose Meta template is `approved`.
 7. **`{name}`** must appear exactly once and is filled with the first word of the customer's name (`{{1}}` in the Meta body).
