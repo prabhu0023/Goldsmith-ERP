@@ -34,15 +34,14 @@ describeDb('sends after a restore point (S9)', () => {
         [shop],
       )
     ).rows[0].id;
-    const wish = (code: string, at: string) =>
-      pool.query(`insert into wishes (shop_id, code, at, customer_id, kind, sender_name) values ($1, $2, $3, $4, 'birthday', 'Sender Person')`, [
-        shop,
-        code,
-        at,
-        customer,
-      ]);
-    await wish('WS-BEFORE', BEFORE);
-    await wish('WS-AFTER', AFTER(5));
+    // One wish per customer, occasion and year (EP-33 wishes_one_per_year): the two rows differ in occasion.
+    const wish = (code: string, at: string, kind: string) =>
+      pool.query(
+        `insert into wishes (shop_id, code, at, customer_id, kind, occasion_year, sender_name) values ($1, $2, $3, $4, $5, 2026, 'Sender Person')`,
+        [shop, code, at, customer, kind],
+      );
+    await wish('WS-BEFORE', BEFORE, 'anniversary');
+    await wish('WS-AFTER', AFTER(5), 'birthday');
     const broadcast = async (code: string, at: string) => {
       const id = (
         await pool.query<{ id: string }>(
@@ -75,6 +74,7 @@ describeDb('sends after a restore point (S9)', () => {
       );
     await audit('wishes_sent', 'wish', 'WS-BEFORE', BEFORE);
     await audit('wishes_sent', 'wish', 'WS-AFTER', AFTER(5));
+    await audit('wish_sent', 'wish', 'WS-AFTER', AFTER(6));
     await audit('broadcast_sent', 'broadcast', 'BC-AFTER', AFTER(10));
     await audit('activation_link_sent', 'user', 'USER-1', AFTER(30));
     await audit('lead_created', 'lead', 'LD-1', AFTER(31));
@@ -97,6 +97,7 @@ describeDb('sends after a restore point (S9)', () => {
     expect(list.broadcasts).toEqual([{ code: 'BC-AFTER', audience: 'VIP Bridal', at: '2026-05-18T10:10:00.000Z', recipients: 1 }]);
     expect(list.audit.map((a) => [a.kind, a.entityType, a.entityId])).toEqual([
       ['wishes_sent', 'wish', 'WS-AFTER'],
+      ['wish_sent', 'wish', 'WS-AFTER'],
       ['broadcast_sent', 'broadcast', 'BC-AFTER'],
       ['activation_link_sent', 'user', 'USER-1'],
     ]);
@@ -116,13 +117,13 @@ describeDb('sends after a restore point (S9)', () => {
     expect(list.outbox).toEqual([]);
     expect(list.wishes.map((w) => w.code)).toEqual(['WS-AFTER']);
     expect(list.broadcasts.map((b) => b.code)).toEqual(['BC-AFTER']);
-    expect(list.audit.map((a) => a.entityId)).toEqual(['WS-AFTER', 'BC-AFTER']);
+    expect(list.audit.map((a) => a.entityId)).toEqual(['WS-AFTER', 'WS-AFTER', 'BC-AFTER']);
   });
   it('counts the audit entries by kind in the window as the lost work', async () => {
     expect(await lostWorkSince(pool, window)).toEqual({
       window: { since: '2026-05-18T10:00:00.000Z', until: null },
-      total: 5,
-      byKind: { activation_link_sent: 1, broadcast_sent: 1, lead_created: 2, wishes_sent: 1 },
+      total: 6,
+      byKind: { activation_link_sent: 1, broadcast_sent: 1, lead_created: 2, wish_sent: 1, wishes_sent: 1 },
     });
     expect(await lostWorkSince(pool, { since: new Date('2026-05-19T00:00:00Z') })).toMatchObject({ total: 0, byKind: {} });
   });

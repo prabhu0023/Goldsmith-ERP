@@ -2,15 +2,15 @@
  * What was sent after a restore point (EP-38-S9). After a restore the shop must not resend
  * what already went out, and staff must redo the work that was lost. `listSendsSince` reads the
  * live database (read-only) for a time window: outbox events of the `notify.*` and `wishes.*`
- * topics, wishes, broadcasts, and the audit entries of the kinds `wishes_sent`, `broadcast_sent`
- * and `activation_link_sent`. `lostWorkSince` counts audit entries by kind in the same window.
+ * topics, wishes, broadcasts, and the audit entries of the kinds `wishes_sent`, `wish_sent` (EP-33,
+ * one per wish), `broadcast_sent` and `activation_link_sent`. `lostWorkSince` counts audit entries by kind in the same window.
  * Every query selects codes, ids, kinds and times only: never an outbox payload, a message text,
  * a name, a phone number or a token. What the provider did with a message (message id, template,
  * delivery status) needs the notification stories (EP-11, EP-12) and is not listed.
  */
 import type pg from 'pg';
 import { createPool } from '../db/connection.js';
-export const SEND_AUDIT_KINDS = ['wishes_sent', 'broadcast_sent', 'activation_link_sent'] as const;
+export const SEND_AUDIT_KINDS = ['wishes_sent', 'wish_sent', 'broadcast_sent', 'activation_link_sent'] as const;
 export interface SendWindow {
   since: Date;
   /** Inclusive end of the window; open-ended when undefined. */
