@@ -37,6 +37,8 @@ export const REAL_READS = [
   'listSettingChanges',
   'listParcels',
   'readParcel',
+  'readParcelVerdict',
+  'readKarigarRecentGaps',
   'listPieces',
   'readStockTotals',
   'listSoldOutDesigns',
@@ -84,7 +86,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readRailBadges,
   ],
   // A stopped parcel's pieces count under With QC (EP-22-S8 AC5).
-  'parcel.stopped': () => [R.readParcel, R.listParcels, R.listPieces, R.listDecisions, R.readTodayCards, R.readRailBadges],
+  'parcel.stopped': () => [R.readParcel, R.readParcelVerdict, R.listParcels, R.listPieces, R.listDecisions, R.readTodayCards, R.readRailBadges],
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.readRailBadges],
   'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
@@ -101,9 +103,10 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listDecisions,
     R.listKarigars,
     R.readKarigarScorecard,
+    R.readKarigarRecentGaps,
   ],
-  'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
-  'tag.saved': () => [R.readParcel],
+  'parcel.handed_over': () => [R.listParcels, R.readParcel, R.readParcelVerdict, R.readTodayCards, R.readRailBadges],
+  'tag.saved': () => [R.readParcel, R.readParcelVerdict],
   'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],
   // The signed-in user's own access ended: nothing to refetch, the bridge ends the session. For
   // another user (not sent today: the audience is that user) the owner's list is stale.

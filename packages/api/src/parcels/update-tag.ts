@@ -8,13 +8,16 @@
  * On a stopped parcel only the piece the owner asked to re-check may be saved (`resolution`
  * `rechecking`); that save writes `tag_rechecked` and clears `resolution` and `recheck_piece_id`,
  * leaving the status to EP-23's verdict (FU-EP21-04). Every other save writes `tag_saved`, with
- * `checkCleared` when a check row was removed.
+ * `checkCleared` when a check row was removed. The verdict is stored again in the same transaction:
+ * a re-tag that leaves an open parcel mismatched stops it, and the re-check save reopens the parcel
+ * or stops it again (EP-23-S7, S10, `syncParcelVerdict`).
  */
 import type { contract } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { Handler } from '../pipeline/registry.js';
 import { assertParcelOpen, lockParcel, recomputeStage } from './parcel-store.js';
+import { syncParcelVerdict } from './parcel-verdict.js';
 import {
   assertDraftOfParcel,
   assertPieceVersion,
@@ -83,6 +86,7 @@ export const updateTag: Handler<typeof contract.updateTag> = async (tx, ctx, inp
     ]);
   }
   await recomputeStage(tx, ctx, parcel);
+  await syncParcelVerdict(tx, ctx, parcel, { recheckSave: recheck });
   const checkCleared = (cleared.rowCount ?? 0) > 0;
   await auditChange(tx, ctx, {
     kind: recheck ? 'tag_rechecked' : 'tag_saved',

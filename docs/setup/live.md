@@ -71,6 +71,8 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 | `problem.raised` | Problem raised on a job or piece (G26, EP-22; a piece entering `stopped`) | piece | `role:staff` + `role:owner` | yes |
 | `problem.cleared` | Problem cleared (G26, EP-22; a stopped piece back to its previous state) | piece | `role:staff` + `role:owner` | yes |
 
+`parcel.stopped` for a mismatch is produced by EP-23's `syncParcelVerdict` (`packages/api/src/parcels/parcel-verdict.ts`) when a tag save completes a parcel that does not add up, and again when a re-check save still mismatches; the owner's re-check emits `tag.saved` for the re-checked piece, and a release or a send-back emits `karigar_job.status_changed` ([match-gate.md](match-gate.md)).
+
 Holds were removed from v1, so there is no "piece held" event. A G26 event is one more entry in the registry; the transport does not change (S11 AC5).
 
 **Permission filter (S5).** After routing, every receiver is checked against the one permission list (`OPERATION_RULES`) through `ENTITY_READ_PERMISSIONS` and `roleMay`, with the role, status and karigar link read from the database once per delivery batch:

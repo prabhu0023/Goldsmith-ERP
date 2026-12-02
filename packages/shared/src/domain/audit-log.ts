@@ -129,6 +129,8 @@ export const AUDIT_ACTIONS = [
   'deletion_run_done',
   // EP-39 access review.
   'access_review_done',
+  // EP-23 exact-match gate.
+  'parcel_stopped',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -244,6 +246,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   deletion_request_refused: 'Deletion request refused',
   deletion_run_done: 'Deletion carried out',
   access_review_done: 'Access review done',
+  parcel_stopped: 'Parcel stopped',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -382,6 +385,7 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   deletion_request_refused: 'deletion_request',
   deletion_run_done: 'deletion_request',
   access_review_done: 'access_review',
+  parcel_stopped: 'parcel',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */
@@ -408,7 +412,7 @@ export interface AuditGroup {
 export const AUDIT_GROUPS: readonly AuditGroup[] = [
   { id: 'all', label: 'Everything', kinds: [] },
   { id: 'edits', label: 'Tag edits', kinds: ['edit_applied', 'edit_refused'] },
-  { id: 'losses', label: 'Parcels and losses', kinds: ['loss_accepted', 'parcel_sent_back', 'parcel_last_digit'] },
+  { id: 'losses', label: 'Parcels and losses', kinds: ['loss_accepted', 'parcel_sent_back', 'parcel_last_digit', 'parcel_stopped'] },
   { id: 'problems', label: 'Problems', kinds: ['problem_cleared'] },
   { id: 'scrap', label: 'Scrap', kinds: ['scrap_marked', 'scrap_declined'] },
   { id: 'stock-out', label: 'Stock-out', kinds: ['stock_out'] },
@@ -473,7 +477,7 @@ export const TRANSITION_AUDIT_KINDS = {
   recordParcelArrival: 'parcel_arrival_recorded',
   saveTag: 'tag_saved',
   qcTick: 'qc_checked',
-  releaseParcel: 'parcel_released',
+  releaseParcel: 'piece_state_changed',
   ownerRecheckTag: 'tag_recheck_requested',
   raiseProblem: 'problem_raised',
   proposeEdit: 'edit_proposed',

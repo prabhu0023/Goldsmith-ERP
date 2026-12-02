@@ -29,6 +29,7 @@ import { referenceOperations } from './reference-contract.js';
 import { jobOperations } from './jobs-contract.js';
 import { karigarPortalOperations } from './karigar-portal-contract.js';
 import { parcelOperations } from './parcels-contract.js';
+import { matchGateOperations } from './match-gate-contract.js';
 
 /** Bumped when an operation's input or result changes shape. */
 export const CONTRACT_VERSION = '1.0.0';
@@ -99,6 +100,7 @@ export const contract = {
   ...jobOperations,
   ...karigarPortalOperations,
   ...parcelOperations,
+  ...matchGateOperations,
   ...observabilityOperations,
 } as const;
 

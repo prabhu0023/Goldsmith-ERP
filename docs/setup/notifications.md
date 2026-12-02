@@ -47,7 +47,7 @@ Recipients are users whose status is not `deactivated`, by role. A karigar is re
 | `karigar_job.overdue` | `{ jobId }` | staff, owners | `job_overdue` (late) |
 | `notify.karigar_job_overdue_reminder` | `{ jobId, overdueDays }` | the job's karigar | `job_overdue_reminder` (late) |
 
-The producers of `problemId`, `actorUserId`, `phase: 'arrived'` and the scrap request are later epics (FU-050). The tests emit those events with `emitLiveEvent` and `emitOutboxEvent`.
+The mismatch `parcel.stopped` (no `problemId`) is produced by EP-23 when a tag save stops a parcel, and again when a re-check save still mismatches ([match-gate.md](match-gate.md)). The producers of `problemId`, `actorUserId`, `phase: 'arrived'` and the scrap request are later epics (FU-050). The tests emit those events with `emitLiveEvent` and `emitOutboxEvent`.
 
 ## Templates
 

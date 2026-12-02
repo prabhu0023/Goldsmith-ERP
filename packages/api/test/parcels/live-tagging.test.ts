@@ -24,6 +24,9 @@ describeDb('EP-21-S11 two staff tag one parcel live', () => {
     sanjay = await openBrowser(h, 'Sanjay Seth', 'owner');
     parcelId = await seedWeighedParcel(h, rajesh.token);
     await seedDraftPieces(h, parcelId, SEVEN_TAGGED);
+    // 7 × 9.0000 g (1.1000 g stones) and the 5 tags these tests save at 84.5000 g (6.1000 g) weigh
+    // up to 485.5000 g (38.2000 g) exactly, so EP-23's gate keeps the parcel open at 12 of 12.
+    await h.pool.query('update pieces set gross_units = 90000, stone_units = 11000 where parcel_id = $1', [parcelId]);
     rajesh.client.joinPresence(PARCEL);
     deepak.client.joinPresence(PARCEL);
     await until(() => (rajesh.presence.get(PARCEL) ?? []).some((o) => o.name === 'Deepak Rao'), 2_000, 'Rajesh seeing Deepak on the parcel');

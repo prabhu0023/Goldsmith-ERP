@@ -9,7 +9,9 @@ import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
 import { LeadReview } from './leads/LeadReview';
 import { MetalPoolPage } from './pool/MetalPoolPage';
+import { OwnerClearMismatch } from './parcels/OwnerClearMismatch';
 import { ParcelArrival } from './parcels/ParcelArrival';
+import { ParcelMatch } from './parcels/ParcelMatch';
 import { ParcelsList } from './parcels/ParcelsList';
 import { QcCheck } from './parcels/QcCheck';
 import { TagItem } from './parcels/TagItem';
@@ -62,6 +64,8 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-arrival': ParcelArrival,
   'parcel-tag': TagItem,
   'parcel-qc': QcCheck,
+  'parcel-match': ParcelMatch,
+  'parcel-clear': OwnerClearMismatch,
   wishes: Wishes,
   'k-jobs': KarigarPortal,
 };
