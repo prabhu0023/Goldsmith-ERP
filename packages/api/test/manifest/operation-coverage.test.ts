@@ -44,6 +44,9 @@ const MANIFEST: Record<string, Row> = {
   listLeads: row('leads/inbox.test.ts', 'leads/inbox.test.ts', { na: 'no business rule: every tab is a list, an empty one answers items: [] (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
   readLead: row('leads/inbox.test.ts', MATRIX_VALIDATION, 'leads/inbox.test.ts', 'leads/inbox.test.ts'),
   startWorkingLead: row('leads/start-working.test.ts', MATRIX_VALIDATION, 'leads/start-working.test.ts', 'leads/start-working.test.ts'),
+  // EP-29: keep a lead that needs a glance, close it as not an order.
+  confirmLead: row('leads/confirm-lead.test.ts', MATRIX_VALIDATION, 'leads/confirm-lead.test.ts', 'leads/confirm-lead.test.ts'),
+  markLeadNotAnOrder: row('leads/not-an-order.test.ts', MATRIX_VALIDATION, 'leads/not-an-order.test.ts', 'leads/not-an-order.test.ts'),
   readLateLeads: row('leads/inbox.test.ts', { na: ok }, { na: 'no business rule: no late lead answers count 0 and sentence null (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
@@ -127,6 +130,9 @@ const MANIFEST: Record<string, Row> = {
   listAttachments: row('files/attachments.test.ts', MATRIX_VALIDATION, 'files/attachments.test.ts'),
   // Pieces
   readPiece: row('services/read-piece.test.ts', MATRIX_VALIDATION, 'services/read-piece.test.ts'),
+  // Stock (EP-22)
+  listPieces: row('stock/list-pieces.test.ts', 'stock/list-pieces.test.ts', { na: 'no business rule; a search that matches nothing answers an empty page with the chip counts (stock/list-pieces.test.ts)' }, 'stock/list-pieces.test.ts'),
+  readStockTotals: row('stock/stock-totals.test.ts', { na: ok }, { na: 'no business rule; an empty floor answers 0 pieces and 0.0000 g (stock/stock-totals.test.ts)' }, 'stock/stock-totals.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),
@@ -137,6 +143,7 @@ const MANIFEST: Record<string, Row> = {
   readDesign: row('designs/sold-out.test.ts', MATRIX_VALIDATION, 'designs/sold-out.test.ts', 'designs/sold-out.test.ts'),
   listDesigns: row('designs/sold-out.test.ts', MATRIX_VALIDATION, { na: 'no business rule; filters that match nothing answer an empty page (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
   countSoldOutDesigns: row('designs/sold-out.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
+  listSoldOutDesigns: row('stock/sold-out-list.test.ts', 'stock/sold-out-list.test.ts', { na: 'no business rule; only sold-out designs are listed, the rest are left out (stock/sold-out-list.test.ts)' }, 'stock/sold-out-list.test.ts'),
   // Metal pool
   readPoolBalance: row('pool/pool-reads.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (pool/pool-reads.test.ts)' }, 'pool/pool-reads.test.ts'),
   listPoolEntries: row('pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts'),

@@ -51,6 +51,8 @@ export interface LeadDraft {
   /** The SLA limit in force when the lead arrived; null leaves it to the setting. */
   slaLimitHours: number | null;
   items: readonly LeadItemDraft[];
+  /** broadcasts.id (uuid) of the broadcast a WhatsApp reply answers (EP-29-S11). */
+  broadcastId?: string | null;
 }
 export interface InsertedLead {
   id: string;
@@ -75,6 +77,7 @@ export async function insertLead(tx: Tx, shop: ShopContext, draft: LeadDraft): P
     taken_by: draft.takenBy,
     note: draft.note,
     sla_limit_hours: draft.slaLimitHours,
+    broadcast_id: draft.broadcastId ?? null,
   });
   for (const [position, item] of draft.items.entries()) {
     await insertScoped(tx.client, shop, 'lead_items', {

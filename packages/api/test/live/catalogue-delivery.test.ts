@@ -16,8 +16,10 @@ import { addJob, addParcel, karigarOf, type LiveHarness, type LiveTestClient, sl
 
 type Person = { id: string; token: string };
 const PARCEL = 'BATCH-2026-044';
+/** The four G26 events accepted in EP-22, to staff and the owner. */
+const EP22 = ['Parcel released into stock', 'Piece scrapped', 'Problem raised on a job or piece', 'Problem cleared'];
 
-describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11) and settings.changed (EP-13)', () => {
+describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11), settings.changed (EP-13) and the four EP-22 events', () => {
   let h: LiveHarness;
   const people: Record<string, Person> = {};
   const streams: Record<string, LiveTestClient> = {};
@@ -44,7 +46,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     await h?.close();
   });
 
-  it('S11 AC2: each of the 12 events, published once, reaches exactly its audience once', async () => {
+  it('S11 AC2: each catalogue event, published once, reaches exactly its audience once', async () => {
     const { deepak, lakshmi, mahesh } = people;
     await h.emit('piece.billed', { entityId: 'TAG-8841', entityVersion: 8, actorUserId: deepak.id });
     await h.emit('parcel.stopped', { entityId: PARCEL, parcelId: PARCEL, entityVersion: 3 });
@@ -58,6 +60,10 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     await h.emit('user.access_changed', { entityId: mahesh.id, entityVersion: 2, userId: mahesh.id });
     await h.emit('user.list_changed', { entityId: mahesh.id, entityVersion: 2 });
     await h.emit('notification.changed', { entityId: 'NT-2026-00001', entityVersion: 1, recipientUserId: people.rajesh.id });
+    await h.emit('parcel.released', { entityId: PARCEL, entityVersion: 5 });
+    await h.emit('piece.scrapped', { entityId: 'TAG-7001', entityVersion: 3 });
+    await h.emit('problem.raised', { entityId: 'TAG-8802', entityVersion: 4 });
+    await h.emit('problem.cleared', { entityId: 'TAG-8802', entityVersion: 5 });
     await h.emit('settings.changed', { entityId: 'leadSlaHours', entityVersion: 2 });
     await streams.mahesh.ended;
     await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Setting changed');
@@ -73,6 +79,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Tag saved on a shared parcel',
       'Metal pool changed',
       'Notification changed',
+      ...EP22,
       'Setting changed',
     ]);
     expect(got('deepak')).toEqual([
@@ -82,15 +89,19 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Karigar job status changed',
       'Parcel handed over by karigar',
       'Metal pool changed',
+      ...EP22,
       'Setting changed',
     ]);
+    // EP-22-S7, S10: a billing reaches the owner too, never the seller.
     expect(got('sanjay')).toEqual([
+      'Piece billed by one staff member',
       'Parcel stopped (mismatch or raised problem)',
       'Edit proposed / token sent',
       'Lead arrived / passed its SLA',
       'Karigar job status changed',
       'Metal pool changed',
       'User list changed',
+      ...EP22,
       'Setting changed',
     ]);
     expect(got('lakshmi')).toEqual(['Karigar job status changed']);

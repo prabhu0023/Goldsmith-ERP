@@ -5,7 +5,10 @@
  *
  * In one transaction, each step safe to repeat:
  *   1. erase the customer (EP-17-S13) unless already erased, as "System (deletion run)";
- *   2. clear the customer name and phone of the linked leads;
+ *   2. clear the customer name, phone and message of the linked leads and set their title to
+ *      "Erased customer" (an intake title holds the sender phone or name), the values of their fields,
+ *      and the sender, subject, text and content hash of their intake messages (EP-29; the sender
+ *      becomes "erased", as a message keeps one, so a redelivery still finds its row);
  *   3. for each linked file not yet removed: detach it from the linked leads. A file still attached
  *      to another owner (a piece, job, order copy or another lead) is kept as it is (FU-107). Any
  *      other file loses its original, thumbnail and display objects, is marked removed (links and
@@ -33,6 +36,8 @@ export const DELETION_RUN_MAX_ATTEMPTS = 5;
 const LABEL = 'deletion run';
 /** The original name a removed file keeps in place of one that could name the customer. */
 const ERASED_FILE_NAME = 'erased';
+/** The sender an erased intake message keeps (inbound_messages needs a phone or an address). */
+const ERASED_SENDER = 'erased';
 export interface DeletionRunDeps {
   /** File storage; without it a run that has files to remove fails (and is retried). */
   storage?: ObjectStorage;
@@ -90,9 +95,23 @@ export async function runDeletion(
   // 2. The linked leads.
   if (targets.leadIds.length > 0) {
     await client.query(
-      `update leads set customer_name = null, phone = null
-        where shop_id = $1 and id = any($2::uuid[]) and (customer_name is not null or phone is not null)`,
+      `update leads set customer_name = null, phone = null, message = null, title = $3
+        where shop_id = $1 and id = any($2::uuid[])
+          and (customer_name is not null or phone is not null or message is not null or title is distinct from $3)`,
+      [shop.shopId, targets.leadIds, ERASED_CUSTOMER_NAME],
+    );
+    await client.query(
+      `update lead_fields set value = null, corrected_value = null
+        where shop_id = $1 and lead_id = any($2::uuid[]) and (value is not null or corrected_value is not null)`,
       [shop.shopId, targets.leadIds],
+    );
+    await client.query(
+      `update inbound_messages
+          set sender_phone = case when sender_phone is null then null else $3::text end,
+              sender_address = case when sender_address is null then null else $3::text end,
+              sender_name = null, subject = null, raw_text = null, content_hash = null
+        where shop_id = $1 and lead_id = any($2::uuid[])`,
+      [shop.shopId, targets.leadIds, ERASED_SENDER],
     );
   }
   // 3. The files attached to them.

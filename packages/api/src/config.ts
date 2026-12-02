@@ -50,6 +50,11 @@ export const ENV_VARS = [
   { name: 'WHATSAPP_API_BASE_URL', required: false },
   { name: 'WHATSAPP_OPT_OUT_KEYWORDS', required: false },
   { name: 'WHATSAPP_OPT_OUT_WORDS', required: false },
+  { name: 'EMAIL_INTAKE_MODE', required: false },
+  { name: 'EMAIL_INBOX_ADDRESS', required: false },
+  { name: 'EMAIL_INTAKE_SNS_TOPIC_ARN', required: false },
+  { name: 'EMAIL_INTAKE_BUCKET', required: false },
+  { name: 'EMAIL_INTAKE_REGION', required: false },
   { name: 'EMAIL_IMAP_HOST', required: false },
   { name: 'EMAIL_IMAP_USER', required: false },
   { name: 'EMAIL_IMAP_PASSWORD', required: false },
@@ -165,6 +170,28 @@ const WHATSAPP_REQUIRED = [
   'WHATSAPP_VERIFY_TOKEN',
   'WHATSAPP_SENDERS',
 ] as const satisfies readonly EnvVarName[];
+/**
+ * How purchase-order emails arrive (EP-29-S2): `ses` is Amazon SES storing the raw email in S3 and
+ * posting a signed SNS notification to POST /api/email/inbound; `off` (unset) mounts no route.
+ */
+export type EmailIntakeMode = 'ses' | 'off';
+/** The SES and S3 region when EMAIL_INTAKE_REGION is unset (Mumbai). */
+export const DEFAULT_EMAIL_INTAKE_REGION = 'ap-south-1';
+/** The SES intake settings; set only when emailIntakeMode is ses. */
+export interface EmailIntakeConfig {
+  /** The shop inbox; a notification for any other recipient is refused. */
+  inboxAddress: string;
+  /** The only SNS topic whose notifications are accepted. */
+  snsTopicArn: string;
+  /** The S3 bucket the SES receipt rule writes the raw emails to. */
+  bucket: string;
+  region: string;
+}
+const EMAIL_INTAKE_REQUIRED = [
+  'EMAIL_INBOX_ADDRESS',
+  'EMAIL_INTAKE_SNS_TOPIC_ARN',
+  'EMAIL_INTAKE_BUCKET',
+] as const satisfies readonly EnvVarName[];
 /** `Name|+919800000000|<phone number id>` entries separated by `;`, or null when malformed. */
 export function parseWhatsAppSenders(text: string): WhatsAppSenderConfig[] | null {
   const entries = text
@@ -237,6 +264,10 @@ export interface Config {
   whatsappAccessToken?: string;
   /** The whole-message replies that withdraw WhatsApp consent (EP-39-S5), compared ignoring case. */
   whatsappOptOutWords: string[];
+  /** ses accepts SES email notifications; off mounts no email route (EP-29-S2). */
+  emailIntakeMode: EmailIntakeMode;
+  /** Set only when emailIntakeMode is ses. */
+  emailIntake?: EmailIntakeConfig;
   emailImapHost?: string;
   emailImapUser?: string;
   emailImapPassword?: string;
@@ -461,6 +492,25 @@ export function loadConfig(env: Env = process.env): Config {
       };
     }
   }
+  const emailIntakeModeText = read('EMAIL_INTAKE_MODE');
+  if (emailIntakeModeText !== undefined && emailIntakeModeText !== 'ses') {
+    problems.push('EMAIL_INTAKE_MODE must be ses or unset');
+  }
+  const emailIntakeMode: EmailIntakeMode = emailIntakeModeText === 'ses' ? 'ses' : 'off';
+  let emailIntake: EmailIntakeConfig | undefined;
+  if (emailIntakeMode === 'ses') {
+    // The problems name the variable, never its value.
+    const missing = EMAIL_INTAKE_REQUIRED.filter((name) => read(name) === undefined);
+    for (const name of missing) problems.push(`${name} is required when EMAIL_INTAKE_MODE=ses`);
+    if (missing.length === 0) {
+      emailIntake = {
+        inboxAddress: read('EMAIL_INBOX_ADDRESS') as string,
+        snsTopicArn: read('EMAIL_INTAKE_SNS_TOPIC_ARN') as string,
+        bucket: read('EMAIL_INTAKE_BUCKET') as string,
+        region: read('EMAIL_INTAKE_REGION') ?? DEFAULT_EMAIL_INTAKE_REGION,
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -488,6 +538,8 @@ export function loadConfig(env: Env = process.env): Config {
     whatsappPhoneNumberId: read('WHATSAPP_PHONE_NUMBER_ID'),
     whatsappAccessToken: read('WHATSAPP_ACCESS_TOKEN'),
     whatsappOptOutWords,
+    emailIntakeMode,
+    ...(emailIntake ? { emailIntake } : {}),
     emailImapHost: read('EMAIL_IMAP_HOST'),
     emailImapUser: read('EMAIL_IMAP_USER'),
     emailImapPassword: read('EMAIL_IMAP_PASSWORD'),

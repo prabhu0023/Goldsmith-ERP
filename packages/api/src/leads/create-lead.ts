@@ -56,7 +56,7 @@ async function freeFilesOf(tx: Tx, ctx: OperationCtx, codes: readonly string[]):
   return unique.map((code) => rows.find((r) => r.code === code) as FreeFile);
 }
 /** The uuid of the active customer who holds `phone`, by the EP-17 match; null when none does. */
-async function customerFor(tx: Tx, ctx: OperationCtx, phone: string | null): Promise<{ id: string; code: string } | null> {
+export async function customerFor(tx: Tx, ctx: OperationCtx, phone: string | null): Promise<{ id: string; code: string } | null> {
   if (phone === null) return null;
   const match = await findCustomerByPhone(tx.client, ctx.shop, phone);
   if (match === null) return null;

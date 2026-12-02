@@ -164,6 +164,15 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addLead(h.pool, h.shop, { code: 'LD-2026-611', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
     return () => h.call('startWorkingLead', { leadId: 'LD-2026-611' }, { session: h.session });
   },
+  async confirmLead(h) {
+    await addLead(h.pool, h.shop, { code: 'LD-2026-621', state: 'needs_glance', arrivedAt: '2026-11-21T09:00:00Z' });
+    const body = { leadId: 'LD-2026-621', version: 1, customerName: 'Test customer', neededBy: null, items: [{ name: 'Temple Haram', qty: 1 }] };
+    return () => h.call('confirmLead', body, { session: h.session });
+  },
+  async markLeadNotAnOrder(h) {
+    await addLead(h.pool, h.shop, { code: 'LD-2026-631', state: 'needs_glance', arrivedAt: '2026-11-21T09:00:00Z' });
+    return () => h.call('markLeadNotAnOrder', { leadId: 'LD-2026-631' }, { session: h.session });
+  },
   async retryJobRun(h) {
     await h.pool.query(
       `insert into job_runs (shop_id, code, job_name, scheduled_at, started_at, finished_at, attempts, result, error_text)
@@ -603,6 +612,7 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'edit-token-expiry': { kinds: ['edit_token_expired'] },
   'wishes-9am': { kinds: ['wish_sent', 'wish_resent'] },
   'file-retention': { kinds: ['file_removed_by_retention'] },
+  'whatsapp-lead-backfill': { kinds: ['lead_created', 'po_attachment_stored'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
   'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },

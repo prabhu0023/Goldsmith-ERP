@@ -21,16 +21,28 @@ import { updateVersioned } from '../db/versioned.js';
 import { leadSlaTimerAfterTransition } from '../jobs/handlers/lead-sla.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
-import type { Handler } from '../pipeline/registry.js';
-export const markLeadLost: Handler<typeof contract.markLeadLost> = async (tx, ctx, input) => {
+import type { Tx } from '../pipeline/operation-transaction.js';
+import type { Handler, OperationCtx } from '../pipeline/registry.js';
+export const markLeadLost: Handler<typeof contract.markLeadLost> = async (tx, ctx, input) =>
+  closeLeadAsLost(tx, ctx, { leadId: input.leadId, reason: input.reason, kind: 'lead_lost' });
+/**
+ * Close a lead as lost: Mark lost (`lead_lost`, the caller's reason) and EP-29-S10 Not an order
+ * (`lead_not_an_order`, reason "Not an order") share the row lock, the converted refusal, the
+ * no-change answer for a lead already lost, the version check, the timer cancel and the live event.
+ */
+export async function closeLeadAsLost(
+  tx: Tx,
+  ctx: OperationCtx,
+  close: { leadId: string; reason: string | undefined; kind: 'lead_lost' | 'lead_not_an_order' },
+): Promise<{ ok: true }> {
   const { rows } = await tx.client.query<{ id: string; state: LeadState; source: LeadSource; version: number }>(
     'select id, state, source, version from leads where shop_id = $1 and code = $2 for update',
-    [ctx.shop.shopId, input.leadId],
+    [ctx.shop.shopId, close.leadId],
   );
   const lead = rows[0];
-  if (!lead) throw new NotFoundError('Lead', input.leadId);
+  if (!lead) throw new NotFoundError('Lead', close.leadId);
   assertCanMarkLost(lead.state);
-  const reason = input.reason?.trim() ?? '';
+  const reason = close.reason?.trim() ?? '';
   if (reason === '') throw new DomainError(LEAD_MESSAGES.reasonRequired);
   if (lead.state === 'lost') {
     auditNoChange(tx.client);
@@ -43,21 +55,21 @@ export const markLeadLost: Handler<typeof contract.markLeadLost> = async (tx, ct
     set: { state: 'lost', lost_reason: reason },
   });
   await auditChange(tx, ctx, {
-    kind: 'lead_lost',
+    kind: close.kind,
     entityType: 'lead',
-    entityId: input.leadId,
-    ref: input.leadId,
-    summary: `Lead ${input.leadId} marked lost`,
+    entityId: close.leadId,
+    ref: close.leadId,
+    summary: close.kind === 'lead_lost' ? `Lead ${close.leadId} marked lost` : `Lead ${close.leadId} closed: not an order`,
     reason,
     before: { state: lead.state },
     after: { state: 'lost' },
   });
   await leadSlaTimerAfterTransition(tx.client, ctx.shop, { leadId: lead.id, state: 'lost' });
   await emitLiveEvent(tx, ctx.shop, 'lead.alert', {
-    entityId: input.leadId,
+    entityId: close.leadId,
     entityVersion: updated.version,
     at: ctx.at,
     payload: leadAlertPayload({ state: 'lost', source: lead.source }),
   });
   return { ok: true };
-};
+}

@@ -334,3 +334,48 @@ describe('WhatsApp configuration (EP-12-S1)', () => {
     expect(parseWhatsAppSenders(' ; ')).toBeNull();
   });
 });
+describe('Email intake configuration (EP-29-S2)', () => {
+  // Distinctive fake values: a message that printed any of them would fail the checks below.
+  const ses = {
+    EMAIL_INTAKE_MODE: 'ses',
+    EMAIL_INBOX_ADDRESS: 'fake-inbox-q7@jgd.example',
+    EMAIL_INTAKE_SNS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:fake-topic-x3',
+    EMAIL_INTAKE_BUCKET: 'fake-bucket-m5',
+  };
+  const problemsOf = (env: Record<string, string>): string => {
+    try {
+      loadConfig(env);
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError);
+      return (e as Error).message;
+    }
+    return expect.unreachable('loadConfig should have refused');
+  };
+  it('is off when EMAIL_INTAKE_MODE is unset, and the api starts without any EMAIL_* variable', () => {
+    const c = loadConfig(valid);
+    expect(c.emailIntakeMode).toBe('off');
+    expect(c.emailIntake).toBeUndefined();
+    expect(loadConfig({ ...valid, APP_ENV: 'production' }).emailIntakeMode).toBe('off');
+  });
+  it('ses mode reads the inbox, topic and bucket, with the region defaulting to ap-south-1', () => {
+    expect(loadConfig({ ...valid, ...ses }).emailIntake).toEqual({
+      inboxAddress: 'fake-inbox-q7@jgd.example',
+      snsTopicArn: 'arn:aws:sns:ap-south-1:000000000000:fake-topic-x3',
+      bucket: 'fake-bucket-m5',
+      region: 'ap-south-1',
+    });
+    expect(loadConfig({ ...valid, ...ses, EMAIL_INTAKE_REGION: 'eu-west-1' }).emailIntake?.region).toBe('eu-west-1');
+    expect(loadConfig({ ...valid, ...ses }).emailIntakeMode).toBe('ses');
+  });
+  it.each(['EMAIL_INBOX_ADDRESS', 'EMAIL_INTAKE_SNS_TOPIC_ARN', 'EMAIL_INTAKE_BUCKET'] as const)(
+    'names %s when it is missing in ses mode, and prints no value',
+    (name) => {
+      const msg = problemsOf({ ...valid, ...ses, [name]: '' });
+      expect(msg).toContain(`${name} is required when EMAIL_INTAKE_MODE=ses`);
+      for (const value of Object.values(ses)) if (value !== 'ses') expect(msg).not.toContain(value);
+    },
+  );
+  it('refuses any other mode', () => {
+    expect(problemsOf({ ...valid, EMAIL_INTAKE_MODE: 'imap' })).toContain('EMAIL_INTAKE_MODE must be ses or unset');
+  });
+});

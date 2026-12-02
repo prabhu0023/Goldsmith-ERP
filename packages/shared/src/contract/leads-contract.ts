@@ -37,6 +37,23 @@ const leadRow = z.object({
   sla: sla.nullable(),
   version: z.number().int(),
 });
+/** One field the system read, as lead-review shows it; `check` is decided on the server (EP-29-S8). */
+const leadField = z.object({
+  key: z.string(),
+  label: z.string(),
+  /** The corrected value once someone kept the lead, else the value read. */
+  value: z.string().nullable(),
+  flagged: z.boolean(),
+  check: z.enum(['sure', 'check this']),
+});
+/** One line of what the customer wants, as typed on lead-create and lead-review. */
+const leadItemInput = z.object({
+  name: z.string(),
+  style: z.string().optional(),
+  qty: z.number().int().min(1),
+  /** Approximate weight of one, in grams as a decimal string; integer units after parsing. */
+  approxWeightG: weightG.nullable().optional(),
+});
 const tabCounts = z.object({ glance: z.number().int(), worked: z.number().int(), all: z.number().int() });
 export const leadOperations = {
   createLead: defineOperation({
@@ -45,17 +62,7 @@ export const leadOperations = {
     input: z.object({
       customerName: z.string(),
       phone: z.string().optional(),
-      items: z
-        .array(
-          z.object({
-            name: z.string(),
-            style: z.string().optional(),
-            qty: z.number().int().min(1),
-            /** Approximate weight of one, in grams as a decimal string; integer units after parsing. */
-            approxWeightG: weightG.nullable().optional(),
-          }),
-        )
-        .max(50),
+      items: z.array(leadItemInput).max(50),
       /** The shop date the customer said, YYYY-MM-DD; the handler checks it is a real date. */
       neededBy: z.string().nullable().optional(),
       note: z.string().optional(),
@@ -99,8 +106,49 @@ export const leadOperations = {
           }),
         ),
         attachmentFileIds: z.array(z.string()),
+        /** What the customer sent (EP-29-S8): the message text, or null when it had none. */
+        message: z.string().nullable(),
+        /** The sender: the phone for WhatsApp, the address for email; null for a counter lead. */
+        senderLabel: z.string().nullable(),
+        /** When the first copy of the message reached the shop (UTC ISO). */
+        receivedAt: z.string().nullable(),
+        /** The fields the system read, in position order. */
+        fields: z.array(leadField),
+        /** How many copies of the message arrived and when the last did; null for one copy (EP-29-S12 AC4). */
+        copies: z.object({ count: z.number().int(), lastAt: z.string() }).nullable(),
       }),
     }),
+    errors: ERROR_CODES,
+  }),
+  confirmLead: defineOperation({
+    name: 'confirmLead',
+    kind: 'command',
+    /**
+     * Keep a lead that needs a glance with what staff checked (EP-29-S9): the whole patch as the
+     * review form holds it, at the version it read. The handler gives the sentences for an empty
+     * name, no item, an unnamed line and a date that does not exist (LEAD_MESSAGES).
+     */
+    input: z.object({
+      leadId,
+      version: z.number().int().min(1),
+      customerName: z.string(),
+      phone: z.string().optional(),
+      /** The shop date, YYYY-MM-DD, or null for none. */
+      neededBy: z.string().nullable(),
+      items: z.array(leadItemInput).max(50),
+    }),
+    result: z.object({
+      ok: z.literal(true),
+      lead: z.object({ leadId: z.string(), state, confidence, version: z.number().int() }),
+    }),
+    errors: ERROR_CODES,
+  }),
+  markLeadNotAnOrder: defineOperation({
+    name: 'markLeadNotAnOrder',
+    kind: 'command',
+    /** Close a lead as lost with the reason "Not an order" (EP-29-S10); a lost lead is returned unchanged. */
+    input: z.object({ leadId }),
+    result: z.object({ ok: z.literal(true) }),
     errors: ERROR_CODES,
   }),
   startWorkingLead: defineOperation({

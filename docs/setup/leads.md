@@ -27,17 +27,17 @@ Refusals of `createLead`: `rule_refused` for the name, items and item-name sente
 | Clock stop | At `being_worked`. |
 | Empty lost reason | Required: "Say why the lead was lost." (wording for owner review, FU-EP28-07). |
 | Lead code year | Asia/Kolkata year; other codes keep the UTC year (FU-EP28-07). |
-| WhatsApp / email intake | Not built; seam `insertLead` (FU-EP28-04). |
+| WhatsApp / email intake | Built by EP-29 through the seam `insertLead`; see [EP-29 automatic intake](#ep-29-automatic-intake). |
 | Design master | Not on this base (FU-EP28-05). |
 
 ## Audit kinds
 Existing kinds, no kind migration: `lead_created`, `lead_work_started` (the story's `lead_started`), `lead_lost`, `lead_marked_late` (the story's `lead_late`, written by the SLA job with `limitHours` and `audience`). The security log has a "Leads" group.
 
 ## Live events
-`lead.alert` (entity `lead`, read `readLead`) is emitted on create (`phase: 'arrived'`), start working, mark lost and by the SLA job when a lead goes late. Its outbox payload is `{ state, source, slaPhase }` (plus `phase: 'arrived'` on create), from `leadAlertPayload` in `packages/shared/src/domain/leads.ts`; never a phone or name. Screens get the entity id and version only (EP-07) and refetch. The web refetches `listLeads`, `readLead` and `readLateLeads` on it. A karigar gets no lead event. Reconnect and catch-up are EP-07/EP-08.
+`lead.alert` (entity `lead`, read `readLead`) is emitted on create and automatic intake (`phase: 'arrived'`), Check and keep, start working, mark lost and Not an order, and by the SLA job when a lead goes late. Its outbox payload is `{ state, source, slaPhase }` (plus `phase: 'arrived'` on create and intake), from `leadAlertPayload` in `packages/shared/src/domain/leads.ts`; never a phone or name. Screens get the entity id and version only (EP-07) and refetch. The web refetches `listLeads`, `readLead` and `readLateLeads` on it. A karigar gets no lead event. Reconnect and catch-up are EP-07/EP-08.
 
 ## Intake seam
-`insertLead(tx, shop, draft)` and the `LeadDraft` type are exported from `packages/api/src/leads/index.ts`. It stores the lead and its lines and sets the SLA timer; the caller writes the audit entry and emits `lead.alert`. EP-12 (WhatsApp) and EP-29 (email PO) use it with `state: 'needs_glance'`.
+`insertLead(tx, shop, draft)` and the `LeadDraft` type are exported from `packages/api/src/leads/index.ts`. It stores the lead and its lines and sets the SLA timer; the caller writes the audit entry and emits `lead.alert`. EP-29's `intakeInboundMessage` (`packages/api/src/leads/intake.ts`) now uses it with `state: 'needs_glance'` for both WhatsApp (EP-12) and email; see below.
 
 ## Acceptance map
 | Story | ACs → test |
@@ -57,5 +57,71 @@ Existing kinds, no kind migration: `lead_created`, `lead_work_started` (the stor
 | S13 live | AC1, AC5 `api/test/leads/lead-live.test.ts`; AC1 counts `inbox.test.ts`; AC3 `start-working.test.ts`; AC4 EP-07/EP-08 `test/live`; AC2 card half FU-EP28-03 |
 | S14 audit | AC1, AC4 `create-lead.test.ts`; AC2 `mark-lead-lost.test.ts`; AC3 `lead-sla.test.ts`; AC5 `api/test/audit/audit-log-reads.test.ts`, `shared/test/audit-log.test.ts` |
 
+## EP-29 automatic intake
+### Intake path
+- **WhatsApp:** EP-12's `whatsapp-webhook` job hands each stored message to `LeadIntake` (`whatsappLeadIntake`), which calls `intakeInboundMessage(tx, shop, now, input)` and fills `whatsapp_inbound_messages.handed_to_lead_code`. Kept media is attached to the lead (role `po`); not-kept notes are added to the message. The `whatsapp-lead-backfill` job hands over, once, the messages stored before EP-29. A backfilled lead arrives, and its SLA starts, at the backfill time (the intake row keeps the original received time), so old messages do not breach their SLA at once and send staff and owner late notices (review 2026-12-03, owner decision).
+- **Email:** Amazon SES (ap-south-1) receipt rule → raw MIME in S3 (`EMAIL_INTAKE_BUCKET`) + SNS notification → `POST /api/email/inbound` (SNS signature, topic, bucket and recipient `EMAIL_INBOX_ADDRESS` checked) → `email-intake` job (reads S3, parses with `postal-mime`, stores attachments through EP-09) → `intakeInboundMessage`. SES receipt verdicts (owner decision 2026-12-03): on `virusVerdict` FAIL no attachment is stored and each gets "The attachment was not kept: the mail server found a virus in this email."; on `spamVerdict` FAIL the lead gets "The mail server marked this email as possible spam."; on `spfVerdict` or `dkimVerdict` FAIL it gets "The mail server could not verify the sender of this email." The lead is still made in every case and staff close unwanted ones with Not an order; the receipt rule must keep spam and virus scanning on. Off unless `EMAIL_INTAKE_MODE=ses`; tests use a fake key pair, a fake certificate fetcher and an in-memory email source only.
+- Every message is stored once in `inbound_messages` and makes one `needs_glance` lead, unless it is a duplicate (same provider id, or same sender and text within `LEAD_DUPLICATE_WINDOW_MINUTES` = 30), which is linked by `duplicate_of` and makes no lead.
+### Decisions
+| Question | Answer |
+| --- | --- |
+| Parser (D10) | No AI parser (user decision 2026-12-02). Staff type items, weights and date on `lead-review`. S5 and S13 Deferred; no ParseRun table or confidence score. |
+| Confidence | Text: `unsure`, "What they want" = the text, flagged. No text: `unreadable`, "Could not read", flagged. `clean` only after a keep. |
+| How email arrives | Amazon SES → S3 + signed SNS webhook. Not configured yet (FU-EP29-01). |
+| Shop inbox | `EMAIL_INBOX_ADDRESS` (env, not a shop setting). |
+| Match | G7 phone only (WhatsApp); email leads are not matched. |
+| SLA | Clock hours; staff first, owner after 240 min; no expiry; quiet hours 21:00–09:00 IST (EP-11). |
+| Retention (owner decision 2026-12-03) | Raw emails and intake messages are kept 12 months. The S3 lifecycle rule deletes raw emails after 365 days; the `inbound_messages` clean-up is not built yet (FU-EP29-03). |
+| Thread rule (owner decision 2026-12-03) | Each message is its own lead, as built. |
+| Duplicate window (owner decision 2026-12-03) | 30 minutes, as built. |
+| AI parser (owner decision 2026-12-03) | Stays deferred; staff type the fields. |
+| Email erasure (owner decision 2026-12-03) | Email intake does not go live until a deletion request also erases email senders and their raw emails in S3 (FU-EP29-03). |
+### Readings
+1. **Thread rule:** each message makes its own lead (S3 rules' interim rule); true copies are stopped by S12.
+2. **Duplicate window:** 30 minutes, a shared constant `LEAD_DUPLICATE_WINDOW_MINUTES` (story default; not a shop setting, so no settings migration or screen). A content match needs non-empty text and the same attachments: the hash covers the normalised text plus the sorted attachment file codes, so the same caption on a different photo is a new lead with its photo. File codes are per message (EP-09 keys an inbound file by message id and item), so this compares file identity, not file bytes: a message with attachments is a copy only by provider message id or email Message-ID, and the same photo and caption sent again is a second lead that staff close with Not an order. A photo-only message is a duplicate only by provider message id, so two different photos are never merged. Comparing file bytes is not built (FU-EP29-04). An approved EP-39 deletion run also clears the linked leads' message and field values, sets their title to "Erased customer", and the sender, subject, text and hash of their intake messages (the sender becomes `erased`), and removes files kept only on a copy.
+3. **InboundMessage table:** a new channel-neutral `inbound_messages` table is the lead-intake record for both channels; EP-12's `whatsapp_inbound_messages` stays the webhook/transport record and keeps working unchanged (its `handed_to_lead_code` is now filled). Renaming EP-12's table would rewrite EP-12 code already on main for no behaviour gain. Attachment ids are file codes in a `text[]`, as EP-12 stores `media_file_ids`.
+4. **Shop inbox** is the env value `EMAIL_INBOX_ADDRESS`, not a shop setting (it must match the domain's MX setup).
+5. **Not-kept attachment note** uses EP-12's existing sentence `inboundNotKeptNote(reason)` ("The attachment was not kept: …") for both channels; the story wording was marked "proposed".
+6. **Email message text** is the `text/plain` part, else the HTML part with tags removed. The email title is the subject, else "Email from <sender>" (S2 AC5). Customer name is the From display name, else the address; phone null (no parser, so S7 AC3 does not apply).
+7. **Arrival time:** WhatsApp `whatsapp_inbound_messages.received_at` (passed in the handoff); email the SES `mail.timestamp`.
+8. **Keep** sentences are the S9 ones ("Add at least one item the customer wants.", "The needed-by date is not a valid date."), separate from EP-28's create sentences. After a keep the screen returns to `leads` (the prototype `lead-convert` cannot read a server lead; EP-30).
+9. **Read Lead for review** is `readLead` extended (message, sender, received time, fields, copies), not a second read: `lead.alert` already refetches `readLead`, and the drawer keeps working.
+10. **Convert guard (S9 AC4, epic AC4):** shared `assertCanConvert(state)` with "Check and keep this lead before converting it."; EP-30 calls it (no convert operation exists yet).
+11. **Email parsing library:** `postal-mime` (no dependencies, ships its own types, ESM) in `packages/api`; chosen over `mailparser`, which needs `@types/mailparser` and pulls several packages.
+12. **Email ids:** `provider_message_id` is SES's message id and the `Message-ID` header is kept in `email_message_id`. S1 AC2 calls the email message id the provider id, but S1 AC3's unique key would then block the second row S12 AC1 requires; SES is the provider, so its id is the provider id and a repeated header is always a duplicate.
+13. **SES S3 read** uses the AWS SDK default credential chain (`@aws-sdk/client-s3`, already a dependency) in `EMAIL_INTAKE_REGION` (default `ap-south-1`); no access key variable is added.
+### Operations
+| Operation | Kind | Notes |
+| --- | --- | --- |
+| `readLead` | read | Extended with `message`, `senderLabel`, `receivedAt`, `fields` (`check`: `sure` / `check this`) and `copies` (`count`, `lastAt`). |
+| `confirmLead` | change, shop floor | `{leadId, version, customerName, phone?, neededBy, items}`: staff check and keep a `needs_glance` lead; it becomes `opened`, `clean`, taken by them; corrected values are kept on `lead_fields`. |
+| `markLeadNotAnOrder` | change, shop floor | `{leadId}`: closes the lead as lost with reason "Not an order"; message, files and inbound row are kept. |
+### Audit kinds
+`lead_created` by System (WhatsApp intake) / System (email intake); `lead_confirmed` (before/after of changed fields, phone masked); `lead_not_an_order` (new kind, "Lead closed: not an order"). All in the "Leads" group.
+### SES set-up (FU-EP29-01)
+1. Verify the shop's domain in SES in ap-south-1 (Mumbai).
+2. Add an MX record for the inbox domain pointing to `inbound-smtp.ap-south-1.amazonaws.com`.
+3. Create a receipt rule for `EMAIL_INBOX_ADDRESS` with an S3 action writing to `EMAIL_INTAKE_BUCKET` and an SNS topic (`EMAIL_INTAKE_SNS_TOPIC_ARN`).
+4. Subscribe the topic over HTTPS to `https://<api host>/api/email/inbound`; the api confirms the subscription itself.
+5. Add an S3 lifecycle rule on the bucket that deletes raw emails 365 days after they arrive (owner decision 2026-12-03: 12 months).
+6. Give the api's IAM role `s3:GetObject` on the bucket (no access key variable).
+7. Optional: forward an existing Gmail inbox to the SES address.
+Then set `EMAIL_INTAKE_MODE=ses` and the `EMAIL_INTAKE_*` variables (`.env.example`).
+### Acceptance map (EP-29)
+| Story | AC → test (under `packages/api/test/` unless named) |
+| --- | --- |
+| S1 | AC1 (02:14 IST → 20:44 UTC), AC2, AC3 unique, AC4 `sms` and dangling `duplicate_of` refused, AC5 corrected value/by half → `db/inbound-messages.test.ts`; AC5 score/ParseRun half not built (no parser) |
+| S2 | AC1 one message + one lead `email`/`needs_glance`, message = body, "by email" row → `email-intake/email-intake-job.test.ts`; AC2 arrivedAt = SES time, "within time · 8 h left" → same; AC3 missing/wrong SNS signature refused, nothing stored, log has no body/address → `email-intake/email-webhook.test.ts`, `email-intake/sns-verify.test.ts`; AC4 other mailbox refused → `email-webhook.test.ts`; AC5 title subject / "Email from <sender>", confidence `unsure` → `email-intake-job.test.ts` |
+| S3 | AC1 lead from Ramesh's text, `inbound_messages.lead_id` → `leads/intake-whatsapp.test.ts`; AC2 arrivedAt from receivedAt, "arrived … ago" → same; AC3 retried handoff gives one lead → same; AC4 second message in a thread is its own lead → same; AC5 STOP not handed over → same (with EP-12 `whatsapp/inbound.test.ts`) |
+| S4 | AC1 image stored once and attached → `intake-whatsapp.test.ts`; AC2 JPEG + PDF in order → `email-intake-job.test.ts`; AC3 refused file, lead still made, note on the message → both files; AC4 redelivery one file and one attachment → both files; AC5 signed link, karigar not_found → `leads/read-lead-review.test.ts` (EP-09 `files` tests) |
+| S6 | AC1 photo-only → `unreadable`, "Could not read" flagged, title "A photo we could not read · +91 90037 44120" → `intake-whatsapp.test.ts`; AC2 SLA from arrival, late label → same; AC5 "Unknown sender" + phone → same; AC3, AC4 not applicable (no parser) |
+| S7 | AC1 CU-004 linked, Customer "sure" → `intake-whatsapp.test.ts`; AC2 no match, no customer created → same; AC5 erased customer not matched → same; AC3, AC4 not applicable |
+| S8 | AC1–AC3 server half (message, received time, fields with sure/check this, photo link) → `leads/read-lead-review.test.ts`; AC1–AC5 screen → `packages/web/src/components/leads/lead-review.test.tsx`; AC5 karigar `forbidden` → `read-lead-review.test.ts` |
+| S9 | AC1 fixed date kept, `opened`, `clean`, flags clear, corrected value/by, takenBy → `leads/confirm-lead.test.ts`; AC2 already opened → same; AC3 three sentences → same + web test; AC4 convert guard → `packages/shared/test/leads.test.ts`; AC5 two keeps at once → `confirm-lead.test.ts` |
+| S10 | AC1 lost "Not an order", timer cancelled → `leads/not-an-order.test.ts`; AC2 glance count −1 → same (listLeads counts); AC3 converted refused → same; AC4 second call unchanged, one entry → same; AC5 message, files, inbound row kept → same |
+| S11 | AC1 Priya's reply → broadcastId, CU-002, title → `leads/intake-broadcast-reply.test.ts`; AC2 "What they want" = reply flagged, `unsure` → same; AC3 no replied-to id → ordinary lead → same; AC4 STOP no lead → same; AC5 live `lead.alert` → same |
+| S12 | AC1 email twice same Message-ID → `email-intake-job.test.ts`; AC2 same text 3 min apart linked, no timer; AC3 other sender / outside window new lead; AC5 two workers one lead, same caption on two different files is two leads → `leads/intake-duplicates.test.ts`; AC4 "Sent 2 times" → `read-lead-review.test.ts` + web test |
+| S14 | AC1, AC2 `lead_confirmed` before/after date and units → `confirm-lead.test.ts`; AC3 `lead_not_an_order` → `not-an-order.test.ts`; AC4 `lead_created` System (WhatsApp intake) → `intake-whatsapp.test.ts`; AC5 rollback writes nothing and the "Leads" group → `confirm-lead.test.ts`, `audit/audit-log-reads.test.ts`, `packages/shared/test/audit-log.test.ts` |
+| S5, S13 | Deferred (no AI parser) |
 ## Open items
-FU-EP28-01 to FU-EP28-07 in [../followups.md](../followups.md). Reading choices without a product rule: the drawer "Open" replaces the prototype `lead-review` / `lead-convert` links; an unsure `needs_glance` row shows "Fields to confirm"; the form allows one photo; phone match fires on blur with 10+ digits and fills only an empty name.
+FU-EP28-01 to FU-EP28-07 (FU-EP28-04 closed by EP-29), FU-EP29-01, FU-EP29-03 and FU-EP29-04 (FU-EP29-02 closed) in [../followups.md](../followups.md). Reading choices without a product rule: the drawer "Open" replaces the prototype `lead-review` / `lead-convert` links; an unsure `needs_glance` row shows "Fields to confirm"; the form allows one photo; phone match fires on blur with 10+ digits and fills only an empty name.

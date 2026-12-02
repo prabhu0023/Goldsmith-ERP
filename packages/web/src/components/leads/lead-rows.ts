@@ -1,11 +1,13 @@
-import type { OperationInput, OperationResult } from '@goldsmith/shared';
-import type { ItemRow } from './ItemsEditor';
+import { formatShopTime, type OperationInput, type OperationResult, shopDate } from '@goldsmith/shared';
+import { blankRow, type ItemRow } from './ItemsEditor';
 /** One inbox row as the server sends it (listLeads). */
 export type LeadRow = OperationResult<'listLeads'>['items'][number];
 /** The three tab totals of the inbox. */
 export type LeadCounts = OperationResult<'listLeads'>['counts'];
-/** One lead as the drawer reads it (readLead). */
+/** One lead as the drawer and lead-review read it (readLead). */
 export type LeadDetail = OperationResult<'readLead'>['lead'];
+/** One field the system read, with the server's "sure" / "check this" (EP-29-S8). */
+export type LeadField = LeadDetail['fields'][number];
 export type LeadTab = OperationInput<'listLeads'>['tab'];
 /** The inbox tabs in order, "Needs a glance" first (EP-28-S7 AC1). */
 export const LEAD_TAB_LABELS: { id: LeadTab; label: string }[] = [
@@ -98,3 +100,55 @@ export function leadRefusal(refusal: Refusal | null, rowKeys: string[]): LeadRef
   }
   return { rows: {}, notice: refusal.message };
 }
+
+/** A needs-a-glance row opens lead-review to be checked and kept; any other row opens the drawer (EP-29-S8). */
+export const opensReview = (row: Pick<LeadRow, 'state'>): boolean => row.state === 'needs_glance';
+/** What staff check on lead-review, as text. */
+export type ReviewForm = Omit<LeadForm, 'note'>;
+/** The review form filled with what the server holds: weights as its four-decimal strings. */
+export function reviewForm(lead: LeadDetail): ReviewForm {
+  const rows = lead.items.map((i) => ({
+    ...blankRow(),
+    name: i.name ?? '',
+    style: i.style ?? '',
+    qty: String(i.qty ?? 1),
+    weight: i.approxWeightG ?? '',
+  }));
+  return { customerName: lead.customerName ?? '', phone: lead.phone ?? '', rows: rows.length > 0 ? rows : [blankRow()], neededBy: lead.neededBy ?? '' };
+}
+/**
+ * The input of confirmLead: the whole form as typed at the version the screen read, blank lines
+ * dropped, weights as typed decimal strings. The server gives every refusal sentence (EP-29-S9).
+ */
+export function keepInput(lead: Pick<LeadDetail, 'leadId' | 'version'>, form: ReviewForm): OperationInput<'confirmLead'> {
+  const { input } = leadFormInput({ ...form, note: '' }, []);
+  return {
+    leadId: lead.leadId,
+    version: lead.version,
+    customerName: form.customerName,
+    phone: form.phone,
+    neededBy: input.neededBy ?? null,
+    items: input.items,
+  };
+}
+/** The header chip of lead-review: "Please check", "2 fields to confirm" or "Read cleanly". */
+export function reviewChip(lead: Pick<LeadDetail, 'confidence' | 'fields'>): { tone: 'stop' | 'wait' | 'live'; label: string } {
+  if (lead.confidence === 'unreadable') return { tone: 'stop', label: 'Please check' };
+  const n = lead.fields.filter((f) => f.flagged).length;
+  if (lead.confidence === 'unsure') return { tone: 'wait', label: `${n} field${n === 1 ? '' : 's'} to confirm` };
+  return { tone: 'live', label: 'Read cleanly' };
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "02:14" for a UTC ISO time, read in the shop's time zone (Asia/Kolkata). */
+export const shopClock = (iso: string): string => formatShopTime(Date.parse(iso)).slice(11, 16);
+/** "received 02:14, today · +91 98401 55504" in shop time; another day reads "20 Nov 2026". */
+export function receivedLine(receivedAt: string | null, sender: string | null, today: string): string | null {
+  if (receivedAt === null) return null;
+  const date = shopDate(Date.parse(receivedAt));
+  const [year, month, day] = date.split('-').map(Number);
+  const dayLabel = date === today ? 'today' : `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
+  return `received ${shopClock(receivedAt)}, ${dayLabel}${sender ? ` · ${sender}` : ''}`;
+}
+/** "Sent 2 times · last at 02:17" when more than one copy arrived (EP-29-S12 AC4). */
+export const copiesLine = (copies: LeadDetail['copies']): string | null =>
+  copies === null ? null : `Sent ${copies.count} times · last at ${shopClock(copies.lastAt)}`;

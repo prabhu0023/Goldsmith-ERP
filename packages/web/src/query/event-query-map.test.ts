@@ -57,8 +57,33 @@ describe('event to query map (S8 AC2)', () => {
     for (const topic of topics) for (const op of opsOf(topic)) expect(known.has(op)).toBe(true);
   });
 
-  it('S8 AC3: piece billed refetches stock lists, stock totals, Today, sale lists, suggestions and the badges', () => {
-    expect(opsOf('piece.billed')).toEqual(['listInStockPieces', 'readStockTotals', 'readTodayCards', 'listSales', 'listSuggestions', 'readRailBadges']);
+  it('S8 AC3: piece billed refetches the piece, stock lists, stock totals, sold-out designs, Today, sale lists, suggestions and the badges', () => {
+    expect(opsOf('piece.billed')).toEqual([
+      'readPiece',
+      'listPieces',
+      'readStockTotals',
+      'listSoldOutDesigns',
+      'readTodayCards',
+      'listSales',
+      'listSuggestions',
+      'readRailBadges',
+    ]);
+    expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
+  });
+  it('EP-22-S7, S8, S9, S10: the stock reads are real and every stock event refetches the list, the totals and the sold-out designs', () => {
+    for (const op of ['listPieces', 'readStockTotals', 'listSoldOutDesigns'] as const) expect(REAL_READS).toContain(op);
+    expect(PLANNED_READS as readonly string[]).not.toContain('listInStockPieces');
+    for (const topic of ['piece.billed', 'parcel.released', 'piece.scrapped', 'problem.raised', 'problem.cleared'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listPieces', 'readStockTotals', 'listSoldOutDesigns', 'readRailBadges']));
+    }
+    for (const topic of ['piece.scrapped', 'problem.raised', 'problem.cleared'] as const) {
+      expect(queriesForEvent(envelope(topic), me)[0], topic).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
+    }
+    expect(opsOf('parcel.released', { entityType: 'parcel', entityId: 'BATCH-2026-044' })).toEqual(
+      expect.arrayContaining(['listParcels', 'readParcel']),
+    );
+    expect(opsOf('parcel.stopped')).toContain('listPieces');
+    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'readRailBadges']);
   });
 
   it('S16 AC2: exactly the topics that refresh badges name readRailBadges', () => {

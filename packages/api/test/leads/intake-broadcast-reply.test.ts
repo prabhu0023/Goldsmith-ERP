@@ -1,0 +1,86 @@
+/**
+ * EP-29-S11 broadcast replies: a WhatsApp reply to a broadcast message becomes a lead linked to
+ * the broadcast and its recipient, titled "<name> · replied to the broadcast". The broadcast
+ * OutboundMessage is inserted directly, as EP-33 will send it.
+ */
+import type pg from 'pg';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { describeDb, testPool } from '../db/db-test-helpers.js';
+import { inboundOf, MESSAGE_AT, textMessage } from '../whatsapp/whatsapp-test-helpers.js';
+import { addCustomer, auditsOf, fieldsOf, leadAlertsOf, leadsOf, startIntake } from './intake-test-helpers.js';
+const PRIYA_WA = '919884022202';
+const REPLY = 'I like the second necklace, can I see it on Saturday?';
+describeDb('EP-29-S11 broadcast reply', () => {
+  let pool: pg.Pool;
+  beforeAll(() => {
+    pool = testPool(4);
+  });
+  afterAll(async () => {
+    await pool.end();
+  });
+  async function setup(name: string) {
+    const s = await startIntake(pool, name);
+    const priya = await addCustomer(pool, s.shop, 'CU-002', 'Priya Malhotra', `+${PRIYA_WA}`);
+    const broadcast = await pool.query<{ id: string }>(
+      `insert into broadcasts (shop_id, code, audience, message) values ($1, 'BC-2026-0007', 'VIP Bridal', 'Our new bridal collection is in') returning id`,
+      [s.shop.shopId],
+    );
+    const sender = await pool.query<{ id: string }>(
+      `select id from whatsapp_sender_identities where shop_id = $1 and provider_account_ref = 'pn-1001'`,
+      [s.shop.shopId],
+    );
+    await pool.query(
+      `insert into whatsapp_outbound_messages (shop_id, code, recipient_type, recipient_customer_id, recipient_phone, sender_identity_id,
+         session, session_text, provider_message_id, status, created_at, sent_at, source_kind, source_id)
+       values ($1, 'WA-2026-00042', 'customer', $2, $3, $4, true, 'Our new bridal collection is in', 'wamid.out.42', 'sent', $5, $5,
+         'broadcast', 'BC-2026-0007')`,
+      [s.shop.shopId, priya.id, `+${PRIYA_WA}`, sender.rows[0].id, new Date(Date.parse(MESSAGE_AT) - 3600_000)],
+    );
+    const reply = (id: string, text: string, context = true) =>
+      textMessage(id, PRIYA_WA, text, context ? { context: { from: '919800000001', id: 'wamid.out.42' } } : {});
+    return { ...s, priya, broadcastId: broadcast.rows[0].id, reply };
+  }
+  it('AC1, AC2: Priya’s reply is a needs_glance lead with the broadcast, CU-002, the title and the reply as message', async () => {
+    const s = await setup('Reply AC1');
+    await s.deliver(s.reply('wamid.R1', REPLY));
+    const [lead] = await leadsOf(pool, s.shop);
+    expect(lead).toMatchObject({
+      state: 'needs_glance',
+      source: 'whatsapp',
+      confidence: 'unsure',
+      broadcast_id: s.broadcastId,
+      customer_id: s.priya.id,
+      customer_name: 'Priya Malhotra',
+      title: 'Priya Malhotra · replied to the broadcast',
+      message: REPLY,
+    });
+    expect(await fieldsOf(pool, s.shop, lead.code)).toEqual([
+      { position: 0, field_key: 'customer', label: 'Customer', value: 'Priya Malhotra', flagged: false },
+      { position: 1, field_key: 'items', label: 'What they want', value: REPLY, flagged: true },
+    ]);
+    const [audit] = await auditsOf(pool, s.shop, ['lead_created']);
+    expect(audit.after_value).toMatchObject({ customerId: 'CU-002', broadcastId: 'BC-2026-0007' });
+  });
+  it('AC3: with no replied-to id the message is an ordinary WhatsApp lead; no broadcast is guessed', async () => {
+    const s = await setup('Reply AC3');
+    await s.deliver(s.reply('wamid.R3', REPLY, false));
+    const [lead] = await leadsOf(pool, s.shop);
+    expect(lead).toMatchObject({ broadcast_id: null, customer_id: s.priya.id, title: 'Priya Malhotra' });
+  });
+  it('AC4: STOP in reply to the broadcast switches consent off and makes no lead', async () => {
+    const s = await setup('Reply AC4');
+    await s.deliver(s.reply('wamid.R4', 'STOP'));
+    expect(await leadsOf(pool, s.shop)).toEqual([]);
+    const { rows } = await pool.query<{ opted_in: boolean }>('select opted_in from customers where id = $1', [s.priya.id]);
+    expect(rows[0].opted_in).toBe(false);
+    expect((await inboundOf(pool, s.shop.ctx)).map((r) => r.opt_out)).toEqual([true]);
+  });
+  it('AC5: the lead raises lead.alert (arrived) in the same transaction and its SLA counts from the reply', async () => {
+    const s = await setup('Reply AC5');
+    await s.deliver(s.reply('wamid.R5', REPLY));
+    const [lead] = await leadsOf(pool, s.shop);
+    expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: lead.code, entity_version: 1, payload: { phase: 'arrived', state: 'needs_glance', source: 'whatsapp', slaPhase: 'running' } }]);
+    const [inbound] = await inboundOf(pool, s.shop.ctx);
+    expect(lead.arrived_at).toEqual(inbound.received_at);
+  });
+});

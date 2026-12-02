@@ -229,6 +229,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listLeads', () => ({ tab: 'all' }), () => owner],
     ['readLead', () => ({ leadId: B_LEAD }), () => owner],
     ['readLateLeads', () => ({}), () => owner],
+    ['confirmLead', () => ({ leadId: B_LEAD, version: 1, customerName: 'Forged', neededBy: null, items: [{ name: 'Ring', qty: 1 }] }), () => owner],
+    ['markLeadNotAnOrder', () => ({ leadId: B_LEAD }), () => owner],
     ['readPoolBalance', () => ({}), () => owner],
     ['listPoolEntries', () => ({}), () => owner],
     ['readCustodySummary', () => ({}), () => owner],
@@ -285,6 +287,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     );
     expect((await h.call('readMyJob', { jobId: B_JOB }, { session: karigar })).status).toBe(404);
     expect((await h.call('readLead', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
+    expect((await h.call('markLeadNotAnOrder', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
     expect((await h.call('readWhatsAppMessageStatus', { id: B_WA_MESSAGE }, { session: owner })).status).toBe(404);
     expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
     expect(

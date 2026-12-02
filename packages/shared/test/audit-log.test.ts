@@ -95,7 +95,7 @@ describe('audit groups', () => {
     expect(kindsOfGroup('all')).toEqual(AUDIT_ACTIONS);
     // EP-28-S14 AC5: the "Leads" group holds the four lead kinds.
     expect(AUDIT_GROUPS.find((g) => g.id === 'leads')?.label).toBe('Leads');
-    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late']);
+    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late']);
   });
   it('EP-19-S14: the Karigar jobs group holds every job kind, the two new ones included', () => {
     expect(AUDIT_GROUPS.find((g) => g.id === 'jobs')?.label).toBe('Karigar jobs');
@@ -138,6 +138,12 @@ describe('audit groups', () => {
     // The old kinds stay readable on entries already written.
     expect(AUDIT_ACTIONS).toContain('parcel_arrived');
     expect(AUDIT_ACTIONS).toContain('qc_ticked');
+  });
+  it('EP-22-S11: the Piece states group holds piece_state_changed, on the piece', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'pieces')?.label).toBe('Piece states');
+    expect(kindsOfGroup('pieces')).toEqual(['piece_state_changed']);
+    expect(AUDIT_ACTION_ENTITY.piece_state_changed).toBe('piece');
+    expect(AUDIT_ACTION_LABELS.piece_state_changed).toBe('Piece state changed');
   });
 });
 

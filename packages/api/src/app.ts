@@ -14,6 +14,7 @@ import { installationShop } from './auth/installation-shop.js';
 import { passwordHasher } from './auth/password-hash.js';
 import { matrixPermissionCheck } from './auth/permission-check.js';
 import type { Config } from './config.js';
+import { createEmailWebhookRouter, type EmailIntakeAppDeps } from './email-intake/email-webhook-router.js';
 import { createFileHandlers } from './files/file-handlers.js';
 import { createFilesRouter, type FilesDeps } from './files/files-router.js';
 import { checkDatabase, withTimeout } from './health-check.js';
@@ -26,6 +27,7 @@ import { type AuditKindMap, createOperationRegistry, type HandlerMap } from './p
 import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
+import { createDevStockRouter } from './stock/dev-stock-router.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
 import { type AlertRoute, emailFailedAlert } from './observability/alerts/alert-route.js';
 import { createErrorReporter } from './observability/error-reporter.js';
@@ -77,6 +79,8 @@ export interface AppDeps {
   metrics?: RequestMetrics;
   /** WhatsApp (EP-12): the provider for templates and the /health whatsapp key, and the webhook. */
   whatsapp: WhatsAppAppDeps;
+  /** The SES email webhook (EP-29-S2); given only when EMAIL_INTAKE_MODE=ses. */
+  emailIntake?: EmailIntakeAppDeps;
 }
 
 /** The sign-in dependencies from config, with `overrides` on top. */
@@ -171,6 +175,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   // The live test-event stub (EP-07-S12), never in production.
   if (config.appEnv !== 'production') {
     app.use(createDevEmitRouter({ pool, sessions, clock, log, maxBodyBytes: config.maxBodyBytes }));
+    // The stock test route (EP-22 two-browser check), never in production.
+    app.use(createDevStockRouter({ pool, sessions, clock, log, maxBodyBytes: config.maxBodyBytes }));
   }
   app.use(createAuthRouter({ pool, sessions, clock, rateLimiter, log, maxBodyBytes: config.maxBodyBytes, auth }));
   app.use(
@@ -214,6 +220,21 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
         installationShop: auth.installationShop,
         maxBodyBytes: config.maxBodyBytes,
         log: webhook.log ?? console.warn,
+      }),
+    );
+  }
+  // The inbound email webhook (EP-29-S2): SNS-signed, no session; ses mode only.
+  const emailIntake = deps.emailIntake;
+  if (emailIntake) {
+    app.use(
+      createEmailWebhookRouter({
+        ...emailIntake,
+        pool,
+        clock,
+        rateLimiter,
+        installationShop: auth.installationShop,
+        maxBodyBytes: config.maxBodyBytes,
+        log: emailIntake.log ?? console.warn,
       }),
     );
   }

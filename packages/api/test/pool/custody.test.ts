@@ -111,7 +111,13 @@ describeDb('EP-18-S11 where the gold is', () => {
     const summary = (session: string) => h.call('readCustodySummary', {}, { session });
     const piece = async (s: PoolApiShop, tag: string, status: string, grossUnits: number, stoneUnits: number) => {
       await addPiece(h.pool, s.shop, tag, { grossUnits, stoneUnits });
-      await h.pool.query('update pieces set status = $3 where shop_id = $1 and tag_no = $2', [s.shop.shopId, tag, status]);
+      // A stopped piece records the state it returns to (EP-22-S1 AC5).
+      await h.pool.query('update pieces set status = $3, prev_status = $4 where shop_id = $1 and tag_no = $2', [
+        s.shop.shopId,
+        tag,
+        status,
+        status === 'stopped' ? 'in_stock' : null,
+      ]);
     };
     it('AC1: shows the pool, the gold with karigars (total, open jobs, per karigar) and parcel, stock and gone figures', async () => {
       const s = await shopWithJobs();

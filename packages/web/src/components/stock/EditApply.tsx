@@ -3,7 +3,7 @@ import { fmtG, netOf } from '@goldsmith/shared';
 import { useStore } from '../../store/StoreProvider';
 import type { PieceEdit } from '@goldsmith/shared';
 import { Button, Card, Notice, OtpPanel, PageHeader, SectionLabel, StatusChip } from '../ui';
-import { fieldWords, showValue } from './PieceDrawer';
+import { fieldWords, showValue } from './edit-words';
 
 /** Screen 05, right side: the owner reads the request, takes a token from his own WhatsApp, and applies it. */
 export function EditApply() {
