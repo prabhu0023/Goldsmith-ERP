@@ -21,6 +21,7 @@ import type { Tx } from '../../src/pipeline/operation-transaction.js';
 import type { AnyHandler, AuditKindMap, HandlerMap, OperationCtx } from '../../src/pipeline/registry.js';
 import { type Clock, fixedClock } from '../../src/pipeline/server-clock.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
+import type { WhatsAppAppDeps } from '../../src/whatsapp/index.js';
 import { addKarigar, appRolePool, newShop, type TestShop, testPool } from '../db/db-test-helpers.js';
 import { createFixtureHandlers, testContract } from './fixture-operations.js';
 
@@ -53,6 +54,8 @@ export interface HarnessOptions {
   auditKinds?: AuditKindMap;
   /** Handlers used instead of the fixture handlers of the same name (not with `production`). */
   handlers?: HandlerMap;
+  /** WhatsApp (EP-12) for the app, e.g. a FakeWhatsAppProvider; unset = WhatsApp off. */
+  whatsapp?: WhatsAppAppDeps;
 }
 
 /** The fast hasher every harness uses (the S2 tests use the production parameters). */
@@ -227,6 +230,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     clock,
     rateLimiter: options.rateLimiter,
     auditKinds: options.auditKinds,
+    whatsapp: options.whatsapp,
     ...(options.production
       ? {
           files: {

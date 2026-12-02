@@ -14,6 +14,9 @@ import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
+import { deletionRunJob } from '../../src/privacy/deletion-run.js';
+import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
+import { accessReviewReminderJob } from '../../src/users/access-review-reminder.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
 import {
@@ -28,6 +31,7 @@ import { addLedgerEntry } from '../pool/pool-api-helpers.js';
 import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
+import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
@@ -121,6 +125,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { id, version } = await userWith(h, { name: 'Deepa Menon' });
     return () => h.asOwner('deactivateUser', { userId: id, version, reason: 'Left the shop' });
   },
+  async recordAccessReview(h) {
+    const { id } = await userWith(h, { name: 'Lakshmi Rao' });
+    return () => h.asOwner('recordAccessReview', { reviewedUserIds: [h.ownerId, id] });
+  },
   async reactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Anil Shah', status: 'deactivated' });
     return () => h.asOwner('reactivateUser', { userId: id, version });
@@ -154,6 +162,21 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { code } = await addCustomer(h, { name: 'Anita Rao', phone: '+919800000703' });
     return () =>
       h.asOwner('eraseCustomer', { customerId: code, version: 1, deletionRequestRef: 'DPDP-2026-0801', reason: 'Asked in writing' });
+  },
+  async createWhatsAppTemplate(h) {
+    return () =>
+      h.asOwner('createWhatsAppTemplate', { name: 'audit_alert', purpose: 'alert', language: 'en', body: 'Job {{1}} is late.' });
+  },
+  async createDeletionRequest(h) {
+    const { code } = await addCustomer(h, { name: 'Kiran Desai', phone: '+919800000704' });
+    return () => h.call('createDeletionRequest', { customerId: code, receivedVia: 'counter' }, { session: h.session });
+  },
+  async decideDeletionRequest(h) {
+    const { code } = await addCustomer(h, { name: 'Sunita Bose', phone: '+919800000705' });
+    const recorded = await h.call('createDeletionRequest', { customerId: code, receivedVia: 'counter' }, { session: h.session });
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(200);
+    return () =>
+      h.asOwner('decideDeletionRequest', { requestId: recorded.body.id, version: 1, decision: 'refuse', reason: 'Order still open' });
   },
   async onboardKarigar(h) {
     return () =>
@@ -374,7 +397,10 @@ describeDb('every state-changing operation audits (EP-06-S7 AC6)', () => {
 
   beforeAll(async () => {
     const installation = { shopId: '' };
-    const users = await startUsersHarness({ auth: { installationShop: async () => installation.shopId } });
+    const users = await startUsersHarness({
+      auth: { installationShop: async () => installation.shopId },
+      whatsapp: { provider: new FakeWhatsAppProvider() },
+    });
     installation.shopId = users.shop.shopId;
     h = Object.assign(users, { shops: [users.shop.shopId], installation });
   });
@@ -425,13 +451,24 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
+  'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
+  'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
+  'access-review-reminder': { exempt: 'schedules the next review row and creates notifications only' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
 const retentionJob = () => fileRetentionJob({ storage: new MemoryStorage(), retention: { poDays: 30 }, log: () => {} });
 
 it('every production job is audited or exempt with a reason', () => {
-  const jobs = [...productionJobs, retentionJob()];
+  // The jobs src/index.ts adds to productionJobs (rate-counter-cleanup, deletion-run and
+  // access-review-reminder when a database is set, EP-39).
+  const jobs = [
+    ...productionJobs,
+    retentionJob(),
+    rateCounterCleanupJob,
+    deletionRunJob({ log: () => {} }),
+    accessReviewReminderJob({ intervalDays: 90 }),
+  ];
   expect(jobs.map((j) => j.name).sort()).toEqual(Object.keys(JOB_AUDIT).sort());
 });
 

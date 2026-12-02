@@ -76,6 +76,26 @@ describeDb('sign in with phone and password (EP-04-S3, S5, S14 AC1)', () => {
     expect(await failedCount(rajesh)).toBe(1);
   });
 
+  it('EP-39-S10: a password repeated in the device label still counts a failure, writes sign_in_failed and signs in', async () => {
+    await signIn('98410 11111', PASSWORD);
+    const failedEntries = async () =>
+      Number(
+        (
+          await h.pool.query(`select count(*) from audit_entries where shop_id = $1 and kind = 'sign_in_failed' and detail like $2`, [
+            h.shop.shopId,
+            '%Guess-4821%',
+          ])
+        ).rows[0].count,
+      );
+    const before = await failedEntries();
+    const wrong = await signIn('98410 11111', 'Guess-4821', { deviceLabel: 'Guess-4821 tablet' });
+    expect({ status: wrong.status, body: wrong.body }).toEqual(WRONG);
+    expect(await failedCount(rajesh)).toBe(1);
+    expect(await failedEntries()).toBe(before + 1);
+    const ok = await signIn('98410 11111', PASSWORD, { deviceLabel: `${PASSWORD} counter` });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await failedCount(rajesh)).toBe(0);
+  });
   it('S3 AC3: unknown, deactivated and pending phones answer exactly like a wrong password, with one verify each', async () => {
     await newUserWithPassword(h.pool, h.shop, {
       name: 'Gone Away',
