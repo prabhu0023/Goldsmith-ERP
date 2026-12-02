@@ -7,7 +7,7 @@
  *   - the token reference looks like a token (4 to 8 digits): only the record id of a token goes in;
  *   - a weight key (grossG, lossG, …) holds anything but an integer of 0.0001 g units.
  *   - any text field or the stored before/after value contains a secret the flow holds on this
- *     client (holdSecrets: a password, a link token, an edit code; EP-39-S10).
+ *     client (holdSecrets: a link token, an edit code; EP-39-S10).
  * Before and after values lose secret-like and money keys and have phones and emails masked; the
  * reason has contacts masked. The entries a client wrote are recorded while an audit scope is
  * open on it (openAuditScope), so the pipeline can check an operation wrote one.

@@ -3,7 +3,8 @@
  * name and phone on the leads linked to her by phone, and the files attached to those leads (the
  * objects and their thumbnail and display copies), keeps her piece history by tag and integer
  * units, records the scope and marks the request done. A run that fails part-way is retried and
- * finishes; new audit entries hold no personal value and earlier ones do not change.
+ * finishes; new audit entries hold no personal value and earlier ones do not change. A linked file
+ * that is also attached to a piece is only detached from the leads.
  */
 import { DELETION_REQUEST_MESSAGES } from '@goldsmith/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,7 +12,7 @@ import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { runInTransaction } from '../../src/pipeline/operation-transaction.js';
 import { deletionRunJob, runDeletion } from '../../src/privacy/deletion-run.js';
 import { addCustomer, addHistory, customerRow, type CustomersHarness, startCustomersHarness } from '../customers/customer-test-helpers.js';
-import { addStoredFile, describeDb } from '../db/db-test-helpers.js';
+import { addPiece, addStoredFile, describeDb } from '../db/db-test-helpers.js';
 import { makeScheduler, manualClock, runsOf } from '../jobs/job-test-helpers.js';
 import { SERVER_NOW } from '../support/api-harness.js';
 const MEERA_PHONE = '+919884021107';
@@ -253,6 +254,27 @@ describeDb('deletion run (EP-39-S9)', () => {
       s.customer.code,
     ]);
     expect(erased.rows).toHaveLength(1);
+  });
+  it('a linked file also attached to a piece is only detached from the leads, and the piece keeps it (FU-107)', async () => {
+    const storage = new MemoryStorage();
+    const s = await seed(storage, '+919884021511');
+    const pieceId = await addPiece(h.pool, h.shop, `TAG-S9-${seq}`);
+    const shared = s.files[1];
+    await h.pool.query(
+      `insert into attachments (shop_id, code, file_id, owner_type, piece_id, role, position, attached_by_name, attached_at)
+       values ($1, $2, $3, 'piece', $4, 'photo', 1, 'Test', now())`,
+      [h.shop.shopId, `AT-P-${shared.code}`, shared.id, pieceId],
+    );
+    await scheduler(storage).run.tick();
+    expect((await request(s.requestId))?.status).toBe('done');
+    for (const key of s.files[0].keys) expect(storage.objects.has(key), key).toBe(false);
+    for (const key of shared.keys) expect(storage.objects.has(key), key).toBe(true);
+    const { rows } = await h.pool.query<{ owner_type: string; removed_at: Date | null }>(
+      `select a.owner_type, f.removed_at from attachments a join stored_files f on f.shop_id = a.shop_id and f.id = a.file_id
+        where a.shop_id = $1 and a.file_id = $2`,
+      [h.shop.shopId, shared.id],
+    );
+    expect(rows).toEqual([{ owner_type: 'piece', removed_at: null }]);
   });
   it('a run with files to remove and no file storage fails and leaves the request approved', async () => {
     const s = await seed(new MemoryStorage(), '+919884021309');

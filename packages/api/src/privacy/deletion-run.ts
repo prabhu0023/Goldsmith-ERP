@@ -6,9 +6,11 @@
  * In one transaction, each step safe to repeat:
  *   1. erase the customer (EP-17-S13) unless already erased, as "System (deletion run)";
  *   2. clear the customer name and phone of the linked leads;
- *   3. for each linked file not yet removed: delete the original, thumbnail and display objects,
- *      then its attachments, then mark it removed (links and downloads answer not_found) and
- *      replace its original name, which can carry the customer's name. A failed delete throws,
+ *   3. for each linked file not yet removed: detach it from the linked leads. A file still attached
+ *      to another owner (a piece, job, order copy or another lead) is kept as it is (FU-107). Any
+ *      other file loses its original, thumbnail and display objects, is marked removed (links and
+ *      downloads answer not_found) and has its original name, which can carry the customer's
+ *      name, replaced. A failed delete throws,
  *      so the whole run rolls back and the scheduler retries it; objects already deleted are
  *      simply deleted again (as file-retention.ts, a delete of a missing object succeeds);
  *   4. replace the customer name in the request's owner notices with "Erased customer";
@@ -104,6 +106,16 @@ export async function runDeletion(
     : { rows: [] as FileRow[] };
   if (files.length > 0 && !deps.storage) throw new Error('File storage is not configured');
   for (const file of files) {
+    await client.query('delete from attachments where shop_id = $1 and file_id = $2 and lead_id = any($3::uuid[])', [
+      shop.shopId,
+      file.id,
+      targets.leadIds,
+    ]);
+    const { rows: others } = await client.query('select 1 from attachments where shop_id = $1 and file_id = $2 limit 1', [
+      shop.shopId,
+      file.id,
+    ]);
+    if (others.length > 0) continue;
     const keys = [file.storage_key, file.thumbnail_key, file.display_key].filter((k): k is string => k !== null);
     for (const key of keys) {
       try {
@@ -113,7 +125,6 @@ export async function runDeletion(
         throw err;
       }
     }
-    await client.query('delete from attachments where shop_id = $1 and file_id = $2', [shop.shopId, file.id]);
     await client.query('update stored_files set removed_at = $3, original_name = $4 where shop_id = $1 and id = $2', [
       shop.shopId,
       file.id,

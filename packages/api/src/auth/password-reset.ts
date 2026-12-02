@@ -65,7 +65,8 @@ export async function resetPassword(
   { shopId, token, password, at }: { shopId: string; token: string; password: string; at: Date },
 ): Promise<void> {
   assertPasswordPolicy(password);
-  holdSecrets(tx.client, [token, password]);
+  // Only the link token is held (EP-39-S10): the new password could be part of the user's name.
+  holdSecrets(tx.client, [token]);
   const { userId } = await consumeLink(tx.client, { shopId, token, purpose: 'reset', at });
   const { rows } = await tx.client.query<UserRow>(
     'select id, name, role, email, status from users where shop_id = $1 and id = $2 for update',
