@@ -14,6 +14,14 @@
  *   drill-run                                time a backup, restore, audit check and a damaged copy, then drop both copies
  *   drill-record --date <YYYY-MM-DD> --restore-point <text> --duration-minutes <n> --step <1-8>=<pass|fail> (all eight)
  *                [--environment <name>] [--run-by <name>] [--notes <text>] [--target-minutes <n>]   append a row to docs/setup/restore-drills.md
+ * Security records (EP-39), no database needed:
+ *   secret-record --secret <NAME> --date <YYYY-MM-DD> [--environment <name>] [--rotated-by <name>]
+ *                append a row to docs/setup/secret-rotations.md (name, day, who; never a value: --value is refused)
+ *   pentest-scope --file <json> --approved-by <name> --date <YYYY-MM-DD> --scope <text>   record the scope approval
+ *   pentest-finding --file <json> --id <id> --severity <critical|high|medium|low|info> --summary <text>
+ *   pentest-decide --file <json> --id <id> (--fixed --fix-ref <ref> | --accepted --reason <text>) --decided-by <name> --date <YYYY-MM-DD>
+ *   pentest-check --file <json>              exit 1 with no scope approval, an open finding or an accepted one without reason
+ *   The pen-test file must lie outside the repository (docs/setup/pen-test.md).
  * Reads DATABASE_URL, APP_ENV, LANE and the BACKUP_* variables (backup-db, restore-db, backup-files and restore-files also BACKUP_ENCRYPTION_KEY; the file commands read STORAGE_*).
  * Exit code 0 on success, 1 with a one-line error otherwise.
  */
@@ -30,6 +38,8 @@ import { S3Storage } from '../files/s3-storage.js';
 import { dropRestored } from './drop-restored.js';
 import { recordDrill } from './drill-record.js';
 import { runDrill } from './drill-run.js';
+import { addFinding, approveScope, checkPentest, decideFinding, recordPath } from './pentest-record.js';
+import { recordSecretRotation } from './secret-record.js';
 import { checkFileReferences } from './files-check.js';
 import { backupFiles, openFileStores } from './files-backup.js';
 import { restoreFiles } from './files-restore.js';
@@ -54,7 +64,14 @@ const COMMANDS = [
   'check-files',
   'drill-run',
   'drill-record',
+  'secret-record',
+  'pentest-scope',
+  'pentest-finding',
+  'pentest-decide',
+  'pentest-check',
 ];
+/** The EP-39 record commands: no database, no backup folder. */
+const RECORD_COMMANDS = ['secret-record', 'pentest-scope', 'pentest-finding', 'pentest-decide', 'pentest-check'];
 const MAX_IDS_SHOWN = 20;
 function table(rows: string[][]): void {
   const widths = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
@@ -93,6 +110,44 @@ function requireOption(values: Record<string, unknown>, name: string, command: s
   if (typeof value !== 'string' || value === '') throw new Error(`${command} needs --${name}`);
   return value;
 }
+function runRecordCommand(command: string, values: Record<string, string | boolean | string[] | undefined>): void {
+  const text = (name: string): string | undefined => (typeof values[name] === 'string' ? (values[name] as string) : undefined);
+  if (command === 'secret-record') {
+    const recorded = recordSecretRotation({
+      secret: requireOption(values, 'secret', command),
+      date: requireOption(values, 'date', command),
+      environment: text('environment') ?? process.env.APP_ENV ?? 'development',
+      rotatedBy: text('rotated-by') ?? userInfo().username,
+    });
+    console.log(`Recorded in ${recorded.path}:`);
+    console.log(recorded.row);
+    return;
+  }
+  const path = recordPath(requireOption(values, 'file', command));
+  if (command === 'pentest-scope') {
+    const scope = approveScope(path, { approvedBy: text('approved-by'), date: text('date'), scope: text('scope') });
+    console.log(`Scope approved by ${scope.approvedBy} on ${scope.date}, recorded in ${path}.`);
+  } else if (command === 'pentest-finding') {
+    const finding = addFinding(path, { id: text('id'), severity: text('severity'), summary: text('summary') });
+    console.log(`Finding ${finding.id} (${finding.severity}) recorded as open.`);
+  } else if (command === 'pentest-decide') {
+    if (Boolean(values.fixed) === Boolean(values.accepted)) throw new Error('pentest-decide needs exactly one of --fixed or --accepted');
+    const finding = decideFinding(path, {
+      id: text('id'),
+      decision: values.fixed ? 'fixed' : 'accepted',
+      fixRef: text('fix-ref'),
+      reason: text('reason'),
+      decidedBy: text('decided-by'),
+      date: text('date'),
+    });
+    console.log(`Finding ${finding.id} marked ${finding.status} by ${finding.decidedBy} on ${finding.decidedAt}.`);
+  } else {
+    const result = checkPentest(path);
+    for (const problem of result.problems) console.log(`FAIL ${problem}`);
+    if (!result.ok) throw new Error(`Pen-test check failed: ${result.problems.length} problem(s), listed above; launch is blocked`);
+    console.log(`Pen-test check passed: scope approved, ${result.findings} finding(s), each fixed or accepted in writing.`);
+  }
+}
 async function main(command: string | undefined, args: string[]): Promise<void> {
   if (command === undefined || !COMMANDS.includes(command)) {
     throw new Error(`Unknown command ${command ?? '(none)'}; use ${COMMANDS.join(', ')}`);
@@ -118,10 +173,32 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
       step: { type: 'string', multiple: true },
       'run-by': { type: 'string' },
       notes: { type: 'string' },
+      secret: { type: 'string' },
+      // Declared only so it can be refused with a clear sentence.
+      value: { type: 'string' },
+      'rotated-by': { type: 'string' },
+      file: { type: 'string' },
+      'approved-by': { type: 'string' },
+      scope: { type: 'string' },
+      id: { type: 'string' },
+      severity: { type: 'string' },
+      summary: { type: 'string' },
+      fixed: { type: 'boolean' },
+      accepted: { type: 'boolean' },
+      'fix-ref': { type: 'string' },
+      reason: { type: 'string' },
+      'decided-by': { type: 'string' },
     },
     allowPositionals: true,
     strict: true,
   });
+  if (values.value !== undefined) throw new Error('No command takes a secret value; record the secret name only');
+  if (RECORD_COMMANDS.includes(command)) {
+    // An extra argument may be a value pasted by mistake, so it is not echoed.
+    if (positionals.length > 0) throw new Error(`${command} takes options only; an unexpected argument was given`);
+    runRecordCommand(command, values);
+    return;
+  }
   const wanted = command === 'restore-drop' ? 1 : 0;
   if (positionals.length !== wanted) {
     throw new Error(command === 'restore-drop' ? 'restore-drop needs one database name' : `Unexpected argument ${positionals[0]}`);

@@ -6,6 +6,8 @@
  *   - the entity id is empty;
  *   - the token reference looks like a token (4 to 8 digits): only the record id of a token goes in;
  *   - a weight key (grossG, lossG, …) holds anything but an integer of 0.0001 g units.
+ *   - any text field or the stored before/after value contains a secret the flow holds on this
+ *     client (holdSecrets: a link token, an edit code; EP-39-S10).
  * Before and after values lose secret-like and money keys and have phones and emails masked; the
  * reason has contacts masked. The entries a client wrote are recorded while an audit scope is
  * open on it (openAuditScope), so the pipeline can check an operation wrote one.
@@ -89,6 +91,39 @@ export function closeAuditScope(client: Queryable): readonly RecordedAudit[] {
   return written;
 }
 
+/** Plain secrets a flow holds on its transaction client, cleared when the transaction ends. */
+const heldSecrets = new WeakMap<Queryable, Set<string>>();
+/** Values shorter than this are not held: they would match ordinary text by chance. */
+const MIN_HELD_SECRET = 6;
+
+/**
+ * Record the plain secrets a flow holds (EP-39-S10): appendAudit on `client` then refuses any
+ * entry that contains one. withTransaction releases them when the transaction ends.
+ */
+export function holdSecrets(client: Queryable, values: readonly string[]): void {
+  const kept = values.filter((v) => typeof v === 'string' && v.length >= MIN_HELD_SECRET);
+  if (kept.length === 0) return;
+  const held = heldSecrets.get(client) ?? new Set<string>();
+  for (const v of kept) held.add(v);
+  heldSecrets.set(client, held);
+}
+
+/** Forget the secrets held on `client` (called by withTransaction when it ends). */
+export function releaseSecrets(client: Queryable): void {
+  heldSecrets.delete(client);
+}
+
+function assertNoHeldSecret(client: Queryable, texts: ReadonlyArray<string | null>): void {
+  const held = heldSecrets.get(client);
+  if (!held) return;
+  for (const text of texts) {
+    if (text === null) continue;
+    for (const secret of held) {
+      if (text.includes(secret)) throw new Error('An audit entry must not hold a secret');
+    }
+  }
+}
+
 const TOKEN_LIKE = /^\d{4,8}$/;
 
 function actorColumns(actor: AuditActor): { id: string | null; name: string; role: string } {
@@ -131,6 +166,11 @@ export async function appendAudit(client: Queryable, entry: AuditWrite): Promise
   assertWeightUnits(entry.before);
   assertWeightUnits(entry.after);
   const actor = actorColumns(entry.actor);
+  const reason = entry.reason ? maskContactsInText(entry.reason) : null;
+  const reference = entry.corrects ?? entry.ref ?? null;
+  const before = jsonValue(entry.before);
+  const after = jsonValue(entry.after);
+  assertNoHeldSecret(client, [entry.summary, entry.detail ?? null, reason, reference, tokenReference, before, after]);
   const { rows } = await client.query<{ id: string }>(
     `insert into audit_entries
        (shop_id, at, actor_id, actor_name, actor_role, kind, entity_type, entity_id, summary, detail, reason,
@@ -148,11 +188,11 @@ export async function appendAudit(client: Queryable, entry: AuditWrite): Promise
       entry.entityId,
       entry.summary,
       entry.detail ?? null,
-      entry.reason ? maskContactsInText(entry.reason) : null,
-      entry.corrects ?? entry.ref ?? null,
+      reason,
+      reference,
       tokenReference,
-      jsonValue(entry.before),
-      jsonValue(entry.after),
+      before,
+      after,
     ],
   );
   const id = rows[0].id;

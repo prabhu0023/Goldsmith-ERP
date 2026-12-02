@@ -57,6 +57,9 @@ const MANIFEST: Record<string, Row> = {
   unlockUser: row('users/directory.test.ts', MATRIX_VALIDATION, 'users/directory.test.ts'),
   linkKarigar: row('users/link-karigar.test.ts', MATRIX_VALIDATION, 'users/link-karigar.test.ts'),
   listUsers: row('users/directory.test.ts', 'users/directory.test.ts', 'users/directory.test.ts'),
+  // Access review (EP-39-S12)
+  readAccessReview: row('users/access-review.test.ts', MATRIX_VALIDATION, { na: 'a read with no input: every owner may run it, and a shop with no review yet answers dueAt null (users/access-review.test.ts)' }, 'users/access-review.test.ts'),
+  recordAccessReview: row('users/access-review.test.ts', 'users/access-review.test.ts', 'users/access-review.test.ts', 'users/access-review.test.ts'),
   // Customers
   createCustomer: row('customers/add-customer.test.ts', 'customers/add-customer.test.ts', 'customers/add-customer.test.ts', 'customers/customer-access.test.ts'),
   updateCustomer: row('customers/edit-customer.test.ts', 'customers/edit-customer.test.ts', 'customers/edit-customer.test.ts', 'customers/customer-access.test.ts'),
@@ -64,7 +67,12 @@ const MANIFEST: Record<string, Row> = {
   readCustomer: row('customers/directory.test.ts', MATRIX_VALIDATION, 'customers/directory.test.ts', 'customers/customer-access.test.ts'),
   findCustomerByPhone: row('customers/phone-match.test.ts', MATRIX_VALIDATION, { na: 'a phone nobody holds, or too short to be one, answers customer: null, not an error (customers/phone-match.test.ts)' }, 'customers/customer-access.test.ts'),
   recordConsent: row('customers/consent.test.ts', 'customers/consent.test.ts', 'customers/consent.test.ts', 'customers/customer-access.test.ts'),
+  listConsentHistory: row('customers/consent-ledger.test.ts', MATRIX_VALIDATION, 'customers/consent-ledger.test.ts', 'customers/consent-ledger.test.ts'),
   eraseCustomer: row('customers/erase-customer.test.ts', 'customers/erase-customer.test.ts', 'customers/erase-customer.test.ts', 'customers/customer-access.test.ts'),
+  // Deletion requests (EP-39-S7, S8)
+  createDeletionRequest: row('privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts'),
+  listDeletionRequests: row('privacy/deletion-requests.test.ts', MATRIX_VALIDATION, 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts'),
+  decideDeletionRequest: row('privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts', 'privacy/deletion-requests.test.ts'),
   // Karigar master
   onboardKarigar: row('karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts'),
   updateKarigarDetails: row('karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts', 'karigars/karigar-writes.test.ts'),
@@ -78,6 +86,18 @@ const MANIFEST: Record<string, Row> = {
   // Karigar jobs
   listMyJobs: row('permissions/karigar-scope.test.ts', 'permissions/karigar-scope.test.ts', 'permissions/karigar-scope.test.ts'),
   readMyJob: row('permissions/karigar-scope.test.ts', MATRIX_VALIDATION, 'permissions/karigar-scope.test.ts'),
+  // Order copies and karigar jobs (EP-19)
+  createOrderCopyAndJob: row('karigar-jobs/create-order-copy.test.ts', 'karigar-jobs/create-order-copy.test.ts', 'karigar-jobs/create-order-copy.test.ts', 'karigar-jobs/create-order-copy.test.ts'),
+  readJob: row('karigar-jobs/job-read.test.ts', MATRIX_VALIDATION, 'karigar-jobs/job-read.test.ts', 'karigar-jobs/job-read.test.ts'),
+  readSuggestedGold: row('karigar-jobs/suggested-gold.test.ts', 'karigar-jobs/suggested-gold.test.ts', 'karigar-jobs/suggested-gold.test.ts', 'karigar-jobs/suggested-gold.test.ts'),
+  acceptJob: row('karigar-jobs/job-transitions.test.ts', 'karigar-jobs/job-transitions.test.ts', 'karigar-jobs/job-transitions.test.ts'),
+  startJob: row('karigar-jobs/job-transitions.test.ts', MATRIX_VALIDATION, 'karigar-jobs/job-transitions.test.ts'),
+  markJobReady: row('karigar-jobs/job-transitions.test.ts', MATRIX_VALIDATION, 'karigar-jobs/job-transitions.test.ts'),
+  readJobTracker: row('karigar-jobs/tracker.test.ts', 'karigar-jobs/tracker.test.ts', { na: 'no business rule; a karigar refusal is the permission column (karigar-jobs/tracker.test.ts)' }, 'karigar-jobs/tracker.test.ts'),
+  readOverdueJobs: row('karigar-jobs/overdue.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (karigar-jobs/overdue.test.ts)' }, 'karigar-jobs/overdue.test.ts'),
+  cancelJob: row('karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts'),
+  readJobSettlement: row('karigar-jobs/settle.test.ts', MATRIX_VALIDATION, 'karigar-jobs/settle.test.ts', 'karigar-jobs/settle.test.ts'),
+  readReorderDraft: row('karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),
@@ -85,6 +105,16 @@ const MANIFEST: Record<string, Row> = {
   listAttachments: row('files/attachments.test.ts', MATRIX_VALIDATION, 'files/attachments.test.ts'),
   // Pieces
   readPiece: row('services/read-piece.test.ts', MATRIX_VALIDATION, 'services/read-piece.test.ts'),
+  // Reference data and designs (EP-15)
+  listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
+  reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),
+  checkHuid: row('reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts'),
+  createDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
+  updateDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
+  setPieceDesign: row('designs/design-master.test.ts', MATRIX_VALIDATION, 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
+  readDesign: row('designs/sold-out.test.ts', MATRIX_VALIDATION, 'designs/sold-out.test.ts', 'designs/sold-out.test.ts'),
+  listDesigns: row('designs/sold-out.test.ts', MATRIX_VALIDATION, { na: 'no business rule; filters that match nothing answer an empty page (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
+  countSoldOutDesigns: row('designs/sold-out.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
   // Metal pool
   readPoolBalance: row('pool/pool-reads.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (pool/pool-reads.test.ts)' }, 'pool/pool-reads.test.ts'),
   listPoolEntries: row('pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts'),
@@ -114,6 +144,10 @@ const MANIFEST: Record<string, Row> = {
   listMyNotifications: row('notifications/notification-list.test.ts', 'notifications/notification-list.test.ts', { na: 'no business rule: the list is always the caller\'s own notices (notifications/notification-list.test.ts)' }),
   markNotificationRead: row('notifications/notification-list.test.ts', MATRIX_VALIDATION, 'notifications/notification-list.test.ts'),
   readNotificationDelivery: row('notifications/notification-list.test.ts', MATRIX_VALIDATION, 'notifications/notification-list.test.ts', 'notifications/notification-list.test.ts'),
+  // WhatsApp (EP-12)
+  createWhatsAppTemplate: row('whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts'),
+  listWhatsAppTemplates: row('whatsapp/templates.test.ts', MATRIX_VALIDATION, { na: 'no business rule: the list is the shop\'s own templates (whatsapp/templates.test.ts)' }, 'whatsapp/templates.test.ts'),
+  readWhatsAppMessageStatus: row('whatsapp/message-status.test.ts', MATRIX_VALIDATION, 'whatsapp/message-status.test.ts', 'whatsapp/message-status.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

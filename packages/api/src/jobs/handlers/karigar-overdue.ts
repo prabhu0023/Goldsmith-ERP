@@ -1,6 +1,6 @@
 /**
  * Karigar jobs past their agreed date (EP-10-S7). Daily at 00:05 Asia/Kolkata (the hour is an
- * open item: the sources do not name one). Each job not handed over that is past its agreed date
+ * open item: the sources do not name one). Each job not handed over and not cancelled that is past its agreed date
  * (confirmed date, else due date) gets one reminder per shop day, guarded by the key
  * '<job code>:overdue:<date>' (S4 AC3). The first day also records when it became overdue and
  * publishes "Job passed its agreed date".
@@ -18,6 +18,7 @@ interface OverdueCandidate {
   id: string;
   code: string;
   status: JobStatus;
+  stopped: boolean;
   due_date: Date | null;
   confirmed_date: Date | null;
   overdue_since: Date | null;
@@ -37,11 +38,12 @@ export const karigarOverdueJob: JobDefinition = {
     const now = ctx.now.getTime();
     const today = shopDate(now);
     const { rows } = await tx.client.query<OverdueCandidate>(
-      `select j.id, j.code, j.status, j.due_date, j.confirmed_date, j.overdue_since, j.last_reminder_at,
+      `select j.id, j.code, j.status, j.stopped, j.due_date, j.confirmed_date, j.overdue_since, j.last_reminder_at,
               k.code as karigar_code, j.karigar_id
          from karigar_jobs j
          join karigars k on k.shop_id = j.shop_id and k.id = j.karigar_id
-        where j.shop_id = $1 and j.status <> 'handed_over' and coalesce(j.confirmed_date, j.due_date) is not null
+        where j.shop_id = $1 and j.status <> 'handed_over' and j.cancelled_at is null
+          and coalesce(j.confirmed_date, j.due_date) is not null
         order by j.code
         for update of j`,
       [ctx.shop.shopId],
@@ -64,7 +66,8 @@ export const karigarOverdueJob: JobDefinition = {
         tx.client,
         ctx.shop,
         'notify.karigar_job_overdue_reminder',
-        { jobId: job.code, karigarId: job.karigar_code, overdueDays, date: today },
+        // `stopped` lets EP-11 word the reminder so the karigar is not told to hurry a stopped job (EP-19-S9).
+        { jobId: job.code, karigarId: job.karigar_code, overdueDays, date: today, stopped: job.stopped },
         ctx.now,
       );
       if (firstDay) {

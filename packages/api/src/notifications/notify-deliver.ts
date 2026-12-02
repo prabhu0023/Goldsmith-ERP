@@ -15,7 +15,13 @@
  *     id, channel and error only: no phone, address or message text (S14 AC2). The app row of the
  *     same event is untouched (S14 AC3).
  */
-import { type NoticeGroup, type NotificationChannel, renderTemplate, type TemplateVariables } from '@goldsmith/shared';
+import {
+  type NoticeGroup,
+  type NotificationChannel,
+  renderTemplate,
+  type TemplateVariables,
+  templateVariables,
+} from '@goldsmith/shared';
 import type pg from 'pg';
 import { maskEmail } from '../auth/mask.js';
 import { withTransaction } from '../db/transaction.js';
@@ -45,6 +51,7 @@ export interface NotifyDeliverDeps {
 interface DeliveryRow {
   id: string;
   code: string;
+  recipient_user_id: string;
   channel: NotificationChannel;
   status: string;
   kind: string;
@@ -73,7 +80,7 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
       if (notificationId === null) return;
       // No row lock: a failed attempt records itself in another transaction (see above).
       const { rows } = await tx.client.query<DeliveryRow>(
-        `select n.id, n.code, n.channel, n.status, n.kind, n.notice_group, n.variables, u.email, u.phone_e164,
+        `select n.id, n.code, n.recipient_user_id, n.channel, n.status, n.kind, n.notice_group, n.variables, u.email, u.phone_e164,
                 t.subject as t_subject, t.text as t_text, t.body as t_body, t.whatsapp_template_ref as t_ref
            from notifications n
            join users u on u.shop_id = n.shop_id and u.id = n.recipient_user_id
@@ -108,11 +115,21 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         } else {
           if (row.phone_e164 === null || row.t_ref === null) throw new Error('The recipient has no WhatsApp number or the notice no template');
           const values = Object.fromEntries(Object.keys(row.variables).map((k) => [k, renderTemplate(`{${k}}`, row.variables)]));
+          // Meta's {{1}}…{{n}}: each variable in order of first use in the text, then the body (EP-12).
+          const params = templateVariables(`${row.t_text}\n${row.t_body ?? ''}`).map((k) => renderTemplate(`{${k}}`, row.variables));
           const sent = await deps.whatsapp.send({
             to: row.phone_e164,
             templateRef: row.t_ref,
             variables: values,
             text: renderNotice(template, row.variables).text,
+            params,
+            context: {
+              shopId: ctx.shop.shopId,
+              recipientUserId: row.recipient_user_id,
+              notificationCode: row.code,
+              idempotencyKey: `notify:${row.code}`,
+              finalAttempt: ctx.attempt >= NOTIFY_DELIVER_MAX_ATTEMPTS,
+            },
           });
           providerMessageId = sent.providerMessageId;
         }

@@ -7,6 +7,7 @@ import {
   DomainError,
   defineOperation,
   ERROR_CODES,
+  isNonNegativeWeightG,
   okResult,
   signedWeightG,
   weightG,
@@ -49,12 +50,14 @@ describe('operation contract (EP-03-S1)', () => {
     }
   });
 
-  it('declares every weight field (…G) with weightG, or signedWeightG only for …DeltaG / …GapG', () => {
+  it('declares every weight field (…G) with weightG (or nonNegativeWeightG), or signedWeightG only for …DeltaG / …GapG', () => {
     for (const op of operations) {
       for (const [key, schema] of walk(op.input)) {
         if (!key.endsWith('G')) continue;
         const expected = /(DeltaG|GapG)$/.test(key) ? signedWeightG : weightG;
-        expect(unwrap(schema), `${op.name}.${key}`).toBe(expected);
+        const actual = unwrap(schema);
+        if (expected === weightG && isNonNegativeWeightG(actual)) continue;
+        expect(actual, `${op.name}.${key}`).toBe(expected);
       }
     }
   });

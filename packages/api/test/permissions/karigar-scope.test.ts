@@ -1,6 +1,6 @@
 /**
- * Karigar scope (EP-05-S3): a karigar sees only their own jobs, with no customer, price or
- * weight fields. Served by the production contract, handlers and permission check.
+ * Karigar scope (EP-05-S3, EP-19-S5): a karigar sees only their own jobs, with the targets the
+ * piece must meet and no customer, price or gold-issued figure. Served by the production contract, handlers and permission check.
  */
 import { PLANNED_OPERATIONS, refusalFor, roleMay } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -18,7 +18,15 @@ const JOB_KEYS = [
   'dueDate',
   'confirmedDate',
   'stopped',
+  'cancelledAt',
   'referenceImageKey',
+  'brief',
+  'targetGrossG',
+  'targetNetG',
+  'toleranceG',
+  'agreedDate',
+  'overdueDays',
+  'version',
 ].sort();
 
 describeDb('karigar scope (EP-05-S3)', () => {
@@ -119,10 +127,18 @@ describeDb('karigar scope (EP-05-S3)', () => {
         qty: 2,
         purity: '22K',
         status: 'sent',
-        dueDate: '2026-11-28T00:00:00.000Z',
+        dueDate: '2026-11-28',
         confirmedDate: null,
         stopped: false,
+        cancelledAt: null,
         referenceImageKey: 'FILE-2026-00101',
+        brief: null,
+        targetGrossG: '12.0000',
+        targetNetG: '11.0000',
+        toleranceG: '0.0500',
+        agreedDate: '2026-11-28',
+        overdueDays: 0,
+        version: 1,
       },
     });
     const theirs = await h.call('readMyJob', { jobId: 'MO-2026-201' }, { session: lakshmi });
@@ -153,12 +169,12 @@ describeDb('karigar scope (EP-05-S3)', () => {
     });
   });
 
-  it('AC5: a job carries exactly the bench fields, no customer, price or weight', async () => {
+  it('AC5: a job carries exactly the bench fields and targets, no customer, price or gold issued', async () => {
     const list = await h.call('listMyJobs', {}, { session: lakshmi });
     for (const job of list.body.items as Array<Record<string, unknown>>) expect(Object.keys(job).sort()).toEqual(JOB_KEYS);
     const one = await h.call('readMyJob', { jobId: 'MO-2026-103' }, { session: lakshmi });
     expect(Object.keys(one.body.job as object).sort()).toEqual(JOB_KEYS);
     const text = JSON.stringify([list.body, one.body]);
-    for (const leak of ['Meena', '84,000', '120000', '125000', 'units', 'note']) expect(text).not.toContain(leak);
+    for (const leak of ['Meena', '84,000', '120000', '125000', '12.5000', 'units', 'note']) expect(text).not.toContain(leak);
   });
 });

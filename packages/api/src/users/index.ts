@@ -5,6 +5,7 @@
  */
 import type { contract } from '@goldsmith/shared';
 import type { AccountMailer } from '../auth/account-mail.js';
+import { DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS } from '../config.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Handlers } from '../pipeline/registry.js';
 import { createUserHandler } from './create-user.js';
@@ -12,6 +13,8 @@ import { deactivateUser } from './deactivate-user.js';
 import { linkKarigar } from './link-karigar.js';
 import { listUsers } from './list-users.js';
 import { reactivateUser } from './reactivate-user.js';
+import { readAccessReview } from './read-access-review.js';
+import { recordAccessReviewHandler } from './record-access-review.js';
 import { resendActivationHandler } from './resend-activation.js';
 import { unlockUser } from './unlock-user.js';
 import { updateUserProfile } from './update-user-profile.js';
@@ -19,11 +22,15 @@ import { updateUserRole } from './update-user-role.js';
 
 export interface UserHandlerDeps {
   mailer: AccountMailer;
+  /** Days from one access review to the next (EP-39-S12); defaults to DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS. */
+  accessReviewIntervalDays?: number;
   /** Base of the activation link. */
   appUrl: string;
   /** Where a failed send is logged. */
   log?: ErrorLog;
 }
+
+export { ACCESS_REVIEW_REMINDER_JOB, accessReviewReminderJob } from './access-review-reminder.js';
 
 export function createUserHandlers(deps: UserHandlerDeps): Handlers<typeof contract> {
   return {
@@ -36,5 +43,9 @@ export function createUserHandlers(deps: UserHandlerDeps): Handlers<typeof contr
     unlockUser,
     linkKarigar,
     listUsers,
+    readAccessReview,
+    recordAccessReview: recordAccessReviewHandler({
+      intervalDays: deps.accessReviewIntervalDays ?? DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS,
+    }),
   };
 }

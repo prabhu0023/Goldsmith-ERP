@@ -60,7 +60,7 @@ Role note: stories where the server posts, refuses, locks or pushes on its own u
 ## EP-18-S3: System can post an issue entry inside job creation
 
 - **Story ID:** EP-18-S3
-- **Status:** Partial: AC1 and AC2 need the job creation of EP-19; Post Issue is built and tested with a test caller (FU-043).
+- **Status:** Done (EP-19 `createOrderCopyAndJob` posts the issue in its own transaction)
 - **Title:** System can post an issue entry inside job creation
 - **As a:** System
 - **I want:** a Post Issue function that the job-creation operation of EP-19 calls inside its own transaction, which posts an `issued` entry with a negative delta equal to the gold handed over and the job id as its reference
@@ -85,7 +85,7 @@ Role note: stories where the server posts, refuses, locks or pushes on its own u
 ## EP-18-S4: System can refuse an issue above the balance
 
 - **Story ID:** EP-18-S4
-- **Status:** Partial: AC1 and AC5 need the order-copy send of EP-19; the refusal and the balance warning are built (FU-043).
+- **Status:** Done (EP-19 `createOrderCopyAndJob` answers `pool_insufficient` and stores nothing)
 - **Title:** System can refuse an issue above the balance
 - **As a:** System
 - **I want:** Post Issue to refuse an amount larger than the current balance with "The metal pool does not have that much gold to issue.", and to refuse a negative or zero amount, so that the job creation that called it fails and changes nothing
@@ -235,7 +235,7 @@ Role note: stories where the server posts, refuses, locks or pushes on its own u
 ## EP-18-S10: Staff can see the pool balance on the order copy screen
 
 - **Story ID:** EP-18-S10
-- **Status:** Partial: order-copy is still a prototype screen until EP-19; the balance line, warning and offline state are built (FU-043).
+- **Status:** Done (`order-copy` is the wired EP-19 screen; the lead path stays the prototype builder until EP-30)
 - **Title:** Staff can see the pool balance on the order copy screen
 - **As a:** Staff
 - **I want:** to read the current pool balance through Read Pool balance and see it next to "Pure gold issued to …" on `order-copy`, with an early warning when the gold I enter is more than the balance

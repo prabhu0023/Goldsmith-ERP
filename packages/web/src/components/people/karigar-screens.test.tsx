@@ -4,6 +4,7 @@ import { createConnectionStore } from '../../query/connection';
 import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
+import { referenceQuery } from '../reference/ReferencePicker';
 import { KarigarPicker, pickerOptionHint, pickerOptionLabel } from './KarigarPicker';
 import { Karigars, updateKarigarDetails } from './Karigars';
 import { onboardKarigar, OnboardKarigar } from './OnboardKarigar';
@@ -93,8 +94,15 @@ describe('karigar directory (EP-16-S9)', () => {
   });
 });
 describe('add a karigar (EP-16-S3)', () => {
-  it('the owner sees the form: slider, example line, code given on save, no language chips', () => {
-    const html = renderAs('Sanjay Seth', 'owner', <OnboardKarigar />);
+  it('the owner sees the form: slider, example line, code given on save, no language chips', async () => {
+    const fake = fakeApi();
+    const clock = fakeTimers();
+    const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    const specialty = (id: string, name: string, sortOrder: number) => ({ id, name, status: 'active', sortOrder, version: 1 });
+    fake.on('listReference', () => ok({ ok: true, entries: [specialty('SPC-001', 'Chettinad', 1), specialty('SPC-007', 'Meenakari', 7)] }));
+    queries.subscribe(referenceQuery('specialties'), () => {});
+    await flush();
+    const html = renderAs('Sanjay Seth', 'owner', <OnboardKarigar />, { queries });
     for (const text of ['Name', 'Phone', 'Email', 'Workshop location', 'Chettinad', 'Meenakari', 'Given when you save', 'Add this karigar']) expect(html).toContain(text);
     expect(html).toContain('On a 160 g job, that means up to');
     expect(html).toContain('1.2800 g');

@@ -1,6 +1,6 @@
 /**
  * Gold with a karigar, per open job (EP-18 decision 5). A job is open while its status is not
- * handed_over and it is not settled. The gold with the karigar on a job is the gold issued for
+ * handed_over and it is neither settled nor cancelled (EP-19). The gold with the karigar on a job is the gold issued for
  * it less the sum of its `returned` entries, never below zero. Weights are integer units.
  */
 import type pg from 'pg';
@@ -41,7 +41,7 @@ export async function openJobGold(
                     from pool_entries
                    where shop_id = $1 and kind = 'returned' and ref_type = 'job'
                    group by ref_id) r on r.ref_id = j.code
-      where j.shop_id = $1 and j.status <> 'handed_over' and j.settled_at is null${karigarSql}
+      where j.shop_id = $1 and j.status <> 'handed_over' and j.settled_at is null and j.cancelled_at is null${karigarSql}
       order by k.code, j.code`,
     params,
   );
