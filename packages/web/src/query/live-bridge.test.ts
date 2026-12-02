@@ -1,6 +1,7 @@
 import type { LiveStatus } from '@goldsmith/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createConnectionStore, type WindowLike } from './connection';
+import { parcelQuery } from '../components/parcels/parcel-queries';
 import { connectLiveBridge } from './live-bridge';
 import { createQueryClient, defineQuery } from './query-client';
 import { deferred, fakeApi, fakeLive, fakeTimers, flush, networkFail, ok } from './test-support';
@@ -20,6 +21,20 @@ function setup(initial: LiveStatus = 'open') {
 }
 
 describe('live bridge (S8, S9, S10, S11 AC4)', () => {
+  it('EP-21-S11 AC1, S13 AC2: tag.saved and parcel.stopped refetch the open parcel, also at a version it holds', async () => {
+    const { fake, clock, queries, l } = setup();
+    const parcel = parcelQuery('BATCH-2026-044');
+    fake.on('readParcel', () => ok({ ok: true, parcel: { id: 'BATCH-2026-044', version: 3 } }));
+    queries.subscribe(parcel, () => {});
+    await flush();
+    l.push('tag.saved', { entityId: 'TAG-9108', entityVersion: 1 });
+    await clock.advance(300);
+    expect(fake.callsOf('readParcel')).toHaveLength(2);
+    // A stop set without a version bump still arrives at version 3.
+    l.push('parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: 3 });
+    await clock.advance(300);
+    expect(fake.callsOf('readParcel')).toHaveLength(3);
+  });
   it('S9 AC2: an event invalidates the mapped read, which refetches once for a burst', async () => {
     const { fake, clock, queries, l } = setup();
     fake.on('listUsers', () => ok({ ok: true, items: [] }));

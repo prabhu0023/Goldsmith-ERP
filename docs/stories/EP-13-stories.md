@@ -159,7 +159,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S7: Owner can switch auto-send wishes and set the send time
 
 - **Story ID:** EP-13-S7
-- **Status:** Partial: AC1 (the wishes run sends Priya Malhotra's wish) waits for the wishes send of EP-33; the switch, the staff refusal, the audit and the run-time read (AC5) are built. AC3 and AC4 are dropped: the send time is fixed at 9 am (owner decision 2026-11-28) (FU-059).
+- **Status:** Done. AC3 and AC4 are dropped: the send time is fixed at 9 am (owner decision 2026-11-28).
 - **Title:** Owner can switch auto-send wishes and set the send time
 - **As a:** Owner
 - **I want:** to switch "Send wishes automatically at 9 am" on or off on `wishes` and set the daily send time `wishSendTime`, with the change checked and audited on the server

@@ -70,6 +70,10 @@ export const ENV_VARS = [
   { name: 'AUTH_SIGN_IN_PER_DEVICE', required: false },
   { name: 'AUTH_RESET_PER_PHONE', required: false },
   { name: 'AUTH_RESET_PER_DEVICE', required: false },
+  { name: 'RELEASE_VERSION', required: false },
+  { name: 'ALERT_EMAIL', required: false },
+  { name: 'ALERT_GROUP_MINUTES', required: false },
+  { name: 'LOG_RETENTION_DAYS', required: false },
   { name: 'API_RATE_WINDOW_SECONDS', required: false },
   { name: 'API_RATE_PER_USER', required: false },
   { name: 'API_RATE_PER_ADDRESS', required: false },
@@ -114,6 +118,12 @@ export const DEFAULT_FILE_MAX_BYTES = 10485760;
 export const DEFAULT_FILE_LINK_TTL_SECONDS = 900;
 /** Days a purchase-order file (retention class `po`) is kept (EP-09-S12): 365. */
 export const DEFAULT_FILE_RETENTION_PO_DAYS = 365;
+/** The release named in error reports when RELEASE_VERSION is unset (EP-37-S3). */
+export const DEFAULT_RELEASE_VERSION = 'dev';
+/** Repeats of an alert of the same kind and error inside this many minutes are grouped (EP-37, answered). */
+export const DEFAULT_ALERT_GROUP_MINUTES = 60;
+/** Days operational data (client timings, request metrics, closed alerts, uptime results) is kept (EP-37-S11, answered). */
+export const DEFAULT_LOG_RETENTION_DAYS = 30;
 const MIN_SESSION_SECRET_LENGTH = 32;
 /** The scheduler looks for due jobs every 15 s, so a due job starts within a minute (EP-10-S1). */
 export const DEFAULT_JOBS_POLL_INTERVAL_MS = 15000;
@@ -280,6 +290,14 @@ export interface Config {
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
   authLimits: AuthLimitsConfig;
+  /** The deployed release, carried by every error report (EP-37-S3); set by the deploy. */
+  releaseVersion: string;
+  /** Where every operational alert is emailed (EP-37); unset = alerts are stored and logged only. Never logged. */
+  alertEmail?: string;
+  /** Minutes inside which repeats of an alert are grouped into one. */
+  alertGroupMinutes: number;
+  /** Days operational data is kept before the ops-retention job deletes it. */
+  logRetentionDays: number;
   /** Fixed-window general limit on every request per signed-in user and per client address. */
   apiRateLimits: ApiRateLimitsConfig;
   /** Days from one access review to the next, and from the reminder job's first run to the first (EP-39-S12). */
@@ -422,6 +440,12 @@ export function loadConfig(env: Env = process.env): Config {
     if (gmailUser === undefined) problems.push('GMAIL_USER is required when ACCOUNT_EMAIL_MODE=gmail');
     if (gmailAppPassword === undefined) problems.push('GMAIL_APP_PASSWORD is required when ACCOUNT_EMAIL_MODE=gmail');
   }
+  const alertEmail = read('ALERT_EMAIL');
+  if (alertEmail !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(alertEmail)) {
+    problems.push('ALERT_EMAIL must be an email address');
+  }
+  const alertGroupMinutes = positive('ALERT_GROUP_MINUTES', DEFAULT_ALERT_GROUP_MINUTES, 'minutes');
+  const logRetentionDays = positive('LOG_RETENTION_DAYS', DEFAULT_LOG_RETENTION_DAYS, 'days');
   const accountEmailMode: AccountEmailMode =
     emailModeText === 'gmail' ? 'gmail' : emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
   const whatsappModeText = read('WHATSAPP_DELIVERY_MODE');
@@ -529,6 +553,10 @@ export function loadConfig(env: Env = process.env): Config {
     whatsappOptOutKeywords,
     sessionIdleMinutes,
     authLimits,
+    releaseVersion: read('RELEASE_VERSION') ?? DEFAULT_RELEASE_VERSION,
+    alertEmail,
+    alertGroupMinutes,
+    logRetentionDays,
     apiRateLimits,
     accessReviewIntervalDays,
   };

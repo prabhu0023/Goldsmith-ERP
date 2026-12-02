@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(90);
+    expect(AUDIT_ACTIONS).toHaveLength(101);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -117,6 +117,27 @@ describe('audit groups', () => {
     for (const kind of kindsOfGroup('jobs')) expect(AUDIT_ACTION_ENTITY[kind], kind).toBe(parcelKinds.includes(kind) ? 'parcel' : 'job');
     expect(AUDIT_ACTION_LABELS.job_cancelled).toBe('Job cancelled');
     expect(AUDIT_ACTION_LABELS.job_settled).toBe('Job settled');
+  });
+  it('EP-21-S14: the Parcels and tagging group holds the intake kinds, parcel kinds on the parcel and tag kinds on the piece', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'parcels')?.label).toBe('Parcels and tagging');
+    expect(kindsOfGroup('parcels')).toEqual([
+      'parcel_arrival_recorded',
+      'parcel_weighing_added',
+      'parcel_weighing_removed',
+      'parcel_created_without_job',
+      'tag_saved',
+      'tag_rechecked',
+      'tag_sent_back',
+      'qc_checked',
+    ]);
+    for (const kind of kindsOfGroup('parcels')) {
+      expect(AUDIT_ACTION_ENTITY[kind], kind).toBe(kind.startsWith('parcel_') ? 'parcel' : 'piece');
+    }
+    expect(TRANSITION_AUDIT_KINDS.recordParcelArrival).toBe('parcel_arrival_recorded');
+    expect(TRANSITION_AUDIT_KINDS.qcTick).toBe('qc_checked');
+    // The old kinds stay readable on entries already written.
+    expect(AUDIT_ACTIONS).toContain('parcel_arrived');
+    expect(AUDIT_ACTIONS).toContain('qc_ticked');
   });
 });
 

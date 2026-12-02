@@ -66,6 +66,7 @@ describeDb('lead SLA timers (EP-10-S5, S6)', () => {
       'wishes-9am',
       'lead-escalation',
       'whatsapp-lead-backfill',
+      'ops-retention',
     ]);
   });
 

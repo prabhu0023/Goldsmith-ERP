@@ -34,15 +34,16 @@ describeDb('sends after a restore point (S9)', () => {
         [shop],
       )
     ).rows[0].id;
-    const wish = (code: string, at: string) =>
-      pool.query(`insert into wishes (shop_id, code, at, customer_id, kind, sender_name) values ($1, $2, $3, $4, 'birthday', 'Sender Person')`, [
-        shop,
-        code,
-        at,
-        customer,
-      ]);
-    await wish('WS-BEFORE', BEFORE);
-    await wish('WS-AFTER', AFTER(5));
+    // One wish per customer, occasion and year (EP-33 wishes_one_per_year): the two rows differ in occasion.
+    const wish = (code: string, at: string, kind: string) =>
+      pool.query(
+        `insert into wishes (shop_id, code, at, customer_id, kind, occasion_year, sender_name) values ($1, $2, $3, $4, $5, 2026, 'Sender Person')`,
+        [shop, code, at, customer, kind],
+      );
+    await wish('WS-BEFORE', BEFORE, 'anniversary');
+    await wish('WS-AFTER', AFTER(5), 'birthday');
+    // Queued, then refused at the provider boundary: the report shows it did not go out.
+    await pool.query(`update wishes set delivery_status = 'failed' where shop_id = $1 and code = 'WS-AFTER'`, [shop]);
     const broadcast = async (code: string, at: string) => {
       const id = (
         await pool.query<{ id: string }>(
@@ -75,6 +76,7 @@ describeDb('sends after a restore point (S9)', () => {
       );
     await audit('wishes_sent', 'wish', 'WS-BEFORE', BEFORE);
     await audit('wishes_sent', 'wish', 'WS-AFTER', AFTER(5));
+    await audit('wish_sent', 'wish', 'WS-AFTER', AFTER(6));
     await audit('broadcast_sent', 'broadcast', 'BC-AFTER', AFTER(10));
     await audit('activation_link_sent', 'user', 'USER-1', AFTER(30));
     await audit('lead_created', 'lead', 'LD-1', AFTER(31));
@@ -93,10 +95,11 @@ describeDb('sends after a restore point (S9)', () => {
       ['notify.karigar_job_overdue_reminder', '2026-05-18T10:16:00.000Z'],
       ['wishes.run_requested', null],
     ]);
-    expect(list.wishes).toEqual([{ code: 'WS-AFTER', kind: 'birthday', at: '2026-05-18T10:05:00.000Z' }]);
+    expect(list.wishes).toEqual([{ code: 'WS-AFTER', kind: 'birthday', at: '2026-05-18T10:05:00.000Z', deliveryStatus: 'failed' }]);
     expect(list.broadcasts).toEqual([{ code: 'BC-AFTER', audience: 'VIP Bridal', at: '2026-05-18T10:10:00.000Z', recipients: 1 }]);
     expect(list.audit.map((a) => [a.kind, a.entityType, a.entityId])).toEqual([
       ['wishes_sent', 'wish', 'WS-AFTER'],
+      ['wish_sent', 'wish', 'WS-AFTER'],
       ['broadcast_sent', 'broadcast', 'BC-AFTER'],
       ['activation_link_sent', 'user', 'USER-1'],
     ]);
@@ -106,7 +109,7 @@ describeDb('sends after a restore point (S9)', () => {
     const text = JSON.stringify({ sends, lostWork });
     for (const secret of SECRETS) expect(text).not.toContain(secret);
     expect(Object.keys(sends.outbox[0]).sort()).toEqual(['createdAt', 'id', 'publishedAt', 'topic']);
-    expect(Object.keys(sends.wishes[0]).sort()).toEqual(['at', 'code', 'kind']);
+    expect(Object.keys(sends.wishes[0]).sort()).toEqual(['at', 'code', 'deliveryStatus', 'kind']);
     expect(Object.keys(sends.broadcasts[0]).sort()).toEqual(['at', 'audience', 'code', 'recipients']);
     expect(Object.keys(sends.audit[0]).sort()).toEqual(['at', 'entityId', 'entityType', 'id', 'kind']);
   });
@@ -116,13 +119,13 @@ describeDb('sends after a restore point (S9)', () => {
     expect(list.outbox).toEqual([]);
     expect(list.wishes.map((w) => w.code)).toEqual(['WS-AFTER']);
     expect(list.broadcasts.map((b) => b.code)).toEqual(['BC-AFTER']);
-    expect(list.audit.map((a) => a.entityId)).toEqual(['WS-AFTER', 'BC-AFTER']);
+    expect(list.audit.map((a) => a.entityId)).toEqual(['WS-AFTER', 'WS-AFTER', 'BC-AFTER']);
   });
   it('counts the audit entries by kind in the window as the lost work', async () => {
     expect(await lostWorkSince(pool, window)).toEqual({
       window: { since: '2026-05-18T10:00:00.000Z', until: null },
-      total: 5,
-      byKind: { activation_link_sent: 1, broadcast_sent: 1, lead_created: 2, wishes_sent: 1 },
+      total: 6,
+      byKind: { activation_link_sent: 1, broadcast_sent: 1, lead_created: 2, wish_sent: 1, wishes_sent: 1 },
     });
     expect(await lostWorkSince(pool, { since: new Date('2026-05-19T00:00:00Z') })).toMatchObject({ total: 0, byKind: {} });
   });
@@ -132,6 +135,7 @@ describeDb('sends after a restore point (S9)', () => {
       const r = await cli(['--since', '2026-05-18T10:00:00Z']);
       expect(r).toMatchObject({ code: 0, stderr: '' });
       for (const code of ['WS-AFTER', 'BC-AFTER', 'wishes.run_requested', 'USER-1']) expect(r.stdout).toContain(code);
+      expect(r.stdout).toContain('birthday (failed)');
       for (const code of ['WS-BEFORE', 'BC-BEFORE', 'lead.sla_passed']) expect(r.stdout).not.toContain(code);
       expect(r.stdout).toMatch(/lead_created\s+2/);
       for (const secret of SECRETS) expect(r.stdout).not.toContain(secret);

@@ -111,8 +111,13 @@ Seven operations, all in `packages/shared/src/contract/pool-contract.ts`: `readP
 Nine operations in `packages/shared/src/contract/reference-contract.ts` and `designs-contract.ts`: `listReference` (everyone; a karigar gets only the entries on own jobs), `reserveTagNumber` and `checkHuid` (staff and owner), and the design master `createDesign`, `setPieceDesign`, `readDesign`, `listDesigns`, `countSoldOutDesigns` (staff and owner) and `updateDesign` (owner only). List entries and designs go by per-shop codes (`CAT-001`, `STY-001`, `PUR-001`, `INC-001`, `SPC-001`, `DS-001`); words in place of a code are `validation`. Tag numbers are `TAG-MMYY-NNNN` from one shop counter. Operations, sentences, the checks EP-19 and EP-21 call inside their own transaction, the seed and the acceptance map: [reference-data.md](reference-data.md).
 ## Order copy and karigar jobs (EP-19)
 Eleven operations in `packages/shared/src/contract/jobs-contract.ts`: `createOrderCopyAndJob` (a create, returns the `MO-2026-NNN` job code; it issues the gold through `postIssue` in the same transaction), `readJob`, `readSuggestedGold`, `readJobTracker`, `readOverdueJobs`, `readReorderDraft` and `cancelJob` (staff and owner), `acceptJob`, `startJob` and `markJobReady` (everyone; a karigar only on their own job, another karigar's is `not_found`), and `readJobSettlement` (owner only). Moves take the job's `version`. `handOverJob` and `settleJob` are internal functions for EP-20, EP-21 and EP-23. Operations, sentences, the decisions 1a, 2a, 3b and 4a and the acceptance map: [order-copy.md](order-copy.md).
+## Parcel intake and tagging (EP-21)
+
+Nine operations in `packages/shared/src/contract/parcels-contract.ts`, all staff and owner (`shopFloor`): `listParcels` and `readParcel` (reads), `recordParcelArrival` (a create: with `parcelId` and `version` it weighs a handed-over parcel, without them it receives a parcel with no job from `karigarId` and `poRef`; `id` is the parcel code), `addParcelWeighings` (more trays before any tag), `removeParcelWeighing` (one tray off before any tag), `saveTag` (a create, `id` is the tag number), `updateTag` (a re-tag keyed by `tagNo` and `version`), `qcTick` (the three checks; a sent-back piece is refused until its re-tag; a repeat answers ok and writes nothing) and `sendTagBack`. Weights cross as four-decimal gram strings; a tray crosses as its 1-based `trayNo`. `assertEveryPieceChecked` (`packages/api/src/parcels/parcel-store.ts`) is exported for EP-23's release. Operations, sentences, decisions, the two-browser run and the acceptance map: [parcels.md](parcels.md).
+
 ## Karigar portal (EP-20)
 Four operations in `packages/shared/src/contract/karigar-portal-contract.ts`: `readMyBench` and `updateJobNote` (karigar only, own jobs), `handOver` (a create, returns the `BATCH-YYYY-NNN` parcel code; the karigar on an own job, or staff and owner for the karigar) and `raiseProblem` (a create, returns the `PR-NNN` problem code; a karigar only on an own job). Operations, sentences, the user's answers and the acceptance map: [karigar-portal.md](karigar-portal.md).
+
 ## Live channel (EP-07)
 
 The browser's side of the live channel is ordinary operations, all with the rule `shopFloor` (staff and owner; a karigar is refused `forbidden`): `subscribeLiveChannel` / `unsubscribeLiveChannel` `{ connectionId, channel }`, `joinParcelPresence` (also the presence heartbeat) / `leaveParcelPresence` `{ connectionId, parcelId }`, and `readRailBadges` `{}` → `{ ok, badges: { decisions?, leads?, parcels?, stock? } }` for the caller's role. The browser makes these calls on its own, so they are declared `extendsSession: false` (an optional field of the operation definition): the router checks and row-locks the session but does not extend its idle expiry (EP-04-S12). A service records a live event with `emitLiveEvent(tx, shop, topic, …)` in its own transaction. Protocol, catalogue and timings: [live.md](live.md).
@@ -137,6 +142,16 @@ The browser's side of the live channel is ordinary operations, all with the rule
 - **`listWhatsAppTemplates`** (list, owner only): page → items `{ name, purpose, language, status, rejectionReason, updatedAt }`.
 - **`readWhatsAppMessageStatus`** (read, owner and staff): `{ id }` (`WA-2026-00042`) → `{ ok, message: { id, templateName, session, recipientType, status, sentAt, deliveredAt, readAt, failureReason } }`, no phone or values. Staff see only a broadcast message they requested, else `forbidden` "Only the owner can see this message's status."; an unknown code is `not_found`.
 - Sending is internal (`sendTemplateMessage`, `sendSessionMessage` in `src/whatsapp/outbound.ts`): `sendWhatsAppTemplate` and `sendWhatsAppSession` are not operations and answer `not_found`. Details: [whatsapp.md](whatsapp.md).
+
+## Wishes (EP-33)
+
+- **`listWishesQueue`** (read, owner and staff): `{}` → today's and tomorrow's birthdays and anniversaries with `groupLine`, `consentLine`, `action` and `phone` (only on "Call instead" rows).
+- **`sendWishes`** (command, owner and staff): `{ items: [{ customerId, occasion }], senderSlot? }` → one outcome per item (`queued`, `already_wished`, `skipped_not_opted_in`, `refused`). The send runs in the `wish-send` job; audit `wish_sent` (`wish_resent` when a failed wish is queued again).
+- **`readWishSetup`** (read, owner and staff): the sender slots with their version and each occasion's message with its approval state.
+- **`updateWishSenders`** (command, owner only): `{ version, slots, defaultSlot }` → `{ ok, version }`; a stale version is 409 `conflict`; audit `wish_sender_changed`.
+- **`updateWishTemplate`** (command, owner only): `{ occasion, text }` → `{ ok, version }`; registers the new version with Meta through `createWhatsAppTemplate`; audit `wish_template_changed` and `whatsapp_template_registered`.
+- **`readWishPreview`** (read, owner and staff): `{ customerId, occasion, senderSlot? }` → the text that would be sent, the sender and the version.
+- **`listSentWishes`** (read, owner and staff): today's wishes with status, time and failure reason, and `todayCount`. Details: [wishes.md](wishes.md).
 
 ## Sign-in (EP-04)
 
@@ -191,6 +206,11 @@ The `rate-counter-cleanup` job deletes expired counters every 60 minutes.
 - **`readAccessReview`** (read, owner only) and **`recordAccessReview`** (command, owner only, `{ reviewedUserIds }`): the access review list and "Mark review done"; the `access-review-reminder` job tells the owners when a review is due (`ACCESS_REVIEW_INTERVAL_DAYS`, default 90).
 - Rules, the audit secret guard, the functions other epics call and the acceptance map: [security.md](security.md).
 
+## Observability (EP-37)
+Every response carries the header `X-Request-Id`, the id the api made for the request; a browser's own `X-Request-Id` is ignored. The same id is on the request's JSON log line and on every notification, job, send and live publish line it causes ([observability.md](observability.md)).
+Two operations in `packages/shared/src/contract/observability-contract.ts`, handlers in `packages/api/src/observability/client-reports.ts`, both `command`, every role, no audit entry (operational telemetry), 401 without a session:
+- **`createClientErrorReport`**: `{ routeId, message (1 to 1000), stack? (at most 8000), source: 'error' | 'unhandledrejection' }` → `{ ok }`. Writes one `error_report` log line with service `web` (`portal` for a karigar), the session's role and the server's release; a role or release sent by the client is ignored.
+- **`createClientTiming`**: `{ timing }`, where `timing` is `{ type: 'live_event', eventName, seq, receivedAt, sentAt, catchUp }` or `{ type: 'screen_load', routeId, loadMs (0 to 600000), deviceType: 'mobile' | 'tablet' | 'desktop' }` → `{ ok }`. Stores one `client_timings` row; a live event's delivery time is computed against its `published_at`, and an unknown sequence number stores nothing.
 ## Calling the api locally
 
 Every operation needs the `gs_session` cookie. Seeded users are `pending_activation` with no password, so give one a password first. Both commands below run in development only (`APP_ENV=development`). A lane uses its own api port (4001 for lane a, see `docs/setup/parallel-lanes.md`).

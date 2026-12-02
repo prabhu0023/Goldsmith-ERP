@@ -48,7 +48,7 @@ All are in `.env.example` with empty values. Errors name the variable and never 
 | Record | Append-only `runs.jsonl` in the lane folder, plus one `<id>.manifest.json` per backup (sha256, per-table row count and checksum, audit statistics). Restores go to `restores.jsonl`, alerts to `alerts.jsonl`. | No table, so no migration. |
 | Table checksum | For every base table in `public`: `count(*)` and `md5` over the sorted `md5(row::text)` values. | One rule covers row counts, bigint weights (S1 AC4, AC5) and the S7 comparison, and a column added later is covered without a code change. |
 | Files | Content-addressed: each object is encrypted and stored once as `files/objects/<sha256>.enc`; each run writes `files/files-<time>.manifest.json` with key, sha256, size and content type. | A file deleted from the live bucket after a run is still restorable from every run that listed it. |
-| Alerts | Three sinks: stderr, `alerts.jsonl` (works with the database down), and an `outbox_events` row with topic `ops.backup_failed`. The text is redacted (no URLs, keys, addresses). | EP-11 (delivery) and EP-37 (alert route) do not exist yet. |
+| Alerts | Four sinks: stderr, `alerts.jsonl` (works with the database down), an `outbox_events` row with topic `ops.backup_failed`, and the EP-37 alert route (a `backup_failed` row in `ops_alerts` and an email to `ALERT_EMAIL`, [observability.md](observability.md)). The text is redacted (no URLs, keys, addresses). | A person is reached through the EP-37 alert route and the EP-11 email sender. |
 | Scheduler | Not wired into the EP-10 in-process job runner. Use cron or launchd (below). | The runner shares the api process; a backup must run when the api is down. |
 | Point-in-time | Not built locally. A restore goes to a named backup. | WAL archiving (`archive_command`, `wal_level`) is a cluster setting of the one shared PostgreSQL container, so changing it would affect every lane's databases. RDS gives this (see AWS mapping). |
 
@@ -114,7 +114,7 @@ Class: **L** built local and tested, **C** cloud, documented only (see AWS mappi
 | S5 | 3 continuous log one hour old | C | CloudWatch alarm on RDS metrics |
 | S5 | 4 a failed file backup names `file storage` | L | same path |
 | S5 | 5 repeats grouped | L | `BACKUP_ALERT_GROUP_MINUTES` |
-| S5 | delivery to a person | N | needs EP-11 (outbox consumer) and EP-37 (alert route) |
+| S5 | delivery to a person | L | the EP-37 alert route emails `ALERT_EMAIL` (`alertRouteSink`, `test/ops/notify-operator.test.ts`) |
 | S6 | 1 restore to a time 30 minutes ago | C | RDS point-in-time restore to a new instance. Locally: restore to a named backup |
 | S6 | 2 weight totals equal | L | table checksums include weight columns |
 | S6 | 3 and 4 screens refetch after a restore | N | screens still read the prototype store (FU-012); the live channel's `refetch_all` exists (EP-07) |

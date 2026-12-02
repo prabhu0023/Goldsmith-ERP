@@ -2,7 +2,7 @@
  * Test doubles for the query layer: a fake api whose answers a test controls, and timers moved
  * by hand. Used by the query tests only; nothing in the app imports this file.
  */
-import { LIVE_CATALOGUE, type LiveClient, type LiveEnvelope, type LiveStatus, type LiveTimers } from '@goldsmith/shared';
+import { LIVE_CATALOGUE, type LiveClient, type LiveEnvelope, type LiveEventMeta, type LiveStatus, type LiveTimers } from '@goldsmith/shared';
 import type { ApiClient } from '../api/api-client';
 
 type AnyAnswer = { ok: true; data: unknown } | { ok: false; code: string; message: string; field?: string; network?: true };
@@ -98,7 +98,7 @@ export function fakeTimers() {
 export function fakeLive(initial: LiveStatus = 'open') {
   let status = initial;
   const statusFns = new Set<(s: LiveStatus) => void>();
-  const eventFns = new Set<(e: LiveEnvelope) => void>();
+  const eventFns = new Set<(e: LiveEnvelope, meta: LiveEventMeta) => void>();
   const refetchFns = new Set<() => void>();
   let stops = 0;
   const live: Pick<LiveClient, 'status' | 'onStatus' | 'onEvent' | 'onRefetchAll'> & { stop(): void } = {
@@ -128,7 +128,7 @@ export function fakeLive(initial: LiveStatus = 'open') {
       status = next;
       for (const fn of [...statusFns]) fn(next);
     },
-    push(topic: keyof typeof LIVE_CATALOGUE, over: Partial<LiveEnvelope> = {}) {
+    push(topic: keyof typeof LIVE_CATALOGUE, over: Partial<LiveEnvelope> = {}, meta: LiveEventMeta = { catchUp: false }) {
       seq += 1;
       const e: LiveEnvelope = {
         seq,
@@ -140,7 +140,7 @@ export function fakeLive(initial: LiveStatus = 'open') {
         audience: { channels: ['role:owner'] },
         ...over,
       };
-      for (const fn of [...eventFns]) fn(e);
+      for (const fn of [...eventFns]) fn(e, meta);
     },
     refetchAll() {
       for (const fn of [...refetchFns]) fn();

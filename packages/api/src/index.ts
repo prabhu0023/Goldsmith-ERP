@@ -14,7 +14,9 @@ import { createLiveChannel, type LiveChannel } from './live/live-channel.js';
 import { createScheduler, type Scheduler } from './jobs/scheduler.js';
 import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from './notifications/email-sender.js';
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
+import { NOTIFY_DELIVER_JOB } from './notifications/notification-store.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
+import { wishSendJob } from './wishes/wish-send-job.js';
 import { installationShop } from './auth/installation-shop.js';
 import { loadShopContext } from './db/shop-context.js';
 import { syncSenderIdentities } from './whatsapp/sender-identities.js';
@@ -22,6 +24,10 @@ import { whatsappWebhookJob } from './whatsapp/inbound.js';
 import { scheduleWhatsAppLeadBackfill } from './whatsapp/lead-backfill.js';
 import { whatsappLeadIntake } from './whatsapp/lead-intake.js';
 import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
+import { type AlertRoute, createAlertRoute, jobFailedAlert, sendFailedAlert } from './observability/alerts/alert-route.js';
+import { defaultLogger } from './observability/logger.js';
+import { OPS_RETENTION_JOB, opsRetentionJob } from './observability/ops-retention.js';
+import { createRequestMetrics, REQUEST_METRICS_FLUSH_MS } from './observability/request-metrics.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { deletionRunJob } from './privacy/deletion-run.js';
 import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
@@ -124,17 +130,38 @@ async function start(): Promise<void> {
       console.error(`[whatsapp] could not schedule the lead backfill: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  // Structured JSON log lines on stdout, one request id across api, jobs, notices and live (EP-37-S1).
+  const logger = defaultLogger;
+  // Alerts to the developer by email (ALERT_EMAIL) through the same sender, stored in ops_alerts (EP-37).
+  const alerts: AlertRoute | undefined = pool
+    ? createAlertRoute({
+        pool,
+        email,
+        alertEmail: config.alertEmail,
+        logger,
+        clock: systemClock,
+        groupMinutes: config.alertGroupMinutes,
+        environment: config.appEnv,
+      })
+    : undefined;
+  const reportDeliveryFailure = alerts && (async (f: Parameters<typeof sendFailedAlert>[0]) => void (await alerts.raise(sendFailedAlert(f))));
+  // ops-retention keeps operational rows LOG_RETENTION_DAYS (EP-37-S11).
+  const configuredJobs = productionJobs.map((j) =>
+    j.name === OPS_RETENTION_JOB ? opsRetentionJob({ retentionDays: config.logRetentionDays, logger }) : j,
+  );
   const notifyJobs = pool
     ? [
-        ...productionJobs,
-        notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender }),
+        ...configuredJobs,
+        notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender, logger, reportDeliveryFailure }),
+        // A wish's provider call (EP-33); without WhatsApp mode a queued wish is marked not sent.
+        wishSendJob({ outbound: whatsapp.outbound }),
         rateCounterCleanupJob,
         // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
         deletionRunJob({ storage, log: console.log }),
         // The access review reminder (EP-39-S12); its first run opens the first review.
         accessReviewReminderJob({ intervalDays: config.accessReviewIntervalDays }),
       ]
-    : productionJobs;
+    : configuredJobs;
   // The webhook's work (EP-12-S7 to S10): stored messages, opt-outs, media, receipts, template status.
   const baseJobs =
     pool && whatsapp.mode === 'whatsapp' && whatsapp.provider && whatsapp.webhook
@@ -177,12 +204,25 @@ async function start(): Promise<void> {
   let scheduler: Scheduler | undefined;
   // The live channel (EP-07): one per process, serving GET /api/live (Server-Sent Events, D3).
   const live: LiveChannel | undefined = pool
-    ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error })
+    ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error, logger })
     : undefined;
   // The notification consumer (EP-11): committed outbox rows to notifications.
   const notifications: NotificationConsumer | undefined = pool
-    ? createNotificationConsumer({ pool, clock: systemClock })
+    ? createNotificationConsumer({ pool, clock: systemClock, logger })
     : undefined;
+  const dailyJobs = new Set(jobs.filter((j) => j.schedule.kind === 'daily').map((j) => j.name));
+  // A failed run raises job_failed; notify-deliver's final failure is already a send alert (EP-37-S6).
+  const onJobFailed = alerts
+    ? async (f: Parameters<typeof jobFailedAlert>[0]) => {
+        if (f.jobName !== NOTIFY_DELIVER_JOB) await alerts.raise(jobFailedAlert(f, systemClock.now(), { daily: dailyJobs.has(f.jobName) }));
+      }
+    : undefined;
+  // Request counts per minute for ops:dashboard (EP-37-S9), written once a minute and on shutdown.
+  const metrics = pool ? createRequestMetrics({ logger }) : undefined;
+  const flushMetrics = async (): Promise<void> => {
+    if (pool && metrics) await metrics.flush(pool);
+  };
+  const flushTimer = setInterval(() => void flushMetrics(), REQUEST_METRICS_FLUSH_MS).unref();
   // The general API limit (EP-39-S3), counted in the database so it holds across instances.
   const rateLimiter = pool
     ? createGeneralRateLimiter({ pool, clock: systemClock, limits: config.apiRateLimits, secret: config.sessionSecret })
@@ -203,6 +243,9 @@ async function start(): Promise<void> {
           },
         }
       : {}),
+    logger,
+    alerts,
+    metrics,
   }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
@@ -214,7 +257,7 @@ async function start(): Promise<void> {
       console.log('[notify] notification consumer started');
     }
     if (config.jobsEnabled && pool) {
-      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs });
+      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs, logger, onJobFailed });
       scheduler.start();
       console.log(`[jobs] scheduler started (poll ${config.jobsPollIntervalMs} ms)`);
     }
@@ -234,6 +277,8 @@ async function start(): Promise<void> {
     await notifications?.stop();
     await scheduler?.stop();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    clearInterval(flushTimer);
+    await flushMetrics();
     await pool?.end();
     process.exit(0);
   };

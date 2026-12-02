@@ -6,7 +6,8 @@
  */
 import { type contract, SCALE_MESSAGES } from '@goldsmith/shared';
 import { ValidationError } from '../pipeline/api-errors.js';
-import type { Handler } from '../pipeline/registry.js';
+import type { Tx } from '../pipeline/operation-transaction.js';
+import type { Handler, OperationCtx } from '../pipeline/registry.js';
 
 export const setMyLastScale: Handler<typeof contract.setMyLastScale> = async (tx, ctx, input) => {
   if (ctx.sessionId === undefined) throw new Error('setMyLastScale needs a session');
@@ -15,15 +16,19 @@ export const setMyLastScale: Handler<typeof contract.setMyLastScale> = async (tx
     [ctx.shop.shopId, input.scaleId],
   );
   if (rows.length === 0) throw new ValidationError('scaleId', SCALE_MESSAGES.unknownScale);
+  await rememberScale(tx, ctx, rows[0].id, ctx.sessionId);
+  return { ok: true };
+};
+/** Remember `scaleUuid` as the caller's scale for this session (also called by the parcel arrival, EP-21-S2). */
+export async function rememberScale(tx: Tx, ctx: OperationCtx, scaleUuid: string, sessionId: string): Promise<void> {
   await tx.client.query(
     `insert into user_scale_preference (shop_id, user_id, scale_id, session_id, updated_at)
      values ($1, $2, $3, $4, $5)
      on conflict (user_id) do update
        set scale_id = excluded.scale_id, session_id = excluded.session_id, updated_at = excluded.updated_at`,
-    [ctx.shop.shopId, ctx.by.id, rows[0].id, ctx.sessionId, ctx.at],
+    [ctx.shop.shopId, ctx.by.id, scaleUuid, sessionId, ctx.at],
   );
-  return { ok: true };
-};
+}
 
 export const readMyLastScale: Handler<typeof contract.readMyLastScale> = async (tx, ctx) => {
   const { rows } = await tx.client.query<{ code: string }>(

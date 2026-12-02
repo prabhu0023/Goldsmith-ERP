@@ -6,6 +6,7 @@ import { wishesJob } from './handlers/wishes-9am.js';
 import type { JobDefinition } from './job-definition.js';
 import { leadEscalationJob } from '../notifications/lead-escalation.js';
 import { whatsappLeadBackfillJob } from '../whatsapp/lead-backfill.js';
+import { opsRetentionJob } from '../observability/ops-retention.js';
 
 export const productionJobs: JobDefinition[] = [
   leadSlaTimersJob,
@@ -15,4 +16,6 @@ export const productionJobs: JobDefinition[] = [
   wishesJob,
   leadEscalationJob,
   whatsappLeadBackfillJob,
+  // LOG_RETENTION_DAYS is applied by index.ts; the default (30 days) is used elsewhere.
+  opsRetentionJob(),
 ];

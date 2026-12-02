@@ -262,6 +262,33 @@ describe('EP-07 shared live client', () => {
     expect(reloads).toBe(1);
     expect(client.lastSeq()).toBe(900);
   });
+  it('EP-37-S7 AC4: events replayed after a reopen with since are flagged catch-up until replayed or refetch_all', async () => {
+    const { t, src, client } = setup();
+    const flags: Array<[number, boolean]> = [];
+    client.onEvent((e, meta) => flags.push([e.seq, meta.catchUp]));
+    client.start();
+    src.last().send(hello('c1', 10));
+    src.last().send(event(11));
+    src.last().h.onError('dropped');
+    await t.advance(500);
+    src.last().send(hello('c2', 11));
+    src.last().send(event(12));
+    src.last().send({ type: 'replayed', seq: 12 });
+    src.last().send(event(13));
+    src.last().h.onError('dropped');
+    await t.advance(1000);
+    src.last().send(hello('c3', 13));
+    src.last().send(event(14));
+    src.last().send({ type: 'refetch_all', seq: 20 });
+    src.last().send(event(21));
+    expect(flags).toEqual([
+      [11, false],
+      [12, true],
+      [13, false],
+      [14, true],
+      [21, false],
+    ]);
+  });
 
   it('S8: the presence heartbeat repeats joinParcelPresence and re-joins with the new connection after a reconnect', async () => {
     const { t, src, o, client } = setup({ heartbeatMs: 10_000 });

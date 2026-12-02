@@ -74,6 +74,14 @@ export const AUDIT_ACTIONS = [
   'parcel_created',
   'parcel_reset_after_send_back',
   'job_note_updated',
+  // EP-21 parcel intake and tagging.
+  'parcel_arrival_recorded',
+  'parcel_weighing_added',
+  'parcel_weighing_removed',
+  'parcel_created_without_job',
+  'tag_rechecked',
+  'tag_sent_back',
+  'qc_checked',
   'parcel_arrived',
   'tag_saved',
   'qc_ticked',
@@ -102,6 +110,11 @@ export const AUDIT_ACTIONS = [
   // EP-12 WhatsApp templates.
   'whatsapp_template_registered',
   'whatsapp_template_status_changed',
+  // EP-33 wishes.
+  'wish_sent',
+  'wish_resent',
+  'wish_template_changed',
+  'wish_sender_changed',
   // EP-15 design master.
   'design_added',
   'design_edited',
@@ -183,6 +196,13 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   parcel_created: 'Parcel made at hand-over',
   parcel_reset_after_send_back: 'Parcel reset after send-back',
   job_note_updated: 'Bench note updated',
+  parcel_arrival_recorded: 'Parcel weighed in',
+  parcel_weighing_added: 'Parcel tray added',
+  parcel_weighing_removed: 'Parcel tray removed',
+  parcel_created_without_job: 'Parcel received with no job',
+  tag_rechecked: 'Tag re-checked',
+  tag_sent_back: 'Tag sent back',
+  qc_checked: 'Piece checked',
   parcel_arrived: 'Parcel arrived',
   tag_saved: 'Tag saved',
   qc_ticked: 'QC ticked',
@@ -208,6 +228,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   customer_erased: 'Customer erased',
   whatsapp_template_registered: 'WhatsApp template registered',
   whatsapp_template_status_changed: 'WhatsApp template status changed',
+  wish_sent: 'Wish sent',
+  wish_resent: 'Wish sent again',
+  wish_template_changed: 'Wish message changed',
+  wish_sender_changed: 'Wish senders changed',
   design_added: 'Design added',
   design_edited: 'Design edited',
   design_retired: 'Design retired',
@@ -241,6 +265,8 @@ export const AUDIT_ENTITY_TYPES = [
   'order_copy',
   'metal_pool',
   'whatsapp_template',
+  'wish_template',
+  'wish_sender',
   'design',
   'deletion_request',
   'access_review',
@@ -307,6 +333,13 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   parcel_created: 'parcel',
   parcel_reset_after_send_back: 'parcel',
   job_note_updated: 'job',
+  parcel_arrival_recorded: 'parcel',
+  parcel_weighing_added: 'parcel',
+  parcel_weighing_removed: 'parcel',
+  parcel_created_without_job: 'parcel',
+  tag_rechecked: 'piece',
+  tag_sent_back: 'piece',
+  qc_checked: 'piece',
   parcel_arrived: 'parcel',
   tag_saved: 'piece',
   qc_ticked: 'piece',
@@ -332,6 +365,10 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   customer_erased: 'customer',
   whatsapp_template_registered: 'whatsapp_template',
   whatsapp_template_status_changed: 'whatsapp_template',
+  wish_sent: 'wish',
+  wish_resent: 'wish',
+  wish_template_changed: 'wish_template',
+  wish_sender_changed: 'wish_sender',
   design_added: 'design',
   design_edited: 'design',
   design_retired: 'design',
@@ -348,7 +385,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'leads'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'leads'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -360,7 +397,8 @@ export interface AuditGroup {
 }
 
 /**
- * The security log's filter groups: the prototype ones, and Karigar jobs (EP-19-S14). Other kinds
+ * The security log's filter groups: the prototype ones, Karigar jobs (EP-19-S14) and Parcels and
+ * tagging (EP-21-S14). Other kinds
  * added since are under Everything only.
  */
 export const AUDIT_GROUPS: readonly AuditGroup[] = [
@@ -389,6 +427,20 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
       'job_reminder_sent',
     ],
   },
+  {
+    id: 'parcels',
+    label: 'Parcels and tagging',
+    kinds: [
+      'parcel_arrival_recorded',
+      'parcel_weighing_added',
+      'parcel_weighing_removed',
+      'parcel_created_without_job',
+      'tag_saved',
+      'tag_rechecked',
+      'tag_sent_back',
+      'qc_checked',
+    ],
+  },
   { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late'] },
 ];
 
@@ -413,9 +465,9 @@ export const TRANSITION_AUDIT_KINDS = {
   startJob: 'job_started',
   markJobReady: 'job_marked_ready',
   handOver: 'job_handed_over',
-  recordParcelArrival: 'parcel_arrived',
+  recordParcelArrival: 'parcel_arrival_recorded',
   saveTag: 'tag_saved',
-  qcTick: 'qc_ticked',
+  qcTick: 'qc_checked',
   releaseParcel: 'parcel_released',
   ownerRecheckTag: 'tag_recheck_requested',
   raiseProblem: 'problem_raised',
@@ -425,7 +477,7 @@ export const TRANSITION_AUDIT_KINDS = {
   onboardCustomer: 'customer_onboarded',
   onboardKarigar: 'karigar_onboarded',
   onboardStaff: 'staff_onboarded',
-  sendWishes: 'wishes_sent',
+  sendWishes: 'wish_sent',
   sendBroadcast: 'broadcast_sent',
   upsertScale: 'scale_upserted',
 } as const satisfies Record<string, AuditAction>;

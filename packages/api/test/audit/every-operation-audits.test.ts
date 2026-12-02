@@ -8,11 +8,13 @@
  */
 import { AUTH_OPERATION_AUDIT_KINDS, MIN, OPERATION_AUDIT_KINDS, type StateChangingOperation } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { insertScoped } from '../../src/db/shop-context.js';
 import { fileRetentionJob } from '../../src/files/file-retention.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js';
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
+import { wishesJob } from '../../src/jobs/handlers/wishes-9am.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
 import { deletionRunJob } from '../../src/privacy/deletion-run.js';
 import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
@@ -32,6 +34,7 @@ import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
+import { addSenders } from '../whatsapp/whatsapp-test-helpers.js';
 
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
@@ -90,6 +93,41 @@ const sentJob = async (h: Ctx, session: string, karigarCode: string): Promise<st
   const res = await h.call('createOrderCopyAndJob', jobSend(karigarCode), { session });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return res.body.id as string;
+};
+/**
+ * A shop of its own for one parcel case (EP-21): a karigar, the Bench balance, one category and
+ * the handed-over BATCH-2026-044 at version 1, with a staff session.
+ */
+const parcelShop = async (h: Ctx, name: string): Promise<string> => {
+  const shop = await newShop(h.pool, name);
+  h.shops.push(shop.shopId);
+  const karigarId = await addKarigar(h.pool, shop, 'KG-02');
+  await insertScoped(h.pool, shop, 'scales', { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6_000_000, status: 'active' });
+  await addEntry(h.pool, shop, 'categories', { code: 'CAT-001', name: 'Temple Haram' });
+  await insertScoped(h.pool, shop, 'parcels', { code: 'BATCH-2026-044', karigar_id: karigarId, arrived_at: new Date() });
+  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+};
+const arrival = {
+  parcelId: 'BATCH-2026-044',
+  version: 1,
+  weighings: [{ scaleId: 'SC-BENCH', grossG: '485.5000', stoneG: '38.2000' }],
+  manifest: [{ kindId: 'CAT-001', count: 12 }],
+};
+/** A parcel shop with BATCH-2026-044 weighed in, and one tag saved on it when `tagged`. */
+const taggingShop = async (h: Ctx, name: string, tagged: boolean): Promise<string> => {
+  const session = await parcelShop(h, name);
+  expect((await h.call('recordParcelArrival', arrival, { session })).status).toBe(200);
+  if (tagged) expect((await h.call('saveTag', tag, { session })).status).toBe(200);
+  return session;
+};
+const tag = {
+  parcelId: 'BATCH-2026-044',
+  tagNo: 'TAG-9108',
+  kindId: 'CAT-001',
+  name: 'Audit haram',
+  grossG: '84.5000',
+  stoneG: '6.1000',
+  scaleId: 'SC-BENCH',
 };
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
@@ -179,6 +217,36 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { code } = await addCustomer(h, { name: 'Anita Rao', phone: '+919800000703' });
     return () =>
       h.asOwner('eraseCustomer', { customerId: code, version: 1, deletionRequestRef: 'DPDP-2026-0801', reason: 'Asked in writing' });
+  },
+  async sendWishes(h) {
+    // The harness day is 21 November 2026 in the shop.
+    const { id, code } = await addCustomer(h, { name: 'Priya Malhotra', phone: '+919800000706', dob: '1992-11-21', optedIn: true });
+    await h.pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+      [h.shop.shopId, id],
+    );
+    await h.pool.query(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, status, created_at, updated_at)
+       values ($1, 'wish_birthday', 'wish', 'en', 'Happy birthday {{1}}!', 'approved', now(), now())`,
+      [h.shop.shopId],
+    );
+    return () => h.call('sendWishes', { items: [{ customerId: code, occasion: 'birthday' }] }, { session: h.session });
+  },
+  async updateWishSenders(h) {
+    await addSenders(h.pool, h.shop);
+    const setup = await h.asOwner('readWishSetup', {});
+    expect(setup.status, JSON.stringify(setup.body)).toBe(200);
+    const version = (setup.body.senders as { version: number }).version;
+    return () =>
+      h.asOwner('updateWishSenders', {
+        version,
+        slots: [{ slot: 1, identity: 'JGD Main', displayName: 'Sanjay (Owner)', active: true }],
+        defaultSlot: 1,
+      });
+  },
+  async updateWishTemplate(h) {
+    return () =>
+      h.asOwner('updateWishTemplate', { occasion: 'anniversary', text: 'Happy anniversary {name}! From all of us at Jai Gulab Dev.' });
   },
   async createWhatsAppTemplate(h) {
     return () =>
@@ -330,6 +398,39 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('markJobReady', { jobId: id, version: 3 }, { session })).status).toBe(200);
     return () => h.call('handOver', { jobId: id, version: 4 }, { session });
   },
+  async recordParcelArrival(h) {
+    const session = await parcelShop(h, 'Parcel audit shop A');
+    return () => h.call('recordParcelArrival', arrival, { session });
+  },
+  async addParcelWeighings(h) {
+    const session = await parcelShop(h, 'Parcel audit shop B');
+    expect((await h.call('recordParcelArrival', arrival, { session })).status).toBe(200);
+    return () =>
+      h.call('addParcelWeighings', { parcelId: 'BATCH-2026-044', version: 2, weighings: [{ scaleId: 'SC-BENCH', grossG: '12.0000', stoneG: '0' }] }, { session });
+  },
+  async removeParcelWeighing(h) {
+    const session = await parcelShop(h, 'Parcel audit shop G');
+    const twoTrays = { ...arrival, weighings: [...arrival.weighings, { scaleId: 'SC-BENCH', grossG: '12.0000', stoneG: '0' }] };
+    expect((await h.call('recordParcelArrival', twoTrays, { session })).status).toBe(200);
+    return () => h.call('removeParcelWeighing', { parcelId: 'BATCH-2026-044', version: 2, trayNo: 2 }, { session });
+  },
+  async saveTag(h) {
+    const session = await taggingShop(h, 'Parcel audit shop C', false);
+    return () => h.call('saveTag', tag, { session });
+  },
+  async updateTag(h) {
+    const session = await taggingShop(h, 'Parcel audit shop D', true);
+    return () => h.call('updateTag', { ...tag, version: 1, grossG: '84.4000' }, { session });
+  },
+  async qcTick(h) {
+    const session = await taggingShop(h, 'Parcel audit shop E', true);
+    const check = { scaleAgrees: true, hallmark: true, deductions: true };
+    return () => h.call('qcTick', { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', reweighG: '84.5000', ...check }, { session });
+  },
+  async sendTagBack(h) {
+    const session = await taggingShop(h, 'Parcel audit shop F', true);
+    return () => h.call('sendTagBack', { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', version: 1, reason: 'Re-weigh' }, { session });
+  },
   async raiseProblem(h) {
     const session = await jobShop(h, 'KG-97');
     const id = await sentJob(h, session, 'KG-97');
@@ -465,13 +566,14 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'lead-sla-breach': { kinds: ['lead_marked_late'] },
   'karigar-overdue': { kinds: ['job_marked_overdue', 'job_reminder_sent'] },
   'edit-token-expiry': { kinds: ['edit_token_expired'] },
-  'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
+  'wishes-9am': { kinds: ['wish_sent', 'wish_resent'] },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'whatsapp-lead-backfill': { kinds: ['lead_created', 'po_attachment_stored'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
   'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
   'access-review-reminder': { exempt: 'schedules the next review row and creates notifications only' },
+  'ops-retention': { exempt: 'deletes operational rows only (timings, request metrics, closed alerts); no business record changes (EP-37-S11)' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
@@ -538,6 +640,28 @@ describeDb('production jobs audit their changes (EP-06-S6, EP-10-S12)', () => {
     for (const kind of kinds) expect(declaredKinds('edit-token-expiry')).toContain(kind);
   });
 
+  it('wishes-9am', async () => {
+    const shop = await newJobsShop(pool);
+    await pool.query('update settings set auto_send_wishes = true where shop_id = $1', [shop.shopId]);
+    const { rows } = await pool.query<{ id: string }>(
+      `insert into customers (shop_id, code, name, phone, customer_group, dob, opted_in)
+       values ($1, 'CU-604', 'Priya Malhotra', '+91 98100 00604', 'Regular', '1992-11-01', true) returning id`,
+      [shop.shopId],
+    );
+    await pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+      [shop.shopId, rows[0].id],
+    );
+    await pool.query(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, status, created_at, updated_at)
+       values ($1, 'wish_birthday', 'wish', 'en', 'Happy birthday {{1}}!', 'approved', now(), now())`,
+      [shop.shopId],
+    );
+    await makeScheduler(pool, manualClock('2026-11-01T03:30:00Z'), shop, [wishesJob]).tick();
+    const kinds = await kindsIn(shop.shopId);
+    expect(kinds).toEqual(['wish_sent']);
+    for (const kind of kinds) expect(declaredKinds('wishes-9am')).toContain(kind);
+  });
   it('file-retention', async () => {
     const shop = await newJobsShop(pool);
     const leadId = await addLead(pool, shop, { code: 'LD-2026-603', arrivedAt: '2026-11-01T09:00:00Z' });

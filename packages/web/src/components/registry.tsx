@@ -2,12 +2,17 @@ import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
 import { JobTracker } from './jobs/JobTracker';
+import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
 import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
 import { LeadReview } from './leads/LeadReview';
 import { MetalPoolPage } from './pool/MetalPoolPage';
+import { ParcelArrival } from './parcels/ParcelArrival';
+import { ParcelsList } from './parcels/ParcelsList';
+import { QcCheck } from './parcels/QcCheck';
+import { TagItem } from './parcels/TagItem';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
 import { Karigars } from './people/Karigars';
@@ -51,6 +56,11 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'lead-review': LeadReview,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
+  parcels: ParcelsList,
+  'parcel-arrival': ParcelArrival,
+  'parcel-tag': TagItem,
+  'parcel-qc': QcCheck,
+  wishes: Wishes,
   'k-jobs': KarigarPortal,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */

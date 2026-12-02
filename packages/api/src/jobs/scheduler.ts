@@ -17,6 +17,10 @@
  *     lease (S4). A failure is recorded in its own transaction: retry with backoff, or failed (S3).
  *
  * Every time comes from the injected Clock and is passed to SQL as a parameter (tests move time).
+ *
+ * Each run happens in a request context (EP-37-S1 AC2, AC5): the request id of the request that
+ * scheduled it (pending_jobs.request_id), or a new one for a scheduled run, with service jobs and
+ * the job name; it writes one log line per run with its outcome and duration.
  */
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
@@ -25,6 +29,8 @@ import type pg from 'pg';
 import { nextCode } from '../db/codes.js';
 import { loadShopContext, type ShopContext } from '../db/shop-context.js';
 import { withTransaction } from '../db/transaction.js';
+import { defaultLogger, type Logger, type LogOutcome } from '../observability/logger.js';
+import { newRequestId, runWithContext } from '../observability/request-context.js';
 import { runInTransaction } from '../pipeline/operation-transaction.js';
 import type { Clock } from '../pipeline/server-clock.js';
 import { backoffDelayMs } from './backoff.js';
@@ -62,6 +68,8 @@ export interface SchedulerOptions {
   pollMs?: number;
   leaseMs?: number;
   log?: SchedulerLog;
+  /** One structured line per run (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
   onJobFailed?: (failure: JobFailure) => void | Promise<void>;
 }
 
@@ -92,6 +100,7 @@ interface PendingRow {
   attempts: number;
   max_attempts: number;
   run_id: string | null;
+  request_id: string | null;
 }
 
 interface ClaimedRun {
@@ -105,6 +114,8 @@ interface ClaimedRun {
   runId: string;
   runCode: string;
   now: Date;
+  /** The scheduling request's id; null for a scheduled occurrence. */
+  requestId: string | null;
 }
 
 const defaultLog: SchedulerLog = (message, err) => {
@@ -120,6 +131,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS;
   const log = options.log ?? defaultLog;
+  const logger = options.logger ?? defaultLogger;
   const onJobFailed =
     options.onJobFailed ??
     ((f: JobFailure) => log(`[jobs] ${f.jobName} run ${f.runCode} failed after ${f.attempts} attempts`, f.errorText));
@@ -200,7 +212,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     const now = clock.now();
     return withTransaction(pool, async (client) => {
       const { rows } = await client.query<PendingRow>(
-        `select id, job_name, run_key, due_at, payload, idempotency_key, attempts, max_attempts, run_id
+        `select id, job_name, run_key, due_at, payload, idempotency_key, attempts, max_attempts, run_id, request_id
            from pending_jobs
           where shop_id = $1 and job_name = any($2::text[])
             and ((status = 'pending' and coalesce(next_attempt_at, due_at) <= $3)
@@ -249,11 +261,25 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         runId,
         runCode,
         now,
+        requestId: row.request_id,
       };
     });
   }
 
+  /** Run a claimed row in its request context and write its log line. */
   async function runClaimed(shop: ShopContext, run: ClaimedRun): Promise<void> {
+    const context = { requestId: run.requestId ?? newRequestId(), service: 'jobs', operation: run.job.name };
+    await runWithContext(context, async () => {
+      const started = performance.now();
+      const outcome = await attempt(shop, run);
+      logger.line({
+        outcome,
+        durationMs: Math.round(performance.now() - started),
+        detail: { runCode: run.runCode, attempt: run.attempts },
+      });
+    });
+  }
+  async function attempt(shop: ShopContext, run: ClaimedRun): Promise<LogOutcome> {
     const { job } = run;
     try {
       await runInTransaction(
@@ -286,12 +312,14 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         },
         log,
       );
+      return 'ok';
     } catch (err) {
       if (err instanceof LeaseLostError) {
         log(`[jobs] ${err.message}; its changes were rolled back`);
-        return;
+        return 'error';
       }
       await recordFailure(shop, run, err);
+      return 'error';
     }
   }
 

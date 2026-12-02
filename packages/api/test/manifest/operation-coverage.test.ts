@@ -104,6 +104,16 @@ const MANIFEST: Record<string, Row> = {
   // Karigar portal (EP-20)
   handOver: row('karigar-portal/hand-over.test.ts', MATRIX_VALIDATION, 'karigar-portal/hand-over.test.ts'),
   readMyBench: row('karigar-portal/my-bench.test.ts', { na: ok }, { na: 'no business rule; the bench is filtered to the caller, not refused (karigar-portal/karigar-allow-list.test.ts)' }, 'karigar-portal/karigar-allow-list.test.ts'),
+  // Parcel intake (EP-21)
+  recordParcelArrival: row('parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/no-job.test.ts'),
+  addParcelWeighings: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
+  removeParcelWeighing: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
+  listParcels: row('parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts', { na: 'no business rule; a karigar refusal is the permission column (parcels/list-parcels.test.ts)' }, 'parcels/list-parcels.test.ts'),
+  readParcel: row('parcels/arrival.test.ts', MATRIX_VALIDATION, 'parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts'),
+  saveTag: row('parcels/save-tag.test.ts', 'parcels/save-tag.test.ts', 'parcels/tag-rules.test.ts', 'parcels/tag-rules.test.ts'),
+  updateTag: row('parcels/send-back.test.ts', MATRIX_VALIDATION, 'parcels/freeze.test.ts'),
+  qcTick: row('parcels/qc-checks.test.ts', MATRIX_VALIDATION, 'parcels/qc-checks.test.ts', 'parcels/qc-checks.test.ts'),
+  sendTagBack: row('parcels/send-back.test.ts', 'parcels/send-back.test.ts', 'parcels/send-back.test.ts'),
   updateJobNote: row('karigar-portal/job-note.test.ts', MATRIX_VALIDATION, 'karigar-portal/job-note.test.ts'),
   raiseProblem: row('karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts'),
   // Files
@@ -156,6 +166,17 @@ const MANIFEST: Record<string, Row> = {
   createWhatsAppTemplate: row('whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts'),
   listWhatsAppTemplates: row('whatsapp/templates.test.ts', MATRIX_VALIDATION, { na: 'no business rule: the list is the shop\'s own templates (whatsapp/templates.test.ts)' }, 'whatsapp/templates.test.ts'),
   readWhatsAppMessageStatus: row('whatsapp/message-status.test.ts', MATRIX_VALIDATION, 'whatsapp/message-status.test.ts', 'whatsapp/message-status.test.ts'),
+  // Wishes (EP-33)
+  listWishesQueue: row('wishes/wishes-queue.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: an empty day answers count 0 (wishes/wishes-queue.test.ts)' }, 'wishes/wishes-queue.test.ts'),
+  sendWishes: row('wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts'),
+  readWishSetup: row('wishes/wish-senders.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: a shop with no sender numbers answers an empty list (wishes/wish-senders.test.ts)' }, 'wishes/wish-senders.test.ts'),
+  updateWishSenders: row('wishes/wish-senders.test.ts', 'wishes/wish-senders.test.ts', 'wishes/wish-senders.test.ts', 'wishes/wish-senders.test.ts'),
+  updateWishTemplate: row('wishes/wish-templates.test.ts', MATRIX_VALIDATION, 'wishes/wish-templates.test.ts', 'wishes/wish-templates.test.ts'),
+  readWishPreview: row('wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts'),
+  listSentWishes: row('wishes/sent-wishes.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: a day with no wishes answers todayCount 0 (wishes/sent-wishes.test.ts)' }, 'wishes/sent-wishes.test.ts'),
+  // Client telemetry (EP-37)
+  createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
+  createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

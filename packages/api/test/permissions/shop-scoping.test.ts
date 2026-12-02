@@ -25,6 +25,8 @@ const B_WA_TEMPLATE = 'shop_b_private_offer';
 const B_WA_MESSAGE = 'WA-2026-0B001';
 const B_DESIGN = 'DS-0901';
 const B_DESIGN_NAME = 'Shop B Peacock 7731';
+const B_PARCEL = 'BATCH-2026-0B1';
+const B_PARCEL_PO = 'PO-B-7731';
 const B_CUSTOMER = 'CU-B-0001';
 const B_CUSTOMER_NAME = 'Bhavna Customer Zephyr';
 const B_CUSTOMER_PHONE = '+91 98765 11122';
@@ -49,6 +51,7 @@ const B_TABLES = [
   'access_reviews',
   'whatsapp_templates',
   'whatsapp_outbound_messages',
+  'parcels',
 ];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
@@ -118,6 +121,11 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
        values ($1, $2, $3, 'on_bench', 100000, 90000, 500, 5551234)`,
       [shopB.shopId, B_POOL_JOB, karigarB],
     );
+    // Shop B's open parcel (EP-21).
+    await h.pool.query(
+      `insert into parcels (shop_id, location_id, code, karigar_id, po_ref, arrived_at) values ($1, $2, $3, $4, $5, now())`,
+      [shopB.shopId, shopB.locationId, B_PARCEL, karigarB, B_PARCEL_PO],
+    );
     // Shop B's WhatsApp: a template and a message sent to its owner (EP-12).
     const senderB = await h.pool.query<{ id: string }>(
       `insert into whatsapp_sender_identities (shop_id, display_name, phone_e164, provider_account_ref)
@@ -149,7 +157,13 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       karigarB,
     ]);
     // Shop B's customer with a consent entry, an open deletion request and a done access review.
-    const customerB = await addCustomer(h.pool, shopB, { code: B_CUSTOMER, name: B_CUSTOMER_NAME, phone: B_CUSTOMER_PHONE });
+    // Her birthday is the harness day (21 November), so shop B's wishes queue would list her (EP-33).
+    const customerB = await addCustomer(h.pool, shopB, {
+      code: B_CUSTOMER,
+      name: B_CUSTOMER_NAME,
+      phone: B_CUSTOMER_PHONE,
+      dob: '1990-11-21',
+    });
     await h.pool.query(
       `insert into consent_events (shop_id, customer_id, kind, source, recorded_by, at, evidence_ref)
        values ($1, $2, 'opt_in', 'whatsapp_reply', null, now(), $3)`,
@@ -185,6 +199,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       B_POOL_NOTE,
       B_POOL_JOB,
       B_DESIGN_NAME,
+      B_PARCEL,
+      B_PARCEL_PO,
       '555.1234',
       bAuditId,
       'Shop B run failure',
@@ -225,6 +241,10 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
     ['readMyBench', () => ({}), () => karigar],
     ['listWhatsAppTemplates', () => ({}), () => owner],
+    ['listWishesQueue', () => ({}), () => owner],
+    ['readWishSetup', () => ({}), () => owner],
+    ['listSentWishes', () => ({}), () => owner],
+    ['readWishPreview', () => ({ customerId: B_CUSTOMER, occasion: 'birthday' }), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
@@ -233,6 +253,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readOverdueJobs', () => ({}), () => owner],
     ['readJobSettlement', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readReorderDraft', () => ({ designId: B_DESIGN }), () => owner],
+    ['listParcels', () => ({}), () => owner],
+    ['readParcel', () => ({ parcelId: B_PARCEL }), () => owner],
     ['listConsentHistory', () => ({ customerId: B_CUSTOMER }), () => owner],
     ['listDeletionRequests', () => ({}), () => owner],
     ['listDeletionRequests', () => ({ customerId: B_CUSTOMER }), () => owner],

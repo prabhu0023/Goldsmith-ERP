@@ -106,6 +106,9 @@ describe('permission list (EP-05-S1)', () => {
         // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
         'listMyNotifications',
         'markNotificationRead',
+        // Client telemetry from the portal (EP-37-S3, S7, S8).
+        'createClientErrorReport',
+        'createClientTiming',
       ].sort(),
     );
     const reads = ROLE_PERMISSIONS.karigar.filter((op) => /^(list|read)/.test(op));
@@ -170,6 +173,15 @@ describe('permission list (EP-05-S1)', () => {
     }
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('createOrderCopyAndJob');
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('handOver');
+  });
+  it('EP-21: the shop floor records arrivals and reads parcels; a karigar is refused', () => {
+    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'listParcels', 'readParcel']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('A karigar can only work on their own jobs.');
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+    }
   });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);

@@ -22,9 +22,6 @@ export const PLANNED_OPERATIONS = [
   'releaseHold',
   'confirmDueDate',
   'addBenchPhoto',
-  'recordParcelArrival',
-  'saveTag',
-  'qcTick',
   'releaseParcel',
   'clearMismatch',
   'ownerSendBack',
@@ -41,7 +38,6 @@ export const PLANNED_OPERATIONS = [
   'ownerDeclineScrap',
   'onboardCustomer',
   'onboardStaff',
-  'sendWishes',
   'sendBroadcast',
   'upsertScale',
   'setLeadTimer',
@@ -103,9 +99,17 @@ export const OPERATION_RULES = {
   readOverdueJobs: shopFloor,
   cancelJob: shopFloor,
   readReorderDraft: shopFloor,
+  // Parcel intake (EP-21): arrival, added or removed trays, the parcels-in list, one parcel, tags, re-tags,
+  // the three checks and the send-back.
   recordParcelArrival: shopFloor,
+  addParcelWeighings: shopFloor,
+  removeParcelWeighing: shopFloor,
+  listParcels: shopFloor,
+  readParcel: shopFloor,
   saveTag: shopFloor,
+  updateTag: shopFloor,
   qcTick: shopFloor,
+  sendTagBack: shopFloor,
   releaseParcel: shopFloor,
   proposeEdit: shopFloor,
   stockOut: shopFloor,
@@ -133,7 +137,15 @@ export const OPERATION_RULES = {
   createDeletionRequest: shopFloor,
   listDeletionRequests: shopFloor,
   onboardCustomer: shopFloor,
+  // Wishes (EP-33): the queue and Send now are for the shop floor; a karigar never sees a customer.
+  listWishesQueue: shopFloor,
   sendWishes: shopFloor,
+  readWishSetup: shopFloor,
+  readWishPreview: shopFloor,
+  listSentWishes: shopFloor,
+  // The wish message and the wish senders are shop rules (EP-33-S7 AC3, S8 AC5).
+  updateWishTemplate: ownerOnly(RULES_REFUSED),
+  updateWishSenders: ownerOnly(RULES_REFUSED),
   sendBroadcast: shopFloor,
   // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
   readWhatsAppMessageStatus: shopFloor,
@@ -175,6 +187,9 @@ export const OPERATION_RULES = {
   // Each caller's own notices (EP-11-S10); the handler scopes them to the session's user.
   listMyNotifications: everyone,
   markNotificationRead: everyone,
+  // Client telemetry (EP-37-S3, S7, S8): every signed-in screen reports its own errors and timings.
+  createClientErrorReport: everyone,
+  createClientTiming: everyone,
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,

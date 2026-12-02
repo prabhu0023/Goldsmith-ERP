@@ -167,6 +167,16 @@ export const OPERATION_AUDIT_KINDS = {
   createWhatsAppTemplate: ['whatsapp_template_registered'],
   listWhatsAppTemplates: null,
   readWhatsAppMessageStatus: null,
+  // Wishes (EP-33-S13): each queued wish writes wish_sent, a failed wish queued again wish_resent;
+  // a send that queues nothing writes nothing.
+  listWishesQueue: null,
+  sendWishes: ['wish_sent', 'wish_resent'],
+  readWishSetup: null,
+  readWishPreview: null,
+  listSentWishes: null,
+  // The owner's wish senders and messages (EP-33-S13 AC3); a new message version is registered with EP-12.
+  updateWishSenders: ['wish_sender_changed'],
+  updateWishTemplate: ['wish_template_changed', 'whatsapp_template_registered'],
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
   readJob: null,
@@ -183,8 +193,25 @@ export const OPERATION_AUDIT_KINDS = {
   // send-back (S7) parcel_reset_after_send_back.
   handOver: ['job_handed_over', 'parcel_created', 'parcel_reset_after_send_back'],
   readMyBench: null,
+  // Parcel intake (EP-21-S14). An arrival on a handed-over parcel writes parcel_arrival_recorded,
+  // one with no job parcel_created_without_job.
+  recordParcelArrival: ['parcel_arrival_recorded', 'parcel_created_without_job'],
+  addParcelWeighings: ['parcel_weighing_added'],
+  removeParcelWeighing: ['parcel_weighing_removed'],
+  listParcels: null,
+  readParcel: null,
+  // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or
+  // tag_rechecked for the owner's re-check on a stopped parcel, plus its photo changes. A check
+  // already stored answers success with no entry (S8 AC5).
+  saveTag: ['tag_saved', 'file_attached'],
+  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached'],
+  qcTick: ['qc_checked'],
+  sendTagBack: ['tag_sent_back'],
   updateJobNote: ['job_note_updated'],
   raiseProblem: ['problem_raised'],
+  // Client telemetry (EP-37): exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
+  createClientErrorReport: null,
+  createClientTiming: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
@@ -202,6 +229,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  createClientErrorReport: 'operational telemetry, not a business change (EP-37 epic section 9)',
+  createClientTiming: 'operational telemetry, not a business change (EP-37 epic section 9)',
   setMyLastScale:
     "remembers the caller's own picker choice for the session; a preference, not a shop record (EP-14-S9: no audit entry)",
 };

@@ -21,6 +21,8 @@ import type { Tx } from '../../src/pipeline/operation-transaction.js';
 import type { AnyHandler, AuditKindMap, HandlerMap, OperationCtx } from '../../src/pipeline/registry.js';
 import { type Clock, fixedClock } from '../../src/pipeline/server-clock.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
+import { createLogger, type Logger } from '../../src/observability/logger.js';
+import type { RequestMetrics } from '../../src/observability/request-metrics.js';
 import type { WhatsAppAppDeps } from '../../src/whatsapp/index.js';
 import type { EmailIntakeAppDeps } from '../../src/email-intake/email-webhook-router.js';
 import { addKarigar, appRolePool, newShop, type TestShop, testPool } from '../db/db-test-helpers.js';
@@ -34,6 +36,10 @@ export interface HarnessOptions {
   permissions?: PermissionCheck;
   /** Defaults to collecting into `logged` without printing. */
   log?: ErrorLog;
+  /** Structured log lines (EP-37); defaults to collecting into `logLines` without printing. */
+  logger?: Logger;
+  /** Per-minute request counts (EP-37-S9); unset = not counted. */
+  metrics?: RequestMetrics;
   maxBodyBytes?: number;
   /** Awaited by parcelWithPoolEntry between its two writes. */
   gate?: () => Promise<void>;
@@ -117,6 +123,8 @@ export interface Harness {
   commits: string[];
   /** Unexpected errors the app logged. */
   logged: Array<{ message: string; err: unknown }>;
+  /** The JSON lines the default harness logger received (empty when `logger` is given). */
+  logLines: string[];
   /** A session token for a new active staff user "Rajesh Verma" in `shop`. */
   session: string;
   userId: string;
@@ -206,6 +214,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   const captured: Captured[] = [];
   const commits: string[] = [];
   const logged: Harness['logged'] = [];
+  const logLines: string[] = [];
   const fixtures = createFixtureHandlers({ gate: options.gate, onCommit: (op) => commits.push(op) });
   const handlers: Record<string, AnyHandler> = {};
   for (const [operation, handler] of Object.entries({ ...(fixtures as HandlerMap), ...options.handlers })) {
@@ -247,6 +256,8 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
         }
       : { permissions: options.permissions ?? allowAllPermissions, contract: testContract, handlers }),
     log: options.log ?? ((message, err) => logged.push({ message, err })),
+    logger: options.logger ?? createLogger({ write: (line) => logLines.push(line) }),
+    metrics: options.metrics,
     auth: {
       installationShop: async () => shop.shopId,
       passwords: testPasswords,
@@ -266,6 +277,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     captured,
     commits,
     logged,
+    logLines,
     session,
     userId,
     mailer,

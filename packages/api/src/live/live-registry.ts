@@ -14,8 +14,8 @@ export interface LiveConnectionHandle {
   subscribe(channel: string): void;
   unsubscribe(channel: string): void;
   presenceOthers(parcelId: string): LivePresenceOther[];
-  /** Join, or refresh as the heartbeat; also subscribes to the parcel's channel. */
-  joinPresence(parcelId: string): void;
+  /** Join, or refresh as the heartbeat, on the item `pieceId` if given; also subscribes to the parcel's channel. */
+  joinPresence(parcelId: string, pieceId?: string): void;
   leavePresence(parcelId: string): void;
 }
 

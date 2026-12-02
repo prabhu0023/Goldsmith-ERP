@@ -26,7 +26,7 @@ describeDb('broadcasts, wishes and settings (EP-02-S12)', () => {
     );
   const addWish = (shopId: string, customerId: string, kind: string) =>
     pool.query(
-      `insert into wishes (shop_id, code, at, customer_id, kind) values ($1, $2, now(), $3, $4)`,
+      `insert into wishes (shop_id, code, at, customer_id, kind, occasion_year) values ($1, $2, now(), $3, $4, 2026)`,
       [shopId, `WS-${randomUUID().slice(0, 8)}`, customerId, kind],
     );
 
