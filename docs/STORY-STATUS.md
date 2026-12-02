@@ -1,6 +1,6 @@
 # Story status
 
-The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts; this table was taken at `main` commit `99586cc` (2026-11-28), with the EP-08 and EP-07-S9 rows updated by branch `ep08-frontend-finish`, and EP-13 (branch `ep13-shop-settings`) counted.
+The status of each story is the `- **Status:**` line under its Story ID in `docs/stories/EP-xx-stories.md`. Only work merged to `main` counts. This file is generated from those lines by `npm run docs:status` (CI fails when it is out of date: `npm run docs:status -- --check`); do not edit it by hand. Branches change the Status lines and run the command; the file is regenerated on `main` after merges (docs/setup/parallel-lanes.md).
 
 Values: Done means the acceptance criteria are met on `main`. Partial means the story is built with a named gap. Not started means nothing is merged for it. Deferred means a decision keeps it out of v1. Later means it is planned after v1.
 
@@ -59,51 +59,51 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-02-S1 Developer can apply and track schema migrations in every environment: AC5 (deploy applies migrations before the api serves) waits for the staging deploy (EP-01-S12, D1a).
 - EP-03-S11 System can expose a rate-limit hook for EP-39 to fill in: the rate-limit hook is not called for GET /api/contract-version or an unknown operation name (FU-003, EP-39).
 - EP-06-S1 System can store audit entries that cannot be updated or deleted: AC5 (grants check run in CI against staging) waits for staging (FU-008, D1a).
-- EP-06-S2 System can write an audit entry in the same transaction as every state change: createUser, createFirstOwner, updateUserRole and deactivateUser write a second entry, so "exactly one entry" is not met (FU-009, EP-40).
+- EP-06-S2 System can write an audit entry in the same transaction as every state change: one call writes more than one audit entry for createUser, createFirstOwner, updateUserRole and deactivateUser, so "exactly one entry" is not met (FU-009, EP-40).
 - EP-07-S2 System can stamp each event with a sequence number, entity id and version: AC5 (stock screen shows the refetched piece) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
 - EP-07-S11 System can carry each of the 10 catalogue events to its audience: AC4 (stock screen drops a billed piece live) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
 - EP-07-S12 Developer can test two browsers receiving each other's events: AC1 runs against a stand-in read until the piece read of EP-22 exists (FU-013).
-- EP-08-S19 Developer can ship production builds without the in-memory store, seed, demo clock and identity switch: AC3 (the M1 demo on staging) waits for the staging deploy (EP-01-S12, D1a; FU-020).
-- EP-11-S4 Owner can get notified when a parcel is stopped: the stop and "Tell the owner" producers are EP-23 and EP-24; the rule is tested with emitted events (FU-050).
-- EP-11-S5 Owner can get notified when an edit is proposed: the proposal producer is EP-25 (FU-050).
-- EP-11-S6 Staff can get notified first about a late lead: AC4 needs the lead arrival event of EP-28 (FU-050).
-- EP-11-S8 Karigar can get notified about changes and reminders on their own jobs: AC1 and AC5 need the status changes of EP-19 and EP-20 (FU-050).
-- EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and error states) waits for the notification centre screen (G21, FU-051).
-- EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the screen waits for G21 (FU-051); the scrap request producer is EP-27 (FU-050).
-- EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and receipts are EP-12 (FU-049).
-- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built and the order-copy create calls it; the manifest and tag saves and the lead routing do not call it yet (FU-071, EP-21, EP-28).
-- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are on `karigar-new`, the karigar edit drawer and `order-copy` only (FU-071, EP-21, EP-28).
-- EP-15-S6 System can generate the next tag number in the decided format without duplicates: AC1 (the number filled on `parcel-tag`) waits for EP-21, and a retried reserve gets a new number (FU-071, FU-064).
-- EP-15-S7 System can reject a tag number used on another piece: the check is built; the tag save of EP-21 does not call it yet (FU-071).
-- EP-15-S8 System can check HUID format and uniqueness: AC5 and the check on tag save wait for EP-21; the rule is shared code, not a table (FU-071, FU-065).
-- EP-13-S1 System can store shop settings with seed defaults: AC6 (Read Settings returns the location id) is not met; it names "Main shop" without an id (FU-060).
-- EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving scheduled SLA jobs) wait for the EP-28 lead inbox (FU-056).
-- EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050).
-- EP-13-S7 Owner can switch auto-send wishes and set the send time: AC1 (the run sends the wish) waits for EP-33; AC3 and AC4 are dropped, the send time is fixed at 9 am (FU-059).
-- EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert) wait for EP-32 (FU-057).
-- EP-13-S10 Owner can set the edit-token rule (after G18 is answered): AC5 (edit-apply reads the server value) waits for EP-25 (FU-058).
-- EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox (FU-056).
-- EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 list is not built) (FU-028, EP-15).
-- EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
-- EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) needs the EP-18 ledger; only open jobs block a deactivation today (FU-029, EP-18).
-- EP-16-S8 Staff can pick only active karigars on the order copy and parcel forms: the picker and the active check are used on `order-copy`, not yet on `parcel-arrival` (FU-030, EP-21).
-- EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
-- EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 is open, so loss, days late and gaps use interim sources and `rating` is never returned; the EP-19 settlements are not read yet (FU-029).
-- EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job does not read the EP-19 settlements yet (FU-029).
-- EP-16-S12 Karigar can see their own profile: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20).
-- EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
-- EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen; no web upload client exists (FU-073).
-- EP-19-S4 Staff can pick a karigar and due date with suggested gold shown: the hint drops "her" because no gender is stored (FU-076).
-- EP-19-S5 Karigar can receive the sent job: the notification is an outbox row until EP-11 delivers it, and the karigar screen is EP-20.
-- EP-19-S8 Staff can see the job tracker with an overdue lane: no cursor per lane above 100 jobs (FU-074).
-- EP-19-S10 Owner can see overdue jobs on Decisions: the card is wired; the `decisions` page around it is the EP-32 prototype (FU-079).
-- EP-19-S13 Staff can start an order copy from a sold-out design (G3): the "Order another from Vijay" button on `stock` waits for EP-22 (FU-079), and the seed has no sold-out design (FU-070).
-- EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
-- EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
-- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 wait for EP-33 and EP-34, AC2 for EP-12-S5, AC3 (the STOP handler calls the consent service) for EP-12-S10 (FU-035).
-- EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference (FU-039).
+- EP-08-S19 Developer can ship production builds without the in-memory store, seed, demo clock and identity switch: AC3 (the M1 demo on staging) waits for the staging deploy (EP-01-S12, D1a); the two-browser run was done in lane a (FU-020).
+- EP-11-S4 Owner can get notified when a parcel is stopped: the parcel stop and "Tell the owner" producers are EP-23 and EP-24; the rule is built and tested with emitted events (FU-050). The in-app list screen waits for G21 (FU-051).
+- EP-11-S5 Owner can get notified when an edit is proposed: the edit proposal producer is EP-25; the rule is built and tested with emitted events (FU-050).
+- EP-11-S6 Staff can get notified first about a late lead: AC4 (new-lead notice) needs the lead arrival event of EP-28 (`lead.alert` with `phase: 'arrived'`); the rule is built and tested with emitted events (FU-050).
+- EP-11-S8 Karigar can get notified about changes and reminders on their own jobs: AC1 and AC5 need the desk and karigar status changes of EP-19 and EP-20 (the actor in the event payload); the rule is built and tested with emitted events (FU-050).
+- EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and read error on the screen) waits for the notification centre screen and route (G21, FU-051); the operations are built.
+- EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the grouped list is built; the screen that shows it waits for G21 (FU-051), and the scrap request producer is EP-27 (FU-050).
+- EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and its receipt handler are EP-12; until then a stub sends outside production and production WhatsApp sends fail and are reported (FU-049).
+- EP-13-S1 System can store shop settings with seed defaults: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
+- EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
+- EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
+- EP-13-S7 Owner can switch auto-send wishes and set the send time: AC1 (the wishes run sends Priya Malhotra's wish) waits for the wishes send of EP-33; the switch, the staff refusal, the audit and the run-time read (AC5) are built. AC3 and AC4 are dropped: the send time is fixed at 9 am (owner decision 2026-11-28) (FU-059).
+- EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert counts pieces past the threshold, or shows none when it is empty) wait for EP-32; Read Settings returns the number or null (FU-057).
+- EP-13-S10 Owner can set the edit-token rule (after G18 is answered): AC5 (edit-apply reads `requireEditToken` from the server) waits for EP-25. G18 is answered "the owner may switch it off", so AC3 does not apply (FU-058).
+- EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
 - EP-14-S9 Staff can have their last scale remembered for the session: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
 - EP-14-S11 Staff can see a warning when a weight is above the scale's capacity: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
+- EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built and tested and the order-copy create of EP-19 calls it; the manifest and tag saves of EP-21 and the lead routing of EP-28 do not call it yet (FU-071)
+- EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are used on `karigar-new`, the karigar edit drawer and `order-copy` (EP-19); `parcel-arrival`, `parcel-tag` and `lead-create` get them with EP-21 and EP-28 (FU-071)
+- EP-15-S6 System can generate the next tag number in the decided format without duplicates: Reserve Next tag number is built in the decided format TAG-MMYY-NNNN; AC1 (the number filled on `parcel-tag`) waits for EP-21 (FU-071), and a retried reserve with one idempotency key gets a new number (FU-064)
+- EP-15-S7 System can reject a tag number used on another piece: the check, the normalisation and the index mapping are built and tested; the tag save of EP-21 does not call them yet (FU-071)
+- EP-15-S8 System can check HUID format and uniqueness: Check HUID and the shared rule are built (HUID unique per shop, empty allowed); AC5 (the check when leaving the field on `parcel-tag`) and the check on tag save wait for EP-21 (FU-071); the rule is in shared code, not a `huid_rule` table (FU-065)
+- EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 `specialties` list is not built) (FU-028, EP-15).
+- EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
+- EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) needs the EP-18 ledger; only open jobs block a deactivation today (FU-029, EP-18).
+- EP-16-S8 Staff can pick only active karigars on the order copy and parcel forms: the picker and the active check are used on `order-copy` (EP-19); `parcel-arrival` does not use them yet (FU-030, EP-21).
+- EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
+- EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
+- EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
+- EP-16-S12 Karigar can see their own profile: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20). AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
+- EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
+- EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
+- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34, AC2 (broadcast skips her) for EP-12-S5, and AC3 (the STOP keyword handler calls the consent service) for EP-12-S10 (FU-035).
+- EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
+- EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
+- EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-073). The lead path (`leadId`) stays the prototype builder until EP-30.
+- EP-19-S4 Staff can pick a karigar and due date with suggested gold shown: the hint reads "161.1200 g suggested · 160.0000 g target + 0.7% wastage", without "her", because no gender is stored (FU-076).
+- EP-19-S5 Karigar can receive the sent job: the reminder and new-job notifications are outbox rows only until EP-11 delivers them, and the karigar screen that shows the job is EP-20 (EP-11, EP-20).
+- EP-19-S8 Staff can see the job tracker with an overdue lane: the tracker answers every lane in one read; the cursor per lane above 100 jobs is not built (FU-074). An overdue job shows in its status lane and in Overdue.
+- EP-19-S10 Owner can see overdue jobs on Decisions: Read Overdue jobs and the card are built; the `decisions` page around the card is still the EP-32 prototype (FU-079).
+- EP-19-S13 Staff can start an order copy from a sold-out design (G3): Read Reorder draft and the `designId` param on `order-copy` are built; the "Order another from Vijay" button on `stock` waits for EP-22 (FU-079), and the seed has no sold-out design (FU-070).
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
 - EP-38-S3 System can back up file storage: S3 versioning and the copy to another region or account are cloud work (D1a, FU-018).
 - EP-38-S4 System can encrypt backups and keep them apart from live data: India region, operator-only IAM access and credentials that cannot delete backups (AC2-4) are cloud work (D1a, FU-018).

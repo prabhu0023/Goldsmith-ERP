@@ -86,6 +86,28 @@ Each lane has its own pull request. When both are ready:
 
 After the rebase, run `npm run db:migrate` in the lane to apply the other branch's migrations to its development database.
 
+## Shared files: story status and follow-up IDs
+
+Parallel branches used to conflict on two shared files. These rules avoid that:
+
+- **`docs/STORY-STATUS.md` is generated.** Do not edit it by hand on a branch. Change the `- **Status:**` line of the story in `docs/stories/EP-xx-stories.md` (`Partial: <gap>` for a partial story; the text after `Partial:` becomes its line in the Partial stories list), then run `npm run docs:status`, which rewrites the table and the list from every story file. `npm run docs:status -- --check` fails when the file is out of date; `npm run lint` and the CI Lint job run it. After a merge, run `npm run docs:status` on the rebased branch (or on `main`) and commit the result; a conflict in `STORY-STATUS.md` is resolved the same way, by taking either side and regenerating.
+- **New follow-up IDs are per epic: `FU-EPxx-NN`**, for example `FU-EP19-01` for the first follow-up EP-19 records, then `FU-EP19-02`. `xx` is the epic that records the follow-up (the branch's epic), with two digits; `NN` counts from 01 within that epic. Two branches never pick the same ID, so rows in `docs/followups.md` do not collide. Existing `FU-NNN` IDs (FU-001 to FU-081) keep their numbers; never renumber an ID that is already referenced.
+
+## Test policy
+
+The full suite takes minutes and wipes the lane's test database, so it is not run at every step:
+
+- **Each coding step** runs `npm run lint`, `npm run typecheck` and the test folders it touched, e.g. `npx vitest run test/live` in `packages/api`, and records the commands and results in its commit message.
+- **The full suite** (`npm test`) runs once per epic, before review.
+- **Reviewers** read the recorded results instead of rerunning them.
+- **Docs-only syncs** (story status lines, `STORY-STATUS.md`, follow-ups) run `npm run lint` and `npm run typecheck`; `npm run lint` includes the `STORY-STATUS.md` check.
+- **CI** is the final full run on every push and pull request.
+
+Two causes of false failures in the full suite have been fixed. Keep them in mind when writing tests:
+
+- A request a test starts without awaiting it (e.g. a heartbeat on `setInterval`) must finish before the harness closes the server. Otherwise its fetch fails with `SocketError: other side closed` after the tests have passed, and Vitest fails the run on the unhandled rejection (`packages/api/test/live/presence.test.ts` waits for its heartbeats in `afterAll`).
+- Every `DROP DATABASE` forces a checkpoint that flushes the whole shared PostgreSQL server's dirty buffers, from every test file and every lane. Under a full run one drop can take several seconds, so an after hook that drops several temp databases ran past Vitest's default 10 s hook timeout. The api's `hookTimeout` is 60 s (`packages/api/vitest.config.ts`); keep slow database work in hooks or in tests with an explicit timeout.
+
 ## Remove a lane
 
 ```sh

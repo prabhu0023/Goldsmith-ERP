@@ -13082,7 +13082,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-38-S5: Operator can receive an alert when a backup fails
 
 - **Story ID:** EP-38-S5
-- **Status:** Partial: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-11 and EP-37 (FU-018).
+- **Status:** Partial: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-37 to name the recipient (FU-018).
 - **Title:** Operator can receive an alert when a backup fails
 - **As a:** Developer
 - **I want:** an alert through the EP-37 alert route when a daily backup, the continuous log or a file storage backup fails or does not happen
@@ -13182,7 +13182,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-38-S9: Operator can list sends made after a restore point for follow-up
 
 - **Story ID:** EP-38-S9
-- **Status:** Partial: provider message id, template and status need EP-11 and EP-12; no repeat wish needs EP-33 (FU-018).
+- **Status:** Partial: the provider message id, template and status are stored by EP-11 but filled for WhatsApp only by EP-12; no repeat wish needs EP-33 (FU-018).
 - **Title:** Operator can list sends made after a restore point for follow-up
 - **As a:** Developer
 - **I want:** to list the WhatsApp messages (including owner edit codes) and account emails sent between the restore point and the restore, from provider logs and receipts, and the work lost in that window
