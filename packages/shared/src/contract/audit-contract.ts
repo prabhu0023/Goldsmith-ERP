@@ -84,6 +84,9 @@ export const OPERATION_AUDIT_KINDS = {
   readLead: null,
   startWorkingLead: ['lead_work_started'],
   readLateLeads: null,
+  // EP-29: keeping a lead and closing it as not an order.
+  confirmLead: ['lead_confirmed'],
+  markLeadNotAnOrder: ['lead_not_an_order'],
   listJobRuns: null,
   retryJobRun: ['job_run_retried'],
   createUser: ['user_added', 'activation_link_sent'],

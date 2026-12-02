@@ -5,6 +5,7 @@ import { JobTracker } from './jobs/JobTracker';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
+import { LeadReview } from './leads/LeadReview';
 import { MetalPoolPage } from './pool/MetalPoolPage';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
@@ -46,6 +47,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'metal-pool': MetalPoolPage,
   leads: LeadInbox,
   'lead-create': LeadCreate,
+  'lead-review': LeadReview,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
 };

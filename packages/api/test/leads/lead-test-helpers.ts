@@ -13,6 +13,8 @@ import { loadConfig } from '../../src/config.js';
 import { createPool } from '../../src/db/connection.js';
 import { migrate } from '../../src/db/migrator.js';
 import { seedPrototype } from '../../src/db/seed/seed-database.js';
+import { type InboundMessageInput, intakeInboundMessage } from '../../src/leads/intake.js';
+import { runInTransaction } from '../../src/pipeline/operation-transaction.js';
 import { fixedClock } from '../../src/pipeline/server-clock.js';
 import { type CustomersHarness, startCustomersHarness } from '../customers/customer-test-helpers.js';
 import { createTempDatabase, type TestShop } from '../db/db-test-helpers.js';
@@ -117,6 +119,32 @@ export async function addLeadRow(
     ],
   );
   return rows[0].id;
+}
+/**
+ * A lead made by the real intake (EP-29) in the harness shop: by default a WhatsApp text from
+ * Ramesh Sharma's number ("+91 98401 55504") an hour before SERVER_NOW. Returns the lead code.
+ */
+export async function intakeLead(
+  h: { pool: pg.Pool; shop: TestShop },
+  over: Partial<InboundMessageInput> & { providerMessageId: string },
+): Promise<string> {
+  const input: InboundMessageInput = {
+    channel: 'whatsapp',
+    emailMessageId: null,
+    threadId: null,
+    senderPhone: '919840155504',
+    senderAddress: null,
+    senderName: null,
+    subject: null,
+    receivedAt: new Date(SERVER_NOW.getTime() - 3600_000),
+    text: 'Need 2 temple haram, around 80g each',
+    fileCodes: [],
+    notKeptNotes: [],
+    repliedToOutboundCode: null,
+    ...over,
+  };
+  const result = await runInTransaction(h.pool, (tx) => intakeInboundMessage(tx, h.shop, input.receivedAt, input), () => {});
+  return result.leadCode;
 }
 export interface SeededApp {
   pool: pg.Pool;
