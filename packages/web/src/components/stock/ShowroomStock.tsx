@@ -1,48 +1,79 @@
 import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
-import { fmtG, netOf } from '@goldsmith/shared';
-import { daysInStock, pureGoldOnFloor } from '../../store/selectors';
-import { useStore } from '../../store/StoreProvider';
-import type { Piece } from '@goldsmith/shared';
-import { Button, Card, Input, PageHeader, StatusChip, cn } from '../ui';
-import { ValueSlot } from '../ui/ValueSlot';
+import { useEffect, useState } from 'react';
+import { useQuery } from '../../query/use-query';
+import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
+import { defineQuery } from '../../query/query-client';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { Button, Card, Input, PageHeader, QueryBoundary, ReadError, StatusChip, cn } from '../ui';
 import { MetalPool } from './MetalPool';
 import { PieceDrawer } from './PieceDrawer';
-
-type Tab = 'sell' | 'checking' | 'billed' | 'scrapped';
-const PAGE = 24;
-
-const matchesTab = (p: Piece, tab: Tab): boolean =>
-  tab === 'sell' ? p.status === 'in_stock' : tab === 'checking' ? p.status === 'draft' || p.status === 'with_owner' || p.status === 'stopped' : tab === 'billed' ? p.status === 'billed' : p.status === 'scrapped';
-
+import {
+  askedLine,
+  linksById,
+  orderAnotherLabel,
+  photoLinksQuery,
+  SOLD_OUT_PAGE_SIZE,
+  stateWord,
+  stockListInput,
+  stockTotalsQuery,
+  tagLine,
+  totalsLine,
+  LINKS_PER_CALL,
+  type PieceCard,
+  type SoldOutCard,
+  type StockChip,
+  type StockCounts,
+} from './stock-queries';
+import type { StockFilter } from '@goldsmith/shared';
+/** Requests go out only after the typing stops this long (EP-22-S4 AC4). */
+export const SEARCH_DEBOUNCE_MS = 300;
+const CHIPS: { id: StockChip; label: string; count: (c: StockCounts) => number }[] = [
+  { id: 'can_sell', label: 'Can sell', count: (c) => c.canSell },
+  { id: 'with_qc', label: 'With QC', count: (c) => c.withQc },
+  { id: 'sold_out', label: 'Sold out', count: (c) => c.soldOut },
+  { id: 'billed', label: 'Billed', count: (c) => c.billed },
+];
+/** Where "Order another" goes: the wired order copy for the design, no weight filled in (EP-19-S13). */
+export const reorderRoute = (designId: string): ['order-copy', { designId: string }] => ['order-copy', { designId }];
+/** `value`, once it has stayed the same for `ms`. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+/**
+ * Showroom stock (EP-22-S3 to S10), read from the server: the header totals, the four chips with
+ * the shop's counts, the newest pieces first page by page, search, the sold-out designs and the
+ * piece drawer. Live events refetch these reads through the event map (EP-22-S7).
+ */
 export function ShowroomStock() {
-  const { state, go, role, now, route } = useStore();
-  const [tab, setTab] = useState<Tab>('sell');
-  const [q, setQ] = useState('');
-  const [shown, setShown] = useState(PAGE);
+  const { route, go } = useNavigation();
+  const { role } = useSession();
+  // The last piece chip stays read while Sold out is shown, so the counts stay live there too.
+  const [pieceChip, setPieceChip] = useState<StockFilter>('can_sell');
+  const [chip, setChip] = useState<StockChip>('can_sell');
+  const [text, setText] = useState('');
+  const term = useDebounced(text.trim(), SEARCH_DEBOUNCE_MS);
   const [selected, setSelected] = useState<string | null>(route.params?.pieceId ?? null);
   const [showPool, setShowPool] = useState(false);
-
-  const count = (t: Tab) => state.pieces.filter((p) => matchesTab(p, t)).length;
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'sell', label: 'Can sell' },
-    { id: 'checking', label: 'With QC' },
-    { id: 'billed', label: 'Billed' },
-    { id: 'scrapped', label: 'Scrapped' },
-  ];
-  const needle = q.trim().toLowerCase();
-  const list = state.pieces
-    .filter((p) => matchesTab(p, tab))
-    .filter((p) => !needle || [p.id, p.huid, p.name, p.collection, p.style, p.kind].some((f) => f.toLowerCase().includes(needle)))
-    .sort((a, b) => (b.soldAt ?? b.inStockAt ?? b.taggedAt) - (a.soldAt ?? a.inStockAt ?? a.taggedAt));
-  const piece = selected ? (state.pieces.find((p) => p.id === selected) ?? null) : null;
-  const onFloor = state.pieces.filter((p) => p.status === 'in_stock').length;
-
+  const input = stockListInput(pieceChip, term);
+  // The first page's answer, for the counts (the same cache entry as the list's first page).
+  const first = useQuery(defineQuery({ op: 'listPieces', input }));
+  const counts = first.data?.counts;
+  const totals = useQuery(stockTotalsQuery);
+  const choose = (id: StockChip) => {
+    setChip(id);
+    if (id !== 'sold_out') setPieceChip(id);
+  };
   return (
     <div>
       <PageHeader
         title="Showroom stock"
-        subtitle={`${onFloor} pieces you can sell · ${fmtG(pureGoldOnFloor(state))} g pure gold on the floor`}
+        subtitle={totals.data ? totalsLine(totals.data.inStockCount, totals.data.pureGoldG) : undefined}
         actions={
           <>
             {role === 'owner' && (
@@ -56,111 +87,190 @@ export function ShowroomStock() {
           </>
         }
       />
-
+      {totals.status === 'failed' && totals.error && (
+        <div className="mb-4">
+          <ReadError label="stock totals" message={totals.error.message} code={totals.error.code} onRetry={() => void totals.refetch()} />
+        </div>
+      )}
       {showPool && role === 'owner' && (
         <div className="mb-5">
           <MetalPool />
         </div>
       )}
-
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[16rem] flex-1">
-          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-4" aria-hidden />
-          <Input
-            aria-label="Search tag, HUID, name or collection"
-            placeholder="Search tag, HUID, name or collection"
-            className="pl-10"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setShown(PAGE);
-            }}
-          />
-        </div>
+        {chip !== 'sold_out' && (
+          <div className="relative min-w-[16rem] flex-1">
+            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-4" aria-hidden />
+            <Input
+              aria-label="Search tag, HUID, name or collection"
+              placeholder="Search tag, HUID, name or collection"
+              className="pl-10"
+              maxLength={60}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
+        )}
         <div role="tablist" aria-label="Stock lists" className="flex flex-wrap gap-2">
-          {tabs.map((t) => (
+          {CHIPS.map((c) => (
             <button
-              key={t.id}
+              key={c.id}
               type="button"
               role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => {
-                setTab(t.id);
-                setShown(PAGE);
-              }}
+              aria-selected={chip === c.id}
+              onClick={() => choose(c.id)}
               className={cn(
                 'min-h-11 rounded-full border px-4 text-sm font-semibold',
-                tab === t.id ? 'border-gold bg-gold-soft text-gold-ink' : 'border-line-2 bg-surface text-ink-2 hover:bg-paper',
+                chip === c.id ? 'border-gold bg-gold-soft text-gold-ink' : 'border-line-2 bg-surface text-ink-2 hover:bg-paper',
               )}
             >
-              {t.label} · {count(t.id)}
+              {c.label}
+              {counts && <> · {c.count(counts)}</>}
             </button>
           ))}
         </div>
         <span className="text-sm text-ink-3">Newest first</span>
       </div>
-
-      {list.length === 0 ? (
-        <Card>
-          <p className="text-[15px] text-ink-2">{needle ? 'No piece matches that search.' : 'Nothing in this list.'}</p>
-        </Card>
+      {chip === 'sold_out' ? (
+        <SoldOutList onOrder={(designId) => go(...reorderRoute(designId))} />
       ) : (
-        <>
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {list.slice(0, shown).map((p) => {
-              const held = !!p.heldForLeadId && p.status === 'in_stock';
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(p.id)}
-                    className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-gold hover:shadow-md"
-                  >
-                    <div className="flex gap-4 p-4">
-                      {p.photos[0] ? (
-                        <img src={p.photos[0]} alt="" className="h-24 w-24 shrink-0 rounded-lg object-cover" />
-                      ) : (
-                        <div className="h-24 w-24 shrink-0 rounded-lg bg-closed-soft" aria-hidden />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <StatusChip kind="piece" value={held ? 'held' : p.status} />
-                        <h2 className="mt-1.5 truncate text-[15px] font-semibold text-ink">{p.name}</h2>
-                        <p className="truncate text-sm text-ink-3">
-                          <span className="font-mono">{p.id}</span> · {p.purity}
-                          {p.style && <> · {p.style}</>}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-auto space-y-1 border-t border-line px-4 py-3">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm text-ink-3">Pure gold</span>
-                        <span className="font-mono text-xl font-semibold tabular text-ink">{fmtG(netOf(p))} g</span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm text-ink-3">Gross · stones</span>
-                        <span className="font-mono text-sm tabular text-ink-2">
-                          {fmtG(p.grossG)} g · {fmtG(p.stoneG)} g
-                        </span>
-                      </div>
-                      <ValueSlot value={p.valueINR} label="Value" />
-                      {p.status === 'in_stock' && <p className="text-sm text-ink-3">{daysInStock(p, now)} days old</p>}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {list.length > shown && (
-            <div className="mt-5 text-center">
-              <Button onClick={() => setShown(shown + PAGE)}>
-                Show more · {list.length - shown} left
-              </Button>
-            </div>
-          )}
-        </>
+        <PieceList input={input} term={term} onOpen={setSelected} />
       )}
-
-      <PieceDrawer piece={piece} onClose={() => setSelected(null)} />
+      {selected && <PieceDrawer tagNo={selected} onClose={() => setSelected(null)} />}
     </div>
+  );
+}
+/** One chip's pieces, newest first, page by page. A changed chip or term is a new input, so a new chain of pages. */
+export function PieceList({ input, term, onOpen }: { input: ReturnType<typeof stockListInput>; term: string; onOpen: (tagNo: string) => void }) {
+  const list = usePagedQuery({ op: 'listPieces', input });
+  return (
+    <>
+      <QueryBoundary label="showroom stock" query={pagedBoundaryQuery(list)}>
+        {list.items.length === 0 ? (
+          <Card>
+            <p className="text-[15px] text-ink-2">{term ? `No piece matches "${term}".` : 'Nothing in this list.'}</p>
+          </Card>
+        ) : (
+          <PieceCards items={list.items} onOpen={onOpen} />
+        )}
+      </QueryBoundary>
+      {list.loadMoreError && (
+        <div className="mt-3">
+          <ReadError label="showroom stock" message={list.loadMoreError.message} code={list.loadMoreError.code} onRetry={list.loadMore} />
+        </div>
+      )}
+      {list.loadingMore && <p className="mt-3 text-sm text-ink-3">Loading the showroom stock…</p>}
+      {list.hasMore && !list.loadingMore && !list.loadMoreError && (
+        <div className="mt-5 text-center">
+          <Button onClick={list.loadMore}>Show more</Button>
+        </div>
+      )}
+    </>
+  );
+}
+/** The cards in groups of at most 50, so each group's photos come in one readFileLinks call. */
+function PieceCards({ items, onOpen }: { items: PieceCard[]; onOpen: (tagNo: string) => void }) {
+  const groups: PieceCard[][] = [];
+  for (let i = 0; i < items.length; i += LINKS_PER_CALL) groups.push(items.slice(i, i + LINKS_PER_CALL));
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {groups.map((group) => (
+        <CardGroup key={group[0].tagNo} items={group} onOpen={onOpen} />
+      ))}
+    </ul>
+  );
+}
+function CardGroup({ items, onOpen }: { items: PieceCard[]; onOpen: (tagNo: string) => void }) {
+  const photos = useQuery(photoLinksQuery(items.flatMap((p) => (p.photoFileId ? [p.photoFileId] : [])), 'thumbnail'));
+  const urls = linksById(photos.data);
+  return (
+    <>
+      {items.map((p) => (
+        <li key={p.tagNo}>
+          <StockCard piece={p} photoUrl={p.photoFileId ? urls.get(p.photoFileId) : undefined} onOpen={() => onOpen(p.tagNo)} />
+        </li>
+      ))}
+    </>
+  );
+}
+function StockCard({ piece: p, photoUrl, onOpen }: { piece: PieceCard; photoUrl: string | undefined; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-gold hover:shadow-md"
+    >
+      <div className="flex gap-4 p-4">
+        {photoUrl ? (
+          <img src={photoUrl} alt="" className="h-24 w-24 shrink-0 rounded-lg object-cover" />
+        ) : (
+          <div className="h-24 w-24 shrink-0 rounded-lg bg-closed-soft" aria-hidden />
+        )}
+        <div className="min-w-0 flex-1">
+          <StatusChip kind="piece" value={p.status} label={stateWord(p.status)} />
+          <h2 className="mt-1.5 truncate text-[15px] font-semibold text-ink">{p.name}</h2>
+          <p className="truncate font-mono text-sm text-ink-3">{tagLine(p.tagNo, p.purity, p.style)}</p>
+        </div>
+      </div>
+      <div className="mt-auto space-y-1 border-t border-line px-4 py-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-sm text-ink-3">Pure gold</span>
+          <span className="font-mono text-xl font-semibold tabular text-ink">{p.pureGoldG} g</span>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-sm text-ink-3">Gross · stones</span>
+          <span className="font-mono text-sm tabular text-ink-2">
+            {p.grossG} g · {p.stoneG} g
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+}
+/** The Sold out chip (EP-22-S9): designs with none in stock, each with its reorder button. */
+export function SoldOutList({ onOrder }: { onOrder: (designId: string) => void }) {
+  const list = usePagedQuery({ op: 'listSoldOutDesigns', input: { pageSize: SOLD_OUT_PAGE_SIZE } });
+  return (
+    <>
+      <QueryBoundary label="sold-out designs" query={pagedBoundaryQuery(list)}>
+        {list.items.length === 0 ? (
+          <Card>
+            <p className="text-[15px] text-ink-2">No design is sold out.</p>
+          </Card>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {list.items.map((d) => (
+              <li key={d.designId}>
+                <SoldOutDesignCard design={d} onOrder={() => onOrder(d.designId)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </QueryBoundary>
+      {list.loadMoreError && (
+        <div className="mt-3">
+          <ReadError label="sold-out designs" message={list.loadMoreError.message} code={list.loadMoreError.code} onRetry={list.loadMore} />
+        </div>
+      )}
+      {list.hasMore && !list.loadingMore && !list.loadMoreError && (
+        <div className="mt-5 text-center">
+          <Button onClick={list.loadMore}>Show more</Button>
+        </div>
+      )}
+    </>
+  );
+}
+function SoldOutDesignCard({ design: d, onOrder }: { design: SoldOutCard; onOrder: () => void }) {
+  const asked = askedLine(d.askedCount, d.firstAskedAt);
+  return (
+    <Card className="flex h-full flex-col gap-2">
+      <StatusChip tone="closed" label="Sold out" className="self-start" />
+      <h2 className="truncate text-[15px] font-semibold text-ink">{d.name}</h2>
+      <p className="truncate font-mono text-sm text-ink-3">{tagLine(d.lastTagNo, d.purity, d.style)}</p>
+      {asked && <p className="text-sm text-ink-2">{asked}</p>}
+      <div className="mt-auto pt-2">
+        <Button onClick={onOrder}>{orderAnotherLabel(d.reorderFrom)}</Button>
+      </div>
+    </Card>
   );
 }

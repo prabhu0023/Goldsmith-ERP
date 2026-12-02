@@ -5,7 +5,7 @@ import { openEditFor } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
 import type { EditableField, Piece } from '@goldsmith/shared';
 import { Button, Card, Field, Input, Notice, PageHeader, SectionLabel, Select, Textarea } from '../ui';
-import { fieldWords, showValue } from './PieceDrawer';
+import { fieldWords, showValue } from './edit-words';
 
 const FIELDS: { id: EditableField; label: string }[] = [
   { id: 'grossG', label: 'The tag weight' },

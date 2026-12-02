@@ -12,7 +12,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-04](stories/EP-04-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-05](stories/EP-05-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-06](stories/EP-06-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
-| [EP-07](stories/EP-07-stories.md) | 12 | 9 | 3 | 0 | 0 | 0 |
+| [EP-07](stories/EP-07-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-08](stories/EP-08-stories.md) | 19 | 18 | 1 | 0 | 0 | 0 |
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
@@ -27,7 +27,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 5 | 6 | 2 | 2 | 0 |
 | [EP-21](stories/EP-21-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
-| [EP-22](stories/EP-22-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
+| [EP-22](stories/EP-22-stories.md) | 11 | 10 | 1 | 0 | 0 | 0 |
 | [EP-23](stories/EP-23-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 247 | 89 | 203 | 8 | 39 |
+| Total | 586 | 260 | 87 | 192 | 8 | 39 |
 
 ## Partial stories
 
@@ -59,9 +59,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-02-S1 Developer can apply and track schema migrations in every environment: AC5 (deploy applies migrations before the api serves) waits for the staging deploy (EP-01-S12, D1a).
 - EP-06-S1 System can store audit entries that cannot be updated or deleted: AC5 (grants check run in CI against staging) waits for staging (FU-008, D1a).
 - EP-06-S2 System can write an audit entry in the same transaction as every state change: one call writes more than one audit entry for createUser, createFirstOwner, updateUserRole and deactivateUser, so "exactly one entry" is not met (FU-009, EP-40).
-- EP-07-S2 System can stamp each event with a sequence number, entity id and version: AC5 (stock screen shows the refetched piece) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
-- EP-07-S11 System can carry each of the 10 catalogue events to its audience: AC4 (stock screen drops a billed piece live) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
-- EP-07-S12 Developer can test two browsers receiving each other's events: AC1 runs against a stand-in read until the piece read of EP-22 exists (FU-013).
 - EP-08-S19 Developer can ship production builds without the in-memory store, seed, demo clock and identity switch: AC3 (the M1 demo on staging) waits for the staging deploy (EP-01-S12, D1a); the two-browser run was done in lane a (FU-020).
 - EP-11-S4 Owner can get notified when a parcel is stopped: the parcel stop and "Tell the owner" producers are EP-23 and EP-24; the rule is built and tested with emitted events (FU-050). The in-app list screen waits for G21 (FU-051).
 - EP-11-S5 Owner can get notified when an edit is proposed: the edit proposal producer is EP-25; the rule is built and tested with emitted events (FU-050).
@@ -113,6 +110,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-21-S8 Staff can run the three quality checks: a parcel made on the server reaches `parcel-qc` only through the prototype `parcel-match` until EP-23 (FU-EP21-07, user decision). AC4: `assertEveryPieceChecked` is exported; the release that calls it is EP-23 (FU-EP21-04).
 - EP-21-S9 Staff can send a tag back for re-tag: the send-back is on `parcel-qc`, which a parcel made on the server reaches only through the prototype `parcel-match` until EP-23 (FU-EP21-07). No notice goes to the named tagger; it shows on screen only (FU-EP21-08).
 - EP-21-S11 Staff can see another staff member's saved tag live: AC5 the event carries tag number and piece version only; the kind and tagger come from the `readParcel` refetch (FU-EP21-03). AC4 catch-up is a refetch on reconnect, because the hub does not replay `parcel:<code>` events (FU-EP21-11).
+- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Add to a sale" and "Edit tag" belong to EP-26 and EP-25 and are not shown, by design. Tests: docs/setup/stock.md.
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).

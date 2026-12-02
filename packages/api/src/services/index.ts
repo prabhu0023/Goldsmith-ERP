@@ -36,6 +36,7 @@ import { scaleHandlers } from '../scales/index.js';
 import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
+import { stockHandlers } from '../stock/index.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { createWhatsAppHandlers } from '../whatsapp/index.js';
 import type { WhatsAppProvider } from '../whatsapp/provider.js';
@@ -98,6 +99,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...createJobHandlers(deps),
     ...karigarPortalHandlers,
     ...parcelHandlers,
+    ...stockHandlers,
     ...customerHandlers,
     ...leadHandlers,
     ...privacyHandlers,

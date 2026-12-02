@@ -325,6 +325,25 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(users.filter((u) => u.role === 'karigar')).toHaveLength(3);
   });
 
+  it('EP-22-S1 AC4: the held TAG-8802 is stored in stock with no link to the lead, every other piece keeps its state, and only a stopped piece keeps a prevStatus', async () => {
+    const held = state.pieces.filter((p) => p.heldForLeadId);
+    expect(held.map((p) => p.id)).toEqual(['TAG-8802']);
+    const rows = await codes('select tag_no, status, prev_status from pieces');
+    const byTag = new Map(rows.map((r) => [r.tag_no, r]));
+    expect(byTag.size).toBe(state.pieces.length);
+    for (const p of state.pieces) {
+      expect(byTag.get(p.id), p.id).toEqual({
+        tag_no: p.id,
+        status: p.heldForLeadId ? 'in_stock' : p.status,
+        prev_status: p.status === 'stopped' ? p.prevStatus : null,
+      });
+    }
+    const pieceColumns = (await codes(`select column_name from information_schema.columns where table_name = 'pieces'`)).map(
+      (r) => r.column_name,
+    );
+    expect(pieceColumns.filter((c) => /lead|held|hold/.test(c))).toEqual([]);
+  });
+
   it('refuses a second run and changes nothing (EP-09-S13 AC3: still 4 stored files; EP-14-S2 AC2: still 2 scales)', async () => {
     const scalesBefore = await codes('select code, version from scales order by code');
     await expect(seedPrototype(pool, { appEnv: 'development', storage })).rejects.toBeInstanceOf(SeedRefusedError);

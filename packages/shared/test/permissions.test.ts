@@ -149,7 +149,7 @@ describe('permission list (EP-05-S1)', () => {
   });
   it('EP-15: everyone reads the lists, the shop floor reserves tags, checks HUIDs and keeps designs, the owner alone changes one', () => {
     for (const role of ROLE_IDS) expect(roleMay(role, 'listReference'), role).toBe(true);
-    for (const op of ['reserveTagNumber', 'checkHuid', 'createDesign', 'setPieceDesign', 'readDesign', 'listDesigns', 'countSoldOutDesigns']) {
+    for (const op of ['reserveTagNumber', 'checkHuid', 'createDesign', 'setPieceDesign', 'readDesign', 'listDesigns', 'countSoldOutDesigns', 'listSoldOutDesigns']) {
       expect(roleMay('owner', op), op).toBe(true);
       expect(roleMay('staff', op), op).toBe(true);
       expect(roleMay('karigar', op), op).toBe(false);
@@ -159,6 +159,14 @@ describe('permission list (EP-05-S1)', () => {
     expect(roleMay('staff', 'updateDesign')).toBe(false);
     expect(roleMay('karigar', 'updateDesign')).toBe(false);
     expect(refusalFor('updateDesign')).toBe('Only the owner can change a design.');
+  });
+  it('EP-22: the shop floor reads stock and its totals; a karigar has no stock read', () => {
+    for (const op of ['readPiece', 'listPieces', 'readStockTotals']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('A karigar can only work on their own jobs.');
+    }
   });
   it('EP-19: the shop floor sends and reads jobs; accept, start and ready are open to every role (decision 3b)', () => {
     for (const op of ['createOrderCopyAndJob', 'readJob', 'readSuggestedGold']) {

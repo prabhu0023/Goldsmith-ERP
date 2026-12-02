@@ -46,6 +46,7 @@ export * from './domain/match.js';
 export * from './domain/metal-pool.js';
 export * from './domain/notification-rules.js';
 export * from './domain/parcel-intake.js';
+export * from './domain/piece-lifecycle.js';
 export * from './domain/rail-badge-rules.js';
 export * from './domain/reference-data.js';
 export * from './domain/scale-registry.js';

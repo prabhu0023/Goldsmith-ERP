@@ -1,0 +1,302 @@
+import { LIVE_CATALOGUE, type LiveEnvelope, type LiveTopic } from '@goldsmith/shared';
+import { describe, expect, it } from 'vitest';
+import { canOpenRoute } from '../../nav';
+import { queriesForEvent } from '../../query/event-query-map';
+import { createQueryClient, defineQuery, type QueryClient } from '../../query/query-client';
+import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
+import { renderAs } from '../../test-support/render-as';
+import { isPrototypeRoute, screenFor } from '../registry';
+import { EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
+import { PieceList, reorderRoute, ShowroomStock, SoldOutList } from './ShowroomStock';
+import { askedLine, groupGrams, orderAnotherLabel, pieceQuery, SOLD_OUT_PAGE_SIZE, stockListInput, stockTotalsQuery, totalsLine } from './stock-queries';
+const card = (over: Record<string, unknown> = {}) => ({
+  tagNo: 'TAG-8841',
+  name: 'Antique Kundan Choker',
+  purity: '22K',
+  style: 'Kundan',
+  collection: 'Festive Bridal 2026',
+  huid: '9X82K1',
+  status: 'in_stock',
+  version: 3,
+  grossG: '48.6500',
+  stoneG: '7.0600',
+  pureGoldG: '41.5900',
+  inStockAt: '2026-09-18T05:00:00.000Z',
+  soldAt: null,
+  photoFileId: null,
+  ...over,
+});
+const COUNTS = { canSell: 42, withQc: 5, soldOut: 9, billed: 23 };
+const piecePage = (items: unknown[], counts = COUNTS, nextCursor: string | null = null) =>
+  ok({ ok: true, items, nextCursor, pageSize: 24, counts });
+const facts = (over: Record<string, unknown> = {}) => ({
+  ok: true,
+  piece: {
+    tagNo: 'TAG-8841',
+    name: 'Antique Kundan Choker',
+    kind: 'Choker',
+    collection: 'Festive Bridal 2026',
+    style: 'Kundan',
+    purity: '22K',
+    huid: '9X82K1',
+    grossG: '48.6500',
+    stoneG: '7.0600',
+    pureGoldG: '41.5900',
+    stoneCount: 5,
+    size: '16 in adjustable dori',
+    status: 'in_stock',
+    version: 3,
+    inStockAt: '2026-09-18T05:00:00.000Z',
+    soldAt: null,
+    daysInStock: 13,
+    madeBy: { id: 'KG-02', name: 'Mahesh Soni' },
+    parcelId: 'BATCH-2026-041',
+    designId: 'DS-001',
+    reorderCount: 3,
+    soldBy: null,
+    photoFileIds: [],
+    edits: [
+      { field: 'grossG', before: '48.7000', after: '48.6500', askedBy: 'Rajesh Verma', at: '2026-09-20T06:00:00.000Z' },
+      { field: 'huid', before: '', after: '9X82K1', askedBy: 'Deepak Rao', at: '2026-09-21T06:00:00.000Z' },
+    ],
+    history: [{ from: 'draft' as const, to: 'in_stock' as const, by: 'Sanjay Seth', at: '2026-09-18T05:00:00.000Z', reason: null }],
+    note: null,
+    ...over,
+  },
+});
+const soldOut = (over: Record<string, unknown> = {}) => ({
+  designId: 'DS-001',
+  name: 'Peacock Ruby Pendant',
+  lastTagNo: 'TAG-7914',
+  purity: '22K',
+  style: 'Antique',
+  askedCount: 4,
+  firstAskedAt: '2026-07-04T05:00:00.000Z',
+  reorderFrom: { id: 'KG-04', name: 'Vijay Kumar' },
+  version: 1,
+  ...over,
+});
+type Answers = Record<string, (input: unknown, callNo: number) => ReturnType<typeof ok>>;
+/** A cache whose reads have answered before the screen renders; every def given is observed. */
+async function cacheWith(answers: Answers, defs: ReturnType<typeof defineQuery>[]) {
+  const fake = fakeApi();
+  const clock = fakeTimers();
+  const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+  for (const [op, fn] of Object.entries(answers)) fake.on(op, (input, _opts, callNo) => fn(input, callNo));
+  for (const def of defs) queries.subscribe(def, () => {});
+  await flush();
+  return { queries, fake, clock };
+}
+const CAN_SELL = defineQuery({ op: 'listPieces', input: stockListInput('can_sell', '') });
+const screenCache = (pages: (callNo: number) => ReturnType<typeof ok>, totals = { inStockCount: 42, pureGoldG: '1847.2000' }) =>
+  cacheWith({ listPieces: (_i, n) => pages(n), readStockTotals: () => ok({ ok: true, ...totals }) }, [CAN_SELL, stockTotalsQuery]);
+const event = (topic: LiveTopic, entityId: string, entityVersion: number): LiveEnvelope => ({
+  seq: 1,
+  name: LIVE_CATALOGUE[topic].name,
+  entityType: LIVE_CATALOGUE[topic].entityType,
+  entityId,
+  entityVersion,
+  emittedAt: '2026-10-01T18:40:00.000Z',
+  audience: { channels: ['role:staff', 'role:owner'] },
+});
+/** What the live bridge does with an event (query/live-bridge.ts), then the coalescing window. */
+async function deliver(queries: QueryClient, clock: ReturnType<typeof fakeTimers>, e: LiveEnvelope) {
+  queries.invalidate(queriesForEvent(e, { userId: 'u-staff' }), { entity: { id: e.entityId, version: e.entityVersion } });
+  await clock.advance(300);
+  await flush();
+}
+const asRajesh = (node: Parameters<typeof renderAs>[2], queries: QueryClient) => renderAs('Rajesh Verma', 'staff', node, { queries });
+describe('stock screen (EP-22-S3, S4, S10)', () => {
+  it('S3 AC1, AC2, AC3, S10 AC1: chips with the server counts, the header total and the TAG-8841 card with no price and no held word', async () => {
+    const { queries } = await screenCache(() => piecePage([card()], COUNTS, 'c1'));
+    const html = asRajesh(<ShowroomStock />, queries);
+    for (const text of ['Can sell · 42', 'With QC · 5', 'Sold out · 9', 'Billed · 23', 'Newest first']) expect(html).toContain(text);
+    expect(html).toContain('42 pieces you can sell · 1,847.2000 g pure gold on the floor');
+    for (const text of ['Antique Kundan Choker', 'TAG-8841 · 22K · Kundan', 'Pure gold', '41.5900 g', 'Gross · stones', '48.6500 g · 7.0600 g', 'In showcase']) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('Search tag, HUID, name or collection');
+    expect(html).toContain('Show more');
+    expect(html).not.toMatch(/Held|Reserved|Value|₹|INR/);
+    expect(html).not.toContain('Prototype screen');
+  });
+  it('S10 AC1, AC5: the owner sees the same header; grouping is done on the gram string', async () => {
+    const { queries } = await screenCache(() => piecePage([card()]));
+    expect(renderAs('Sanjay Seth', 'owner', <ShowroomStock />, { queries })).toContain('42 pieces you can sell · 1,847.2000 g pure gold on the floor');
+    expect(groupGrams('1847.2000')).toBe('1,847.2000');
+    expect(groupGrams('1234567.0001')).toBe('1,234,567.0001');
+    expect(groupGrams('41.5900')).toBe('41.5900');
+    expect(totalsLine(1, '41.5900')).toBe('1 piece you can sell · 41.5900 g pure gold on the floor');
+  });
+  it('S3: the counts come from the server answer, not the loaded page', async () => {
+    const { queries } = await screenCache(() => piecePage([card()], { canSell: 4200, withQc: 0, soldOut: 0, billed: 1 }));
+    const html = asRajesh(<ShowroomStock />, queries);
+    expect(html).toContain('Can sell · 4200');
+    expect(html).toContain('Billed · 1');
+  });
+  it('S4 AC5: a search with no match says so with the term; the input leaves an empty term out', async () => {
+    const input = stockListInput('can_sell', ' zz ');
+    expect(input).toEqual({ filter: 'can_sell', pageSize: 24, q: 'zz' });
+    expect(stockListInput('billed', '   ')).toEqual({ filter: 'billed', pageSize: 24 });
+    const { queries } = await cacheWith({ listPieces: () => piecePage([]) }, [defineQuery({ op: 'listPieces', input })]);
+    const html = asRajesh(<PieceList input={input} term="zz" onOpen={() => {}} />, queries);
+    expect(html).toContain('No piece matches &quot;zz&quot;.');
+  });
+  it('while the first page is pending the list shows loading, not an empty sentence', () => {
+    const html = renderAs('Rajesh Verma', 'staff', <ShowroomStock />);
+    expect(html).toContain('Loading the showroom stock…');
+    expect(html).not.toContain('Nothing in this list.');
+  });
+  it('S3 AC5: a karigar cannot open stock; the route is wired to the server screen, not the prototype', () => {
+    expect(canOpenRoute('karigar', 'stock')).toBe(false);
+    expect(canOpenRoute('staff', 'stock')).toBe(true);
+    expect(screenFor('stock')).toBe(ShowroomStock);
+    expect(isPrototypeRoute('stock')).toBe(false);
+  });
+});
+describe('sold-out designs (EP-22-S9)', () => {
+  const SOLD_OUT = defineQuery({ op: 'listSoldOutDesigns', input: { pageSize: SOLD_OUT_PAGE_SIZE } });
+  it('AC1, AC5: the Peacock Ruby Pendant card and a card whose maker is not named', async () => {
+    const items = [soldOut(), soldOut({ designId: 'DS-002', name: 'Temple Haram', lastTagNo: 'TAG-7920', askedCount: 0, firstAskedAt: null, reorderFrom: null })];
+    const { queries } = await cacheWith({ listSoldOutDesigns: () => ok({ ok: true, items, nextCursor: null, pageSize: 24 }) }, [SOLD_OUT]);
+    const html = asRajesh(<SoldOutList onOrder={() => {}} />, queries);
+    for (const text of ['Peacock Ruby Pendant', 'TAG-7914 · 22K · Antique', 'Sold out', 'Asked for 4 times since July', 'Order another from Vijay']) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('Temple Haram');
+    expect(html).toContain('>Order another</button>');
+    expect(html).not.toContain('Asked for 0');
+  });
+  it('AC3: "Order another" opens the wired order copy with the design id and no weight', () => {
+    expect(reorderRoute('DS-001')).toEqual(['order-copy', { designId: 'DS-001' }]);
+    expect(isPrototypeRoute('order-copy')).toBe(false);
+  });
+  it('the asked line and the button words', () => {
+    expect(askedLine(4, '2026-07-04T05:00:00.000Z')).toBe('Asked for 4 times since July');
+    expect(askedLine(1, '2026-06-30T20:00:00.000Z')).toBe('Asked for 1 time since July');
+    expect(askedLine(0, null)).toBeNull();
+    expect(orderAnotherLabel({ id: 'KG-04', name: 'Vijay Kumar' })).toBe('Order another from Vijay');
+    expect(orderAnotherLabel(null)).toBe('Order another');
+  });
+});
+describe('piece drawer (EP-22-S5, S7, S8)', () => {
+  const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) => cacheWith({ readPiece: (_i, n) => answer(n) }, [pieceQuery('TAG-8841')]);
+  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; no sale, edit or share button', async () => {
+    const { queries } = await drawerCache(() => ok(facts()));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    for (const text of [
+      'Pure gold in this piece',
+      '41.5900 g',
+      '48.6500 g on the scale, minus 7.0600 g of stones, pearls and lac',
+      'In showcase · 13 days old',
+      'Festive Bridal 2026 · 16 in adjustable dori',
+      'BIS hallmark',
+      '9X82K1',
+      'Mahesh Soni (KG-02)',
+      'BATCH-2026-041',
+      'Days in stock',
+      '13 days',
+      'Reordered before',
+      '3 times',
+      'Edit history · 2 entries',
+      'State history · 1 move',
+      'Description and photos',
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).not.toMatch(/Add to a sale|Edit tag|Share|Value|₹/);
+  });
+  it('S5 AC3: each edit shows the old and new value, who asked and when; the state history names each move', () => {
+    const { edits, history } = facts().piece;
+    const html = renderAs('Rajesh Verma', 'staff', <EditHistory edits={edits} />);
+    expect(html).toContain('weight on the scale: 48.7000 g → 48.6500 g');
+    expect(html).toContain('Rajesh Verma · 20 Sep 2026, 11:30 IST');
+    expect(html).toContain('HUID: empty → 9X82K1');
+    const moves = renderAs('Rajesh Verma', 'staff', <StateHistory history={history} />);
+    expect(moves).toContain('Draft → In showcase');
+    expect(moves).toContain('Sanjay Seth · 18 Sep 2026, 10:30 IST');
+  });
+  it('S5 AC5, S7 AC2: a piece billed a moment ago reads "Billed · locked" and "Sold by Deepak Rao just now"', async () => {
+    // The session's server time is 2026-10-01T18:40:00Z (render-as.tsx).
+    const billed = facts({ status: 'billed', soldAt: '2026-10-01T18:39:40.000Z', soldBy: 'Deepak Rao', daysInStock: 13 });
+    const { queries } = await drawerCache(() => ok(billed));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Billed · locked');
+    expect(html).toContain('Sold by Deepak Rao just now');
+    expect(html).toContain('Sale date 2 Oct 2026, 00:09 IST');
+    expect(html).not.toMatch(/Add to a sale|Edit tag|In showcase/);
+  });
+  it('S5 AC5: a piece billed earlier gives the shop time of the sale', async () => {
+    const billed = facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z', soldBy: 'Deepak Rao' });
+    const { queries } = await drawerCache(() => ok(billed));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('Sold by Deepak Rao on 25 Sep 2026, 11:30 IST');
+  });
+  it('S8 AC3: a stopped piece shows the stopped colour and that only the owner can clear it', async () => {
+    const { queries } = await drawerCache(() => ok(facts({ status: 'stopped' })));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('TAG-8841 is stopped. Only the owner can clear it.');
+    expect(html).toContain('bg-stop-soft');
+    expect(html).not.toContain('Add to a sale');
+  });
+});
+describe('live stock (EP-22-S7, EP-07-S2 AC5, S11 AC4)', () => {
+  it('S7 AC1, EP-07-S11 AC4: "Piece billed" refetches the list; TAG-8841 leaves Can sell and the counts move, with no reload', async () => {
+    const pages = (n: number) =>
+      n === 1 ? piecePage([card(), card({ tagNo: 'TAG-8802', name: 'Floral Polki Bangles' })]) : piecePage([card({ tagNo: 'TAG-8802', name: 'Floral Polki Bangles' })], { ...COUNTS, canSell: 41, billed: 24 });
+    const { queries, clock, fake } = await screenCache(pages);
+    expect(asRajesh(<ShowroomStock />, queries)).toContain('TAG-8841 · 22K');
+    await deliver(queries, clock, event('piece.billed', 'TAG-8841', 4));
+    const html = asRajesh(<ShowroomStock />, queries);
+    expect(fake.callsOf('listPieces')).toHaveLength(2);
+    expect(html).not.toContain('TAG-8841');
+    expect(html).toContain('Can sell · 41');
+    expect(html).toContain('Billed · 24');
+  });
+  it('S10 AC2: the header total drops when the totals are refetched after the event', async () => {
+    const totals = [
+      { inStockCount: 42, pureGoldG: '1847.2000' },
+      { inStockCount: 41, pureGoldG: '1805.6100' },
+    ];
+    const { queries, clock } = await cacheWith(
+      { listPieces: () => piecePage([card()]), readStockTotals: (_i, n) => ok({ ok: true, ...totals[Math.min(n, 2) - 1] }) },
+      [CAN_SELL, stockTotalsQuery],
+    );
+    await deliver(queries, clock, event('piece.billed', 'TAG-8841', 4));
+    expect(asRajesh(<ShowroomStock />, queries)).toContain('41 pieces you can sell · 1,805.6100 g pure gold on the floor');
+  });
+  it('EP-07-S2 AC5: after "Edit applied" the open drawer shows 48.6100 g from the refetched piece, never from the event', async () => {
+    const { queries, clock, fake } = await cacheWith(
+      { readPiece: (_i, n) => ok(n === 1 ? facts() : facts({ version: 4, grossG: '48.6100', pureGoldG: '41.5500' })) },
+      [pieceQuery('TAG-8841')],
+    );
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('48.6500 g on the scale');
+    await deliver(queries, clock, event('edit.applied', 'TAG-8841', 4));
+    expect(fake.callsOf('readPiece')).toHaveLength(2);
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('48.6100 g on the scale, minus 7.0600 g');
+    expect(html).toContain('41.5500 g');
+  });
+  it('S7 AC2: the open drawer turns to "Billed · locked" when "Piece billed" arrives', async () => {
+    const { queries, clock } = await cacheWith(
+      { readPiece: (_i, n) => ok(n === 1 ? facts() : facts({ version: 4, status: 'billed', soldAt: '2026-10-01T18:39:50.000Z', soldBy: 'Deepak Rao' })) },
+      [pieceQuery('TAG-8841')],
+    );
+    await deliver(queries, clock, event('piece.billed', 'TAG-8841', 4));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Billed · locked');
+    expect(html).toContain('Sold by Deepak Rao just now');
+  });
+  it('S7 AC5: a late event or answer with a lower piece version never overwrites the newer piece', async () => {
+    const { queries, clock, fake } = await cacheWith(
+      { readPiece: (_i, n) => ok(n === 1 ? facts({ version: 5, grossG: '48.6100' }) : facts({ version: 3, grossG: '48.9999' })) },
+      [pieceQuery('TAG-8841')],
+    );
+    // An event for a version the drawer already holds sends no request.
+    await deliver(queries, clock, event('edit.applied', 'TAG-8841', 4));
+    expect(fake.callsOf('readPiece')).toHaveLength(1);
+    // An answer older than the one held is dropped.
+    await queries.refetch(pieceQuery('TAG-8841'));
+    expect(fake.callsOf('readPiece')).toHaveLength(2);
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('48.6100 g on the scale');
+  });
+});
