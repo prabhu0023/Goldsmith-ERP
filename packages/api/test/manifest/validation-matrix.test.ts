@@ -91,6 +91,13 @@ describeDb('empty body is a validation refusal for every operation with required
       res.body.field,
     );
   });
+  it('raiseProblem: a target kind other than parcel, job or piece is a validation refusal (EP-24)', async () => {
+    for (const targetKind of ['lead', 'PARCEL', '']) {
+      const res = await h.call('raiseProblem', { targetKind, targetId: 'BATCH-2026-044', text: 'Parcel is 138 mg under' }, { session: sessions.staff });
+      expect(res.status, `${targetKind}: ${JSON.stringify(res.body)}`).toBe(400);
+      expect(res.body).toMatchObject({ code: 'validation', field: 'targetKind' });
+    }
+  });
   it.each(['listJobRuns', 'listUsers', 'listAuditEntries', 'listCustomers'])('%s: a page size of 0 and a bad filter are validation refusals', async (op) => {
     const bad: Record<string, unknown> = { listJobRuns: { result: 'bogus' }, listUsers: {}, listAuditEntries: { actorRole: 'bogus' }, listCustomers: { group: 'Festive collector' } };
     for (const body of [{ pageSize: 0 }, { pageSize: 'many' }, bad[op]]) {

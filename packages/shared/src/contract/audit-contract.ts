@@ -210,7 +210,7 @@ export const OPERATION_AUDIT_KINDS = {
   qcTick: ['qc_checked'],
   sendTagBack: ['tag_sent_back'],
   updateJobNote: ['job_note_updated'],
-  raiseProblem: ['problem_raised'],
+  raiseProblem: ['problem_raised', 'piece_state_changed'],
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
   // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and

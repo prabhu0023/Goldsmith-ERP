@@ -227,7 +227,8 @@ export async function assertNoOpenProblem(tx: Tx, ctx: OperationCtx, parcelUuid:
   if (await hasOpenProblem(tx, ctx, parcelUuid)) throw new DomainError(MATCH_MESSAGES.clearProblemFirst);
 }
 
-async function hasOpenProblem(tx: Tx, ctx: OperationCtx, parcelUuid: string): Promise<boolean> {
+/** Whether the parcel (uuid) has an open raised problem (EP-24). */
+export async function hasOpenProblem(tx: Tx, ctx: OperationCtx, parcelUuid: string): Promise<boolean> {
   const { rows } = await tx.client.query(
     `select 1 from problems where shop_id = $1 and target_kind = 'parcel' and parcel_id = $2 and status = 'open' limit 1`,
     [ctx.shop.shopId, parcelUuid],

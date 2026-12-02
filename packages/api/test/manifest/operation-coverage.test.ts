@@ -119,7 +119,8 @@ const MANIFEST: Record<string, Row> = {
   ownerAcceptLoss: row('match-gate/accept-loss.test.ts', MATRIX_VALIDATION, 'match-gate/accept-loss.test.ts', 'match-gate/accept-loss.test.ts'),
   readKarigarRecentGaps: row('match-gate/recent-gaps.test.ts', MATRIX_VALIDATION, 'match-gate/recent-gaps.test.ts', 'match-gate/recent-gaps.test.ts'),
   updateJobNote: row('karigar-portal/job-note.test.ts', MATRIX_VALIDATION, 'karigar-portal/job-note.test.ts'),
-  raiseProblem: row('karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts'),
+  // Stop the line (EP-24)
+  raiseProblem: row('problems/raise-parcel.test.ts', 'problems/raise-piece.test.ts', 'problems/raise-job.test.ts', 'problems/raise-job.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),
