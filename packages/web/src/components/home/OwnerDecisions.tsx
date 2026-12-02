@@ -18,7 +18,7 @@ import { ShopRules } from '../settings/ShopRules';
 import { useQuery } from '../../query/use-query';
 import { overdueJobsQuery } from '../jobs/job-queries';
 import { OverdueJobsCard } from '../jobs/OverdueJobsCard';
-import { fieldWords, showValue } from '../stock/PieceDrawer';
+import { fieldWords, showValue } from '../stock/edit-words';
 import { AttentionCard, Button, Card, SectionLabel, StatusChip, WeightReadout } from '../ui';
 import { avgGapMg, firstName, gapPhrase, netGapG, numberWord, plural } from './util';
 

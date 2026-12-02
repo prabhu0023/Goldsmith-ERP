@@ -139,6 +139,12 @@ describe('audit groups', () => {
     expect(AUDIT_ACTIONS).toContain('parcel_arrived');
     expect(AUDIT_ACTIONS).toContain('qc_ticked');
   });
+  it('EP-22-S11: the Piece states group holds piece_state_changed, on the piece', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'pieces')?.label).toBe('Piece states');
+    expect(kindsOfGroup('pieces')).toEqual(['piece_state_changed']);
+    expect(AUDIT_ACTION_ENTITY.piece_state_changed).toBe('piece');
+    expect(AUDIT_ACTION_LABELS.piece_state_changed).toBe('Piece state changed');
+  });
 });
 
 describe('audit values', () => {

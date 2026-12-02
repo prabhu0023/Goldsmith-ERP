@@ -2,8 +2,10 @@
  * The live-event catalogue (EP-07-S11, PRODUCTION-SCOPE §1). Each entry is keyed by its outbox
  * topic and fixes the event's name, entity type and audience; an emitting service function only
  * names the topic and the registry routes it. Holds were removed from v1, so there is no "piece
- * held" event. A further event (README gap G26, e.g. "Parcel released into stock") is one more
- * entry: code that reads the catalogue takes it as a parameter, so the transport needs no change.
+ * held" event. A further event (README gap G26) is one more entry: code that reads the catalogue
+ * takes it as a parameter, so the transport needs no change. The four accepted EP-22 G26 events
+ * (parcel.released, piece.scrapped, problem.raised, problem.cleared) are emitted only by the piece
+ * transition module (packages/api/src/stock/update-piece-state.ts).
  *
  * After routing, every receiver is still filtered by its permissions (EP-07-S5): the entity
  * type's read permissions below are operation names from the one permission list.
@@ -38,11 +40,12 @@ const OWNER = roleChannel('owner');
 export const METAL_POOL_ENTITY_ID = 'metal-pool';
 
 export const LIVE_CATALOGUE = {
+  // EP-22-S7, S10: to staff and the owner, except the seller.
   'piece.billed': entry<{ actorUserId: string }>({
     topic: 'piece.billed',
     name: 'Piece billed by one staff member',
     entityType: 'piece',
-    audience: ({ actorUserId }) => ({ channels: [STAFF], exceptUserId: actorUserId }),
+    audience: ({ actorUserId }) => ({ channels: [STAFF, OWNER], exceptUserId: actorUserId }),
     refreshesBadges: true,
   }),
   // EP-21-S13: also to whoever has the parcel open (staff tag and check forms freeze).
@@ -135,6 +138,36 @@ export const LIVE_CATALOGUE = {
     entityType: 'setting',
     audience: () => ({ channels: [STAFF, OWNER] }),
     refreshesBadges: false,
+  }),
+  // G26 accepted (EP-22, Q2): emitted by the piece transition module only. The entity id is the
+  // parcel code (parcel version) for a release, else the tag number (piece version).
+  'parcel.released': entry<NoParams>({
+    topic: 'parcel.released',
+    name: 'Parcel released into stock',
+    entityType: 'parcel',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
+  'piece.scrapped': entry<NoParams>({
+    topic: 'piece.scrapped',
+    name: 'Piece scrapped',
+    entityType: 'piece',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
+  'problem.raised': entry<NoParams>({
+    topic: 'problem.raised',
+    name: 'Problem raised on a job or piece',
+    entityType: 'piece',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
+  'problem.cleared': entry<NoParams>({
+    topic: 'problem.cleared',
+    name: 'Problem cleared',
+    entityType: 'piece',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
   }),
 } as const satisfies LiveCatalogue;
 
