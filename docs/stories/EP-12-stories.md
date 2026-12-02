@@ -59,7 +59,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S3: System can send an approved template message with variables
 
 - **Story ID:** EP-12-S3
-- **Status:** Partial: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is built and tested at the send function with the `edit_token` template and a token reference (FU-EP12-02).
+- **Status:** Done. AC1 and AC2 are met by EP-25: `ownerAgreeEdit` sends the `edit_token` template through `sendTemplateMessage` (`packages/api/test/edits/owner-agree-edit.test.ts`, WhatsApp mode; docs/setup/edits.md). The code goes out when the owner agrees, before apply.
 - **Title:** System can send an approved template message with variables
 - **As a:** System
 - **I want:** an internal Send Template message operation that takes a template name, a recipient (user or customer, with phone), a sender identity and variables, sends it through the provider and stores an OutboundMessage with the provider message id
@@ -260,7 +260,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S11: System can keep owner edit codes and other secret values out of logs and stored messages
 
 - **Story ID:** EP-12-S11
-- **Status:** Partial: AC4 (the edit-token send audit entry holds the token reference only) is written by EP-25; stored messages, logs and provider errors are covered (FU-EP12-02).
+- **Status:** Done. AC4 is met by EP-25's `edit_token_sent` entry, which holds the token record id only (`packages/api/test/edits/edit-audit.test.ts`, docs/setup/whatsapp.md).
 - **Title:** System can keep owner edit codes and other secret values out of logs and stored messages
 - **As a:** System
 - **I want:** template variables marked secret (the owner edit code, also called the edit token) to be stored on OutboundMessage only as a reference to the token record, and redacted from request logs, provider client logs and error reports
