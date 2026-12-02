@@ -22,6 +22,7 @@ import type { AnyHandler, AuditKindMap, HandlerMap, OperationCtx } from '../../s
 import { type Clock, fixedClock } from '../../src/pipeline/server-clock.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { createLogger, type Logger } from '../../src/observability/logger.js';
+import type { RequestMetrics } from '../../src/observability/request-metrics.js';
 import { addKarigar, appRolePool, newShop, type TestShop, testPool } from '../db/db-test-helpers.js';
 import { createFixtureHandlers, testContract } from './fixture-operations.js';
 
@@ -35,6 +36,8 @@ export interface HarnessOptions {
   log?: ErrorLog;
   /** Structured log lines (EP-37); defaults to collecting into `logLines` without printing. */
   logger?: Logger;
+  /** Per-minute request counts (EP-37-S9); unset = not counted. */
+  metrics?: RequestMetrics;
   maxBodyBytes?: number;
   /** Awaited by parcelWithPoolEntry between its two writes. */
   gate?: () => Promise<void>;
@@ -246,6 +249,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       : { permissions: options.permissions ?? allowAllPermissions, contract: testContract, handlers }),
     log: options.log ?? ((message, err) => logged.push({ message, err })),
     logger: options.logger ?? createLogger({ write: (line) => logLines.push(line) }),
+    metrics: options.metrics,
     auth: {
       installationShop: async () => shop.shopId,
       passwords: testPasswords,

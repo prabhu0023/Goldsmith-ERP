@@ -1,13 +1,13 @@
 /**
  * The environment the outside-app watcher needs (EP-37-S4, S6, S7, S10: npm run uptime:check,
- * ops:watch, alerts:list, alerts:ack). Errors name the variable, never its value. DATABASE_URL,
+ * ops:watch, alerts:list, alerts:ack, ops:dashboard). Errors name the variable, never its value. DATABASE_URL,
  * APP_ENV and LANE come through readDbEnv (so the lane's database name is applied), like the
  * EP-38 backup commands; the alert email goes out through the same sender settings as the api
  * (ACCOUNT_EMAIL_MODE, GMAIL_USER, GMAIL_APP_PASSWORD).
  */
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type AppEnv, DEFAULT_ALERT_GROUP_MINUTES } from '../config.js';
+import { type AppEnv, DEFAULT_ALERT_GROUP_MINUTES, DEFAULT_LOG_RETENTION_DAYS } from '../config.js';
 import { readDbEnv } from '../db/db-env.js';
 import { laneApiPort } from '../lane.js';
 import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from '../notifications/email-sender.js';
@@ -39,6 +39,8 @@ export interface WatchEnv {
   /** The live-delivery median window and the samples it needs (EP-37-S7 AC3). */
   liveLatencyWindowMinutes: number;
   liveLatencyMinSamples: number;
+  /** LOG_RETENTION_DAYS: uptime.jsonl lines older than this are pruned (EP-37-S11). */
+  logRetentionDays: number;
   /** `<OBSERVABILITY_DIR>/<lane or default>`: uptime.jsonl and uptime-state.json. */
   laneDir: string;
 }
@@ -99,6 +101,7 @@ export function readWatchEnv(env: Env = process.env): WatchEnv {
     jobMissedGraceMinutes: readInteger(env, 'JOB_MISSED_GRACE_MINUTES', DEFAULT_JOB_MISSED_GRACE_MINUTES, 0),
     liveLatencyWindowMinutes: readInteger(env, 'LIVE_LATENCY_WINDOW_MINUTES', DEFAULT_LIVE_LATENCY_WINDOW_MINUTES, 1),
     liveLatencyMinSamples: readInteger(env, 'LIVE_LATENCY_MIN_SAMPLES', DEFAULT_LIVE_LATENCY_MIN_SAMPLES, 1),
+    logRetentionDays: readInteger(env, 'LOG_RETENTION_DAYS', DEFAULT_LOG_RETENTION_DAYS, 1),
     laneDir: join(base, lane ?? 'default'),
   };
 }

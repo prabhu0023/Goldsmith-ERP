@@ -156,12 +156,20 @@ describeDb('EP-37-S6 job alerts', () => {
       payload: {},
     });
     const missed = await checkMissedRuns({ pool, route, now: clock.now(), graceMinutes: 30, shopIds: [s.shopId] });
-    expect(missed.map((m) => m.jobName).sort()).toEqual(['edit-token-expiry', 'karigar-overdue', 'lead-sla-breach', 'lead-sla-timers', 'wishes-9am']);
+    expect(missed.map((m) => m.jobName).sort()).toEqual([
+      'edit-token-expiry',
+      'karigar-overdue',
+      'lead-sla-breach',
+      'lead-sla-timers',
+      'ops-retention',
+      'wishes-9am',
+    ]);
     expect((await alertsOf(pool, s, 'job_missed')).map((a) => a.ref).sort()).toEqual([
       'edit-token-expiry',
       'karigar-overdue',
       'lead-sla-breach',
       'lead-sla-timers',
+      'ops-retention',
       'wishes-9am',
     ]);
     // The next pass the same day groups instead of alerting again.

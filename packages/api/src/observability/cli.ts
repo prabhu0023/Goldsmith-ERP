@@ -6,7 +6,10 @@
  *                           (npm run ops:watch, every minute)
  *   alerts-list [--all]     open alerts (or every alert), newest first (npm run alerts:list)
  *   alerts-ack <code> --by <name>   acknowledge an open alert once (npm run alerts:ack)
- * Reads DATABASE_URL, APP_ENV, LANE, ALERT_*, UPTIME_*, JOB_MISSED_GRACE_MINUTES, LIVE_LATENCY_*, OBSERVABILITY_DIR and the
+ *   dashboard [--window 24h|7d|30d] [--json]   request, job, send, live and screen panels in Asia/Kolkata
+ *                           (npm run ops:dashboard)
+ * Reads DATABASE_URL, APP_ENV, LANE, ALERT_*, UPTIME_*, JOB_MISSED_GRACE_MINUTES, LIVE_LATENCY_*, LOG_RETENTION_DAYS,
+ * OBSERVABILITY_DIR and the
  * email sender settings (watch-env.ts). It runs apart from the api process, so an api or scheduler
  * outage is still reported. Exit code 0 on success, 1 with a one-line error otherwise.
  */
@@ -18,13 +21,15 @@ import { redactErrorText } from '../jobs/redact-error-text.js';
 import { systemClock } from '../pipeline/server-clock.js';
 import { type AlertRoute, createAlertRoute, installationShopId, resendDueAlerts } from './alerts/alert-route.js';
 import { acknowledgeAlert, listAlerts } from './alerts/alert-store.js';
+import { buildDashboard, DASHBOARD_WINDOWS, isDashboardWindow, renderDashboard } from './dashboard.js';
 import { checkLiveLatencyAll } from './live-latency.js';
 import { createLogger } from './logger.js';
 import { checkMissedRuns } from './missed-runs.js';
+import { pruneUptimeLog } from './ops-retention.js';
 import { runUptimeCheck } from './uptime-check.js';
 import { readWatchEnv, type WatchEnv } from './watch-env.js';
 
-const COMMANDS = ['uptime-check', 'missed-runs', 'ops-watch', 'alerts-list', 'alerts-ack'];
+const COMMANDS = ['uptime-check', 'missed-runs', 'ops-watch', 'alerts-list', 'alerts-ack', 'dashboard'];
 
 function table(rows: string[][]): void {
   const widths = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
@@ -64,7 +69,7 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   }
   const { values, positionals } = parseArgs({
     args,
-    options: { all: { type: 'boolean' }, by: { type: 'string' } },
+    options: { all: { type: 'boolean' }, by: { type: 'string' }, window: { type: 'string' }, json: { type: 'boolean' } },
     allowPositionals: true,
     strict: true,
   });
@@ -72,6 +77,8 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   if (positionals.length !== wanted) {
     throw new Error(command === 'alerts-ack' ? 'alerts-ack needs one alert code, e.g. AL-2026-00001' : `Unexpected argument ${positionals[0]}`);
   }
+  const window = values.window ?? '24h';
+  if (!isDashboardWindow(window)) throw new Error(`--window must be ${DASHBOARD_WINDOWS.join(', ')}`);
   const env = readWatchEnv();
   const pool = createPool(env.databaseUrl, 2, { connectTimeoutMs: 5000, queryTimeoutMs: 15000 });
   // A dropped idle connection must not crash the watcher; the next query reports it.
@@ -116,11 +123,18 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
         const sent = await resendDueAlerts(pool, route, systemClock.now(), env.alertResendMinutes);
         if (sent.length > 0) console.log(`Resent ${sent.length} unacknowledged high alert(s): ${sent.join(', ')}.`);
       });
+      await step('uptime log prune', async () => {
+        const removed = pruneUptimeLog(env.laneDir, systemClock.now(), env.logRetentionDays);
+        if (removed > 0) console.log(`Pruned ${removed} uptime result(s) older than ${env.logRetentionDays} days.`);
+      });
       if (problems.length > 0) throw new Error(`ops-watch: ${problems[0]}`);
     } else {
       const shopId = await installationShopId(pool);
-      if (shopId === null) throw new Error('The database has no shop yet, so it holds no alerts');
-      if (command === 'alerts-list') {
+      if (shopId === null) throw new Error(`The database has no shop yet, so it holds no ${command === 'dashboard' ? 'figures' : 'alerts'}`);
+      if (command === 'dashboard') {
+        const dashboard = await buildDashboard(pool, shopId, systemClock.now(), window);
+        console.log(values.json ? JSON.stringify(dashboard, null, 2) : renderDashboard(dashboard).join('\n'));
+      } else if (command === 'alerts-list') {
         const alerts = await listAlerts(pool, { shopId }, { all: values.all, limit: 100 });
         if (alerts.length === 0) {
           console.log(values.all ? 'No alerts recorded.' : 'No open alerts.');

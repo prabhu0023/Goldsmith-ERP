@@ -12,6 +12,7 @@
 import type { Request, RequestHandler } from 'express';
 import type { Logger, LogOutcome } from './logger.js';
 import { newRequestId, type RequestContext, runWithContext } from './request-context.js';
+import type { RequestMetrics } from './request-metrics.js';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
@@ -19,6 +20,8 @@ export interface RequestLoggerOptions {
   logger: Logger;
   /** A monotonic millisecond clock for the duration. */
   now?: () => number;
+  /** Per-minute request counts for the dashboards (EP-37-S9); unset = not counted. */
+  metrics?: RequestMetrics;
 }
 
 /** The operation a request is for, when the router did not name it. */
@@ -33,7 +36,7 @@ export function operationOfPath(req: Request): string {
 
 const outcomeOf = (status: number): LogOutcome => (status < 400 ? 'ok' : status < 500 ? 'refused' : 'error');
 
-export function requestLogger({ logger, now = () => performance.now() }: RequestLoggerOptions): RequestHandler {
+export function requestLogger({ logger, now = () => performance.now(), metrics }: RequestLoggerOptions): RequestHandler {
   return (req, res, next) => {
     const started = now();
     const ctx: RequestContext = { requestId: newRequestId(), service: 'api' };
@@ -44,16 +47,19 @@ export function requestLogger({ logger, now = () => performance.now() }: Request
       if (written) return;
       written = true;
       const outcome = outcomeOf(res.statusCode);
+      const operation = ctx.operation ?? operationOfPath(req);
+      const durationMs = Math.round(now() - started);
       logger.line({
         requestId: ctx.requestId,
         service: 'api',
-        operation: ctx.operation ?? operationOfPath(req),
+        operation,
         actorId: ctx.actorId,
         role: ctx.role,
         outcome,
         code: outcome === 'ok' ? undefined : (ctx.errorCode ?? String(res.statusCode)),
-        durationMs: Math.round(now() - started),
+        durationMs,
       });
+      metrics?.record({ service: 'api', operation, outcome, durationMs });
     };
     // close also covers a stream (the live channel) the client ended.
     res.once('finish', writeLine);

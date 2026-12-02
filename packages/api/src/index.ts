@@ -16,6 +16,8 @@ import { notifyDeliverJob } from './notifications/notify-deliver.js';
 import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
 import { type AlertRoute, createAlertRoute, jobFailedAlert, sendFailedAlert } from './observability/alerts/alert-route.js';
 import { defaultLogger } from './observability/logger.js';
+import { OPS_RETENTION_JOB, opsRetentionJob } from './observability/ops-retention.js';
+import { createRequestMetrics, REQUEST_METRICS_FLUSH_MS } from './observability/request-metrics.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
 
@@ -109,7 +111,11 @@ async function start(): Promise<void> {
       })
     : undefined;
   const reportDeliveryFailure = alerts && (async (f: Parameters<typeof sendFailedAlert>[0]) => void (await alerts.raise(sendFailedAlert(f))));
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp, logger, reportDeliveryFailure })] : productionJobs;
+  // ops-retention keeps operational rows LOG_RETENTION_DAYS (EP-37-S11).
+  const configuredJobs = productionJobs.map((j) =>
+    j.name === OPS_RETENTION_JOB ? opsRetentionJob({ retentionDays: config.logRetentionDays, logger }) : j,
+  );
+  const baseJobs = pool ? [...configuredJobs, notifyDeliverJob({ pool, email, whatsapp, logger, reportDeliveryFailure })] : configuredJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -137,7 +143,13 @@ async function start(): Promise<void> {
         if (f.jobName !== NOTIFY_DELIVER_JOB) await alerts.raise(jobFailedAlert(f, systemClock.now(), { daily: dailyJobs.has(f.jobName) }));
       }
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live, logger, alerts }).listen(config.port, () => {
+  // Request counts per minute for ops:dashboard (EP-37-S9), written once a minute and on shutdown.
+  const metrics = pool ? createRequestMetrics({ logger }) : undefined;
+  const flushMetrics = async (): Promise<void> => {
+    if (pool && metrics) await metrics.flush(pool);
+  };
+  const flushTimer = setInterval(() => void flushMetrics(), REQUEST_METRICS_FLUSH_MS).unref();
+  const server = createApp(config, { pool, sessions, files, live, logger, alerts, metrics }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();
@@ -168,6 +180,8 @@ async function start(): Promise<void> {
     await notifications?.stop();
     await scheduler?.stop();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    clearInterval(flushTimer);
+    await flushMetrics();
     await pool?.end();
     process.exit(0);
   };

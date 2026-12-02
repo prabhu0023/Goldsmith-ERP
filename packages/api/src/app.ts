@@ -32,6 +32,7 @@ import { createErrorReporter } from './observability/error-reporter.js';
 import { defaultLogger, type Logger } from './observability/logger.js';
 import { contextOf, runInRequestContext } from './observability/request-context.js';
 import { requestLogger } from './observability/request-logger.js';
+import type { RequestMetrics } from './observability/request-metrics.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
 const PROBE_SCALE: Scale = { id: 'probe', name: 'Probe scale', readabilityG: 0.0001, capacityG: 1 };
@@ -70,6 +71,8 @@ export interface AppDeps {
   live: Pick<LiveChannel, 'router'>;
   /** The alert route (EP-37): a failed account email raises email_failed. */
   alerts?: AlertRoute;
+  /** Per-minute request counts for ops:dashboard (EP-37-S9); unset = not counted. */
+  metrics?: RequestMetrics;
 }
 
 /** The sign-in dependencies from config, with `overrides` on top. */
@@ -116,7 +119,7 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   const app = express();
   app.disable('x-powered-by');
   // One log line per request, with its request id (EP-37-S1); first, so every route is covered.
-  app.use(requestLogger({ logger }));
+  app.use(requestLogger({ logger, metrics: deps.metrics }));
 
   // Read Health (EP-03-S10): the only call that needs no session; the rate-limit hook still applies.
   app.get('/health', async (req, res, next) => {

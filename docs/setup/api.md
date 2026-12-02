@@ -159,6 +159,11 @@ Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth
 
 `SESSION_SECRET` keys the HMAC of phones and client addresses in the rate-limit and lockout tables.
 
+## Observability (EP-37)
+Every response carries the header `X-Request-Id`, the id the api made for the request; a browser's own `X-Request-Id` is ignored. The same id is on the request's JSON log line and on every notification, job, send and live publish line it causes ([observability.md](observability.md)).
+Two operations in `packages/shared/src/contract/observability-contract.ts`, handlers in `packages/api/src/observability/client-reports.ts`, both `command`, every role, no audit entry (operational telemetry), 401 without a session:
+- **`createClientErrorReport`**: `{ routeId, message (1 to 1000), stack? (at most 8000), source: 'error' | 'unhandledrejection' }` → `{ ok }`. Writes one `error_report` log line with service `web` (`portal` for a karigar), the session's role and the server's release; a role or release sent by the client is ignored.
+- **`createClientTiming`**: `{ timing }`, where `timing` is `{ type: 'live_event', eventName, seq, receivedAt, sentAt, catchUp }` or `{ type: 'screen_load', routeId, loadMs (0 to 600000), deviceType: 'mobile' | 'tablet' | 'desktop' }` → `{ ok }`. Stores one `client_timings` row; a live event's delivery time is computed against its `published_at`, and an unknown sequence number stores nothing.
 ## Calling the api locally
 
 Every operation needs the `gs_session` cookie. Seeded users are `pending_activation` with no password, so give one a password first. Both commands below run in development only (`APP_ENV=development`). A lane uses its own api port (4001 for lane a, see `docs/setup/parallel-lanes.md`).

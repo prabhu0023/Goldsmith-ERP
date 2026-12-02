@@ -9,7 +9,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S1: System can write structured logs with a request id across services
 
 - **Story ID:** EP-37-S1
-- **Status:** Not started
+- **Status:** Partial: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - **Title:** System can write structured logs with a request id across services
 - **As a:** System
 - **I want:** every API request, background job run, notification delivery, WhatsApp send and live-channel publish to write structured log lines that share one request id
@@ -34,7 +34,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S2: System can redact passwords, links, tokens, phones and names from every log line
 
 - **Story ID:** EP-37-S2
-- **Status:** Not started
+- **Status:** Partial: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - **Title:** System can redact passwords, links, tokens, phones and names from every log line
 - **As a:** System
 - **I want:** the logger itself to remove passwords, activation and reset links, edit tokens, session secrets, phone numbers, email addresses and customer names from every log line, by field name and by pattern, before the line leaves the process
@@ -59,7 +59,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S3: System can report web, portal and API errors to error tracking
 
 - **Story ID:** EP-37-S3
-- **Status:** Not started
+- **Status:** Partial: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02).
 - **Title:** System can report web, portal and API errors to error tracking
 - **As a:** System
 - **I want:** every unhandled error in the web app, the karigar portal and the API to be reported to error tracking with time, service, release version, request id, message, stack and user role
@@ -84,7 +84,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S4: System can run uptime checks against the health check
 
 - **Story ID:** EP-37-S4
-- **Status:** Not started
+- **Status:** Partial: `uptime:check` and `ops:watch` run outside the api and alert, recover and resolve; the production canary on other infrastructure is cloud work (FU-EP37-03).
 - **Title:** System can run uptime checks against the health check
 - **As a:** System
 - **I want:** an uptime checker outside the main app to call Read Health on staging and production at a set interval and alert the operator after the agreed number of failures in a row
@@ -109,7 +109,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S5: Operator can receive an alert when a WhatsApp send fails after retries
 
 - **Story ID:** EP-37-S5
-- **Status:** Not started
+- **Status:** Partial: `send_failed` and `email_failed` alerts named by message kind, grouped, high severity for edit token, are built; the real edit-token, wish, broadcast and receipt producers wait on EP-25, EP-33, EP-34 and EP-12 (FU-EP37-05), the cloud alert route is FU-EP37-03, and the owner status line is not in v1 (FU-EP37-06).
 - **Title:** Operator can receive an alert when a WhatsApp send fails after retries
 - **As a:** Developer
 - **I want:** an alert when a WhatsApp send has failed after its last retry, naming the message kind (edit token, wish, broadcast, alert)
@@ -134,7 +134,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S6: Operator can receive an alert when a background job fails or does not run
 
 - **Story ID:** EP-37-S6
-- **Status:** Not started
+- **Status:** Partial: `job_failed` from the scheduler and the `ops:watch` missed-run check are built; running the watcher on a scheduler apart from the api host is cloud work (FU-EP37-03).
 - **Title:** Operator can receive an alert when a background job fails or does not run
 - **As a:** Developer
 - **I want:** an alert when a background job fails after its last retry, and when a scheduled job does not start by its time plus a grace period
@@ -159,7 +159,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S7: System can measure live-event delivery time against the 1-second target
 
 - **Story ID:** EP-37-S7
-- **Status:** Not started
+- **Status:** Partial: sampled `createClientTiming` live-event reports, catch-up left out, and the 15-minute median alert in `ops:watch` are built; the CloudWatch metric series and a staging measurement are cloud work (FU-EP37-04).
 - **Title:** System can measure live-event delivery time against the 1-second target
 - **As a:** System
 - **I want:** to measure the time from publishing each catalogue event to its arrival in a client, and alert when the median passes 1 second over the agreed window
@@ -184,7 +184,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S8: System can measure screen load time against the 2-second target
 
 - **Story ID:** EP-37-S8
-- **Status:** Not started
+- **Status:** Partial: sampled screen-load reports and the median and p90 per route with `over target` on `ops:dashboard` are built; real-device figures from staging are cloud work (FU-EP37-04).
 - **Title:** System can measure screen load time against the 2-second target
 - **As a:** System
 - **I want:** the web app and karigar portal to report how long each route takes to show its data on real shop devices, and to show it against the 2-second target
@@ -209,7 +209,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S9: Operator can see request, error, job and send dashboards
 
 - **Story ID:** EP-37-S9
-- **Status:** Not started
+- **Status:** Partial: `request_metrics` and `npm run ops:dashboard` (requests, errors, jobs, sends, live delivery and screen loads for 24 h, 7 d and 30 d in Asia/Kolkata, no contract operation) are built; CloudWatch dashboards for staging and production with operator-only IAM access are cloud work (AC6, FU-EP37-04).
 - **Title:** Operator can see request, error, job and send dashboards
 - **As a:** Developer
 - **I want:** dashboards of request rate, error rate, job runs and send success for the last 24 hours and the last 30 days, for staging and production
@@ -235,7 +235,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S10: Operator can acknowledge an alert
 
 - **Story ID:** EP-37-S10
-- **Status:** Not started
+- **Status:** Done: `alerts:list` and `alerts:ack` with one-way acknowledgement, and the resend of high-severity alerts after 1 hour by `ops:watch`; no contract operation, so shop sessions are refused.
 - **Title:** Operator can acknowledge an alert
 - **As a:** Developer
 - **I want:** to list open and recent alerts and acknowledge one, recording who acknowledged it and when
@@ -260,7 +260,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S11: System can delete logs after the retention period
 
 - **Story ID:** EP-37-S11
-- **Status:** Not started
+- **Status:** Partial: the daily `ops-retention` job deletes client timings, request metrics and closed alerts older than `LOG_RETENTION_DAYS` (30), `ops:watch` prunes `uptime.jsonl`, and the audit log is not touched; the CloudWatch Logs retention policy is cloud work (FU-EP37-01).
 - **Title:** System can delete logs after the retention period
 - **As a:** System
 - **I want:** log lines, error reports, uptime results and client timing data to be deleted once they pass the agreed retention period

@@ -60,6 +60,7 @@ export const ENV_VARS = [
   { name: 'RELEASE_VERSION', required: false },
   { name: 'ALERT_EMAIL', required: false },
   { name: 'ALERT_GROUP_MINUTES', required: false },
+  { name: 'LOG_RETENTION_DAYS', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
@@ -94,6 +95,8 @@ export const DEFAULT_FILE_RETENTION_PO_DAYS = 365;
 export const DEFAULT_RELEASE_VERSION = 'dev';
 /** Repeats of an alert of the same kind and error inside this many minutes are grouped (EP-37, answered). */
 export const DEFAULT_ALERT_GROUP_MINUTES = 60;
+/** Days operational data (client timings, request metrics, closed alerts, uptime results) is kept (EP-37-S11, answered). */
+export const DEFAULT_LOG_RETENTION_DAYS = 30;
 const MIN_SESSION_SECRET_LENGTH = 32;
 /** The scheduler looks for due jobs every 15 s, so a due job starts within a minute (EP-10-S1). */
 export const DEFAULT_JOBS_POLL_INTERVAL_MS = 15000;
@@ -173,6 +176,8 @@ export interface Config {
   alertEmail?: string;
   /** Minutes inside which repeats of an alert are grouped into one. */
   alertGroupMinutes: number;
+  /** Days operational data is kept before the ops-retention job deletes it. */
+  logRetentionDays: number;
 }
 
 export class ConfigError extends Error {
@@ -301,6 +306,7 @@ export function loadConfig(env: Env = process.env): Config {
     problems.push('ALERT_EMAIL must be an email address');
   }
   const alertGroupMinutes = positive('ALERT_GROUP_MINUTES', DEFAULT_ALERT_GROUP_MINUTES, 'minutes');
+  const logRetentionDays = positive('LOG_RETENTION_DAYS', DEFAULT_LOG_RETENTION_DAYS, 'days');
   const accountEmailMode: AccountEmailMode =
     emailModeText === 'gmail' ? 'gmail' : emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
   if (problems.length > 0) throw new ConfigError(problems);
@@ -342,5 +348,6 @@ export function loadConfig(env: Env = process.env): Config {
     releaseVersion: read('RELEASE_VERSION') ?? DEFAULT_RELEASE_VERSION,
     alertEmail,
     alertGroupMinutes,
+    logRetentionDays,
   };
 }

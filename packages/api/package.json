@@ -38,6 +38,7 @@
     "ops:watch": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts ops-watch",
     "alerts:list": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts alerts-list",
     "alerts:ack": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts alerts-ack",
+    "ops:dashboard": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts dashboard",
     "live:demo": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx scripts/live-demo.ts"
   },
   "dependencies": {
