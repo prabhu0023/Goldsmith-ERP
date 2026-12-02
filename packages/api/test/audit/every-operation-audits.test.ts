@@ -462,6 +462,7 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
   'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
   'access-review-reminder': { exempt: 'schedules the next review row and creates notifications only' },
+  'ops-retention': { exempt: 'deletes operational rows only (timings, request metrics, closed alerts); no business record changes (EP-37-S11)' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */

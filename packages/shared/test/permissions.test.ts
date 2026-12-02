@@ -106,6 +106,9 @@ describe('permission list (EP-05-S1)', () => {
         // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
         'listMyNotifications',
         'markNotificationRead',
+        // Client telemetry from the portal (EP-37-S3, S7, S8).
+        'createClientErrorReport',
+        'createClientTiming',
       ].sort(),
     );
     const reads = ROLE_PERMISSIONS.karigar.filter((op) => /^(list|read)/.test(op));

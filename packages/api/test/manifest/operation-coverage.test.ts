@@ -153,6 +153,9 @@ const MANIFEST: Record<string, Row> = {
   createWhatsAppTemplate: row('whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts'),
   listWhatsAppTemplates: row('whatsapp/templates.test.ts', MATRIX_VALIDATION, { na: 'no business rule: the list is the shop\'s own templates (whatsapp/templates.test.ts)' }, 'whatsapp/templates.test.ts'),
   readWhatsAppMessageStatus: row('whatsapp/message-status.test.ts', MATRIX_VALIDATION, 'whatsapp/message-status.test.ts', 'whatsapp/message-status.test.ts'),
+  // Client telemetry (EP-37)
+  createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
+  createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

@@ -4,7 +4,8 @@
  * the operation's transaction, so it exists only if the change commits. Nothing is sent from
  * here: after the commit the publisher stamps the row with its sequence number and the hub
  * delivers it. The emitter names the topic and its audience facts; the catalogue fixes the name,
- * entity type and channels. A topic outside the catalogue is refused.
+ * entity type and channels. A topic outside the catalogue is refused. The row keeps the
+ * request id, so the publish line shares it (EP-37-S1 AC2).
  */
 import {
   type LiveAudienceParams,
@@ -14,6 +15,7 @@ import {
   liveEnvelopeDraftSchema,
 } from '@goldsmith/shared';
 import type { ShopContext } from '../db/shop-context.js';
+import { currentRequestId } from '../observability/request-context.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import { notifyLiveCommit } from './live-wakeup.js';
 
@@ -48,8 +50,8 @@ export async function emitLiveEvent<T extends LiveTopic>(
     audience,
   });
   await tx.client.query(
-    `insert into outbox_events (shop_id, topic, payload, created_at, entity_type, entity_id, entity_version, audience)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    `insert into outbox_events (shop_id, topic, payload, created_at, entity_type, entity_id, entity_version, audience, request_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       shop.shopId,
       topic,
@@ -59,6 +61,7 @@ export async function emitLiveEvent<T extends LiveTopic>(
       draft.entityId,
       draft.entityVersion,
       JSON.stringify(draft.audience),
+      currentRequestId() ?? null,
     ],
   );
   tx.afterCommit(notifyLiveCommit);

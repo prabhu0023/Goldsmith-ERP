@@ -27,6 +27,12 @@ import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
+import { type AlertRoute, emailFailedAlert } from './observability/alerts/alert-route.js';
+import { createErrorReporter } from './observability/error-reporter.js';
+import { defaultLogger, type Logger } from './observability/logger.js';
+import { contextOf, runInRequestContext } from './observability/request-context.js';
+import { requestLogger } from './observability/request-logger.js';
+import type { RequestMetrics } from './observability/request-metrics.js';
 import type { WhatsAppAppDeps } from './whatsapp/index.js';
 import { createWhatsAppWebhookRouter } from './whatsapp/webhook-router.js';
 
@@ -53,8 +59,10 @@ export interface AppDeps {
    * wrapped unless the test passes its own map.
    */
   auditKinds: AuditKindMap;
-  /** Server-side log for unexpected errors; never sent to the caller. */
+  /** Server-side log for unexpected errors; never sent to the caller. Defaults to error reports on `logger`. */
   log: ErrorLog;
+  /** Structured log lines (EP-37-S1); defaults to JSON lines on stdout. */
+  logger: Logger;
   /** How long Read Health waits for the database before reporting it down. */
   healthTimeoutMs: number;
   /** Sign-in (EP-04); unset fields default from config. */
@@ -63,6 +71,10 @@ export interface AppDeps {
   files?: FilesDeps;
   /** The live channel (EP-07); its stream is served only when given. */
   live: Pick<LiveChannel, 'router'>;
+  /** The alert route (EP-37): a failed account email raises email_failed. */
+  alerts?: AlertRoute;
+  /** Per-minute request counts for ops:dashboard (EP-37-S9); unset = not counted. */
+  metrics?: RequestMetrics;
   /** WhatsApp (EP-12): the provider for templates and the /health whatsapp key, and the webhook. */
   whatsapp: WhatsAppAppDeps;
 }
@@ -90,17 +102,22 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
     rateLimiter = allowAllRateLimiter,
     permissions = matrixPermissionCheck,
     contract = sharedContract,
-    log = console.error,
+    logger = defaultLogger,
+    log = createErrorReporter({ logger, release: config.releaseVersion }),
     healthTimeoutMs = 2000,
   } = deps;
   const configured = authDepsFor(config, deps.auth);
-  // Account emails mark their notification row sent or failed (EP-11-S12 AC6).
-  const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock) } : configured;
+  // Account emails mark their notification row sent or failed (EP-11-S12 AC6); a failure raises an alert (EP-37).
+  const { alerts } = deps;
+  const onEmailFailed = alerts && (async (f: Parameters<typeof emailFailedAlert>[0]) => void (await alerts.raise(emailFailedAlert(f))));
+  const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock, onEmailFailed) } : configured;
   const handlers = deps.handlers ?? {
     ...createServiceHandlers({
       mailer: auth.mailer,
       appUrl: auth.appUrl,
       log,
+      logger,
+      release: config.releaseVersion,
       accessReviewIntervalDays: config.accessReviewIntervalDays,
       whatsappProvider: deps.whatsapp?.provider,
     }),
@@ -113,6 +130,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
 
   const app = express();
   app.disable('x-powered-by');
+  // One log line per request, with its request id (EP-37-S1); first, so every route is covered.
+  app.use(requestLogger({ logger, metrics: deps.metrics }));
 
   // Read Health (EP-03-S10): the only call that needs no session; the rate-limit hook still applies.
   app.get('/health', async (req, res, next) => {
@@ -201,7 +220,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   app.use((_req, _res, next) => next(new ApiError('not_found', 'Nothing is here.')));
 
   const sendError: ErrorRequestHandler = (err, _req, res, _next) => {
-    const { status, body, headers } = toErrorResponse(err, log);
+    const { status, body, headers } = runInRequestContext(res, () => toErrorResponse(err, log));
+    contextOf(res).errorCode = body.code;
     if (headers) res.set(headers);
     res.status(status).json(body);
   };

@@ -42,7 +42,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
 | [EP-35](stories/EP-35-stories.md) | 13 | 0 | 0 | 12 | 1 | 0 |
 | [EP-36](stories/EP-36-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
-| [EP-37](stories/EP-37-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
+| [EP-37](stories/EP-37-stories.md) | 11 | 1 | 10 | 0 | 0 | 0 |
 | [EP-38](stories/EP-38-stories.md) | 10 | 1 | 8 | 1 | 0 | 0 |
 | [EP-39](stories/EP-39-stories.md) | 15 | 6 | 8 | 1 | 0 | 0 |
 | [EP-40](stories/EP-40-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 209 | 77 | 255 | 6 | 39 |
+| Total | 586 | 210 | 87 | 244 | 6 | 39 |
 
 ## Partial stories
 
@@ -116,6 +116,16 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
+- EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
+- EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
+- EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).
+- EP-37-S4 System can run uptime checks against the health check: `uptime:check` and `ops:watch` run outside the api and alert, recover and resolve; the production canary on other infrastructure is cloud work (FU-EP37-03).
+- EP-37-S5 Operator can receive an alert when a WhatsApp send fails after retries: `send_failed` and `email_failed` alerts named by message kind, grouped, high severity for edit token, are built; the real edit-token, wish, broadcast and receipt producers wait on EP-25, EP-33, EP-34 and EP-12 (FU-EP37-05), the cloud alert route is FU-EP37-03, and the owner status line is not in v1 (FU-EP37-06).
+- EP-37-S6 Operator can receive an alert when a background job fails or does not run: `job_failed` from the scheduler and the `ops:watch` missed-run check are built; running the watcher on a scheduler apart from the api host is cloud work (FU-EP37-03).
+- EP-37-S7 System can measure live-event delivery time against the 1-second target: sampled `createClientTiming` live-event reports, catch-up left out, and the 15-minute median alert in `ops:watch` are built; the CloudWatch metric series and a staging measurement are cloud work (FU-EP37-04).
+- EP-37-S8 System can measure screen load time against the 2-second target: sampled screen-load reports and the median and p90 per route with `over target` on `ops:dashboard` are built; real-device figures from staging are cloud work (FU-EP37-04).
+- EP-37-S9 Operator can see request, error, job and send dashboards: `request_metrics` and `npm run ops:dashboard` (requests, errors, jobs, sends, live delivery and screen loads for 24 h, 7 d and 30 d in Asia/Kolkata, no contract operation) are built; CloudWatch dashboards for staging and production with operator-only IAM access are cloud work (AC6, FU-EP37-04).
+- EP-37-S11 System can delete logs after the retention period: the daily `ops-retention` job deletes client timings, request metrics and closed alerts older than `LOG_RETENTION_DAYS` (30), `ops:watch` prunes `uptime.jsonl`, and the audit log is not touched; the CloudWatch Logs retention policy is cloud work (FU-EP37-01).
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
 - EP-38-S3 System can back up file storage: S3 versioning and the copy to another region or account are cloud work (D1a, FU-018).
 - EP-38-S4 System can encrypt backups and keep them apart from live data: India region, operator-only IAM access and credentials that cannot delete backups (AC2-4) are cloud work (D1a, FU-018).

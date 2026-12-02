@@ -33,6 +33,7 @@ describeDb('EP-11 notification schema', () => {
       'job_stopped',
       'lead_late',
       'lead_new',
+      'ops_alert',
       'parcel_mismatch',
       'parcel_problem',
       'password_reset',

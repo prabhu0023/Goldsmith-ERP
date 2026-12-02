@@ -182,6 +182,9 @@ export const OPERATION_AUDIT_KINDS = {
   readMyBench: null,
   updateJobNote: ['job_note_updated'],
   raiseProblem: ['problem_raised'],
+  // Client telemetry (EP-37): exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
+  createClientErrorReport: null,
+  createClientTiming: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
@@ -199,6 +202,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  createClientErrorReport: 'operational telemetry, not a business change (EP-37 epic section 9)',
+  createClientTiming: 'operational telemetry, not a business change (EP-37 epic section 9)',
   setMyLastScale:
     "remembers the caller's own picker choice for the session; a preference, not a shop record (EP-14-S9: no audit entry)",
 };

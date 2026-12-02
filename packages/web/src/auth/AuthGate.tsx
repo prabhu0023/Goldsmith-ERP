@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { screenStart } from '../observability/screen-start';
 import { authCall } from './auth-api';
 import { ForgotPasswordPage } from './ForgotPasswordPage';
 import { gateAfterCheck, gateAfterEnd, gateAfterRecheck, gateAfterSignOut, gateFromLocation, signedOut } from './gate-state';
@@ -36,6 +37,10 @@ export function AuthGate({
 }) {
   const [state, setState] = useState<GateState>(stateFromLocation);
   const signedIn = state.kind === 'signed-in';
+  useEffect(() => {
+    // A sign-in or link screen was shown: the first screen's load time must not include it (EP-37-S8).
+    if (state.kind === 'signed-out' || state.kind === 'link') screenStart.passPageLoad();
+  }, [state.kind]);
   useEffect(() => {
     if (state.kind !== 'checking') return;
     let live = true;

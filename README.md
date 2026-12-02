@@ -60,6 +60,7 @@ WhatsApp (EP-12: Meta WhatsApp Cloud API, `WHATSAPP_*` variables, templates, sen
 
 File storage (EP-09): `npm run storage:up && npm run storage:create` starts the local S3-compatible store (SeaweedFS) and creates the lane's buckets; add the `STORAGE_*` lines from [docs/setup/files.md](docs/setup/files.md) to `.env`. Routes, limits, roles and open items are in that file.
 Backup and recovery (EP-38): `npm run backup:db`, `backup:files`, `restore:db`, `drill:run` and the rest are described in [docs/setup/backup.md](docs/setup/backup.md); the restore drill is in [docs/setup/restore-drill.md](docs/setup/restore-drill.md).
+Observability (EP-37): JSON log lines with one request id, alerts to `ALERT_EMAIL`, `npm run ops:watch` (uptime, missed job runs, live delivery), `alerts:list`, `alerts:ack` and `ops:dashboard` are described in [docs/setup/observability.md](docs/setup/observability.md).
 Security and data protection (EP-39: rate limits, consent ledger, deletion requests, access review, the audit secret guard, secret rotation with `npm run secret:record`, pen-test records with `npm run pentest:*`) is described in [docs/setup/security.md](docs/setup/security.md).
 
 ## Database (local)

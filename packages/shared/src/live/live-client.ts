@@ -17,6 +17,9 @@
  *   tab, whose join changes nobody's list and so is not broadcast, still shows who is there. A
  *   presence message that arrived while the join was on its way is newer and wins.
  *
+ * - Each event carries `{ catchUp }`: true for an event replayed after a reopen with `since`, until
+ *   the server says `replayed` or `refetch_all` (EP-37-S7 AC4: catch-up timings are left out).
+ *
  * D6 (online only, decided): there is no offline queue; a long gap ends in refetch_all.
  */
 import type { LiveEnvelope } from './live-envelope.js';
@@ -56,6 +59,11 @@ export interface LiveBackoff {
   maxMs: number;
 }
 
+/** How an event reached the client. */
+export interface LiveEventMeta {
+  /** Replayed after a reconnect (a reopen with `since`), not delivered as it happened. */
+  catchUp: boolean;
+}
 export type LiveStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'signed_out' | 'stopped';
 
 export interface LiveClientOptions {
@@ -75,7 +83,7 @@ export interface LiveClient {
   status(): LiveStatus;
   lastSeq(): number | null;
   connectionId(): string | null;
-  onEvent(fn: (event: LiveEnvelope) => void): () => void;
+  onEvent(fn: (event: LiveEnvelope, meta: LiveEventMeta) => void): () => void;
   /** Too far behind to replay: reload the open screen's data. */
   onRefetchAll(fn: () => void): () => void;
   onPresence(fn: (parcelId: string, others: LivePresenceOther[]) => void): () => void;
@@ -108,7 +116,7 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
   const { source, ops, timers, checkSession } = opts;
   const backoff = opts.backoff ?? DEFAULT_LIVE_BACKOFF;
   const heartbeatMs = opts.presenceHeartbeatMs ?? DEFAULT_PRESENCE_HEARTBEAT_MS;
-  const events = listeners<[LiveEnvelope]>();
+  const events = listeners<[LiveEnvelope, LiveEventMeta]>();
   const refetches = listeners<[]>();
   const presences = listeners<[string, LivePresenceOther[]]>();
   const statuses = listeners<[LiveStatus]>();
@@ -118,6 +126,8 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
   let state: LiveStatus = 'idle';
   let seq: number | null = null;
   let connId: string | null = null;
+  /** True while the open stream is replaying what was missed (opened with `since`). */
+  let catchUp = false;
   let stream: { close(): void } | null = null;
   /** Bumped whenever a stream is given up, so its late callbacks are ignored. */
   let generation = 0;
@@ -165,6 +175,7 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
     closeStream();
     const mine = generation;
     const current = () => mine === generation && running();
+    catchUp = seq !== null;
     stream = source.open(seq, {
       onOpen: () => {},
       onMessage: (msg) => {
@@ -219,15 +230,17 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
       case 'event': {
         if (seq !== null && msg.event.seq <= seq) return;
         seq = msg.event.seq;
-        events.emit(msg.event);
+        events.emit(msg.event, { catchUp });
         return;
       }
       case 'refetch_all':
         seq = msg.seq;
+        catchUp = false;
         refetches.emit();
         return;
       case 'replayed':
         if (seq === null || msg.seq > seq) seq = msg.seq;
+        catchUp = false;
         return;
       case 'presence':
         presenceSeen.set(msg.parcelId, (presenceSeen.get(msg.parcelId) ?? 0) + 1);
