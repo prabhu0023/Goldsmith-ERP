@@ -265,7 +265,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
 ## EP-15-S11: Staff can see a design marked sold out when none is in stock (G3)
 
 - **Story ID:** EP-15-S11
-- **Status:** Done (asks are counted from lead items that point at the design; nothing writes them until EP-28, FU-066)
+- **Status:** Done (asks are counted from lead items that point at the design; nothing writes them until EP-28, FU-066). The "Sold out" card on `stock` reads it through `listSoldOutDesigns` since EP-22 (EP-22-S9).
 - **Title:** Staff can see a design marked sold out when none is in stock (G3)
 - **As a:** Staff
 - **I want:** Read Design to return, per design, the count of pieces in stock, pieces billed and times asked for, and to derive "Sold out" when no piece of the design is in stock, plus a count of sold-out designs for the stock screen
