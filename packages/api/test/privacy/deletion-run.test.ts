@@ -276,13 +276,14 @@ describeDb('deletion run (EP-39-S9)', () => {
     );
     expect(rows).toEqual([{ owner_type: 'piece', removed_at: null }]);
   });
-  it('EP-29 intake data on the linked leads is erased: message, field values, intake messages and a copy’s file', async () => {
+  it('EP-29 intake data on the linked leads is erased: title, message, field values, intake messages and a copy’s file', async () => {
     const storage = new MemoryStorage();
     const n = ++seq;
     const customer = await addCustomer(h, { name: 'Meera Iyer', phone: '+919884021612' });
     const { rows: leadRows } = await h.pool.query<{ id: string }>(
-      `insert into leads (shop_id, code, source, state, arrived_at, customer_name, phone, message)
-       values ($1, $2, 'whatsapp', 'needs_glance', now(), 'Meera Iyer', '+91 98840 21612', 'Meera here, temple necklace please') returning id`,
+      `insert into leads (shop_id, code, source, state, arrived_at, title, customer_name, phone, message)
+       values ($1, $2, 'whatsapp', 'needs_glance', now(), 'WhatsApp from +91 98840 21612', 'Meera Iyer', '+91 98840 21612',
+               'Meera here, temple necklace please') returning id`,
       [h.shop.shopId, `LD-2026-${n}01`],
     );
     const leadId = leadRows[0].id;
@@ -313,8 +314,8 @@ describeDb('deletion run (EP-39-S9)', () => {
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     await scheduler(storage).run.tick();
     expect(await request(requestId)).toMatchObject({ status: 'done', scope: { leads: 1, files: 1 } });
-    const lead = await h.pool.query('select customer_name, phone, message from leads where id = $1', [leadId]);
-    expect(lead.rows).toEqual([{ customer_name: null, phone: null, message: null }]);
+    const lead = await h.pool.query('select title, customer_name, phone, message from leads where id = $1', [leadId]);
+    expect(lead.rows).toEqual([{ title: 'Erased customer', customer_name: null, phone: null, message: null }]);
     const fields = await h.pool.query('select value, corrected_value from lead_fields where lead_id = $1 order by position', [leadId]);
     expect(fields.rows).toEqual([
       { value: null, corrected_value: null },
