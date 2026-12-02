@@ -57,6 +57,7 @@ export * from './domain/scale-registry.js';
 export * from './domain/shop-time.js';
 export * from './domain/sign-in-rules.js';
 export * from './domain/tag-rules.js';
+export * from './domain/today-home.js';
 export * from './domain/weights.js';
 export * from './domain/whatsapp-rules.js';
 export * from './domain/wish-rules.js';
