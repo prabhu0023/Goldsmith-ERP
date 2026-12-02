@@ -41,6 +41,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listSoldOutDesigns',
     'listUsers',
     'listWhatsAppTemplates',
+    'listWishesDueToday',
     'listWishesQueue',
     'readAccessReview',
     'readCurrentSession',

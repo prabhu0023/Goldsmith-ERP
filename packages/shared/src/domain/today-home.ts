@@ -229,3 +229,12 @@ export function shopLongDate(at: number): string {
   const [year, month, day] = shopDate(at).split('-').map(Number);
   return `${WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]}, ${day} ${MONTHS[month - 1]} ${year}`;
 }
+/**
+ * The line under a wish row on Today (S9 AC1, AC2): "VIP Bridal · last bought Polki kada" for one
+ * named purchase, "High net worth · 4 purchases" for the rest, the group alone with none.
+ */
+export function wishDueLine(input: { group: string; lastPieceName: string | null; pieceCount: number }): string {
+  if (input.pieceCount === 1 && input.lastPieceName) return `${input.group} · last bought ${input.lastPieceName}`;
+  if (input.pieceCount >= 1) return `${input.group} · ${plural(input.pieceCount, 'purchase')}`;
+  return input.group;
+}

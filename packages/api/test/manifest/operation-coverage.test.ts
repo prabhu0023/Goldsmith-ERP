@@ -130,6 +130,8 @@ const MANIFEST: Record<string, Row> = {
   // Staff Today home (EP-31)
   readTodayCards: row('today/cards-rank.test.ts', { na: ok }, { na: 'no business rule: nothing waiting answers cards: [] (today/cards-stops.test.ts)' }, 'today/cards-rank.test.ts'),
   readShowcaseFigures: row('today/showcase-figures.test.ts', { na: ok }, { na: 'no business rule: an empty floor answers 0 pieces and 0.0000 g (today/showcase-figures.test.ts)' }, 'today/showcase-figures.test.ts'),
+  listWishesDueToday: row('today/wishes-due.test.ts', { na: ok }, { na: 'no business rule: no wish due answers count 0 and items: [] (today/wishes-due.test.ts)' }, 'today/wishes-due.test.ts'),
+  findPieceByTerm: row('today/find-piece.test.ts', 'today/find-piece.test.ts', { na: 'no business rule: no match answers piece: null (today/find-piece.test.ts)' }, 'today/find-piece.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

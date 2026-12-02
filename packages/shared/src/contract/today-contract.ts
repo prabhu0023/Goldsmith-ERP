@@ -4,6 +4,8 @@
  * Staff and owner only. Counts and four-decimal gram strings; no price or rupee field, no phone.
  */
 import { z } from 'zod';
+import { PIECE_STATES } from '../domain/piece-lifecycle.js';
+import { WISH_OCCASIONS } from '../domain/wish-rules.js';
 import { TODAY_ACTION_ROUTES, TODAY_CARD_KINDS, TODAY_CARD_TONES } from '../domain/today-home.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
@@ -45,6 +47,54 @@ export const todayOperations = {
       heldBackCount: z.number().int(),
       piecesOutTodayCount: z.number().int(),
       goldOutTodayG: z.string(),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Today's birthdays and anniversaries not yet wished, for "SAY HAPPY BIRTHDAY". One row per
+   * customer and occasion: id, name, group, occasion and one line ("VIP Bridal · last bought
+   * Polki kada"). No phone, date or consent text.
+   */
+  listWishesDueToday: defineOperation({
+    name: 'listWishesDueToday',
+    kind: 'read',
+    input: z.object({}),
+    result: z.object({
+      ok: z.literal(true),
+      count: z.number().int(),
+      items: z.array(
+        z.object({
+          /** The customer's code, e.g. CU-001. */
+          customerId: z.string(),
+          name: z.string(),
+          group: z.string(),
+          occasion: z.enum(WISH_OCCASIONS),
+          line: z.string(),
+        }),
+      ),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * The piece search of the home screen: the exact tag (any case), else the exact HUID, else the
+   * first piece whose name contains the term. Every status is searched. Null when nothing matches.
+   */
+  findPieceByTerm: defineOperation({
+    name: 'findPieceByTerm',
+    kind: 'read',
+    input: z.object({ term: z.string().trim().min(1).max(64) }),
+    result: z.object({
+      ok: z.literal(true),
+      piece: z
+        .object({
+          tagNo: z.string(),
+          name: z.string(),
+          status: z.enum(PIECE_STATES),
+          grossG: z.string(),
+          stoneG: z.string(),
+          pureGoldG: z.string(),
+        })
+        .nullable(),
     }),
     errors: ERROR_CODES,
   }),

@@ -20,6 +20,7 @@ import {
   TODAY_CARD_KINDS,
   TODAY_CARD_TIERS,
   type TodayCardKind,
+  wishDueLine,
 } from '../src/index.js';
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -207,5 +208,13 @@ describe('EP-31 card words', () => {
       action: { label: 'See leads', route: 'leads', params: {} },
     });
     expect(moreLeadsCard(1).title).toBe('1 more lead is close to or past the limit');
+  });
+});
+describe('EP-31-S9 the wish line', () => {
+  it('names one purchase, counts several, and falls back to the group', () => {
+    expect(wishDueLine({ group: 'VIP Bridal', lastPieceName: 'Polki kada', pieceCount: 1 })).toBe('VIP Bridal · last bought Polki kada');
+    expect(wishDueLine({ group: 'High net worth', lastPieceName: 'Solitaire ring', pieceCount: 4 })).toBe('High net worth · 4 purchases');
+    expect(wishDueLine({ group: 'Regular', lastPieceName: null, pieceCount: 1 })).toBe('Regular · 1 purchase');
+    expect(wishDueLine({ group: 'Regular', lastPieceName: null, pieceCount: 0 })).toBe('Regular');
   });
 });

@@ -222,6 +222,8 @@ export const OPERATION_AUDIT_KINDS = {
   // Staff Today home (EP-31): reads, not audited.
   readTodayCards: null,
   readShowcaseFigures: null,
+  listWishesDueToday: null,
+  findPieceByTerm: null,
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
   // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and

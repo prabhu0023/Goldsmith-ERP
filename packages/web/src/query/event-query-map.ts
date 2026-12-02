@@ -48,6 +48,7 @@ export const REAL_READS = [
   'readLateLeads',
   'listOpenProblems',
   'readProblemsOn',
+  'readTodayCards',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -55,7 +56,6 @@ export const REAL_READS = [
  * comment. Rename here if the operation gets another name.
  */
 export const PLANNED_READS = [
-  'readTodayCards', // EP-31 staff Today home
   'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31
   'listDecisions', // EP-32 owner Decisions home
