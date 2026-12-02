@@ -27,6 +27,7 @@ import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
+import { type AlertRoute, emailFailedAlert } from './observability/alerts/alert-route.js';
 import { createErrorReporter } from './observability/error-reporter.js';
 import { defaultLogger, type Logger } from './observability/logger.js';
 import { contextOf, runInRequestContext } from './observability/request-context.js';
@@ -67,6 +68,8 @@ export interface AppDeps {
   files?: FilesDeps;
   /** The live channel (EP-07); its stream is served only when given. */
   live: Pick<LiveChannel, 'router'>;
+  /** The alert route (EP-37): a failed account email raises email_failed. */
+  alerts?: AlertRoute;
 }
 
 /** The sign-in dependencies from config, with `overrides` on top. */
@@ -97,8 +100,10 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
     healthTimeoutMs = 2000,
   } = deps;
   const configured = authDepsFor(config, deps.auth);
-  // Account emails mark their notification row sent or failed (EP-11-S12 AC6).
-  const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock) } : configured;
+  // Account emails mark their notification row sent or failed (EP-11-S12 AC6); a failure raises an alert (EP-37).
+  const { alerts } = deps;
+  const onEmailFailed = alerts && (async (f: Parameters<typeof emailFailedAlert>[0]) => void (await alerts.raise(emailFailedAlert(f))));
+  const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock, onEmailFailed) } : configured;
   const handlers = deps.handlers ?? {
     ...createServiceHandlers({ mailer: auth.mailer, appUrl: auth.appUrl, log }),
     // The file operations (EP-09) are served only when object storage is configured.

@@ -11,8 +11,10 @@ import { createLiveChannel, type LiveChannel } from './live/live-channel.js';
 import { createScheduler, type Scheduler } from './jobs/scheduler.js';
 import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from './notifications/email-sender.js';
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
+import { NOTIFY_DELIVER_JOB } from './notifications/notification-store.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
 import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
+import { type AlertRoute, createAlertRoute, jobFailedAlert, sendFailedAlert } from './observability/alerts/alert-route.js';
 import { defaultLogger } from './observability/logger.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
@@ -94,7 +96,20 @@ async function start(): Promise<void> {
   const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
   // Structured JSON log lines on stdout, one request id across api, jobs, notices and live (EP-37-S1).
   const logger = defaultLogger;
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp, logger })] : productionJobs;
+  // Alerts to the developer by email (ALERT_EMAIL) through the same sender, stored in ops_alerts (EP-37).
+  const alerts: AlertRoute | undefined = pool
+    ? createAlertRoute({
+        pool,
+        email,
+        alertEmail: config.alertEmail,
+        logger,
+        clock: systemClock,
+        groupMinutes: config.alertGroupMinutes,
+        environment: config.appEnv,
+      })
+    : undefined;
+  const reportDeliveryFailure = alerts && (async (f: Parameters<typeof sendFailedAlert>[0]) => void (await alerts.raise(sendFailedAlert(f))));
+  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp, logger, reportDeliveryFailure })] : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -115,7 +130,14 @@ async function start(): Promise<void> {
   const notifications: NotificationConsumer | undefined = pool
     ? createNotificationConsumer({ pool, clock: systemClock, logger })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live, logger }).listen(config.port, () => {
+  const dailyJobs = new Set(jobs.filter((j) => j.schedule.kind === 'daily').map((j) => j.name));
+  // A failed run raises job_failed; notify-deliver's final failure is already a send alert (EP-37-S6).
+  const onJobFailed = alerts
+    ? async (f: Parameters<typeof jobFailedAlert>[0]) => {
+        if (f.jobName !== NOTIFY_DELIVER_JOB) await alerts.raise(jobFailedAlert(f, systemClock.now(), { daily: dailyJobs.has(f.jobName) }));
+      }
+    : undefined;
+  const server = createApp(config, { pool, sessions, files, live, logger, alerts }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();
@@ -126,7 +148,7 @@ async function start(): Promise<void> {
       console.log('[notify] notification consumer started');
     }
     if (config.jobsEnabled && pool) {
-      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs, logger });
+      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs, logger, onJobFailed });
       scheduler.start();
       console.log(`[jobs] scheduler started (poll ${config.jobsPollIntervalMs} ms)`);
     }

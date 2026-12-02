@@ -58,6 +58,8 @@ export const ENV_VARS = [
   { name: 'AUTH_RESET_PER_PHONE', required: false },
   { name: 'AUTH_RESET_PER_DEVICE', required: false },
   { name: 'RELEASE_VERSION', required: false },
+  { name: 'ALERT_EMAIL', required: false },
+  { name: 'ALERT_GROUP_MINUTES', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
@@ -90,6 +92,8 @@ export const DEFAULT_FILE_LINK_TTL_SECONDS = 900;
 export const DEFAULT_FILE_RETENTION_PO_DAYS = 365;
 /** The release named in error reports when RELEASE_VERSION is unset (EP-37-S3). */
 export const DEFAULT_RELEASE_VERSION = 'dev';
+/** Repeats of an alert of the same kind and error inside this many minutes are grouped (EP-37, answered). */
+export const DEFAULT_ALERT_GROUP_MINUTES = 60;
 const MIN_SESSION_SECRET_LENGTH = 32;
 /** The scheduler looks for due jobs every 15 s, so a due job starts within a minute (EP-10-S1). */
 export const DEFAULT_JOBS_POLL_INTERVAL_MS = 15000;
@@ -165,6 +169,10 @@ export interface Config {
   authLimits: AuthLimitsConfig;
   /** The deployed release, carried by every error report (EP-37-S3); set by the deploy. */
   releaseVersion: string;
+  /** Where every operational alert is emailed (EP-37); unset = alerts are stored and logged only. Never logged. */
+  alertEmail?: string;
+  /** Minutes inside which repeats of an alert are grouped into one. */
+  alertGroupMinutes: number;
 }
 
 export class ConfigError extends Error {
@@ -288,6 +296,11 @@ export function loadConfig(env: Env = process.env): Config {
     if (gmailUser === undefined) problems.push('GMAIL_USER is required when ACCOUNT_EMAIL_MODE=gmail');
     if (gmailAppPassword === undefined) problems.push('GMAIL_APP_PASSWORD is required when ACCOUNT_EMAIL_MODE=gmail');
   }
+  const alertEmail = read('ALERT_EMAIL');
+  if (alertEmail !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(alertEmail)) {
+    problems.push('ALERT_EMAIL must be an email address');
+  }
+  const alertGroupMinutes = positive('ALERT_GROUP_MINUTES', DEFAULT_ALERT_GROUP_MINUTES, 'minutes');
   const accountEmailMode: AccountEmailMode =
     emailModeText === 'gmail' ? 'gmail' : emailModeText === undefined && appEnv === 'production' ? 'disabled' : 'stub';
   if (problems.length > 0) throw new ConfigError(problems);
@@ -327,5 +340,7 @@ export function loadConfig(env: Env = process.env): Config {
     sessionIdleMinutes,
     authLimits,
     releaseVersion: read('RELEASE_VERSION') ?? DEFAULT_RELEASE_VERSION,
+    alertEmail,
+    alertGroupMinutes,
   };
 }

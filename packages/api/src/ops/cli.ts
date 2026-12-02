@@ -14,7 +14,7 @@
  *   drill-run                                time a backup, restore, audit check and a damaged copy, then drop both copies
  *   drill-record --date <YYYY-MM-DD> --restore-point <text> --duration-minutes <n> --step <1-8>=<pass|fail> (all eight)
  *                [--environment <name>] [--run-by <name>] [--notes <text>] [--target-minutes <n>]   append a row to docs/setup/restore-drills.md
- * Reads DATABASE_URL, APP_ENV, LANE and the BACKUP_* variables (backup-db, restore-db, backup-files and restore-files also BACKUP_ENCRYPTION_KEY; the file commands read STORAGE_*).
+ * Reads DATABASE_URL, APP_ENV, LANE, the BACKUP_* variables, ALERT_EMAIL, ALERT_GROUP_MINUTES and the email sender settings (backup-db, restore-db, backup-files and restore-files also BACKUP_ENCRYPTION_KEY; the file commands read STORAGE_*).
  * Exit code 0 on success, 1 with a one-line error otherwise.
  */
 import { userInfo } from 'node:os';
@@ -33,7 +33,8 @@ import { runDrill } from './drill-run.js';
 import { checkFileReferences } from './files-check.js';
 import { backupFiles, openFileStores } from './files-backup.js';
 import { restoreFiles } from './files-restore.js';
-import { createOperatorNotifier, fileSink, logSink, outboxSink } from './notify-operator.js';
+import { readAlertSenderEnv } from '../observability/watch-env.js';
+import { alertRouteSink, createOperatorNotifier, fileSink, logSink, outboxSink } from './notify-operator.js';
 import { readBackupKey, readOpsEnv } from './ops-env.js';
 import { assertRestoreBucket, assertRestoreTarget } from './ops-guards.js';
 import { createPgTools } from './pg-tools.js';
@@ -128,8 +129,15 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   }
   const env = readOpsEnv();
   const store = new LocalFolderStore(env.laneDir);
+  const sender = readAlertSenderEnv(env.appEnv);
   const notifier = createOperatorNotifier({
-    sinks: [logSink(), fileSink(store), outboxSink(env.databaseUrl)],
+    sinks: [
+      logSink(),
+      fileSink(store),
+      outboxSink(env.databaseUrl),
+      // The EP-37 alert route: ops_alerts and an email to ALERT_EMAIL (FU-018).
+      alertRouteSink(env.databaseUrl, { email: sender.email, alertEmail: sender.alertEmail, groupMinutes: sender.alertGroupMinutes }),
+    ],
     store,
     groupMinutes: env.alertGroupMinutes,
   });

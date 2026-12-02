@@ -34,6 +34,10 @@
     "check:files": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/ops/cli.ts check-files",
     "drill:run": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/ops/cli.ts drill-run",
     "drill:record": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/ops/cli.ts drill-record",
+    "uptime:check": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts uptime-check",
+    "ops:watch": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts ops-watch",
+    "alerts:list": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts alerts-list",
+    "alerts:ack": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx src/observability/cli.ts alerts-ack",
     "live:demo": "node --conditions=@goldsmith/source --env-file-if-exists=../../.env --import tsx scripts/live-demo.ts"
   },
   "dependencies": {

@@ -12,8 +12,9 @@
  *     (they survive the job's rollback), the row stays queued and the error is rethrown, so the
  *     scheduler retries after EP-10's backoff (30 s, doubling). On the last attempt the row is
  *     marked failed, which is final, and handed to reportDeliveryFailure with the notification
- *     id, channel and error only: no phone, address or message text (S14 AC2). The app row of the
- *     same event is untouched (S14 AC3).
+ *     id, kind, template reference, channel, error and error code only: no phone, address or
+ *     message text (S14 AC2). EP-37 raises the send_failed alert from it (EP-37-S5). The app row
+ *     of the same event is untouched (S14 AC3).
  *
  * Each send writes one log line (EP-37-S1 AC2): service whatsapp or email, operation send, the
  * notification code and template reference, the outcome and duration, under the request id the
@@ -25,18 +26,25 @@ import { maskEmail } from '../auth/mask.js';
 import { withTransaction } from '../db/transaction.js';
 import type { JobDefinition } from '../jobs/job-definition.js';
 import { redactErrorText } from '../jobs/redact-error-text.js';
+import { errorCodeOf } from '../observability/alerts/error-code.js';
 import { defaultLogger, type Logger, type LogOutcome } from '../observability/logger.js';
 import type { EmailSender } from './email-sender.js';
 import { NOTIFY_DELIVER_JOB, NOTIFY_DELIVER_MAX_ATTEMPTS, renderNotice } from './notification-store.js';
 import type { WhatsAppSender } from './whatsapp-sender.js';
 
-/** What a final failure hands to alerting (EP-37 fills the hook in). */
+/** What a final failure hands to alerting (EP-37-S5: the send_failed alert). */
 export interface DeliveryFailure {
   shopId: string;
   /** The notification's code, e.g. NT-2026-00042. */
   notificationId: string;
+  /** The notification kind (its template), e.g. parcel_mismatch; names the message kind. */
+  kind: string;
+  /** The WhatsApp template name, or null (email notices have none). */
+  templateRef: string | null;
   channel: NotificationChannel;
   error: string;
+  /** The provider's or transport's error code, or send_error (errorCodeOf). */
+  errorCode: string;
 }
 
 export interface NotifyDeliverDeps {
@@ -146,7 +154,15 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         );
         if (final) {
           try {
-            await report({ shopId: ctx.shop.shopId, notificationId: row.code, channel: row.channel, error });
+            await report({
+              shopId: ctx.shop.shopId,
+              notificationId: row.code,
+              kind: row.kind,
+              templateRef: row.t_ref,
+              channel: row.channel,
+              error,
+              errorCode: errorCodeOf(err),
+            });
           } catch (hookErr) {
             log('[notify] failure hook failed', hookErr instanceof Error ? hookErr.message : String(hookErr));
           }

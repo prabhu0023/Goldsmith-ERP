@@ -1,15 +1,18 @@
 /**
  * Telling the operator that a backup failed or is missing (EP-38-S5). One small interface,
- * `OperatorNotifier`, with three sinks today: a line on stderr, an `alerts.jsonl` line in the
- * lane's backup folder (always works, even when the database is down), and an outbox_events row
- * with topic `ops.backup_failed` that the notifications engine (EP-11) will deliver later.
- * Nothing is sent to a person from here. The text is redacted: no URL, key or personal data.
- * The same kind and error inside the grouping window is alerted once.
+ * `OperatorNotifier`, with four sinks: a line on stderr, an `alerts.jsonl` line in the
+ * lane's backup folder (always works, even when the database is down), an outbox_events row
+ * with topic `ops.backup_failed`, and the EP-37 alert route (alertRouteSink): a backup_failed
+ * alert in ops_alerts, emailed to ALERT_EMAIL (FU-018). The text is redacted: no URL, key or
+ * personal data. The same kind and error inside the grouping window is alerted once.
  */
 import { createPool } from '../db/connection.js';
 import { loadShopContext } from '../db/shop-context.js';
 import { emitOutboxEvent } from '../jobs/outbox.js';
 import { redactErrorText } from '../jobs/redact-error-text.js';
+import type { EmailSender } from '../notifications/email-sender.js';
+import { alertTime, createAlertRoute } from '../observability/alerts/alert-route.js';
+import { createLogger, type Logger } from '../observability/logger.js';
 import type { BackupStore } from './backup-store.js';
 export const ALERTS_FILE = 'alerts.jsonl';
 export interface OperatorAlert {
@@ -80,6 +83,47 @@ export function outboxSink(databaseUrl: string): AlertSink {
     },
   };
 }
+export interface AlertRouteSinkOptions {
+  email: EmailSender;
+  /** ALERT_EMAIL; unset = the alert is stored, not emailed. */
+  alertEmail?: string;
+  groupMinutes: number;
+  /** Defaults to JSON lines on stderr. */
+  logger?: Logger;
+}
+
+/** A backup_failed alert through the EP-37 alert route, for the (single) shop of `databaseUrl`. */
+export function alertRouteSink(databaseUrl: string, options: AlertRouteSinkOptions): AlertSink {
+  return {
+    name: 'alert route',
+    async deliver(a) {
+      const pool = createPool(databaseUrl, 1, { connectTimeoutMs: 5000, queryTimeoutMs: 15000 });
+      pool.on('error', () => {});
+      try {
+        const route = createAlertRoute({
+          pool,
+          email: options.email,
+          alertEmail: options.alertEmail,
+          logger: options.logger ?? createLogger({ write: (l) => process.stderr.write(`${l}\n`) }),
+          clock: { now: () => a.at },
+          groupMinutes: options.groupMinutes,
+          environment: a.environment,
+        });
+        await route.raise({
+          kind: 'backup_failed',
+          subject: `${a.kind} backup failed`,
+          severity: 'normal',
+          message: `[${a.environment}] ${a.kind} backup problem at ${alertTime(a.at)}: ${a.error}`,
+          ref: a.kind,
+          groupKey: `backup_failed:${a.kind}:${a.error.slice(0, 200)}`,
+        });
+      } finally {
+        await pool.end();
+      }
+    },
+  };
+}
+
 export interface NotifierOptions {
   sinks: AlertSink[];
   store: BackupStore;

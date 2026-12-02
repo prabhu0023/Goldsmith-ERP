@@ -18,6 +18,7 @@ export * from './contract/karigars-contract.js';
 export * from './contract/scales-contract.js';
 export * from './contract/files-contract.js';
 export * from './contract/notifications-contract.js';
+export * from './domain/alert-rules.js';
 export * from './domain/audit-log.js';
 export * from './domain/clock.js';
 export * from './domain/customer-rules.js';
