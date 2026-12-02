@@ -1,7 +1,7 @@
 /**
  * Edit proposals (EP-25-S2, S4, S10, S13). Staff propose a change to one field of an in-stock
- * piece with a reason; the owner reads the open proposals and refuses or (EP-25-S5, S7) agrees and
- * applies with a token. Values go out as display strings: grams to four decimals, a stone count as
+ * piece with a reason; the owner reads the open proposals and refuses, or agrees and applies with
+ * a token (EP-25-S5, S7). Values go out as display strings: grams to four decimals, a stone count as
  * its number, a purity by its label, other text as it is. `deltaG` and the net gold lines are
  * computed on the server from integer units, for weight fields only. No token digits are ever
  * returned; `token` says only when the latest one was issued, when it expires and whether it went.
@@ -86,6 +86,46 @@ export const editOperations = {
         })
         .nullable(),
     }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * The owner agrees to an open proposal: a new 6-digit token goes to his own WhatsApp and the
+   * proposal is `token_sent` (EP-25-S5, S6). `sent` false: the code could not be delivered and
+   * `message` says so; the token issued for it can never apply.
+   */
+  ownerAgreeEdit: defineOperation({
+    name: 'ownerAgreeEdit',
+    kind: 'command',
+    input: z.object({
+      editId: z.string().trim().min(1),
+      version: z.number().int().min(1).optional(),
+    }),
+    result: z.object({
+      ok: z.literal(true),
+      sent: z.boolean(),
+      message: z.string().nullable(),
+      expiresAt: z.iso.datetime(),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * The owner applies an open proposal with the token from his WhatsApp ("480 913" or "480913");
+   * the token is needed unless the shop rule `requireEditToken` is off (EP-25-S7, S8, G18).
+   */
+  applyEdit: defineOperation({
+    name: 'applyEdit',
+    kind: 'command',
+    input: z.object({
+      editId: z.string().trim().min(1),
+      version: z.number().int().min(1).optional(),
+      token: z
+        .string()
+        .trim()
+        .regex(/^\d{3}\s?\d{3}$/, 'Type the 6 digits of the token.')
+        .transform((t) => t.replace(/\s/g, ''))
+        .optional(),
+    }),
+    result: okResult,
     errors: ERROR_CODES,
   }),
   /** The owner closes an open proposal without a token; the piece keeps its value (EP-25-S10). */

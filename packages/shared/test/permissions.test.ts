@@ -206,12 +206,18 @@ describe('permission list (EP-05-S1)', () => {
     expect(refusalFor('listEditProposals')).toBe('Only the owner can see the edits waiting for him.');
     expect(refusalFor('refuseEdit')).toBe('Only the owner can refuse an edit.');
     expect(refusalFor('ownerAgreeEdit')).toBe('Only the owner can approve a tag edit.');
-    for (const op of ['proposeEdit', 'refuseEdit', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory']) {
+    expect(refusalFor('applyEdit')).toBe('Only the owner can apply an edit.');
+    for (const op of [
+      'proposeEdit',
+      'refuseEdit',
+      'listEditProposals',
+      'readEditProposal',
+      'listPieceEditHistory',
+      'ownerAgreeEdit',
+      'applyEdit',
+    ]) {
       expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
     }
-    // FEAT-003 declares these two.
-    expect(PLANNED_OPERATIONS).toContain('ownerAgreeEdit');
-    expect(PLANNED_OPERATIONS).toContain('applyEdit');
   });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);

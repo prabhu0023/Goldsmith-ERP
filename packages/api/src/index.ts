@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { createApp } from './app.js';
+import { disabledEditTokenSender, type EditTokenSender, StubEditTokenSender, whatsAppEditTokenSender } from './edits/index.js';
 import { ConfigError, loadConfig } from './config.js';
 import { auditGrantProblems } from './db/app-role.js';
 import { emailIntakeJob } from './email-intake/email-intake-job.js';
@@ -121,6 +122,13 @@ async function start(): Promise<void> {
     }
   }
   console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
+  // Edit tokens (EP-25-S5) follow the WhatsApp mode: the edit_token template, the dev stub, or off.
+  const editTokens: EditTokenSender =
+    whatsapp.mode === 'whatsapp' && whatsapp.outbound
+      ? whatsAppEditTokenSender(whatsapp.outbound)
+      : whatsapp.mode === 'stub'
+        ? new StubEditTokenSender(console.log, pool)
+        : disabledEditTokenSender;
   if (pool) {
     // Messages stored before EP-29 made leads get theirs once (FU-EP12-03); the run is idempotent.
     try {
@@ -234,6 +242,7 @@ async function start(): Promise<void> {
     live,
     rateLimiter,
     whatsapp: { provider: whatsapp.provider, webhook: whatsapp.webhook },
+    editTokens,
     ...(emailIntake
       ? {
           emailIntake: {

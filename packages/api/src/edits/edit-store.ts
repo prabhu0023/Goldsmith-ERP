@@ -122,9 +122,10 @@ export interface LockedEdit extends ValueColumns {
   version: number;
   proposed_by_id: string | null;
   proposed_by_name: string | null;
+  reason: string | null;
   tag_no: string;
 }
-const LOCKED_COLUMNS = `e.id, e.code, e.piece_id, e.field, e.status, e.version, e.proposed_by_id, e.proposed_by_name,
+const LOCKED_COLUMNS = `e.id, e.code, e.piece_id, e.field, e.status, e.version, e.proposed_by_id, e.proposed_by_name, e.reason,
        e.before_units::text as before_units, e.after_units::text as after_units, e.before_count, e.after_count,
        e.before_text, e.after_text, p.tag_no`;
 /** The edit with this code, locked for update; not_found when the shop has none. */
@@ -168,6 +169,8 @@ export interface EditAudit {
   detail?: string | null;
   before: unknown;
   after: unknown;
+  /** The edit_tokens id of the token sent or used (S14), never the token. */
+  tokenReference?: string | null;
   /** Defaults to the session user. */
   actor?: AuditActor;
 }
@@ -184,6 +187,7 @@ export async function writeEditAudit(tx: Tx, ctx: OperationCtx, entry: EditAudit
     summary: entry.summary,
     reason: entry.reason ?? null,
     detail: entry.detail ?? null,
+    tokenReference: entry.tokenReference ?? null,
     before: entry.before,
     after: entry.after,
   });

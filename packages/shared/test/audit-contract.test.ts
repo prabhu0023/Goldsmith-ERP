@@ -62,9 +62,11 @@ describe('metal pool operations (EP-18)', () => {
   });
 });
 describe('edit proposals (EP-25-S14)', () => {
-  it('propose and refuse write one edit kind each and the three reads write none', () => {
+  it('propose, agree, apply and refuse write one edit kind each and the three reads write none', () => {
     expect(OPERATION_AUDIT_KINDS.proposeEdit).toEqual(['edit_proposed']);
     expect(OPERATION_AUDIT_KINDS.refuseEdit).toEqual(['edit_refused']);
+    expect(OPERATION_AUDIT_KINDS.ownerAgreeEdit).toEqual(['edit_token_sent']);
+    expect(OPERATION_AUDIT_KINDS.applyEdit).toEqual(['edit_applied']);
     for (const op of ['listEditProposals', 'readEditProposal', 'listPieceEditHistory'] as const) {
       expect(OPERATION_AUDIT_KINDS[op], op).toBeNull();
     }

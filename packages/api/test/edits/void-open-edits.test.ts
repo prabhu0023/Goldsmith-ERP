@@ -5,7 +5,6 @@
  */
 import { DomainError, userChannel } from '@goldsmith/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { editHandlers } from '../../src/edits/index.js';
 import type { HandlerMap } from '../../src/pipeline/registry.js';
 import { describeDb } from '../db/db-test-helpers.js';
 import { SERVER_NOW } from '../support/api-harness.js';
@@ -18,6 +17,7 @@ import {
   type EditsHarness,
   editAuditOf,
   editRow,
+  fixtureEditHandlers,
   pieceFacts,
   proposed,
   startEditsHarness,
@@ -119,7 +119,7 @@ describeDb('voidOpenEdits (EP-25-S11)', () => {
       h = await startEditsHarness({
         fixtures: true,
         handlers: {
-          ...(editHandlers as HandlerMap),
+          ...fixtureEditHandlers({}),
           // A sale whose transaction fails after the piece is billed and the proposal voided.
           sellPiece: (async (tx, ctx, input) => {
             await sellPiece(tx, ctx, input);

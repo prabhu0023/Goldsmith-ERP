@@ -33,9 +33,11 @@ import { addLedgerEntry } from '../pool/pool-api-helpers.js';
 import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
+import { FakeEditTokenSender } from '../edits/fake-edit-token-sender.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 import { addSenders } from '../whatsapp/whatsapp-test-helpers.js';
 
+const editTokens = new FakeEditTokenSender();
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
 interface Ctx extends UsersHarness {
@@ -384,6 +386,28 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return () => h.asOwner('refuseEdit', { editId: res.body.id, reason: 'The tag weight is right.' });
   },
+  async ownerAgreeEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6043');
+    const res = await h.call(
+      'proposeEdit',
+      { tagNo: 'TAG-6043', field: 'name', to: 'Agree choker', reason: 'Typo on the tag.' },
+      { session: h.session },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return () => h.asOwner('ownerAgreeEdit', { editId: res.body.id });
+  },
+  async applyEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6044');
+    const res = await h.call(
+      'proposeEdit',
+      { tagNo: 'TAG-6044', field: 'name', to: 'Apply choker', reason: 'Typo on the tag.' },
+      { session: h.session },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await h.asOwner('ownerAgreeEdit', { editId: res.body.id })).status).toBe(200);
+    const token = editTokens.digitsFor(res.body.id as string);
+    return () => h.asOwner('applyEdit', { editId: res.body.id, token });
+  },
   async createOrderCopyAndJob(h) {
     const shop = await jobShop(h, 'KG-91');
     return () => h.call('createOrderCopyAndJob', jobSend('KG-91'), { session: shop });
@@ -534,6 +558,7 @@ describeDb('every state-changing operation audits (EP-06-S7 AC6)', () => {
     const users = await startUsersHarness({
       auth: { installationShop: async () => installation.shopId },
       whatsapp: { provider: new FakeWhatsAppProvider() },
+      editTokens,
     });
     installation.shopId = users.shop.shopId;
     h = Object.assign(users, { shops: [users.shop.shopId], installation });

@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net';
 import type { RoleId } from '@goldsmith/shared';
 import type pg from 'pg';
 import { createApp } from '../../src/app.js';
+import type { EditTokenSender } from '../../src/edits/index.js';
 import { StubMailer } from '../../src/auth/account-mail.js';
 import type { AuthDeps } from '../../src/auth/auth-router.js';
 import { createPasswordHasher } from '../../src/auth/password-hash.js';
@@ -65,6 +66,10 @@ export interface HarnessOptions {
   whatsapp?: WhatsAppAppDeps;
   /** The SES email webhook (EP-29) with a fake certificate fetcher; unset = email intake off. */
   emailIntake?: EmailIntakeAppDeps;
+  /** How edit tokens are sent (EP-25), e.g. a FakeEditTokenSender; unset = every send fails. */
+  editTokens?: EditTokenSender;
+  /** Configuration variables over the harness defaults, e.g. EDIT_TOKEN_PER_OWNER. */
+  env?: Record<string, string>;
 }
 
 /** The fast hasher every harness uses (the S2 tests use the production parameters). */
@@ -234,6 +239,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     SESSION_SECRET: 'test-only-session-secret-0123456789abcdef',
     API_PORT: '0',
     ...(options.maxBodyBytes === undefined ? {} : { API_MAX_BODY_BYTES: String(options.maxBodyBytes) }),
+    ...options.env,
   });
   const appPool = options.production ? appRolePool(options.poolSize ?? 10) : pool;
   const app = createApp(config, {
@@ -244,6 +250,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     auditKinds: options.auditKinds,
     whatsapp: options.whatsapp,
     emailIntake: options.emailIntake,
+    editTokens: options.editTokens,
     ...(options.production
       ? {
           files: {

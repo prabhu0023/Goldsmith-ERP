@@ -131,6 +131,8 @@ const MANIFEST: Record<string, Row> = {
   listEditProposals: row('edits/edit-reads.test.ts', 'edits/edit-reads.test.ts', { na: 'no business rule; a decided proposal leaves the list, an empty queue answers items: [] (edits/edit-reads.test.ts)' }, 'edits/edit-reads.test.ts'),
   readEditProposal: row('edits/edit-reads.test.ts', MATRIX_VALIDATION, 'edits/edit-reads.test.ts', 'edits/edit-reads.test.ts'),
   listPieceEditHistory: row('edits/edit-history.test.ts', 'edits/edit-history.test.ts', 'edits/edit-history.test.ts', 'edits/edit-history.test.ts'),
+  ownerAgreeEdit: row('edits/owner-agree-edit.test.ts', MATRIX_VALIDATION, 'edits/owner-agree-edit.test.ts'),
+  applyEdit: row('edits/apply-edit.test.ts', 'edits/token-checks.test.ts', 'edits/token-checks.test.ts'),
   refuseEdit: row('edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),

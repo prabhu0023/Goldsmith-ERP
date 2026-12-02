@@ -28,8 +28,6 @@ export const PLANNED_OPERATIONS = [
   'ownerRecheckTag',
   'ownerAcceptLoss',
   'clearProblem',
-  'ownerAgreeEdit',
-  'applyEdit',
   'stockOut',
   'requestScrap',
   'ownerScrap',

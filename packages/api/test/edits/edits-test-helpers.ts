@@ -7,20 +7,24 @@
  */
 import { OPERATION_AUDIT_KINDS, OPERATION_RULES } from '@goldsmith/shared';
 import { matrixPermissionCheck } from '../../src/auth/permission-check.js';
+import { loadConfig } from '../../src/config.js';
 import { insertScoped } from '../../src/db/shop-context.js';
-import { editHandlers } from '../../src/edits/index.js';
+import { createEditHandlers, type EditHandlerDeps } from '../../src/edits/index.js';
 import type { HandlerMap } from '../../src/pipeline/registry.js';
 import { readPiece } from '../../src/services/read-piece.js';
 import { type Harness, type HarnessOptions, newSession, newUser, SERVER_NOW, startHarness } from '../support/api-harness.js';
 import { type MutableClock, mutableClock } from '../support/test-clock.js';
 import { addPurity } from '../reference/reference-test-helpers.js';
 import { STOCK_AUDIT_KINDS } from '../stock/stock-test-helpers.js';
+import { FakeEditTokenSender } from './fake-edit-token-sender.js';
 export interface Person {
   id: string;
   session: string;
 }
 export interface EditsHarness extends Harness {
   clock: MutableClock;
+  /** Every token sent to the owner, digits included. */
+  tokens: FakeEditTokenSender;
   owner: Person;
   rajesh: Person;
   deepak: Person;
@@ -40,21 +44,47 @@ export const PURITIES = {
 const fixtureAwarePermissions = (operation: string, actor: Parameters<typeof matrixPermissionCheck>[1]) => {
   if (Object.hasOwn(OPERATION_RULES, operation)) return matrixPermissionCheck(operation, actor);
 };
+/** The harness SESSION_SECRET, the key of the token hash. */
+export const TEST_TOKEN_SECRET = 'test-only-session-secret-0123456789abcdef';
+
+/**
+ * The edit operations for a fixtures harness; their pool is filled in once the harness has started
+ * (the handlers read their deps when they run).
+ */
+export function fixtureEditHandlers(deps: EditHandlerDeps): HandlerMap {
+  return createEditHandlers(deps) as HandlerMap;
+}
+
 export async function startEditsHarness(options: EditsHarnessOptions = {}): Promise<EditsHarness> {
   const { fixtures, ...rest } = options;
   const clock = mutableClock(SERVER_NOW);
+  const tokens = rest.editTokens instanceof FakeEditTokenSender ? rest.editTokens : new FakeEditTokenSender();
+  // Many agrees by one owner run inside one window; only token-rate-limit.test.ts sets the owner limit.
+  rest.env = { EDIT_TOKEN_PER_OWNER: '1000', ...rest.env };
+  const deps: EditHandlerDeps = {
+    editTokenSecret: TEST_TOKEN_SECRET,
+    editTokenSender: rest.editTokens ?? tokens,
+    editTokenLimits: loadConfig({
+      APP_ENV: 'development',
+      APP_URL: 'http://localhost:3000',
+      SESSION_SECRET: TEST_TOKEN_SECRET,
+      API_PORT: '0',
+      ...rest.env,
+    }).editTokenLimits,
+  };
   const h = await startHarness(
     fixtures
       ? {
           poolSize: 20,
           clock,
-          handlers: { ...(editHandlers as HandlerMap), readPiece: readPiece as HandlerMap[string] },
+          handlers: { ...fixtureEditHandlers(deps), readPiece: readPiece as HandlerMap[string] },
           permissions: fixtureAwarePermissions,
           auditKinds: { ...OPERATION_AUDIT_KINDS, ...STOCK_AUDIT_KINDS },
           ...rest,
         }
-      : { production: true, poolSize: 20, clock, ...rest },
+      : { production: true, poolSize: 20, clock, editTokens: tokens, ...rest },
   );
+  deps.pool = h.pool;
   const person = async (name: string, role: 'owner' | 'staff' | 'karigar'): Promise<Person> => {
     const id = await newUser(h.pool, h.shop, { name, role });
     return { id, session: await newSession(h.pool, h.shop, id) };
@@ -63,7 +93,7 @@ export async function startEditsHarness(options: EditsHarnessOptions = {}): Prom
   const deepak = await person('Deepak Rao', 'staff');
   const karigar = await person('Vijay Kumar', 'karigar');
   for (const purity of Object.values(PURITIES)) await addPurity(h.pool, h.shop, purity);
-  return Object.assign(h, { clock, owner, rajesh: { id: h.userId, session: h.session }, deepak, karigar });
+  return Object.assign(h, { clock, tokens, owner, rajesh: { id: h.userId, session: h.session }, deepak, karigar });
 }
 export interface EditPieceValues {
   name?: string;
@@ -224,4 +254,43 @@ export async function tokenOf(h: Harness, id: string) {
     [id],
   );
   return rows[0];
+}
+export interface TokenRowView {
+  id: string;
+  token_hash: string;
+  issued_at: Date;
+  expires_at: Date;
+  used_at: Date | null;
+  used_reason: string | null;
+  expired_at: Date | null;
+  attempts: number;
+  sent_message_id: string | null;
+}
+/** The token rows of an edit, oldest first. */
+export async function tokensOf(h: Harness, code: string): Promise<TokenRowView[]> {
+  const { rows } = await h.pool.query<TokenRowView>(
+    `select t.id, t.token_hash, t.issued_at, t.expires_at, t.used_at, t.used_reason, t.expired_at, t.attempts, t.sent_message_id
+       from edit_tokens t join piece_edits e on e.id = t.edit_id
+      where t.shop_id = $1 and e.code = $2 order by t.issued_at, (t.used_reason is null), t.id`,
+    [h.shop.shopId, code],
+  );
+  return rows;
+}
+/** The owner agrees to the edit (ownerAgreeEdit). */
+export const agree = (h: Harness, who: Person, editId: string, extra: Record<string, unknown> = {}) =>
+  h.call('ownerAgreeEdit', { editId, ...extra }, { session: who.session });
+/** The owner applies the edit with `token` (applyEdit). */
+export const apply = (h: Harness, who: Person, editId: string, token?: string, extra: Record<string, unknown> = {}) =>
+  h.call('applyEdit', { editId, ...(token === undefined ? {} : { token }), ...extra }, { session: who.session });
+/** Agree as the owner and expect a sent token; returns its digits. */
+export async function agreed(h: EditsHarness, editId: string): Promise<string> {
+  const res = await agree(h, h.owner, editId);
+  if (res.status !== 200 || res.body.sent !== true) throw new Error(`ownerAgreeEdit failed: ${JSON.stringify(res.body)}`);
+  return h.tokens.digitsFor(editId);
+}
+/** A six-digit code that is not `digits`. */
+export const otherDigits = (digits: string): string => String((Number(digits) + 1) % 1_000_000).padStart(6, '0');
+/** Switch the shop rule "an edit needs a token" (EP-13-S10) on or off. */
+export async function setRequireEditToken(h: Harness, on: boolean): Promise<void> {
+  await h.pool.query('update settings set require_edit_token = $2 where shop_id = $1', [h.shop.shopId, on]);
 }
