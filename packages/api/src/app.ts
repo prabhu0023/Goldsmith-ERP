@@ -26,6 +26,7 @@ import { type AuditKindMap, createOperationRegistry, type HandlerMap } from './p
 import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
+import { createDevStockRouter } from './stock/dev-stock-router.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
@@ -138,6 +139,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   // The live test-event stub (EP-07-S12), never in production.
   if (config.appEnv !== 'production') {
     app.use(createDevEmitRouter({ pool, sessions, clock, log, maxBodyBytes: config.maxBodyBytes }));
+    // The stock test route (EP-22 two-browser check), never in production.
+    app.use(createDevStockRouter({ pool, sessions, clock, log, maxBodyBytes: config.maxBodyBytes }));
   }
   app.use(createAuthRouter({ pool, sessions, clock, rateLimiter, log, maxBodyBytes: config.maxBodyBytes, auth }));
   app.use(

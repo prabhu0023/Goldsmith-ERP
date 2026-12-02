@@ -34,7 +34,9 @@ export const REAL_READS = [
   'listSettingChanges',
   'listParcels',
   'readParcel',
+  'listPieces',
   'readStockTotals',
+  'listSoldOutDesigns',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -42,7 +44,6 @@ export const REAL_READS = [
  * comment. Rename here if the operation gets another name.
  */
 export const PLANNED_READS = [
-  'listInStockPieces', // EP-22 stock and piece lifecycle
   'readTodayCards', // EP-31 staff Today home
   'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31
@@ -67,10 +68,20 @@ export interface EventMe {
 }
 
 export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => QueryRef[]> = {
-  'piece.billed': () => [R.listInStockPieces, R.readStockTotals, R.readTodayCards, R.listSales, R.listSuggestions, R.readRailBadges],
-  'parcel.stopped': () => [R.readParcel, R.listParcels, R.listDecisions, R.readTodayCards, R.readRailBadges],
+  'piece.billed': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.listSoldOutDesigns,
+    R.readTodayCards,
+    R.listSales,
+    R.listSuggestions,
+    R.readRailBadges,
+  ],
+  // A stopped parcel's pieces count under With QC (EP-22-S8 AC5).
+  'parcel.stopped': () => [R.readParcel, R.listParcels, R.listPieces, R.listDecisions, R.readTodayCards, R.readRailBadges],
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
-  'edit.applied': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.readRailBadges],
+  'edit.applied': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.readRailBadges],
   'lead.alert': () => [R.listLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
   'karigar_job.status_changed': () => [
     R.readJob,
@@ -93,11 +104,36 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'notification.changed': () => [R.listMyNotifications],
   // Lead lateness depends on the lead timer (EP-13-S14 AC1).
   'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads],
-  // EP-22 G26 events; the stock reads are finalised with the stock screen (EP-22 FEAT-003).
-  'parcel.released': () => [R.listInStockPieces, R.readStockTotals, R.readParcel, R.listParcels, R.readTodayCards, R.readRailBadges],
-  'piece.scrapped': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.listDecisions, R.readRailBadges],
-  'problem.raised': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.listDecisions, R.readTodayCards, R.readRailBadges],
-  'problem.cleared': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.listDecisions, R.readTodayCards, R.readRailBadges],
+  // EP-22 G26 events (Q2): a release adds pieces and can take a design off Sold out; a scrap, a
+  // stop and a clear move a piece between the chips and change the pure gold on the floor.
+  'parcel.released': () => [
+    R.listPieces,
+    R.readStockTotals,
+    R.listSoldOutDesigns,
+    R.listParcels,
+    R.readParcel,
+    R.readTodayCards,
+    R.readRailBadges,
+  ],
+  'piece.scrapped': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.listSoldOutDesigns, R.listDecisions, R.readRailBadges],
+  'problem.raised': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.listSoldOutDesigns,
+    R.listDecisions,
+    R.readTodayCards,
+    R.readRailBadges,
+  ],
+  'problem.cleared': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.listSoldOutDesigns,
+    R.listDecisions,
+    R.readTodayCards,
+    R.readRailBadges,
+  ],
 };
 
 const TOPIC_BY_NAME: ReadonlyMap<string, LiveTopic> = new Map(

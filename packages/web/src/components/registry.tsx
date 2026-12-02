@@ -10,6 +10,7 @@ import { Karigars } from './people/Karigars';
 import { OnboardKarigar } from './people/OnboardKarigar';
 import { OnboardStaff } from './people/OnboardStaff';
 import { StaffDirectory } from './people/StaffDirectory';
+import { ShowroomStock } from './stock/ShowroomStock';
 import { SecurityLog } from './settings/SecurityLog';
 import { ShopSettings } from './settings/ShopSettings';
 import { NotWiredYet } from './shell/NotWiredYet';
@@ -44,6 +45,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'metal-pool': MetalPoolPage,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
+  stock: ShowroomStock,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

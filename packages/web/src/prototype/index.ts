@@ -27,7 +27,6 @@ import { Wishes } from '../components/marketing/Wishes';
 import { EditApply } from '../components/stock/EditApply';
 import { EditPropose } from '../components/stock/EditPropose';
 import { ScrapDecision } from '../components/stock/ScrapDecision';
-import { ShowroomStock } from '../components/stock/ShowroomStock';
 import { StockOut } from '../components/stock/StockOut';
 
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
@@ -39,7 +38,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'lead-create': LeadCreate,
   'lead-convert': ConvertLead,
   'order-copy': OrderCopyBuilder,
-  stock: ShowroomStock,
   'stock-out': StockOut,
   'edit-propose': EditPropose,
   'edit-apply': EditApply,
