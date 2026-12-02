@@ -30,9 +30,11 @@ export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: nu
   return serverNow - at < JUST_NOW_MS ? `${who} just now` : `${who} on ${fmtAuditTime(at)}`;
 }
 /**
- * The piece drawer (EP-22-S5, S7 AC2, S8), read from the server by tag: the pure gold first, the
- * facts, the edit and state history, and the photos. "Edit tag" opens `edit-propose` (EP-25-S2);
- * "Add to a sale" and "Share" open flows of EP-26 and EP-34 and are not shown until those ship.
+ * The piece drawer (EP-22-S5, S7 AC2, S8; EP-26-S4 AC4, S10 AC2), read from the server by tag: the
+ * pure gold first, the facts, the edit and state history, and the photos. "Edit tag" opens
+ * `edit-propose` (EP-25-S2). "Add to a sale" is shown for an in-stock piece and opens the stock-out
+ * screen with the tag on the list; a billed piece shows "Billed · locked" and its tax invoice
+ * number. "Share" opens a flow of EP-34 and is not shown until that ships.
  */
 export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => void }) {
   const read = useQuery(pieceQuery(tagNo));
@@ -61,6 +63,7 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
 }
 function PieceBody({ piece }: { piece: PieceFacts }) {
   const { serverNow, role } = useSession();
+  const { go } = useNavigation();
   const sold = soldLine(piece, serverNow());
   const edits = useQuery(pieceEditHistoryQuery(piece.tagNo));
   const count = edits.data?.items.length;
@@ -70,11 +73,17 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusChip kind="piece" value={piece.status} label={headerWord(piece)} />
+        {piece.status === 'in_stock' && (
+          <Button variant="primary" size="sm" onClick={() => go('stock-out', { pieceId: piece.tagNo })}>
+            Add to a sale
+          </Button>
+        )}
       </div>
       <div className="mb-4 space-y-2">
         {piece.status === 'billed' && (
           <Notice tone="wait">
-            {sold && <>{sold}. Sale date {fmtAuditTime(piece.soldAt ?? '')}. </>}Its weights are locked.
+            {sold && <>{sold}. Sale date {fmtAuditTime(piece.soldAt ?? '')}. </>}
+            {piece.stockOut && <>Tax invoice {piece.stockOut.invoiceNo}. </>}Its weights are locked.
           </Notice>
         )}
         {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}

@@ -31,7 +31,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-23](stories/EP-23-stories.md) | 14 | 9 | 4 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
-| [EP-26](stories/EP-26-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
+| [EP-26](stories/EP-26-stories.md) | 13 | 11 | 2 | 0 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 298 | 90 | 151 | 8 | 39 |
+| Total | 586 | 309 | 92 | 138 | 8 | 39 |
 
 ## Partial stories
 
@@ -107,13 +107,15 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-21-S8 Staff can run the three quality checks: a parcel made on the server reaches `parcel-qc` only through the prototype `parcel-match` until EP-23 (FU-EP21-07, user decision). AC4: `assertEveryPieceChecked` is exported; the release that calls it is EP-23 (FU-EP21-04).
 - EP-21-S9 Staff can send a tag back for re-tag: the send-back is on `parcel-qc`, which a parcel made on the server reaches only through the prototype `parcel-match` until EP-23 (FU-EP21-07). No notice goes to the named tagger; it shows on screen only (FU-EP21-08).
 - EP-21-S11 Staff can see another staff member's saved tag live: AC5 the event carries tag number and piece version only; the kind and tagger come from the `readParcel` refetch (FU-EP21-03). AC4 catch-up is a refetch on reconnect, because the hub does not replay `parcel:<code>` events (FU-EP21-11).
-- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Add to a sale" and "Edit tag" belong to EP-26 and EP-25 and are not shown, by design. Tests: docs/setup/stock.md.
+- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - EP-23-S5 Staff can release a last-digit match with an audit entry: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
 - EP-23-S7 System can stop a mismatched parcel and notify the owner: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - EP-24-S8 Owner can see open problems as blocking cards: the Decisions card shows on the prototype decisions screen; the wired route is EP-32 (FU-EP24-06)
 - EP-25-S4 Owner can see open proposals with old value, new value and reason: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue); the Decisions card on `decisions` waits for EP-32 (FU-EP25-03). Tests: docs/setup/edits.md, acceptance map.
+- EP-26-S8 System can void open edits on sold pieces: the call point is built and tested (AC3, AC4); AC1 and AC2 (the proposal becomes void) wait for EP-25-S11 and S14, FU-EP26-01
+- EP-26-S10 System can freeze a billed piece's weights against every role: the database freeze (AC4) and the drawer line (AC2) are built; AC1 and AC3 (propose, apply, problem and scrap request) wait for EP-25-S2, EP-25-S7, EP-24-S7 and EP-27, FU-EP26-02
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).

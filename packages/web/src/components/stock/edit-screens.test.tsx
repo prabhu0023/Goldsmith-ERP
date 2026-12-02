@@ -45,6 +45,7 @@ const PIECE: PieceFacts = {
   version: 3,
   inStockAt: '2026-09-18T05:00:00.000Z',
   soldAt: null,
+  stockOut: null,
   daysInStock: 13,
   madeBy: null,
   parcelId: null,

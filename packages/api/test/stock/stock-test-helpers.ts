@@ -16,6 +16,7 @@ import { type Harness, type HarnessOptions, newSession, newUser, startHarness } 
 export const STOCK_AUDIT_KINDS = {
   sellPiece: ['piece_state_changed', 'edit_voided'],
   movePieceState: ['piece_state_changed', 'edit_voided'],
+  stockOut: ['stock_out', 'piece_state_changed', 'edit_voided'],
 } as const;
 
 export interface StockHarness extends Harness {

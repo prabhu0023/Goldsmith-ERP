@@ -110,7 +110,7 @@ Role note: stories where the server stores, checks, locks or pushes on its own u
 ## EP-22-S5: Staff can open a piece and see its facts and history
 
 - **Story ID:** EP-22-S5
-- **Status:** Partial: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Add to a sale" and "Edit tag" belong to EP-26 and EP-25 and are not shown, by design. Tests: docs/setup/stock.md.
+- **Status:** Partial: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
 - **Title:** Staff can open a piece and see its facts and history
 - **As a:** Staff
 - **I want:** to open a card into the piece drawer and see "PURE GOLD IN THIS PIECE" as the lead figure, the gross and stones line, "THE FACTS" (Tag, BIS hallmark, Made by, Came in with, Days in stock, Reordered before), "Weight breakdown", "Edit history", "Description and photos" and the state history, all read from the server

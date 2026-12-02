@@ -35,7 +35,6 @@ const ALLOWED = [
   'components/parcels/util.ts',
   'components/settings/ScalesRules.tsx',
   'components/stock/ScrapDecision.tsx',
-  'components/stock/StockOut.tsx',
 ];
 const allowed = (rel) => ALLOWED.some((a) => (a.endsWith('/') ? rel.startsWith(a) : rel === a));
 const SCRIPT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;

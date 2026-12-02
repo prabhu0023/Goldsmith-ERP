@@ -133,6 +133,12 @@ export const OPERATION_AUDIT_KINDS = {
   readEditProposal: null,
   listPieceEditHistory: null,
   refuseEdit: ['edit_refused'],
+  // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22).
+  stockOut: ['stock_out', 'piece_state_changed'],
+  listSellers: null,
+  listStockOuts: null,
+  readStockOut: null,
+  readStockOutToday: null,
   readPoolBalance: null,
   listPoolEntries: null,
   createOpeningEntry: ['pool_opening_recorded'],

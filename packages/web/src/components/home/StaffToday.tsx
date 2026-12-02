@@ -3,23 +3,22 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ago, fmtLongDate, sameDay } from '@goldsmith/shared';
 import { slaState } from '@goldsmith/shared';
-import { fmtG, netOf, sumG } from '@goldsmith/shared';
+import { fmtG } from '@goldsmith/shared';
 import type { RouteId } from '../../nav';
 import {
   evaluate,
-  goldOutToday,
   heldBackPieces,
   inStockPieces,
   openProblems,
-  piecesOutToday,
   pureGoldOnFloor,
   wishesDueToday,
 } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
 import type { Lead } from '@goldsmith/shared';
-import { AttentionCard, Button, Card, Input, SectionLabel, WeightReadout } from '../ui';
+import { AttentionCard, Button, Card, Input, SectionLabel } from '../ui';
 import type { CardTone } from '../ui';
 import { parcelTarget } from '../parcels/util';
+import { GoldOutToday, piecesOutWords, useOutToday } from './out-today';
 import { firstName, gapPhrase, greetingFor, plural } from './util';
 
 interface NeedCard {
@@ -180,7 +179,7 @@ export function StaffToday() {
     const last = c ? [...c.history].sort((a, b) => b.on - a.on)[0] : undefined;
     return last ? last.name : null;
   };
-  const outToday = piecesOutToday(state, now);
+  const outToday = useOutToday();
   const first = firstName(identity.name);
 
   return (
@@ -219,9 +218,9 @@ export function StaffToday() {
       <Card className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div>
           <SectionLabel>Gold out today</SectionLabel>
-          <p className="mt-1 text-sm text-ink-3">Pure gold in the {plural(outToday.length, 'piece')} billed today.</p>
+          <p className="mt-1 text-sm text-ink-3">Pure gold in the {piecesOutWords(outToday)} billed today.</p>
         </div>
-        <WeightReadout g={goldOutToday(state, now)} size="hero" />
+        <GoldOutToday today={outToday} />
       </Card>
 
       <section className="mb-8">
@@ -256,10 +255,10 @@ export function StaffToday() {
           </Stat>
           <Stat label="Pieces you can sell today">{inStockPieces(state).length}</Stat>
           <Stat label="Held back from the floor">{heldBackPieces(state).length}</Stat>
-          <Stat label="Pieces out today">{outToday.length}</Stat>
+          <Stat label="Pieces out today">{outToday?.piecesOut ?? '–'}</Stat>
         </div>
         <p className="mt-2 text-[13px] text-ink-3">
-          Pieces out today carry {fmtG(sumG(outToday.map((p) => netOf(p))))} g of pure gold.
+          Pieces out today carry {outToday?.pureGoldG ?? '–'} g of pure gold.
         </p>
       </section>
 
