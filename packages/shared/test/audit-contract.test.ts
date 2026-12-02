@@ -61,6 +61,15 @@ describe('metal pool operations (EP-18)', () => {
     }
   });
 });
+describe('edit proposals (EP-25-S14)', () => {
+  it('propose and refuse write one edit kind each and the three reads write none', () => {
+    expect(OPERATION_AUDIT_KINDS.proposeEdit).toEqual(['edit_proposed']);
+    expect(OPERATION_AUDIT_KINDS.refuseEdit).toEqual(['edit_refused']);
+    for (const op of ['listEditProposals', 'readEditProposal', 'listPieceEditHistory'] as const) {
+      expect(OPERATION_AUDIT_KINDS[op], op).toBeNull();
+    }
+  });
+});
 describe('karigar operations (EP-16)', () => {
   it('declares the audit kinds of the four karigar writes, and onboardKarigar is no longer planned', () => {
     expect(OPERATION_AUDIT_KINDS.onboardKarigar).toEqual(['karigar_onboarded']);

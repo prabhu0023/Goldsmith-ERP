@@ -126,6 +126,12 @@ const MANIFEST: Record<string, Row> = {
   // Stock (EP-22)
   listPieces: row('stock/list-pieces.test.ts', 'stock/list-pieces.test.ts', { na: 'no business rule; a search that matches nothing answers an empty page with the chip counts (stock/list-pieces.test.ts)' }, 'stock/list-pieces.test.ts'),
   readStockTotals: row('stock/stock-totals.test.ts', { na: ok }, { na: 'no business rule; an empty floor answers 0 pieces and 0.0000 g (stock/stock-totals.test.ts)' }, 'stock/stock-totals.test.ts'),
+  // Edit proposals (EP-25)
+  proposeEdit: row('edits/propose-edit.test.ts', 'edits/propose-edit.test.ts', 'edits/propose-edit.test.ts', 'edits/propose-edit.test.ts'),
+  listEditProposals: row('edits/edit-reads.test.ts', 'edits/edit-reads.test.ts', { na: 'no business rule; a decided proposal leaves the list, an empty queue answers items: [] (edits/edit-reads.test.ts)' }, 'edits/edit-reads.test.ts'),
+  readEditProposal: row('edits/edit-reads.test.ts', MATRIX_VALIDATION, 'edits/edit-reads.test.ts', 'edits/edit-reads.test.ts'),
+  listPieceEditHistory: row('edits/edit-history.test.ts', 'edits/edit-history.test.ts', 'edits/edit-history.test.ts', 'edits/edit-history.test.ts'),
+  refuseEdit: row('edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),

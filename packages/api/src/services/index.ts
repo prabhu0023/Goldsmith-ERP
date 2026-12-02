@@ -7,6 +7,7 @@ import { customerHandlers } from '../customers/index.js';
 import { listAuditEntries } from '../audit/list-audit-entries.js';
 import { readAuditEntry } from '../audit/read-audit-entry.js';
 import { createDesignHandlers } from '../designs/index.js';
+import { editHandlers } from '../edits/index.js';
 import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { karigarPortalHandlers } from '../karigar-portal/index.js';
@@ -100,6 +101,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...karigarPortalHandlers,
     ...parcelHandlers,
     ...stockHandlers,
+    ...editHandlers,
     ...customerHandlers,
     ...leadHandlers,
     ...privacyHandlers,

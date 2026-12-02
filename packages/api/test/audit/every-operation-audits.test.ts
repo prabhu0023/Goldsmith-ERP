@@ -368,6 +368,22 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-6031');
     return () => h.call('setPieceDesign', { tagNo: 'TAG-6031', designId: 'DS-603', version: 1 }, { session: h.session });
   },
+  // Edit proposals (EP-25-S14).
+  async proposeEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6041');
+    return () =>
+      h.call('proposeEdit', { tagNo: 'TAG-6041', field: 'name', to: 'Audit choker', reason: 'Typo on the tag.' }, { session: h.session });
+  },
+  async refuseEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6042');
+    const res = await h.call(
+      'proposeEdit',
+      { tagNo: 'TAG-6042', field: 'grossG', to: '48.6100', reason: 'Re-weighed this morning.' },
+      { session: h.session },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return () => h.asOwner('refuseEdit', { editId: res.body.id, reason: 'The tag weight is right.' });
+  },
   async createOrderCopyAndJob(h) {
     const shop = await jobShop(h, 'KG-91');
     return () => h.call('createOrderCopyAndJob', jobSend('KG-91'), { session: shop });

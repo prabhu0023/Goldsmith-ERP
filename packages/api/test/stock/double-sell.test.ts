@@ -96,7 +96,7 @@ describeDb('one sale of a piece wins (EP-22-S6)', () => {
     expect(h.logged).toEqual([]);
   });
 
-  it('A4 (BR-22-6): a piece with an open edit proposal stays sellable and the proposal is left alone', async () => {
+  it('A4 (BR-22-6, EP-25-S11): a piece with an open edit proposal stays sellable and the sale voids the proposal', async () => {
     const id = await seedPiece(h, 'TAG-8845');
     await h.pool.query(
       `insert into piece_edits (shop_id, code, piece_id, field, before_units, after_units, status)
@@ -104,7 +104,9 @@ describeDb('one sale of a piece wins (EP-22-S6)', () => {
       [h.shop.shopId, id],
     );
     expect((await sell('TAG-8845', h.session)).status).toBe(200);
-    const { rows } = await h.pool.query(`select status from piece_edits where shop_id = $1 and code = 'ED-8845'`, [h.shop.shopId]);
-    expect(rows[0].status).toBe('token_sent');
+    const { rows } = await h.pool.query(`select status, void_reason from piece_edits where shop_id = $1 and code = 'ED-8845'`, [
+      h.shop.shopId,
+    ]);
+    expect(rows[0]).toEqual({ status: 'void', void_reason: 'sold' });
   });
 });

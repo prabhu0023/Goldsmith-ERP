@@ -9,10 +9,13 @@ import { addKarigar, addPiece, type TestShop } from '../db/db-test-helpers.js';
 import { addParcel } from '../live/live-test-helpers.js';
 import { type Harness, type HarnessOptions, newSession, newUser, startHarness } from '../support/api-harness.js';
 
-/** The fixture operations that call updatePieceState must write its audit kind (EP-06-S2 AC4). */
+/**
+ * The fixture operations that call updatePieceState must write its audit kinds (EP-06-S2 AC4):
+ * the transition, and edit_voided when a sale or scrap voids an open edit proposal (EP-25-S11).
+ */
 export const STOCK_AUDIT_KINDS = {
-  sellPiece: ['piece_state_changed'],
-  movePieceState: ['piece_state_changed'],
+  sellPiece: ['piece_state_changed', 'edit_voided'],
+  movePieceState: ['piece_state_changed', 'edit_voided'],
 } as const;
 
 export interface StockHarness extends Harness {

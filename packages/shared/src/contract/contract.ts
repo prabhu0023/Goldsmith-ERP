@@ -25,6 +25,7 @@ import { scaleOperations } from './scales-contract.js';
 import { userOperations } from './users-contract.js';
 import { filesContract } from './files-contract.js';
 import { designOperations } from './designs-contract.js';
+import { editOperations } from './edits-contract.js';
 import { referenceOperations } from './reference-contract.js';
 import { jobOperations } from './jobs-contract.js';
 import { karigarPortalOperations } from './karigar-portal-contract.js';
@@ -85,6 +86,7 @@ export const contract = {
   ...accessReviewOperations,
   ...karigarOperations,
   ...pieceOperations,
+  ...editOperations,
   ...poolOperations,
   ...scaleOperations,
   ...filesContract,
