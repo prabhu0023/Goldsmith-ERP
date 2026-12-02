@@ -93,6 +93,11 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'notification.changed': () => [R.listMyNotifications],
   // Lead lateness depends on the lead timer (EP-13-S14 AC1).
   'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads],
+  // EP-22 G26 events; the stock reads are finalised with the stock screen (EP-22 FEAT-003).
+  'parcel.released': () => [R.listInStockPieces, R.readStockTotals, R.readParcel, R.listParcels, R.readTodayCards, R.readRailBadges],
+  'piece.scrapped': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.listDecisions, R.readRailBadges],
+  'problem.raised': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.listDecisions, R.readTodayCards, R.readRailBadges],
+  'problem.cleared': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.listDecisions, R.readTodayCards, R.readRailBadges],
 };
 
 const TOPIC_BY_NAME: ReadonlyMap<string, LiveTopic> = new Map(

@@ -33,7 +33,7 @@ const envelope = {
 };
 
 describe('live-event catalogue (EP-07-S11)', () => {
-  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08) and settings.changed (EP-13, G26)', () => {
+  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26) and the four EP-22 G26 events', () => {
     const audiences = Object.values(LIVE_CATALOGUE).map((e) => [
       e.name,
       e.audience({
@@ -46,7 +46,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
       } as never),
     ]);
     expect(audiences).toEqual([
-      ['Piece billed by one staff member', { channels: [STAFF], exceptUserId: 'u-actor' }],
+      ['Piece billed by one staff member', { channels: [STAFF, OWNER], exceptUserId: 'u-actor' }],
       ['Parcel stopped (mismatch or raised problem)', { channels: [OWNER, 'parcel:BATCH-2026-044'] }],
       ['Edit proposed / token sent', { channels: [OWNER] }],
       ['Edit applied', { channels: [userChannel('u-proposer'), STAFF] }],
@@ -59,6 +59,10 @@ describe('live-event catalogue (EP-07-S11)', () => {
       ['User list changed', { channels: [OWNER] }],
       ['Notification changed', { channels: [userChannel('u-recipient')] }],
       ['Setting changed', { channels: [STAFF, OWNER] }],
+      ['Parcel released into stock', { channels: [STAFF, OWNER] }],
+      ['Piece scrapped', { channels: [STAFF, OWNER] }],
+      ['Problem raised on a job or piece', { channels: [STAFF, OWNER] }],
+      ['Problem cleared', { channels: [STAFF, OWNER] }],
     ]);
     // Each entry is keyed by its own topic.
     for (const [topic, e] of Object.entries(LIVE_CATALOGUE)) expect(e.topic).toBe(topic);
@@ -112,18 +116,30 @@ describe('live-event catalogue (EP-07-S11)', () => {
   });
 
   it('S11 AC5: a G26 event is one more entry', () => {
-    const released: LiveCatalogueEntry<{ parcelId: string }> = {
-      topic: 'parcel.released',
-      name: 'Parcel released into stock',
+    const reopened: LiveCatalogueEntry<{ parcelId: string }> = {
+      topic: 'parcel.reopened',
+      name: 'Parcel reopened',
       entityType: 'parcel',
       audience: () => ({ channels: [STAFF, OWNER] }),
       refreshesBadges: true,
     };
-    const extended: LiveCatalogue = { ...LIVE_CATALOGUE, 'parcel.released': released };
-    expect(isLiveTopic('parcel.released')).toBe(false);
-    expect(isLiveTopic('parcel.released', extended)).toBe(true);
-    expect(liveAudienceFor('parcel.released', { parcelId: 'BATCH-2026-044' }, extended)).toEqual({ channels: [STAFF, OWNER] });
-    expect(() => liveAudienceFor('parcel.released', {})).toThrow(/parcel\.released/);
+    const extended: LiveCatalogue = { ...LIVE_CATALOGUE, 'parcel.reopened': reopened };
+    expect(isLiveTopic('parcel.reopened')).toBe(false);
+    expect(isLiveTopic('parcel.reopened', extended)).toBe(true);
+    expect(liveAudienceFor('parcel.reopened', { parcelId: 'BATCH-2026-044' }, extended)).toEqual({ channels: [STAFF, OWNER] });
+    expect(() => liveAudienceFor('parcel.reopened', {})).toThrow(/parcel\.reopened/);
+  });
+  it('EP-22 G26 (Q2): the four accepted events are catalogue entries for staff and the owner, never a karigar, and refresh badges', () => {
+    const topics = ['parcel.released', 'piece.scrapped', 'problem.raised', 'problem.cleared'] as const;
+    for (const topic of topics) {
+      expect(isLiveTopic(topic)).toBe(true);
+      expect(liveAudienceFor(topic, {})).toEqual({ channels: [STAFF, OWNER] });
+      expect(LIVE_CATALOGUE[topic].refreshesBadges).toBe(true);
+    }
+    expect(LIVE_CATALOGUE['parcel.released'].entityType).toBe('parcel');
+    expect(topics.slice(1).map((t) => LIVE_CATALOGUE[t].entityType)).toEqual(['piece', 'piece', 'piece']);
+    // EP-22-S7, S10 AC2: a billing reaches staff and the owner, except the seller.
+    expect(liveAudienceFor('piece.billed', { actorUserId: 'u-deepak' })).toEqual({ channels: [STAFF, OWNER], exceptUserId: 'u-deepak' });
   });
 });
 

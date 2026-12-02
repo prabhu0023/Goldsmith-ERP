@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(88);
+    expect(AUDIT_ACTIONS).toHaveLength(89);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -135,6 +135,12 @@ describe('audit groups', () => {
     // The old kinds stay readable on entries already written.
     expect(AUDIT_ACTIONS).toContain('parcel_arrived');
     expect(AUDIT_ACTIONS).toContain('qc_ticked');
+  });
+  it('EP-22-S11: the Piece states group holds piece_state_changed, on the piece', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'pieces')?.label).toBe('Piece states');
+    expect(kindsOfGroup('pieces')).toEqual(['piece_state_changed']);
+    expect(AUDIT_ACTION_ENTITY.piece_state_changed).toBe('piece');
+    expect(AUDIT_ACTION_LABELS.piece_state_changed).toBe('Piece state changed');
   });
 });
 

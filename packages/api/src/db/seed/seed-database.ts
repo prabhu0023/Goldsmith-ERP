@@ -410,7 +410,8 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         size: p.size,
         scale_id: ref('scale', p.scaleId),
         status: p.status,
-        prev_status: p.prevStatus,
+        // Only a stopped piece keeps the state it returns to (EP-22-S1 AC5).
+        prev_status: p.status === 'stopped' ? (p.prevStatus ?? 'in_stock') : null,
         parcel_id: refOrNull('parcel', p.parcelId),
         job_id: refOrNull('job', p.jobId),
         stock_out_id: refOrNull('stockOut', p.stockOutId),

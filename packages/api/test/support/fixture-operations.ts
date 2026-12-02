@@ -11,6 +11,7 @@ import {
   defineOperation,
   ERROR_CODES,
   okResult,
+  PIECE_STATES,
   pageInput,
   pageResult,
   weightG,
@@ -23,6 +24,7 @@ import { ApiError, NotFoundError } from '../../src/pipeline/api-errors.js';
 import type { Tx } from '../../src/pipeline/operation-transaction.js';
 import { clampPageSize, pageQuery } from '../../src/pipeline/paging.js';
 import type { Handlers, OperationCtx } from '../../src/pipeline/registry.js';
+import { assertPieceWritable, updatePieceState } from '../../src/stock/index.js';
 
 const pieceRef = { pieceId: z.string().trim().min(1) };
 
@@ -116,6 +118,34 @@ export const testContract = {
     name: 'parcelWithPoolEntry',
     kind: 'command',
     input: z.object({ parcelId: z.string().trim().min(1) }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  // EP-22: until EP-23, EP-24, EP-26 and EP-27 exist, their calls of the transition module.
+  sellPiece: defineOperation({
+    name: 'sellPiece',
+    kind: 'command',
+    input: z.object({ ...pieceRef, version: z.number().int().min(1).optional() }),
+    result: z.object({ ok: z.literal(true), stockOutId: z.string(), version: z.number().int() }),
+    errors: ERROR_CODES,
+  }),
+  movePieceState: defineOperation({
+    name: 'movePieceState',
+    kind: 'command',
+    input: z.object({
+      pieceIds: z.array(z.string().trim().min(1)).min(1),
+      to: z.enum(PIECE_STATES),
+      reason: z.string().optional(),
+      operation: z.string().trim().min(1),
+      versions: z.record(z.string(), z.number().int().min(1)).optional(),
+    }),
+    result: z.object({ ok: z.literal(true), versions: z.record(z.string(), z.number().int()) }),
+    errors: ERROR_CODES,
+  }),
+  writePieceWeights: defineOperation({
+    name: 'writePieceWeights',
+    kind: 'command',
+    input: z.object({ ...pieceRef, grossG: weightG }),
     result: okResult,
     errors: ERROR_CODES,
   }),
@@ -244,7 +274,7 @@ export function createFixtureHandlers(options: FixtureOptions = {}): Handlers<Te
         table: 'pieces',
         id: piece.id,
         expectedVersion: piece.version,
-        set: { status: 'billed', prev_status: piece.status },
+        set: { status: 'billed' },
       });
       return { ok: true };
     },
@@ -290,6 +320,48 @@ export function createFixtureHandlers(options: FixtureOptions = {}): Handlers<Te
         ref_id: input.parcelId,
       });
       tx.afterCommit(() => onCommit('parcelWithPoolEntry'));
+      return { ok: true };
+    },
+    async sellPiece(tx, ctx, input) {
+      const code = await nextCode(tx.client, ctx.shop, { table: 'stock_outs', prefix: `SO-${ctx.at.getUTCFullYear()}` });
+      const stockOut = await insertScoped<{ id: string }>(tx.client, ctx.shop, 'stock_outs', {
+        code,
+        seller_name: ctx.by.name,
+        invoice_no: `INV-${code}`,
+        at: ctx.at,
+      });
+      const versions = await updatePieceState(tx, ctx, {
+        tagNos: [input.pieceId],
+        to: 'billed',
+        expectedVersions: input.version === undefined ? undefined : { [input.pieceId]: input.version },
+        operation: 'stock_out',
+        stockOutId: stockOut.id,
+      });
+      return { ok: true, stockOutId: code, version: versions[input.pieceId] };
+    },
+    async movePieceState(tx, ctx, input) {
+      const versions = await updatePieceState(tx, ctx, {
+        tagNos: input.pieceIds,
+        to: input.to,
+        expectedVersions: input.versions,
+        reason: input.reason ?? null,
+        operation: input.operation,
+      });
+      return { ok: true, versions };
+    },
+    async writePieceWeights(tx, ctx, input) {
+      const { rows } = await tx.client.query<{ id: string; status: string; version: number }>(
+        'select id, status, version from pieces where shop_id = $1 and tag_no = $2 for update',
+        [ctx.shop.shopId, input.pieceId],
+      );
+      if (!rows[0]) throw new NotFoundError('Piece', input.pieceId);
+      assertPieceWritable({ tagNo: input.pieceId, status: rows[0].status }, ['grossG']);
+      await updateVersioned(tx.client, ctx.shop, {
+        table: 'pieces',
+        id: rows[0].id,
+        expectedVersion: rows[0].version,
+        set: { gross_units: input.grossG },
+      });
       return { ok: true };
     },
     async listAuditEntries(tx, ctx, input) {
