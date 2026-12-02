@@ -189,6 +189,23 @@ describeDb('EP-20-S7 hand over again after a send-back', () => {
     expect(await count(`select count(*)::int as n from audit_entries where shop_id = $1 and kind = 'parcel_created'`, [s.shop.shopId])).toBe(before);
   });
 
+  it('S7 AC1, AC2: the screen path (send-back, "Ready for checking", then "Sent to the showroom") resets the same parcel and makes no new one', async () => {
+    const s = await newJobShop(h);
+    const { jobId, parcelCode, seeded } = await sentBackJob(s);
+    const parcels = await count('select count(*)::int as n from parcels where shop_id = $1', [s.shop.shopId]);
+    const ready = await h.call('markJobReady', { jobId, version: await jobVersion(h, s, jobId) }, { session: s.karigar });
+    expect(ready.status, JSON.stringify(ready.body)).toBe(200);
+    expect(await jobRow(s, jobId)).toMatchObject({ status: 'ready', parcel_id: seeded.parcelId });
+    const res = await handOver(s, jobId, s.karigar);
+    expect(res, JSON.stringify(res.body)).toEqual({ status: 200, body: { ok: true, id: parcelCode } });
+    expect(await jobRow(s, jobId)).toMatchObject({ status: 'handed_over', parcel_id: seeded.parcelId });
+    expect(await parcelRow(s, seeded.parcelId)).toMatchObject({ code: parcelCode, stage: 1, status: 'open', resolution: null, verdict: 'incomplete' });
+    expect(await count('select count(*)::int as n from parcels where shop_id = $1', [s.shop.shopId])).toBe(parcels);
+    expect(await count('select count(*)::int as n from pieces where id = any($1)', [seeded.pieceIds])).toBe(0);
+    expect(await count('select count(*)::int as n from parcel_weighings where parcel_id = $1', [seeded.parcelId])).toBe(0);
+    expect(await count('select count(*)::int as n from parcel_qc_ticks where parcel_id = $1', [seeded.parcelId])).toBe(0);
+    expect(await count(`select count(*)::int as n from audit_entries where shop_id = $1 and kind = 'parcel_reset_after_send_back'`, [s.shop.shopId])).toBe(1);
+  });
   it('S7 AC3: an on_bench job whose parcel is not sent back is told "Mark the job ready before handing it over."', async () => {
     const s = await newJobShop(h);
     const { jobId, seeded } = await sentBackJob(s);

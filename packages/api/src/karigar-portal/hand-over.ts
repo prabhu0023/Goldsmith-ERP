@@ -6,7 +6,8 @@
  * and the audit actor is whoever pressed. A create: the router's Idempotency-Key makes a repeat
  * answer the same parcel code.
  *
- * After a send-back (EP-20-S7) an on_bench job goes back in the same parcel: its weighings, QC
+ * After a send-back (EP-20-S7) the job goes back in the same parcel, whether it is still on_bench
+ * or the karigar marked it ready again first: its weighings, QC
  * ticks and draft pieces are deleted and the parcel is reset to stage 1, open, incomplete, in the
  * same transaction. A parcel with a piece past draft, or a draft piece another record points at,
  * is refused and nothing changes.

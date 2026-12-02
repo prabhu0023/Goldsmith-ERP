@@ -159,7 +159,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S7: Karigar can hand over again after a send-back
 
 - **Story ID:** EP-20-S7
-- **Status:** Done
+- **Status:** Partial: AC5's staff `parcels` screen still reads the prototype store until EP-21; the `parcel.handed_over` event for the reset parcel reaching the staff stream is tested (FU-EP20-05, EP-21).
 - **Title:** Karigar can hand over again after a send-back
 - **As a:** Karigar
 - **I want:** when the owner has sent my parcel back and the job is on my bench again, to tap "Sent to the showroom" and have the same parcel reset to weighing, with its weighings, QC ticks and draft tags cleared

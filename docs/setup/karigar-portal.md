@@ -11,9 +11,9 @@ The contract is `packages/shared/src/contract/karigar-portal-contract.ts`; handl
 | Operation | Kind | Who | What it does | Audit |
 | --- | --- | --- | --- | --- |
 | `readMyBench` | read | karigar | Open jobs (not handed over, not cancelled) by agreed date (confirmed, else due) then code, and `finishedThisYear`: jobs handed over in the current Asia/Kolkata year. | none |
-| `handOver` | create | karigar (own job), staff, owner | A `ready` job becomes `handed_over` (`handed_over_at` set) and a parcel `BATCH-YYYY-NNN` is made at stage 1, status `open`, verdict `incomplete`. On an `on_bench` job whose parcel was sent back, the same parcel is reset instead (S7). Emits `parcel.handed_over`. Answers the parcel code. | `job_handed_over`, `parcel_created` or `parcel_reset_after_send_back` |
+| `handOver` | create | karigar (own job), staff, owner | A `ready` job becomes `handed_over` (`handed_over_at` set) and a parcel `BATCH-YYYY-NNN` is made at stage 1, status `open`, verdict `incomplete`. On a job whose parcel was sent back (still `on_bench`, or `ready` again after "Ready for checking"), the same parcel is reset instead (S7). Emits `parcel.handed_over`. Answers the parcel code. | `job_handed_over`, `parcel_created` or `parcel_reset_after_send_back` |
 | `raiseProblem` | create | everyone (a karigar on own jobs only) | Stores problem `PR-NNN` (target kind `job`, status `open`) and stops the job in one transaction. Emits `karigar_job.status_changed` with `{ reason: 'stopped', problemId }`, so the owner gets the EP-11-S4 notice. No version input. | `problem_raised` |
-| `updateJobNote` | command | karigar | Writes `benchNote` (trimmed, at most 500 characters; an empty note clears it) on an own job that is not handed over or cancelled. No live event; the desk sees it on its next `readJob`. | `job_note_updated` |
+| `updateJobNote` | command | karigar | Writes `benchNote` (trimmed, at most 500 characters; an empty note clears it) on an own job that is not handed over or cancelled. No live event; the desk sees it on its next `readJob`, and a staff tracker open on the job keeps the old version until it refetches (FU-EP20-06). | `job_note_updated` |
 
 Used as they are from earlier epics: `listMyJobs`, `readMyJob` (EP-05-S3, EP-19; now with `benchNote`), `acceptJob`, `startJob`, `markJobReady` (EP-19; staff and owner may also record them, decision 3b), `readGoldWithKarigar` (EP-18-S11, called with no id), `readMyKarigarProfile` (EP-16-S12), `readFileLinks` (reference image) and `POST /api/files` (bench photo, EP-09).
 
@@ -81,7 +81,7 @@ Api tests are in `packages/api/test/karigar-portal/`, web tests in `packages/web
 | S6 AC1 to AC5 | `hand-over.test.ts`; `job-sheet.test.tsx`; staff screen FU-EP20-05 |
 | S6 audit | `hand-over.test.ts`, `packages/api/test/audit/every-operation-audits.test.ts` |
 | 3b staff hand-over | `hand-over.test.ts`; `packages/web/src/components/jobs/job-tracker.test.tsx` |
-| S7 AC1 to AC5 | `hand-over-after-send-back.test.ts` |
+| S7 AC1 to AC5 | `hand-over-after-send-back.test.ts`; staff screen FU-EP20-05 |
 | S8 AC1 to AC5 | `raise-problem.test.ts`; `karigar-tabs.test.tsx`; owner screen FU-EP20-05 |
 | S9 AC1, AC3, AC5 | `packages/api/test/pool/custody.test.ts`, `packages/api/test/pool/return-entry.test.ts` (EP-18-S11); `karigar-tabs.test.tsx` (AC1 text); AC5 answers `not_found` (FU-EP20-03) |
 | S9 AC2, AC4 | `karigar-tabs.test.tsx` |
@@ -96,4 +96,4 @@ Api tests are in `packages/api/test/karigar-portal/`, web tests in `packages/web
 
 ## Open items
 
-FU-EP20-01 to FU-EP20-05 in `docs/followups.md`.
+FU-EP20-01 to FU-EP20-06 in `docs/followups.md`.
