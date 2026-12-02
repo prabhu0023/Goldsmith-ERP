@@ -332,6 +332,16 @@ describeDb('Send wishes now (EP-33-S4, S5, S10, S13)', () => {
         [`wish:${priya.code}:birthday:2026`, 'failed'],
         [`wish:${priya.code}:birthday:2026`, 'sent'],
       ]);
+      // One wish_sent for the wish (S13 AC1); the second Send now writes wish_resent.
+      const { rows: entries } = await s.h.pool.query(
+        `select kind, entity_id, actor_name, summary from audit_entries
+          where shop_id = $1 and kind in ('wish_sent', 'wish_resent') order by at, kind = 'wish_resent'`,
+        [s.h.shop.shopId],
+      );
+      expect(entries).toEqual([
+        { kind: 'wish_sent', entity_id: 'WS-2026-00001', actor_name: 'Rajesh Verma', summary: `Birthday wish WS-2026-00001 for ${priya.code} queued` },
+        { kind: 'wish_resent', entity_id: 'WS-2026-00001', actor_name: 'Rajesh Verma', summary: `Birthday wish WS-2026-00001 for ${priya.code} queued again` },
+      ]);
     }));
   it('EP-33-S12 AC3: a temporary provider failure is retried by the EP-10 backoff on the same row', () =>
     withShop(async (s) => {

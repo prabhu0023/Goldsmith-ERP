@@ -136,7 +136,7 @@ The browser's side of the live channel is ordinary operations, all with the rule
 ## Wishes (EP-33)
 
 - **`listWishesQueue`** (read, owner and staff): `{}` → today's and tomorrow's birthdays and anniversaries with `groupLine`, `consentLine`, `action` and `phone` (only on "Call instead" rows).
-- **`sendWishes`** (command, owner and staff): `{ items: [{ customerId, occasion }], senderSlot? }` → one outcome per item (`queued`, `already_wished`, `skipped_not_opted_in`, `refused`). The send runs in the `wish-send` job; audit `wish_sent`.
+- **`sendWishes`** (command, owner and staff): `{ items: [{ customerId, occasion }], senderSlot? }` → one outcome per item (`queued`, `already_wished`, `skipped_not_opted_in`, `refused`). The send runs in the `wish-send` job; audit `wish_sent` (`wish_resent` when a failed wish is queued again).
 - **`readWishSetup`** (read, owner and staff): the sender slots with their version and each occasion's message with its approval state.
 - **`updateWishSenders`** (command, owner only): `{ version, slots, defaultSlot }` → `{ ok, version }`; a stale version is 409 `conflict`; audit `wish_sender_changed`.
 - **`updateWishTemplate`** (command, owner only): `{ occasion, text }` → `{ ok, version }`; registers the new version with Meta through `createWhatsAppTemplate`; audit `wish_template_changed` and `whatsapp_template_registered`.

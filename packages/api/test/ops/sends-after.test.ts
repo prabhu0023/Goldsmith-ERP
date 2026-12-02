@@ -42,6 +42,8 @@ describeDb('sends after a restore point (S9)', () => {
       );
     await wish('WS-BEFORE', BEFORE, 'anniversary');
     await wish('WS-AFTER', AFTER(5), 'birthday');
+    // Queued, then refused at the provider boundary: the report shows it did not go out.
+    await pool.query(`update wishes set delivery_status = 'failed' where shop_id = $1 and code = 'WS-AFTER'`, [shop]);
     const broadcast = async (code: string, at: string) => {
       const id = (
         await pool.query<{ id: string }>(
@@ -93,7 +95,7 @@ describeDb('sends after a restore point (S9)', () => {
       ['notify.karigar_job_overdue_reminder', '2026-05-18T10:16:00.000Z'],
       ['wishes.run_requested', null],
     ]);
-    expect(list.wishes).toEqual([{ code: 'WS-AFTER', kind: 'birthday', at: '2026-05-18T10:05:00.000Z' }]);
+    expect(list.wishes).toEqual([{ code: 'WS-AFTER', kind: 'birthday', at: '2026-05-18T10:05:00.000Z', deliveryStatus: 'failed' }]);
     expect(list.broadcasts).toEqual([{ code: 'BC-AFTER', audience: 'VIP Bridal', at: '2026-05-18T10:10:00.000Z', recipients: 1 }]);
     expect(list.audit.map((a) => [a.kind, a.entityType, a.entityId])).toEqual([
       ['wishes_sent', 'wish', 'WS-AFTER'],
@@ -107,7 +109,7 @@ describeDb('sends after a restore point (S9)', () => {
     const text = JSON.stringify({ sends, lostWork });
     for (const secret of SECRETS) expect(text).not.toContain(secret);
     expect(Object.keys(sends.outbox[0]).sort()).toEqual(['createdAt', 'id', 'publishedAt', 'topic']);
-    expect(Object.keys(sends.wishes[0]).sort()).toEqual(['at', 'code', 'kind']);
+    expect(Object.keys(sends.wishes[0]).sort()).toEqual(['at', 'code', 'deliveryStatus', 'kind']);
     expect(Object.keys(sends.broadcasts[0]).sort()).toEqual(['at', 'audience', 'code', 'recipients']);
     expect(Object.keys(sends.audit[0]).sort()).toEqual(['at', 'entityId', 'entityType', 'id', 'kind']);
   });
@@ -133,6 +135,7 @@ describeDb('sends after a restore point (S9)', () => {
       const r = await cli(['--since', '2026-05-18T10:00:00Z']);
       expect(r).toMatchObject({ code: 0, stderr: '' });
       for (const code of ['WS-AFTER', 'BC-AFTER', 'wishes.run_requested', 'USER-1']) expect(r.stdout).toContain(code);
+      expect(r.stdout).toContain('birthday (failed)');
       for (const code of ['WS-BEFORE', 'BC-BEFORE', 'lead.sla_passed']) expect(r.stdout).not.toContain(code);
       expect(r.stdout).toMatch(/lead_created\s+2/);
       for (const secret of SECRETS) expect(r.stdout).not.toContain(secret);

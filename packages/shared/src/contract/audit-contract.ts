@@ -158,9 +158,10 @@ export const OPERATION_AUDIT_KINDS = {
   createWhatsAppTemplate: ['whatsapp_template_registered'],
   listWhatsAppTemplates: null,
   readWhatsAppMessageStatus: null,
-  // Wishes (EP-33-S13): each queued wish writes wish_sent; a send that queues nothing writes nothing.
+  // Wishes (EP-33-S13): each queued wish writes wish_sent, a failed wish queued again wish_resent;
+  // a send that queues nothing writes nothing.
   listWishesQueue: null,
-  sendWishes: ['wish_sent'],
+  sendWishes: ['wish_sent', 'wish_resent'],
   readWishSetup: null,
   readWishPreview: null,
   listSentWishes: null,

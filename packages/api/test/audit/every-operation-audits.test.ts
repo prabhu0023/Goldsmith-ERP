@@ -456,7 +456,7 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'lead-sla-breach': { kinds: ['lead_marked_late'] },
   'karigar-overdue': { kinds: ['job_marked_overdue', 'job_reminder_sent'] },
   'edit-token-expiry': { kinds: ['edit_token_expired'] },
-  'wishes-9am': { kinds: ['wish_sent'] },
+  'wishes-9am': { kinds: ['wish_sent', 'wish_resent'] },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },

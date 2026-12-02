@@ -5,7 +5,7 @@ Code:
 - Shared rules: `packages/shared/src/domain/wish-rules.ts` (occasions, statuses, the sentences in `WISH_MESSAGES`, `checkWishText`, `wishFirstName`, `wishMetaBody`, `wishProviderTemplateName`, `wishStatusOfReceipt`, `canAdvanceWishStatus`, `wishConsentLine`, `wishGroupLine`).
 - Operations: `packages/shared/src/contract/wishes-contract.ts`.
 - Server: `packages/api/src/wishes/` (`wish-store.ts`, `queue-wish.ts`, `list-wishes-queue.ts`, `send-wishes.ts`, `wish-send-job.ts`, `wish-setup.ts`, `update-wish-senders.ts`, `update-wish-template.ts`, `read-wish-preview.ts`, `list-sent-wishes.ts`, `wish-receipts.ts`, `index.ts`). The 9 am job is `packages/api/src/jobs/handlers/wishes-9am.ts`.
-- Migration: `packages/api/migrations/20261202T1826_ep33_wishes.sql`.
+- Migrations: `packages/api/migrations/20261202T1826_ep33_wishes.sql`, `20261202T1918_ep33_wish_resent.sql` (audit kind `wish_resent`).
 - Web: `packages/web/src/components/marketing/Wishes.tsx` and `wishes-queries.ts` (route `wishes`, off the prototype store).
 
 No test calls Meta. The tests use `FakeWhatsAppProvider` (`packages/api/test/whatsapp/fake-provider.ts`); the helpers are in `packages/api/test/wishes/wish-test-helpers.ts`.
@@ -21,7 +21,7 @@ Decisions the owner made:
 | Who changes settings, messages and senders | The owner only | `updateWishTemplate`, `updateWishSenders` are `ownerOnly`; the switch is EP-13's `setSetting` |
 
 Readings where the stories leave a gap:
-1. **Sending is a job.** No provider call runs in a request. `queueWish` (used by "Send now" and the 9 am run) locks the customer row, checks the occasion is today, checks consent with `consentAtSend`, finds the latest approved message version, inserts the `wishes` row (one per customer, occasion and year), writes `wish_sent` and schedules one `wish-send` job.
+1. **Sending is a job.** No provider call runs in a request. `queueWish` (used by "Send now" and the 9 am run) locks the customer row, checks the occasion is today, checks consent with `consentAtSend`, finds the latest approved message version, inserts the `wishes` row (one per customer, occasion and year), writes `wish_sent` (or `wish_resent` when a failed row is queued again) and schedules one `wish-send` job.
 2. **`kind` is the occasion column.** The existing `wishes.kind` column is kept (renaming breaks EP-02 tests, the seed and `ops/sends-after.ts`); the contract calls it `occasion`.
 3. **"Send now" is a command, not a create.** A create replay answers only `{ ok, id }` and would lose the per-customer outcomes. A retry is safe: the one-per-year rule answers "already wished this year" and sends nothing.
 4. **Sender fallback.** With no wish slot set, a wish goes from EP-12's default sender. `active` applies to wish slots only.
@@ -37,7 +37,7 @@ Readings where the stories leave a gap:
 - `wish_templates`: one row per occasion and version (`text`, `version`, `provider_template_name`, `edited_by`, `edited_at`). Seeded with version 1 of each occasion for every shop (`seed_wish_templates`, trigger `wish_templates_for_new_shop`).
 - `whatsapp_sender_identities` (EP-12, extended): `wish_sender_slot` (1 or 2, unique per shop), `wish_display_name`, `wish_default` (one per shop, needs a slot), `active`, `linked_user_id` (nullable, not settable: G20 open), `version` (bumped on update).
 - `customers`: indexes `customers_dob_month_day` and `customers_anniversary_month_day`.
-- Audit kinds `wish_sent`, `wish_template_changed`, `wish_sender_changed`; entity types `wish`, `wish_template`, `wish_sender`. No phone, date of birth or message text in an entry beyond the owner's template text.
+- Audit kinds `wish_sent` (written when a wish is queued; whether it went out is the row's `delivery_status`), `wish_resent` (a failed wish queued again, so each wish has one `wish_sent`), `wish_template_changed`, `wish_sender_changed`; entity types `wish`, `wish_template`, `wish_sender`. No phone, date of birth or message text in an entry beyond the owner's template text.
 
 ## Operations
 | Operation | Who | Input | Answer | Sentences |

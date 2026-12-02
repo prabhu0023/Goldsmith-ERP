@@ -10,8 +10,10 @@
  *   5. the row is claimed on the unique key (customer, occasion, year): an existing wish answers
  *      "already wished this year"; a failed one is set back to queued and sent again on the same
  *      row (S10 AC5);
- *   6. wish_sent is written (no phone, name or text) and one wish-send job is scheduled; the job
- *      makes the provider call outside this transaction (wish-send-job.ts).
+ *   6. wish_sent is written (no phone, name or text), or wish_resent for a failed wish queued
+ *      again, so each wish has one wish_sent entry (S13 AC1); one wish-send job is scheduled and
+ *      makes the provider call outside this transaction (wish-send-job.ts). The entry records the
+ *      queued wish: whether it went out is the row's delivery_status.
  */
 import {
   addShopDays,
@@ -99,6 +101,7 @@ export async function queueWish(client: pg.PoolClient, shop: ShopContext, input:
   );
   let wishCode: string;
   let runKey: string;
+  let resent = false;
   const earlier = existing.rows[0];
   if (earlier) {
     // A failed wish is sent again on the same row; any other state means it was already wished.
@@ -116,6 +119,7 @@ export async function queueWish(client: pg.PoolClient, shop: ShopContext, input:
     );
     wishCode = earlier.code;
     runKey = `${earlier.code}:${jobs.rows[0].n + 1}`;
+    resent = true;
   } else {
     const code = await nextCode(client, shop, { table: 'wishes', prefix: `WS-${now.getUTCFullYear()}`, pad: 5 });
     const inserted = await client.query<{ code: string }>(
@@ -138,10 +142,10 @@ export async function queueWish(client: pg.PoolClient, shop: ShopContext, input:
     shopId: shop.shopId,
     at: now,
     actor,
-    kind: 'wish_sent',
+    kind: resent ? 'wish_resent' : 'wish_sent',
     entityType: 'wish',
     entityId: wishCode,
-    summary: `${OCCASION_LABEL[occasion]} wish ${wishCode} for ${customer.code} queued`,
+    summary: `${OCCASION_LABEL[occasion]} wish ${wishCode} for ${customer.code} queued${resent ? ' again' : ''}`,
     after: {
       customerId: customer.code,
       occasion,

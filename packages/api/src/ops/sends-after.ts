@@ -2,8 +2,10 @@
  * What was sent after a restore point (EP-38-S9). After a restore the shop must not resend
  * what already went out, and staff must redo the work that was lost. `listSendsSince` reads the
  * live database (read-only) for a time window: outbox events of the `notify.*` and `wishes.*`
- * topics, wishes, broadcasts, and the audit entries of the kinds `wishes_sent`, `wish_sent` (EP-33,
- * one per wish), `broadcast_sent` and `activation_link_sent`. `lostWorkSince` counts audit entries by kind in the same window.
+ * topics, wishes with their delivery status, broadcasts, and the audit entries of the kinds
+ * `wishes_sent`, `wish_sent` (EP-33, written when a wish is queued, one per wish), `broadcast_sent` and
+ * `activation_link_sent`. Whether an EP-33 wish went out is its delivery status (queued, sent,
+ * delivered, failed), not the audit entry. `lostWorkSince` counts audit entries by kind in the same window.
  * Every query selects codes, ids, kinds and times only: never an outbox payload, a message text,
  * a name, a phone number or a token. What the provider did with a message (message id, template,
  * delivery status) needs the notification stories (EP-11, EP-12) and is not listed.
@@ -26,6 +28,8 @@ export interface WishSend {
   code: string;
   kind: string;
   at: string;
+  /** queued, sent, delivered or failed (EP-33-S1). */
+  deliveryStatus: string;
 }
 export interface BroadcastSend {
   code: string;
@@ -72,8 +76,8 @@ export async function listSendsSince(db: Queryable, window: SendWindow): Promise
       order by created_at, id`,
     range,
   );
-  const wishes = await db.query<{ code: string; kind: string; at: Date }>(
-    `select code, kind, at from wishes
+  const wishes = await db.query<{ code: string; kind: string; at: Date; delivery_status: string }>(
+    `select code, kind, at, delivery_status from wishes
       where at >= $1 and ($2::timestamptz is null or at <= $2) order by at, code`,
     range,
   );
@@ -97,7 +101,7 @@ export async function listSendsSince(db: Queryable, window: SendWindow): Promise
       createdAt: iso(r.created_at),
       publishedAt: r.published_at ? iso(r.published_at) : null,
     })),
-    wishes: wishes.rows.map((r) => ({ code: r.code, kind: r.kind, at: iso(r.at) })),
+    wishes: wishes.rows.map((r) => ({ code: r.code, kind: r.kind, at: iso(r.at), deliveryStatus: r.delivery_status })),
     broadcasts: broadcasts.rows.map((r) => ({
       code: r.code,
       audience: r.audience,

@@ -99,6 +99,7 @@ export const AUDIT_ACTIONS = [
   'whatsapp_template_status_changed',
   // EP-33 wishes.
   'wish_sent',
+  'wish_resent',
   'wish_template_changed',
   'wish_sender_changed',
   // EP-15 design master.
@@ -204,6 +205,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   whatsapp_template_registered: 'WhatsApp template registered',
   whatsapp_template_status_changed: 'WhatsApp template status changed',
   wish_sent: 'Wish sent',
+  wish_resent: 'Wish sent again',
   wish_template_changed: 'Wish message changed',
   wish_sender_changed: 'Wish senders changed',
   design_added: 'Design added',
@@ -329,6 +331,7 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   whatsapp_template_registered: 'whatsapp_template',
   whatsapp_template_status_changed: 'whatsapp_template',
   wish_sent: 'wish',
+  wish_resent: 'wish',
   wish_template_changed: 'wish_template',
   wish_sender_changed: 'wish_sender',
   design_added: 'design',
