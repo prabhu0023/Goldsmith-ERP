@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { gramsToUnits } from '@goldsmith/shared';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { newUser } from '../support/api-harness.js';
 import { addPiece, columnsOf, describeDb, expectPgError, newShop, testPool } from './db-test-helpers.js';
 
 describeDb('leads, items and fields (EP-02-S7)', () => {
@@ -43,8 +44,79 @@ describeDb('leads, items and fields (EP-02-S7)', () => {
     await expectPgError(addLead(shopId, { source: 'phone' }), '23514');
     await expectPgError(addLead(shopId, { state: 'closed' }), '23514');
   });
+  const addUser = async (shopId: string, name: string) => newUser(pool, { shopId, locationId: '' }, { name });
+  it('EP-28-S1 AC1: a manual lead keeps source, state, UTC arrival, empty message, customer and SLA limit', async () => {
+    const { shopId } = await newShop(pool);
+    const customer = (
+      await pool.query<{ id: string }>(
+        `insert into customers (shop_id, code, name, phone, customer_group) values ($1, 'CU-005', 'Mrs Nair', '+919840155505', 'Regular') returning id`,
+        [shopId],
+      )
+    ).rows[0].id;
+    const rajesh = await addUser(shopId, 'Rajesh Verma');
+    await pool.query(
+      `insert into leads (shop_id, code, source, state, arrived_at, customer_name, customer_id, taken_by, taken_at, sla_limit_hours)
+       values ($1, 'LD-2026-214', 'counter', 'opened', '2026-11-21T15:30:00+05:30', 'Mrs Nair', $2, $3, '2026-11-21T10:00:00Z', 8)`,
+      [shopId, customer, rajesh],
+    );
+    const { rows } = await pool.query(
+      `select source, state, to_char(arrived_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI') as arrived_utc, message,
+              customer_id, taken_by, sla_limit_hours, lost_reason
+         from leads where shop_id = $1 and code = 'LD-2026-214'`,
+      [shopId],
+    );
+    expect(rows).toEqual([
+      {
+        source: 'counter',
+        state: 'opened',
+        arrived_utc: '2026-11-21T10:00',
+        message: null,
+        customer_id: customer,
+        taken_by: rajesh,
+        sla_limit_hours: 8,
+        lost_reason: null,
+      },
+    ]);
+    const cols = await columnsOf(pool, 'leads');
+    expect(cols.customer_id).toMatchObject({ type: 'uuid', nullable: true });
+    expect(cols.taken_by).toMatchObject({ type: 'uuid', nullable: true });
+    expect(cols.taken_at).toMatchObject({ type: 'timestamp with time zone', nullable: true });
+    expect(cols.sla_breached_at).toMatchObject({ type: 'timestamp with time zone' });
+    expect(cols.sla_limit_hours).toMatchObject({ type: 'integer', nullable: true });
+    expect(cols).not.toHaveProperty('taken_by_name');
+    // The customer is optional.
+    await pool.query(`insert into leads (shop_id, code, source, state) values ($1, 'LD-2026-215', 'counter', 'opened')`, [shopId]);
+  });
+  it('EP-28-S1 AC3: rejects state expired, source phone, a taker who is not a user and a customer of another shop', async () => {
+    const { shopId } = await newShop(pool);
+    const other = await newShop(pool, 'Other shop');
+    await expectPgError(addLead(shopId, { state: 'expired' }), '23514');
+    await expectPgError(addLead(shopId, { source: 'phone' }), '23514');
+    const insertWith = (column: string, value: string) =>
+      pool.query(`insert into leads (shop_id, code, source, state, ${column}) values ($1, 'LD-2026-301', 'counter', 'opened', $2)`, [
+        shopId,
+        value,
+      ]);
+    await expectPgError(insertWith('taken_by', randomUUID()), '23503');
+    await expectPgError(insertWith('taken_by', await addUser(other.shopId, 'Not here')), '23503');
+    await expectPgError(insertWith('sla_limit_hours', '0'), '23514');
+  });
+  it('EP-28-S1 AC4: rejects a lost lead with an empty or blank reason', async () => {
+    const { shopId } = await newShop(pool);
+    const lost = (reason: string | null) =>
+      pool.query(`insert into leads (shop_id, code, source, state, lost_reason) values ($1, 'LD-2026-302', 'counter', 'lost', $2)`, [
+        shopId,
+        reason,
+      ]);
+    await expectPgError(lost(null), '23514');
+    await expectPgError(lost(''), '23514');
+    await expectPgError(lost('   '), '23514');
+    await lost('bought elsewhere');
+    const id = (await addLead(shopId, { state: 'opened' })).rows[0].id;
+    await expectPgError(pool.query(`update leads set state = 'lost' where id = $1`, [id]), '23514');
+  });
 
-  it('stores the approximate weight in units and keeps null as null', async () => {
+  it('EP-28-S1 AC2: stores the approximate weight 45.5 g as 455000 units and keeps null as null', async () => {
     const { shopId } = await newShop(pool);
     const lead = (await addLead(shopId)).rows[0].id;
     const parsed = gramsToUnits('45.5');

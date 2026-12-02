@@ -1,47 +1,56 @@
+import type { LeadSource } from '@goldsmith/shared';
 import { AlertTriangle, Mail, MessageCircle, Plus, Store } from 'lucide-react';
 import { useState } from 'react';
-import { ago } from '@goldsmith/shared';
-import { slaRunning, slaState } from '@goldsmith/shared';
-import { useStore } from '../../store/StoreProvider';
-import type { Lead, LeadSource } from '@goldsmith/shared';
-import { Button, Card, PageHeader, Pill, SectionLabel, StatusChip, cn } from '../ui';
-import { firstName, flaggedCount, sourceLabel } from './util';
-
-type Tab = 'glance' | 'worked' | 'all';
-
+import { defineQuery } from '../../query/query-client';
+import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
+import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { Button, Card, PageHeader, Pill, QueryBoundary, ReadError, SectionLabel, StatusChip, cn } from '../ui';
+import { LeadDrawer } from './LeadDrawer';
+import { LEAD_TAB_LABELS, emptyTabSentence, slaLine, tabLabel } from './lead-rows';
+import type { LeadRow, LeadTab } from './lead-rows';
+import { sourceLabel } from './util';
 const sourceIcon: Record<LeadSource, typeof Mail> = { whatsapp: MessageCircle, email: Mail, counter: Store };
-
+/** The leads inbox (EP-28-S6, S7). Staff and the owner; rows, counts, ages and SLA labels come from the server. */
 export function LeadInbox() {
-  const { state, go, now } = useStore();
-  const [tab, setTab] = useState<Tab>('glance');
-  const sla = state.settings.leadSlaHours;
-
-  const glance = state.leads.filter((l) => l.state === 'needs_glance');
-  const worked = state.leads.filter((l) => l.state === 'opened' || l.state === 'being_worked');
-  const lists: Record<Tab, Lead[]> = { glance, worked, all: state.leads };
-  const shown = [...lists[tab]].sort((a, b) => a.arrivedAt - b.arrivedAt);
-  const tabs: { id: Tab; label: string; n: number }[] = [
-    { id: 'glance', label: 'Needs a glance', n: glance.length },
-    { id: 'worked', label: 'Being worked', n: worked.length },
-    { id: 'all', label: 'All', n: state.leads.length },
-  ];
-
-  const open = (l: Lead) => (l.state === 'needs_glance' ? go('lead-review', { leadId: l.id }) : go('lead-convert', { leadId: l.id }));
-
+  const { can } = useSession();
+  if (!can('listLeads')) {
+    return (
+      <div>
+        <PageHeader title="Leads" />
+        <Card>
+          <p className="text-[15px] text-ink-2">Your role cannot see the leads.</p>
+        </Card>
+      </div>
+    );
+  }
+  return <Inbox />;
+}
+function Inbox() {
+  const { go, route } = useNavigation();
+  const { can } = useSession();
+  const [tab, setTab] = useState<LeadTab>('glance');
+  const [selected, setSelected] = useState<string | null>(route.params?.leadId ?? null);
+  const list = usePagedQuery({ op: 'listLeads', input: { tab } });
+  // The first page's entry: it carries the three tab totals.
+  const first = useQuery(defineQuery({ op: 'listLeads', input: { tab } }));
+  const counts = first.data?.counts;
   return (
     <div>
       <PageHeader
         title="Leads"
         subtitle="Orders that came in by message, and ones you took at the counter. Nothing a customer sends is ever dropped."
         actions={
-          <Button variant="primary" icon={<Plus size={16} />} onClick={() => go('lead-create')}>
-            Add a lead by hand
-          </Button>
+          can('createLead') ? (
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => go('lead-create')}>
+              Add a lead by hand
+            </Button>
+          ) : undefined
         }
       />
-
       <div role="tablist" aria-label="Lead lists" className="mb-4 flex flex-wrap items-center gap-2 border-b border-line">
-        {tabs.map((t) => (
+        {LEAD_TAB_LABELS.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -53,78 +62,40 @@ export function LeadInbox() {
               tab === t.id ? 'border-gold text-ink' : 'border-transparent text-ink-3 hover:text-ink',
             )}
           >
-            {t.label} · {t.n}
+            {tabLabel(t.id, counts)}
           </button>
         ))}
         <span className="ml-auto pb-2 text-[13px] text-ink-4">Oldest first</span>
       </div>
-
-      {shown.length === 0 ? (
-        <Card>
-          <p className="text-[15px] text-ink-2">Nothing here. Every lead has been looked at.</p>
-        </Card>
-      ) : (
-        <ul className="space-y-3">
-          {shown.map((l) => {
-            const s = slaState(l, now, sla);
-            const Icon = sourceIcon[l.source];
-            const flagged = flaggedCount(l);
-            const unreadable = l.confidence === 'unreadable';
-            const cta = l.state === 'needs_glance' ? (unreadable ? 'Open and read' : l.confidence === 'unsure' ? 'Check and keep' : 'Open') : 'Open';
-            return (
-              <li key={l.id}>
-                <Card
-                  className={cn(
-                    'flex flex-wrap items-center gap-4 border-l-4',
-                    unreadable ? 'border-l-stop' : s.phase === 'late' ? 'border-l-stop' : l.state === 'needs_glance' ? 'border-l-wait' : 'border-l-live',
-                  )}
-                >
-                  <div className="min-w-[16rem] flex-1">
-                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                      {l.state === 'needs_glance' ? (
-                        unreadable ? (
-                          <StatusChip tone="stop" label="Please check" />
-                        ) : l.confidence === 'unsure' ? (
-                          <StatusChip tone="wait" label={`${flagged} field${flagged === 1 ? '' : 's'} to confirm`} />
-                        ) : (
-                          <StatusChip tone="live" label="Read cleanly" />
-                        )
-                      ) : (
-                        <StatusChip kind="lead" value={l.state} />
-                      )}
-                      <Pill>
-                        <Icon size={14} className="mr-1" aria-hidden />
-                        {sourceLabel[l.source]}
-                      </Pill>
-                    </div>
-                    <p className="text-[15px] font-semibold text-ink">{l.title}</p>
-                    <p className="mt-1 text-sm text-ink-3">
-                      {l.source === 'counter' && l.takenBy
-                        ? `taken ${ago(l.arrivedAt, now)} by ${firstName(l.takenBy)}`
-                        : `arrived ${ago(l.arrivedAt, now)}`}
-                    </p>
-                    {slaRunning(l) && (
-                      <p className={cn('mt-1 flex items-center gap-1.5 text-sm font-semibold', s.phase === 'late' ? 'text-stop' : 'text-ink-3')}>
-                        {s.phase === 'late' && <AlertTriangle size={15} aria-hidden />}
-                        {s.label}
-                      </p>
-                    )}
-                    {!slaRunning(l) && l.state === 'being_worked' && <p className="mt-1 text-sm font-semibold text-live">being worked</p>}
-                  </div>
-                  <Button variant={l.state === 'needs_glance' ? 'primary' : 'secondary'} onClick={() => open(l)}>
-                    {cta}
-                  </Button>
-                </Card>
+      <QueryBoundary label="leads" query={pagedBoundaryQuery(list)}>
+        {list.items.length === 0 ? (
+          <Card>
+            <p className="text-[15px] text-ink-2">{emptyTabSentence(tab)}</p>
+          </Card>
+        ) : (
+          <ul className="space-y-3">
+            {list.items.map((l) => (
+              <li key={l.leadId}>
+                <LeadRowCard lead={l} onOpen={() => setSelected(l.leadId)} />
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        )}
+      </QueryBoundary>
+      {list.loadMoreError && (
+        <div className="mt-3">
+          <ReadError message={list.loadMoreError.message} code={list.loadMoreError.code} onRetry={list.loadMore} />
+        </div>
       )}
-
+      {list.loadingMore && <p className="mt-3 text-sm text-ink-3">Loading the leads…</p>}
+      {list.hasMore && !list.loadingMore && !list.loadMoreError && (
+        <div className="mt-4">
+          <Button onClick={list.loadMore}>Load more</Button>
+        </div>
+      )}
       <p className="mt-4 text-sm text-ink-3">
         A message we cannot read still becomes a lead, flagged in red. It is never thrown away. The clock just starts ticking on it like any other.
       </p>
-
       <section className="mt-8">
         <SectionLabel className="mb-3">Every lead arrives one of two ways</SectionLabel>
         <div className="grid gap-4 md:grid-cols-2">
@@ -142,6 +113,50 @@ export function LeadInbox() {
           </Card>
         </div>
       </section>
+      {selected && <LeadDrawer key={selected} leadId={selected} onClose={() => setSelected(null)} />}
     </div>
+  );
+}
+function LeadRowCard({ lead: l, onOpen }: { lead: LeadRow; onOpen: () => void }) {
+  const Icon = sourceIcon[l.source];
+  const sla = slaLine(l);
+  const unreadable = l.confidence === 'unreadable';
+  const glance = l.state === 'needs_glance';
+  const cta = glance ? (unreadable ? 'Open and read' : l.confidence === 'unsure' ? 'Check and keep' : 'Open') : 'Open';
+  return (
+    <Card className={cn('flex flex-wrap items-center gap-4 border-l-4', unreadable || sla?.late ? 'border-l-stop' : glance ? 'border-l-wait' : 'border-l-live')}>
+      <div className="min-w-[16rem] flex-1">
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          {glance ? (
+            unreadable ? (
+              <StatusChip tone="stop" label="Please check" />
+            ) : l.confidence === 'unsure' ? (
+              <StatusChip tone="wait" label="Fields to confirm" />
+            ) : (
+              <StatusChip tone="live" label="Read cleanly" />
+            )
+          ) : (
+            <StatusChip kind="lead" value={l.state} />
+          )}
+          <Pill>
+            <Icon size={14} className="mr-1" aria-hidden />
+            {sourceLabel[l.source]}
+          </Pill>
+          <span className="font-mono text-[13px] text-ink-4">{l.leadId}</span>
+        </div>
+        <p className="text-[15px] font-semibold text-ink">{l.title}</p>
+        <p className="mt-1 text-sm text-ink-3">{l.ageLabel}</p>
+        {sla && (
+          <p className={cn('mt-1 flex items-center gap-1.5 text-sm font-semibold', sla.late ? 'text-stop' : 'text-ink-3')}>
+            {sla.late && <AlertTriangle size={15} aria-hidden />}
+            {sla.label}
+          </p>
+        )}
+        {!sla && l.state === 'being_worked' && <p className="mt-1 text-sm font-semibold text-live">being worked</p>}
+      </div>
+      <Button variant={glance ? 'primary' : 'secondary'} onClick={onOpen}>
+        {cta}
+      </Button>
+    </Card>
   );
 }

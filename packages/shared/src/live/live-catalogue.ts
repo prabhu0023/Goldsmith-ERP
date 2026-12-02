@@ -171,7 +171,7 @@ export const ENTITY_READ_PERMISSIONS = {
   piece: ['readPiece'],
   parcel: ['saveTag'],
   piece_edit: ['proposeEdit'],
-  lead: ['markLeadLost'],
+  lead: ['readLead'],
   karigar_job: ['createOrderCopyAndJob', 'readMyJob'],
   metal_pool: ['readPoolBalance'],
   user: ['listUsers'],

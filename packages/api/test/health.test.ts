@@ -1,4 +1,4 @@
-import type { Server } from 'node:http';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { createApp, type AppDeps } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { createPool } from '../src/db/connection.js';
 import { describeDb, testPool } from './db/db-test-helpers.js';
+import { metaCloudProvider } from '../src/whatsapp/meta-cloud-provider.js';
 
 const config = loadConfig({
   APP_ENV: 'development',
@@ -190,6 +191,64 @@ describe('GET /health with the database down (EP-03-S10 AC2, AC4, AC5)', () => {
       const res = await fetch(`${app.base}/nope`);
       expect(res.status).toBe(404);
       expect(await res.json()).toEqual({ code: 'not_found', message: 'Nothing is here.' });
+    } finally {
+      await app.close();
+    }
+  });
+});
+describeDb('GET /health with a WhatsApp provider (EP-12-S1 AC4)', () => {
+  const TOKEN = 'fake-health-token-ww31';
+  let pool: pg.Pool;
+  let meta: Server;
+  let metaUp = true;
+  let metaBase = '';
+  beforeAll(async () => {
+    pool = testPool(2);
+    // A local stand-in for Meta's Graph API; no test calls Meta.
+    meta = createHttpServer((_req, res) => {
+      res.statusCode = metaUp ? 200 : 503;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(metaUp ? { id: 'waba-1' } : { error: { message: 'unavailable' } }));
+    });
+    await new Promise<void>((resolve) => meta.listen(0, '127.0.0.1', resolve));
+    metaBase = `http://127.0.0.1:${(meta.address() as AddressInfo).port}/v21.0`;
+  });
+  afterAll(async () => {
+    meta.closeAllConnections();
+    await new Promise<void>((resolve) => meta.close(() => resolve()));
+    await pool.end();
+  });
+  it('reports the provider up when it answers and down when it does not, with no credential; the status still follows the database', async () => {
+    const provider = metaCloudProvider({ accessToken: TOKEN, businessAccountId: 'waba-1', apiBaseUrl: metaBase, log: () => {} });
+    const app = await serve({ pool, whatsapp: { provider } });
+    try {
+      metaUp = true;
+      const up = await fetch(`${app.base}/health`);
+      expect(up.status).toBe(200);
+      const upBody = (await up.json()) as Record<string, unknown>;
+      expect(upBody).toEqual({ status: 'ok', service: 'api', env: 'development', api: 'up', database: 'up', shared: 'ok', whatsapp: 'up' });
+      metaUp = false;
+      const down = await fetch(`${app.base}/health`);
+      expect(down.status).toBe(200);
+      const downBody = (await down.json()) as Record<string, unknown>;
+      expect(downBody.whatsapp).toBe('down');
+      for (const body of [upBody, downBody]) {
+        expectNoSecrets(body);
+        expect(JSON.stringify(body)).not.toContain(TOKEN);
+        expect(JSON.stringify(body)).not.toContain('waba-1');
+      }
+    } finally {
+      await app.close();
+    }
+  });
+  it('reports a provider that never answers as down within the health timeout', async () => {
+    const hung = { ping: () => new Promise<'up' | 'down'>(() => {}) } as unknown as NonNullable<AppDeps['whatsapp']>['provider'];
+    const app = await serve({ pool, healthTimeoutMs: 200, whatsapp: { provider: hung } });
+    try {
+      const started = Date.now();
+      const res = await fetch(`${app.base}/health`);
+      expect(((await res.json()) as { whatsapp: string }).whatsapp).toBe('down');
+      expect(Date.now() - started).toBeLessThan(1500);
     } finally {
       await app.close();
     }

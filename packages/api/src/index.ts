@@ -11,10 +11,24 @@ import { createLiveChannel, type LiveChannel } from './live/live-channel.js';
 import { createScheduler, type Scheduler } from './jobs/scheduler.js';
 import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from './notifications/email-sender.js';
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
+import { NOTIFY_DELIVER_JOB } from './notifications/notification-store.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
-import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
+import { installationShop } from './auth/installation-shop.js';
+import { loadShopContext } from './db/shop-context.js';
+import { syncSenderIdentities } from './whatsapp/sender-identities.js';
+import { whatsappWebhookJob } from './whatsapp/inbound.js';
+import { recordingLeadIntake } from './whatsapp/lead-intake.js';
+import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
+import { type AlertRoute, createAlertRoute, jobFailedAlert, sendFailedAlert } from './observability/alerts/alert-route.js';
+import { defaultLogger } from './observability/logger.js';
+import { OPS_RETENTION_JOB, opsRetentionJob } from './observability/ops-retention.js';
+import { createRequestMetrics, REQUEST_METRICS_FLUSH_MS } from './observability/request-metrics.js';
 import { systemClock } from './pipeline/server-clock.js';
+import { deletionRunJob } from './privacy/deletion-run.js';
+import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
+import { rateCounterCleanupJob } from './security/rate-counter-cleanup.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
+import { accessReviewReminderJob } from './users/access-review-reminder.js';
 
 /**
  * The api must not be able to change audit entries (EP-06-S1, FU-001): staging and production
@@ -82,16 +96,70 @@ async function start(): Promise<void> {
     };
     console.log(`[files] object storage bucket ${storage.bucket} ready`);
   }
-  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp is a stub until EP-12,
-  // and in production every WhatsApp send fails (and is reported) until then.
+  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp follows
+  // WHATSAPP_DELIVERY_MODE (EP-12): the Meta Cloud API, the dev stub, or off (every send fails).
   const email: EmailSender =
     config.accountEmailMode === 'gmail' && config.gmail
       ? gmailEmailSender(config.gmail)
       : config.accountEmailMode === 'stub'
         ? new StubEmailSender()
         : disabledEmailSender;
-  const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp })] : productionJobs;
+  const whatsapp = whatsAppFromConfig(config, { pool, clock: systemClock });
+  if (whatsapp.mode === 'whatsapp' && config.whatsapp && pool) {
+    // Every configured sender number exists as a SenderIdentity row (EP-12-S1 AC5).
+    try {
+      const shopId = await installationShop(pool);
+      if (shopId === null) console.log('[whatsapp] no shop yet: sender numbers are set up on the next start');
+      else await syncSenderIdentities(pool, await loadShopContext(pool, shopId), config.whatsapp.senders);
+    } catch (err) {
+      console.error(`[whatsapp] could not set up the sender numbers: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
+  // Structured JSON log lines on stdout, one request id across api, jobs, notices and live (EP-37-S1).
+  const logger = defaultLogger;
+  // Alerts to the developer by email (ALERT_EMAIL) through the same sender, stored in ops_alerts (EP-37).
+  const alerts: AlertRoute | undefined = pool
+    ? createAlertRoute({
+        pool,
+        email,
+        alertEmail: config.alertEmail,
+        logger,
+        clock: systemClock,
+        groupMinutes: config.alertGroupMinutes,
+        environment: config.appEnv,
+      })
+    : undefined;
+  const reportDeliveryFailure = alerts && (async (f: Parameters<typeof sendFailedAlert>[0]) => void (await alerts.raise(sendFailedAlert(f))));
+  // ops-retention keeps operational rows LOG_RETENTION_DAYS (EP-37-S11).
+  const configuredJobs = productionJobs.map((j) =>
+    j.name === OPS_RETENTION_JOB ? opsRetentionJob({ retentionDays: config.logRetentionDays, logger }) : j,
+  );
+  const notifyJobs = pool
+    ? [
+        ...configuredJobs,
+        notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender, logger, reportDeliveryFailure }),
+        rateCounterCleanupJob,
+        // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
+        deletionRunJob({ storage, log: console.log }),
+        // The access review reminder (EP-39-S12); its first run opens the first review.
+        accessReviewReminderJob({ intervalDays: config.accessReviewIntervalDays }),
+      ]
+    : configuredJobs;
+  // The webhook's work (EP-12-S7 to S10): stored messages, opt-outs, media, receipts, template status.
+  const baseJobs =
+    pool && whatsapp.mode === 'whatsapp' && whatsapp.provider && whatsapp.webhook
+      ? [
+          ...notifyJobs,
+          whatsappWebhookJob({
+            pool,
+            provider: whatsapp.provider,
+            intake: recordingLeadIntake(),
+            files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
+            optOutKeywords: whatsapp.webhook.optOutKeywords,
+          }),
+        ]
+      : notifyJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -106,13 +174,40 @@ async function start(): Promise<void> {
   let scheduler: Scheduler | undefined;
   // The live channel (EP-07): one per process, serving GET /api/live (Server-Sent Events, D3).
   const live: LiveChannel | undefined = pool
-    ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error })
+    ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error, logger })
     : undefined;
   // The notification consumer (EP-11): committed outbox rows to notifications.
   const notifications: NotificationConsumer | undefined = pool
-    ? createNotificationConsumer({ pool, clock: systemClock })
+    ? createNotificationConsumer({ pool, clock: systemClock, logger })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live }).listen(config.port, () => {
+  const dailyJobs = new Set(jobs.filter((j) => j.schedule.kind === 'daily').map((j) => j.name));
+  // A failed run raises job_failed; notify-deliver's final failure is already a send alert (EP-37-S6).
+  const onJobFailed = alerts
+    ? async (f: Parameters<typeof jobFailedAlert>[0]) => {
+        if (f.jobName !== NOTIFY_DELIVER_JOB) await alerts.raise(jobFailedAlert(f, systemClock.now(), { daily: dailyJobs.has(f.jobName) }));
+      }
+    : undefined;
+  // Request counts per minute for ops:dashboard (EP-37-S9), written once a minute and on shutdown.
+  const metrics = pool ? createRequestMetrics({ logger }) : undefined;
+  const flushMetrics = async (): Promise<void> => {
+    if (pool && metrics) await metrics.flush(pool);
+  };
+  const flushTimer = setInterval(() => void flushMetrics(), REQUEST_METRICS_FLUSH_MS).unref();
+  // The general API limit (EP-39-S3), counted in the database so it holds across instances.
+  const rateLimiter = pool
+    ? createGeneralRateLimiter({ pool, clock: systemClock, limits: config.apiRateLimits, secret: config.sessionSecret })
+    : undefined;
+  const server = createApp(config, {
+    pool,
+    sessions,
+    files,
+    live,
+    rateLimiter,
+    whatsapp: { provider: whatsapp.provider, webhook: whatsapp.webhook },
+    logger,
+    alerts,
+    metrics,
+  }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();
@@ -123,7 +218,7 @@ async function start(): Promise<void> {
       console.log('[notify] notification consumer started');
     }
     if (config.jobsEnabled && pool) {
-      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs });
+      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs, logger, onJobFailed });
       scheduler.start();
       console.log(`[jobs] scheduler started (poll ${config.jobsPollIntervalMs} ms)`);
     }
@@ -143,6 +238,8 @@ async function start(): Promise<void> {
     await notifications?.stop();
     await scheduler?.stop();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    clearInterval(flushTimer);
+    await flushMetrics();
     await pool?.end();
     process.exit(0);
   };

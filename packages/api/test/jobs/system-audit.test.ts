@@ -67,7 +67,8 @@ describeDb('System actor audit (EP-10-S12)', () => {
         kind: 'lead_marked_late',
         reference: 'LD-2026-931',
         before_value: { slaBreachedAt: null },
-        after_value: { slaBreachedAt: '2026-11-01T17:00:00.000Z' },
+        // EP-28-S9 AC1: the limit and the audience as set when it passed.
+        after_value: { slaBreachedAt: '2026-11-01T17:00:00.000Z', limitHours: 8, audience: 'staff_then_owner' },
       }),
     ]);
   });

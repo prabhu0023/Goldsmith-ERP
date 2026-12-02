@@ -23,7 +23,9 @@ describeDb('EP-11 notification schema', () => {
       [shop.shopId],
     );
     expect(rows.map((r) => r.kind)).toEqual([
+      'access_review_due',
       'account_activation',
+      'deletion_request_open',
       'edit_proposed',
       'job_overdue',
       'job_overdue_reminder',
@@ -31,6 +33,7 @@ describeDb('EP-11 notification schema', () => {
       'job_stopped',
       'lead_late',
       'lead_new',
+      'ops_alert',
       'parcel_mismatch',
       'parcel_problem',
       'password_reset',

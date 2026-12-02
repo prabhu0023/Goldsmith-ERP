@@ -2,8 +2,11 @@ import { AUTH_MESSAGES } from '@goldsmith/shared';
 import type { RoleId } from '@goldsmith/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ActionError } from '../components/ui';
 import { AccountMenu } from '../components/ui/AccountMenu';
+import { createActionController, defineAuthAction } from '../query/action-controller';
 import { createConnectionStore } from '../query/connection';
+import { fakeApi } from '../query/test-support';
 import { ConnectionProvider } from '../query/use-connection';
 import { useNavigation } from '../shell/navigation';
 import { useSession } from '../shell/session-context';
@@ -59,6 +62,29 @@ describe('sign-in screens (EP-04-S3, S7, S12)', () => {
     const html = renderToStaticMarkup(<SignInPage notice={AUTH_MESSAGES.sessionEnded} onSignedIn={noop} onForgot={noop} />);
     expect(html).toContain('Your session has ended. Sign in again.');
     expect(html.indexOf('Your session has ended.')).toBeLessThan(html.indexOf('<form'));
+  });
+});
+describe('karigar sign-in on the phone (EP-20-S2)', () => {
+  it('S2 AC2: every button and input is 56 px tall and no text is below 15 px', () => {
+    const html = renderToStaticMarkup(<SignInPage notice={AUTH_MESSAGES.sessionEnded} onSignedIn={noop} onForgot={noop} />);
+    const tags = targets(html);
+    expect(tags.length).toBeGreaterThanOrEqual(4);
+    for (const tag of tags) expect(tag).toMatch(/class="[^"]*\bmin-h-14\b/);
+    expect(html).not.toMatch(/\btext-(xs|sm|\[1[0-4]px\])\b/);
+  });
+  it('S2 AC3: a wrong password shows the server sentence at 15 px, and Forgot password is offered', async () => {
+    const controller = createActionController({
+      def: defineAuthAction({ op: 'signIn' }),
+      api: fakeApi().api,
+      authFn: async () => ({ ok: false, code: 'unauthenticated', message: AUTH_MESSAGES.wrongPassword }),
+    });
+    await controller.run({ phone: '98410 11114', password: 'wrong' });
+    // The sign-in page shows its refusal through this ActionError at the karigar size.
+    const refusal = renderToStaticMarkup(<ActionError refusal={controller.getSnapshot().refusal} size="karigar" />);
+    expect(refusal).toContain('Phone number or password is wrong.');
+    expect(refusal).toContain('text-[15px]');
+    const page = renderToStaticMarkup(<SignInPage onSignedIn={noop} onForgot={noop} />);
+    expect(page).toMatch(/<button[^>]*class="[^"]*min-h-14[^"]*text-\[15px\][^"]*"[^>]*>Forgot password</);
   });
 });
 describe('after sign-in (EP-04-S6)', () => {

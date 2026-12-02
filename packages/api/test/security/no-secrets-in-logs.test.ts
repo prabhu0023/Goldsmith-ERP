@@ -5,16 +5,22 @@
  * server logged, everything written to console.*, every HTTP error body, and the outbox and job
  * run rows, for each password, link token and six-digit code used. The link inside the stub
  * mailbox is the one place a link token is allowed (it is the email) and is not scanned.
- * Log redaction (EP-37-S2) and the WhatsApp message store (EP-12-S11) are not built yet, so
- * S11 AC3 and AC4 are follow-ups (docs/followups.md).
+ * A WhatsApp flow sends an owner edit code (EP-12-S11) and fails one send whose provider error
+ * echoes it; the stored WhatsApp messages are scanned too (S11 AC4). S11 AC3: the structured log
+ * lines (EP-37-S1, redacted by EP-37-S2) are scanned too.
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
+import { manualClock } from '../jobs/job-test-helpers.js';
+import { sendTemplateMessage } from '../../src/whatsapp/outbound.js';
+import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
+import { addSenders, addTemplate, DEFAULT_SENDER_REF } from '../whatsapp/whatsapp-test-helpers.js';
 import { activationToken, PASSWORD, signIn, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
 const WRONG_PASSWORD = 'not-the-password-71';
 const ACTIVATION_PASSWORD = 'Meena-sets-2026';
 const RESET_PASSWORD = 'Meena-resets-2027';
 const REJECTED_PASSWORD = 'bad-body-pass-1';
+const EDIT_CODE = '480913';
 const MEENA = { name: 'Meena Iyer', phone: '+91 98410 66666', email: 'meena.iyer@example.com', role: 'staff' };
 interface Flow {
   name: string;
@@ -76,6 +82,23 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
     const deactivated = await h.asOwner('deactivateUser', { userId: meena, version: (await userRow(h, meena)).version, reason: 'Left the shop' });
     expect(deactivated.status).toBe(200);
     flow('deactivate', [ACTIVATION_PASSWORD, RESET_PASSWORD], deactivated);
+    // An owner edit code goes out by WhatsApp; a second send fails with the code echoed back.
+    const fake = new FakeWhatsAppProvider();
+    await addSenders(h.pool, h.shop);
+    await addTemplate(h.pool, h.shop, { name: 'edit_token', purpose: 'edit_token', body: 'JGD: confirm edit to {{1}}. Token {{2}}', secretVariables: [2] }, fake);
+    const wa = { pool: h.pool, provider: fake, clock: manualClock('2026-12-01T05:30:00.000Z'), defaultSenderRef: DEFAULT_SENDER_REF, log: console.log };
+    const send = () =>
+      sendTemplateMessage(wa, h.shop, {
+        templateName: 'edit_token',
+        recipient: { type: 'user', id: h.ownerId },
+        params: ['TAG-8841', { secret: EDIT_CODE, reference: 'edt-7f3a1c' }],
+      });
+    const sent = await send();
+    expect(sent.status).toBe('sent');
+    fake.failNext({ kind: 'rejected', code: 131008, message: `Bad body: TAG-8841 Token ${EDIT_CODE} (480 913)` });
+    const failed = await send();
+    expect(failed.status).toBe('failed');
+    flow('whatsapp edit code', [EDIT_CODE, '480 913'], { body: sent }, { body: failed });
   }, 60_000);
   afterAll(async () => {
     for (const spy of spies) spy.mockRestore();
@@ -97,7 +120,12 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       h.shop.shopId,
     ]);
     expect(notices.rows.length).toBeGreaterThan(0);
-    return [...outbox.rows, ...runs.rows, ...pending.rows, ...notices.rows].map((r) => r.t);
+    // The WhatsApp messages (EP-12-S11 AC4): values hold a token reference, never the code.
+    const whatsapp = await h.pool.query<{ t: string }>('select row_to_json(m)::text as t from whatsapp_outbound_messages m where shop_id = $1', [
+      h.shop.shopId,
+    ]);
+    expect(whatsapp.rows.length).toBe(2);
+    return [...outbox.rows, ...runs.rows, ...pending.rows, ...notices.rows, ...whatsapp.rows].map((r) => r.t);
   };
   it('ran every flow and captured something to scan', async () => {
     expect(flows.map((f) => f.name)).toEqual([
@@ -106,6 +134,7 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       'forgot and reset',
       'validation failure with a password in the body',
       'deactivate',
+      'whatsapp edit code',
     ]);
     expect(flows.every((f) => f.bodies.length > 0)).toBe(true);
     expect((await stored()).length).toBeGreaterThan(0);
@@ -119,6 +148,14 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       }
     }
   });
+  it('S11 AC3: no structured log line holds a password, link token or code', () => {
+    expect(h.logLines.length).toBeGreaterThan(0);
+    for (const f of flows) {
+      for (const secret of f.secrets) {
+        expect(h.logLines.some((l) => l.includes(secret)), `${f.name}: a log line holds a secret`).toBe(false);
+      }
+    }
+  });
   it('S11 AC2: no HTTP answer echoes a password or a link token', () => {
     for (const f of flows) {
       for (const secret of f.secrets) {
@@ -126,7 +163,7 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       }
     }
   });
-  it('S11 AC5: the outbox, pending jobs, job run errors and notifications hold no password, link token or code', async () => {
+  it('S11 AC4, AC5: the outbox, pending jobs, job run errors, notifications and WhatsApp messages hold no password, link token or code', async () => {
     const rows = await stored();
     for (const f of flows) {
       for (const secret of f.secrets) {

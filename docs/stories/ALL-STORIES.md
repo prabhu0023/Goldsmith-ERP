@@ -984,7 +984,7 @@ Role note: this is a layer A infrastructure epic with no end user. Stories use "
 ## EP-03-S11: System can expose a rate-limit hook for EP-39 to fill in
 
 - **Story ID:** EP-03-S11
-- **Status:** Partial: the rate-limit hook is not called for GET /api/contract-version or an unknown operation name (FU-003, EP-39).
+- **Status:** Done
 - **Title:** System can expose a rate-limit hook for EP-39 to fill in
 - **As a:** System
 - **I want:** a named step in the request pipeline, before validation, where a rate limiter can count requests per caller and operation and refuse extra ones
@@ -13082,7 +13082,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-38-S5: Operator can receive an alert when a backup fails
 
 - **Story ID:** EP-38-S5
-- **Status:** Partial: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-11 and EP-37 (FU-018).
+- **Status:** Partial: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-37 to name the recipient (FU-018).
 - **Title:** Operator can receive an alert when a backup fails
 - **As a:** Developer
 - **I want:** an alert through the EP-37 alert route when a daily backup, the continuous log or a file storage backup fails or does not happen
@@ -13182,7 +13182,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-38-S9: Operator can list sends made after a restore point for follow-up
 
 - **Story ID:** EP-38-S9
-- **Status:** Partial: provider message id, template and status need EP-11 and EP-12; no repeat wish needs EP-33 (FU-018).
+- **Status:** Partial: the provider message id, template and status are stored by EP-11 but filled for WhatsApp only by EP-12; no repeat wish needs EP-33 (FU-018).
 - **Title:** Operator can list sends made after a restore point for follow-up
 - **As a:** Developer
 - **I want:** to list the WhatsApp messages (including owner edit codes) and account emails sent between the restore point and the restore, from provider logs and receipts, and the work lost in that window
@@ -13253,7 +13253,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S1: System can store a consent ledger per customer
 
 - **Story ID:** EP-39-S1
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can store a consent ledger per customer
 - **As a:** System
 - **I want:** the `consent_events` table from EP-17-S2 to become the full consent ledger, with a `channel` column (WhatsApp in v1) and an `evidence_ref` column (the inbound message id for a reply), and a List Consent history operation that returns a customer's entries newest first
@@ -13278,7 +13278,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S2: System can rate-limit sign-in, reset-link and edit-token requests and entries
 
 - **Story ID:** EP-39-S2
-- **Status:** Not started
+- **Status:** Partial: the edit-token entry limit (AC4, EP-25-S9) is not built, the D4 review (AC6) ran locally and waits for staging, and `trust proxy` is not set (FU-100, FU-006).
 - **Title:** System can rate-limit sign-in, reset-link and edit-token requests and entries
 - **As a:** System
 - **I want:** one shared rate-limit counter store, keyed by phone, user or address and by operation, that the sign-in and reset-link limits (EP-04-S8, EP-04-S9) and the edit-token limits (EP-25-S9) all use, with the limit values set in configuration, plus an end-to-end review of the D4 password and link rules
@@ -13304,7 +13304,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S3: System can apply a general request limit per user and address
 
 - **Story ID:** EP-39-S3
-- **Status:** Not started
+- **Status:** Partial: the public showcase read (AC5) waits for EP-34-S14b, and the provisional limit values are tuned in staging (FU-108).
 - **Title:** System can apply a general request limit per user and address
 - **As a:** System
 - **I want:** to fill the rate-limit hook from EP-03-S11 with a general limit on every operation, counted per signed-in user and per address, using the store from EP-39-S2
@@ -13329,7 +13329,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S4: Staff can record a customer's consent or opt-out at the counter
 
 - **Story ID:** EP-39-S4
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Staff can record a customer's consent or opt-out at the counter
 - **As a:** Staff
 - **I want:** to record a customer's WhatsApp consent or opt-out at the counter, from the "Send wishes on WhatsApp" control on `customer-new` and from the consent panel on `customers`, each write going into the consent ledger with source `counter` or `form`
@@ -13354,7 +13354,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S5: System can withdraw consent from a WhatsApp opt-out reply
 
 - **Story ID:** EP-39-S5
-- **Status:** Not started
+- **Status:** Partial: `recordOptOutReply` is built but not wired to the EP-12 webhook, the inbound message is not stored and only `STOP` is matched (FU-101).
 - **Title:** System can withdraw consent from a WhatsApp opt-out reply
 - **As a:** System
 - **I want:** an inbound WhatsApp message that matches a configured opt-out word to write an `opt_out` ledger entry for the matching customer with source `whatsapp_reply`, recorded by System, and the inbound message id as `evidence_ref`, at the moment it is received
@@ -13379,7 +13379,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S6: System can check consent at send time for wishes and broadcasts
 
 - **Story ID:** EP-39-S6
-- **Status:** Not started
+- **Status:** Partial: `consentAtSend` is built but not called by the EP-12-S5, EP-33 and EP-34 send paths, which also record `skipped` or `opted_out` recipients (FU-102).
 - **Title:** System can check consent at send time for wishes and broadcasts
 - **As a:** System
 - **I want:** every outbound customer message (a wish, a broadcast message or a one-person showcase) to read the customer's current consent from the ledger just before it is handed to the WhatsApp provider, and to skip the send if consent is withdrawn
@@ -13404,7 +13404,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S7: Staff can record a customer's deletion request
 
 - **Story ID:** EP-39-S7
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Staff can record a customer's deletion request
 - **As a:** Staff
 - **I want:** to record a deletion request a customer makes in person, with how it was received and when, so it waits for the owner's decision
@@ -13429,7 +13429,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S8: Owner can approve or refuse a deletion request
 
 - **Story ID:** EP-39-S8
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can approve or refuse a deletion request
 - **As a:** Owner
 - **I want:** to see open deletion requests and approve or refuse each one with a reason
@@ -13454,7 +13454,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S9: System can erase a customer's personal data across records and files
 
 - **Story ID:** EP-39-S9
-- **Status:** Not started
+- **Status:** Partial: G22, D10 outside tools, re-applying after a restore (EP-38), `leads.customer_id` (EP-28), the deadline and who may request, and staff and karigar phones are open (FU-107).
 - **Title:** System can erase a customer's personal data across records and files
 - **As a:** System
 - **I want:** an approved deletion request to run a deletion that calls the customer erase from EP-17-S13, clears the customer's name and phone from leads linked to them, deletes their PO attachments and other stored files, records the scope erased and marks the request `done`
@@ -13480,7 +13480,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S10: System can write token references instead of token values in audit
 
 - **Story ID:** EP-39-S10
-- **Status:** Not started
+- **Status:** Partial: the edit-apply flow (EP-25), stored WhatsApp messages (EP-12-S11) and log redaction (EP-37-S2) are not covered yet (FU-103).
 - **Title:** System can write token references instead of token values in audit
 - **As a:** System
 - **I want:** a check at audit write time that refuses any audit entry whose fields contain an edit-token value, a password or an activation or reset link, plus a test that walks every token and password flow and scans audit entries, logs and stored messages for them
@@ -13504,7 +13504,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S11: System can enforce owner-only settings on the server (G12)
 
 - **Story ID:** EP-39-S11
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can enforce owner-only settings on the server (G12)
 - **As a:** System
 - **I want:** an automated test that calls the settings change operation as Staff and as Karigar for every setting EP-13 names owner-only, including `pricingEnabled` and `autoSendWishes`, and expects a refusal each time, with the guard fixed where it fails
@@ -13529,7 +13529,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S12: Owner can run an access review and deactivate users from it
 
 - **Story ID:** EP-39-S12
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can run an access review and deactivate users from it
 - **As a:** Owner
 - **I want:** an access review list of every active user with name, role, last sign-in and created date, a way to deactivate any of them from the list, a "Mark review done" action that records the review, and a reminder when the next review is due
@@ -13555,7 +13555,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S13: Operator can rotate secrets by a written procedure
 
 - **Story ID:** EP-39-S13
-- **Status:** Not started
+- **Status:** Partial: the staging rotations (AC2, AC3) and the cloud provider's console steps are cloud work (D1a, FU-104).
 - **Title:** Operator can rotate secrets by a written procedure
 - **As a:** Developer
 - **I want:** a written rotation procedure for each secret (WhatsApp provider token, email provider key, LLM key, file storage keys, database credentials and the session signing key) that swaps the secret without downtime, plus a SecretRotation record of each rotation
@@ -13605,7 +13605,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S15: Owner can accept or close each penetration test finding
 
 - **Story ID:** EP-39-S15
-- **Status:** Not started
+- **Status:** Partial: the external test on staging is not run; who carries it out and when are open (FU-106).
 - **Title:** Owner can accept or close each penetration test finding
 - **As a:** Owner
 - **I want:** to approve the scope of an external penetration test on staging, have each finding recorded with severity and summary, and mark each one fixed or accept it in writing

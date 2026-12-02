@@ -26,7 +26,7 @@ A karigar calling `acceptJob`, `startJob` or `markJobReady` may move only their 
 
 ### Internal functions (no contract operation)
 
-- `handOverJob(tx, ctx, { jobCode, parcelCode })` in `packages/api/src/karigar-jobs/hand-over-job.ts`: `ready` → `handed_over` with the parcel. It must run inside the caller's transaction. EP-20 and EP-21 call it when the karigar hands the parcel over (the `handOver` operation stays planned).
+- `handOverJob(tx, ctx, { jobCode, parcelCode })` in `packages/api/src/karigar-jobs/hand-over-job.ts`: `ready` → `handed_over` with the parcel. It must run inside the caller's transaction. The EP-20 `handOver` operation (`packages/api/src/karigar-portal/hand-over.ts`) calls it after making the parcel; the karigar presses it on the phone, and staff or the owner may press "Handed over" on the job tracker for the karigar (EP-20 user answer 3). It now also sets `handed_over_at`, and it allows an `on_bench` job whose parcel was sent back (EP-20-S7). See [karigar-portal.md](karigar-portal.md).
 - `settleJob(tx, ctx, jobCode)` in `packages/api/src/karigar-jobs/settle-job.ts`: inside the parcel release of EP-23. It locks the pool and the job, takes net returned from the job's pieces in that parcel, returns from `pool_entries`, the allowance from `order_copies.allowance_bp` (the karigar's current allowance for a job with no order copy), and writes one `job_settlements` row and `job_settled`. A second settle is refused with "This job is already settled."; a job with no parcel throws.
 
 Both are tested with a test caller (`packages/api/test/karigar-jobs/job-transitions.test.ts`, `settle.test.ts`).

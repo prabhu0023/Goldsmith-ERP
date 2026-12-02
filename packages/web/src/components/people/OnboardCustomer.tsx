@@ -78,7 +78,7 @@ function AddCustomerForm() {
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setTriedPhone(form.phone.trim());
-    const answer = await create.run({ ...customerFormInput(form), ...(optedIn ? { optInSource: 'counter' as const } : {}) });
+    const answer = await create.run({ ...customerFormInput(form), ...(optedIn ? { optInSource: 'form' as const } : {}) });
     if (answer.ok) opened(answer.data.id);
   };
   const retry = async () => {

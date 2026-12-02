@@ -8,7 +8,7 @@ The engine turns committed events into notices for the right people, on the chan
 | --- | --- | --- |
 | Escalation wait from staff to owner | 4 hours | `settings.lead_escalation_minutes`, default 240, read when the timer is scheduled. No edit screen yet (FU-051). |
 | A3: staff warned before the owner? | Yes by default; the owner can switch to "Only me" | `late_lead_audience` (`staff_then_owner` or `owner_only`) |
-| D8: WhatsApp provider | Meta WhatsApp Cloud API directly | EP-12 builds it (FU-049). Template references are Meta template names. |
+| D8: WhatsApp provider | Meta WhatsApp Cloud API directly | Built in EP-12 ([whatsapp.md](whatsapp.md)). Template references are Meta template names. |
 | Which notices go by WhatsApp | Not answered; current reading kept | Every owner notice except the info group, when its kind has a template reference |
 | Quiet hours | Hold 21:00 to 09:00 Asia/Kolkata, send in the morning | WhatsApp only. App and email are not held; escalation timing is not shifted. |
 | G21: notification centre screen | Current reading: EP-11 builds the API only | Screen and route wait for a screen epic (FU-051) |
@@ -74,9 +74,9 @@ Every recipient gets an app row, even with every channel off, so the notice show
 
 ## Delivery (`notify-deliver.ts`)
 
-Each whatsapp or email row gets a `notify-deliver` delay job in the same transaction: run key the notification uuid, idempotency key `notify:<code>`, 5 attempts, EP-10 backoff (30 s, doubling, at most 15 minutes). Email is due at once; WhatsApp made between 21:00 and 09:00 shop time is due at the next 09:00 (`whatsappSendAt`). The job reads the address or phone from the user record at send time and acts only on a row still `queued`. A success is committed at once in its own transaction (status `sent`, `sent_at`, `attempts`, provider id), so a retry that took the run over sends nothing. A failure records `attempts` and the redacted error and rethrows; on the last attempt the row becomes `failed` and goes to `reportDeliveryFailure` with the notification code, channel and error only. That hook logs today; EP-37 fills it in.
+Each whatsapp or email row gets a `notify-deliver` delay job in the same transaction: run key the notification uuid, idempotency key `notify:<code>`, 5 attempts, EP-10 backoff (30 s, doubling, at most 15 minutes). Email is due at once; WhatsApp made between 21:00 and 09:00 shop time is due at the next 09:00 (`whatsappSendAt`). The job reads the address or phone from the user record at send time and acts only on a row still `queued`. A success is committed at once in its own transaction (status `sent`, `sent_at`, `attempts`, provider id), so a retry that took the run over sends nothing. A failure records `attempts` and the redacted error and rethrows; on the last attempt the row becomes `failed` and goes to `reportDeliveryFailure` with the notification code, channel and error only. In the api the hook raises a `send_failed` alert through the EP-37 alert route, named by message kind (edit token, wish, broadcast, alert), with the template and error code; an edit-token failure is high severity and also gives the owner an in-app notice ([observability.md](observability.md)).
 
-Receipts: `recordDeliveryReceipt(client, shop, { providerMessageId, status, at })` moves a row forward only and sets `read_at` on read. It is internal, for EP-12's receipt handler (FU-049).
+Receipts: `recordDeliveryReceipt(client, shop, { providerMessageId, status, at })` moves a row forward only and sets `read_at` on read. It is internal; EP-12's receipt handler (`src/whatsapp/receipts.ts`) calls it for every receipt of a WhatsApp message sent for a notice.
 
 ## Email: Gmail
 
@@ -92,7 +92,11 @@ Account emails (EP-04 activation and reset) use the same sender. Each one is rec
 
 ## WhatsApp
 
-`WhatsAppSender` (`whatsapp-sender.ts`) is the seam for EP-12. Outside production the stub records each send and logs the masked phone. In production the sender fails every send, so WhatsApp notices are retried, end `failed` and are reported until EP-12 builds the Meta Cloud API sender (FU-049).
+`WhatsAppSender` (`whatsapp-sender.ts`) is the seam to EP-12, chosen by `WHATSAPP_DELIVERY_MODE` ([whatsapp.md](whatsapp.md)):
+
+- `whatsapp`: `whatsAppNotificationSender` sends each notice as a Meta template message (`whatsapp_template_ref`, values in the order of [the variable-order rule](whatsapp.md#variable-order-for-jgd_-templates)) with idempotency key `notify:<NT code>`. The template must be registered and approved (FU-EP12-01); a refused or failed send throws, so the attempt is recorded and retried. Meta's delivered and read receipts reach `recordDeliveryReceipt` through the EP-12 webhook.
+- `stub` (the default outside production): the stub records each send and logs the masked phone.
+- unset in production: the sender fails every send, so WhatsApp notices are retried, end `failed` and are reported.
 
 ## Operations
 
@@ -151,8 +155,8 @@ Test files are under `packages/api/test/notifications/` unless named otherwise; 
 | S12 | 5 two workers | idempotency key `notify:<code>` | `delivery.test.ts` "S12 AC5" |
 | S12 | 6 account email, no link stored | `recordAccountEmail`, `recordingAccountMailer` | `delivery.test.ts` "S12 AC6", `security/no-secrets-in-logs.test.ts` |
 | S12 | 7 production sender | `createAccountMailer` | `delivery.test.ts` "S12 AC7" |
-| S13 | 1 handed to WhatsApp | `notify-deliver.ts`, `WhatsAppSender` | `delivery.test.ts` "S13 AC1" |
-| S13 | 2, 3 receipts | `recordDeliveryReceipt` | `delivery.test.ts` "S13 AC2 and AC3", "AC3" |
+| S13 | 1 handed to WhatsApp | `notify-deliver.ts`, `WhatsAppSender`, EP-12 `whatsAppNotificationSender` | `delivery.test.ts` "S13 AC1", `whatsapp/notify-handoff.test.ts` |
+| S13 | 2, 3 receipts | `recordDeliveryReceipt`, EP-12 `applyReceipt` | `delivery.test.ts` "S13 AC2 and AC3", "AC3"; `whatsapp/receipts.test.ts` "AC4" |
 | S13 | 4 no template | `routeChannels` | `delivery.test.ts` "S13 AC4" |
 | S13 | 5 delivery status read | `read-notification-delivery.ts` | `notification-list.test.ts` "S13 AC5" |
 | S13 | quiet hours | `whatsappSendAt` | shared "WhatsApp quiet hours", `delivery.test.ts` "quiet hours" |

@@ -111,7 +111,7 @@ describeDb('sign-in and reset rate limits per phone and device (EP-04-S9)', () =
 
   it('counters key on a hash of the phone and device, never the plain number', async () => {
     await attempt('+91 90000 30000');
-    const { rows } = await h.pool.query<{ bucket: string }>('select bucket from auth_rate_counters where shop_id = $1', [
+    const { rows } = await h.pool.query<{ bucket: string }>('select bucket from rate_limit_counters where shop_id = $1', [
       h.shop.shopId,
     ]);
     for (const { bucket } of rows) expect(bucket).toMatch(/^(sign_in|reset):(phone|device):[0-9a-f]{64}$/);

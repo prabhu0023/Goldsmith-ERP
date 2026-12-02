@@ -8,29 +8,39 @@
  *   - the write goes through `updateVersioned` (a concurrent change -> conflict);
  *   - everything runs in the one transaction `tx` the pipeline opened for this request;
  *   - the change is audited with `auditChange` in that transaction (EP-06-S2).
- * The prototype's hold release is not ported: v1 has no holds.
+ * EP-28-S11: the reason is trimmed and required, and kept in `lost_reason`; the row is locked first,
+ * so of two parallel calls one loses the lead and the other finds it lost and gets it back
+ * unchanged with no second entry; the SLA timer is cancelled and "Lead arrived / passed
+ * its SLA" carries the new state to other inboxes. The prototype's hold release is not ported:
+ * v1 has no holds, so no piece row is read or written.
  */
-import { assertCanMarkLost, type contract, type LeadState } from '@goldsmith/shared';
+import { assertCanMarkLost, type contract, DomainError, LEAD_MESSAGES, leadAlertPayload, type LeadSource, type LeadState } from '@goldsmith/shared';
+import { auditNoChange } from '../audit/audited-operation.js';
 import { auditChange } from '../audit/audit-writer.js';
 import { updateVersioned } from '../db/versioned.js';
 import { leadSlaTimerAfterTransition } from '../jobs/handlers/lead-sla.js';
+import { emitLiveEvent } from '../live/emit-live-event.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
-
 export const markLeadLost: Handler<typeof contract.markLeadLost> = async (tx, ctx, input) => {
-  const { rows } = await tx.client.query<{ id: string; state: LeadState; note: string | null; version: number }>(
-    'select id, state, note, version from leads where shop_id = $1 and code = $2',
+  const { rows } = await tx.client.query<{ id: string; state: LeadState; source: LeadSource; version: number }>(
+    'select id, state, source, version from leads where shop_id = $1 and code = $2 for update',
     [ctx.shop.shopId, input.leadId],
   );
   const lead = rows[0];
   if (!lead) throw new NotFoundError('Lead', input.leadId);
   assertCanMarkLost(lead.state);
-  const note = input.reason ? input.reason : lead.note;
-  await updateVersioned(tx.client, ctx.shop, {
+  const reason = input.reason?.trim() ?? '';
+  if (reason === '') throw new DomainError(LEAD_MESSAGES.reasonRequired);
+  if (lead.state === 'lost') {
+    auditNoChange(tx.client);
+    return { ok: true };
+  }
+  const updated = await updateVersioned<{ version: number }>(tx.client, ctx.shop, {
     table: 'leads',
     id: lead.id,
     expectedVersion: lead.version,
-    set: { state: 'lost', note },
+    set: { state: 'lost', lost_reason: reason },
   });
   await auditChange(tx, ctx, {
     kind: 'lead_lost',
@@ -38,10 +48,16 @@ export const markLeadLost: Handler<typeof contract.markLeadLost> = async (tx, ct
     entityId: input.leadId,
     ref: input.leadId,
     summary: `Lead ${input.leadId} marked lost`,
-    reason: input.reason || null,
-    before: { state: lead.state, note: lead.note },
-    after: { state: 'lost', note },
+    reason,
+    before: { state: lead.state },
+    after: { state: 'lost' },
   });
   await leadSlaTimerAfterTransition(tx.client, ctx.shop, { leadId: lead.id, state: 'lost' });
+  await emitLiveEvent(tx, ctx.shop, 'lead.alert', {
+    entityId: input.leadId,
+    entityVersion: updated.version,
+    at: ctx.at,
+    payload: leadAlertPayload({ state: 'lost', source: lead.source }),
+  });
   return { ok: true };
 };
