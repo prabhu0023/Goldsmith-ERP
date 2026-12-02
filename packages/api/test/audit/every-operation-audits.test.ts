@@ -480,6 +480,19 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const id = await sentJob(h, session, 'KG-97');
     return () => h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session });
   },
+  async clearProblem(h) {
+    const shop = await newShop(h.pool, 'Job audit shop KG-99');
+    h.shops.push(shop.shopId);
+    await addKarigar(h.pool, shop, 'KG-99');
+    await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
+    await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
+    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+    const owner = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Sanjay Seth', role: 'owner' }));
+    const id = await sentJob(h, staff, 'KG-99');
+    const raised = await h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session: staff });
+    expect(raised.status, JSON.stringify(raised.body)).toBe(200);
+    return () => h.call('clearProblem', { problemId: raised.body.id }, { session: owner });
+  },
   async updateJobNote(h) {
     const shop = await newShop(h.pool, 'Job audit shop KG-98');
     h.shops.push(shop.shopId);

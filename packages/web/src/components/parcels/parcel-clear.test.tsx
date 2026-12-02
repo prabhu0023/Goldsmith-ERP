@@ -5,6 +5,8 @@ import { EVENT_QUERIES } from '../../query/event-query-map';
 import { fail, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { ownerAcceptLoss, ownerRecheckTag, ownerSendBack, type RecentGaps, recentGapsQuery, verdictQuery } from './match-queries';
+import { problemsOnQuery } from '../problems/problem-queries';
+import { problem, problemsOn } from '../problems/problem-test-support';
 import { mismatch044 } from './match-test-support';
 import { ClearView, GapsPanel, reasonReady } from './OwnerClearMismatch';
 import { KIND, parcel044, parcelCache, piece } from './parcel-test-support';
@@ -65,6 +67,17 @@ describe('owner clears a mismatch (EP-23-S9, S10, S11, S13)', () => {
     expect(html).toMatch(disabled('Send it back'));
     expect(html).toMatch(disabled('Send this tag back'));
     expect(html).toMatch(disabled('Release with the loss booked'));
+  });
+  it('EP-24-S9: with a raised problem open the owner reads it and clears it on this screen', async () => {
+    const v = mismatch044({ openProblem: true });
+    const { queries, fake } = await render(v);
+    fake.on('readProblemsOn', () => problemsOn(problem()));
+    queries.subscribe(problemsOnQuery('parcel', 'BATCH-2026-044'), () => {});
+    await flush();
+    const html = renderAs('Sanjay Seth', 'owner', <ClearView parcel={p044} verdict={v} gapsPanel={null} />, { queries });
+    expect(html).toContain('Stopped: Two kemp stones are loose.');
+    expect(html).toMatch(/<button[^>]*>Clear it and start again<\/button>/);
+    expect(html.indexOf('Stopped: Two kemp')).toBeLessThan(html.indexOf(MATCH_MESSAGES.clearProblemScreen.slice(0, 20)));
   });
   it('after a send-back the three ways out are disabled with "This parcel was sent back; it is with the karigar."', async () => {
     const { html } = await render(mismatch044({ resolution: 'sent_back' }));

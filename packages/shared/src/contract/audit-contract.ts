@@ -213,7 +213,12 @@ export const OPERATION_AUDIT_KINDS = {
   qcTick: ['qc_checked'],
   sendTagBack: ['tag_sent_back'],
   updateJobNote: ['job_note_updated'],
-  raiseProblem: ['problem_raised'],
+  raiseProblem: ['problem_raised', 'piece_state_changed'],
+  // A clear writes problem_cleared, plus piece_state_changed when the last problem on a piece goes
+  // (or a parcel reopens with pieces back from the owner). A cleared problem cleared again: none.
+  clearProblem: ['problem_cleared', 'piece_state_changed'],
+  listOpenProblems: null,
+  readProblemsOn: null,
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
   // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and

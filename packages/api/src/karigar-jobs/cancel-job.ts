@@ -17,6 +17,7 @@ export const cancelJob: Handler<typeof contract.cancelJob> = async (tx, ctx, inp
   await lockPool(tx, ctx.shop);
   const job = await loadJobForUpdate(tx, ctx.shop, input.jobId);
   if (job.cancelled_at !== null) throw new DomainError(JOB_MESSAGES.alreadyCancelled);
+  if (job.stopped) throw new DomainError(JOB_MESSAGES.stopped);
   if (job.status === 'handed_over') throw new DomainError(JOB_MESSAGES.cancelHandedOver);
   if (job.status !== 'sent') throw new DomainError(JOB_MESSAGES.cancelAccepted);
   assertJobVersion(job, input.version);

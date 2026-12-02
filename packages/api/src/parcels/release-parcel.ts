@@ -13,7 +13,7 @@
  * settled (`settleJob`) and announced with "Karigar job status changed". A last-digit release also
  * writes `parcel_last_digit`; an exact one has no parcel-level entry (user answer A).
  */
-import { type contract, DomainError, MATCH_MESSAGES, mgText, type PieceStatus } from '@goldsmith/shared';
+import { type contract, DomainError, MATCH_MESSAGES, mgText, type PieceStatus, PROBLEM_MESSAGES } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { emitJobChanged, loadJobForUpdate } from '../karigar-jobs/job-store.js';
 import { settleJob } from '../karigar-jobs/settle-job.js';
@@ -39,6 +39,12 @@ export async function finishRelease(
   result: LockedEvaluation,
   { from, operation, set = {} }: { from: readonly PieceStatus[]; operation: PieceMoveOperation; set?: Readonly<Record<string, unknown>> },
 ): Promise<Released> {
+  // A stopped piece would be left behind in a released parcel (EP-24 FR-24-9): refuse first.
+  const stopped = await tx.client.query(
+    `select tag_no from pieces where shop_id = $1 and parcel_id = $2 and status = 'stopped' order by tag_no limit 1 for update`,
+    [ctx.shop.shopId, parcel.id],
+  );
+  if ((stopped.rowCount ?? 0) > 0) throw new DomainError(PROBLEM_MESSAGES.stopped.piece);
   const pieces = await moveParcelPieces(tx, ctx, { parcel, from, to: 'in_stock', operation });
   const version = await writeSnapshot(tx, ctx, parcel.id, result, {
     status: 'released',

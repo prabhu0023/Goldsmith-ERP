@@ -19,6 +19,7 @@ const ALLOWED: ReadonlyArray<[PieceState, PieceState]> = [
   ['with_owner', 'in_stock'],
   ['with_owner', 'draft'],
   ['with_owner', 'scrapped'],
+  ['with_owner', 'stopped'],
   ['in_stock', 'billed'],
   ['in_stock', 'scrapped'],
   ['in_stock', 'stopped'],
@@ -40,14 +41,16 @@ describe('piece lifecycle (EP-22-S2)', () => {
   });
 
   it('S2 AC1: a stopped piece goes back to its prevStatus only', () => {
-    for (const prev of ['in_stock', 'draft'] as const) {
+    for (const prev of ['in_stock', 'draft', 'with_owner'] as const) {
       expect(nextPieceStates('stopped', prev)).toEqual([prev]);
       for (const to of PIECE_STATES) {
-        expect(checkPieceTransition('TAG-8802', 'stopped', prev, to) === null, `stopped(${prev}) -> ${to}`).toBe(to === prev);
+        expect(checkPieceTransition('TAG-8802', 'stopped', prev, to), `stopped(${prev}) -> ${to}`).toBe(
+          to === prev ? null : 'This piece is stopped. Only the owner can start it again.',
+        );
       }
     }
     expect(nextPieceStates('stopped', null)).toEqual([]);
-    expect(checkPieceTransition('TAG-8802', 'stopped', null, 'in_stock')).toBe('TAG-8802 cannot go from Stopped to In stock.');
+    expect(checkPieceTransition('TAG-8802', 'stopped', null, 'in_stock')).toBe('This piece is stopped. Only the owner can start it again.');
   });
 
   it('S2 AC2: in stock to draft or with the owner is refused with the proposed sentence', () => {
@@ -59,7 +62,8 @@ describe('piece lifecycle (EP-22-S2)', () => {
 
   it('S6 AC1, S8 AC1, AC2: the sale and freeze sentences', () => {
     expect(checkPieceTransition('TAG-8841', 'billed', null, 'billed')).toBe('TAG-8841 is already taken. It was billed a moment ago.');
-    expect(checkPieceTransition('TAG-8802', 'stopped', 'in_stock', 'billed')).toBe('TAG-8802 is stopped. Only the owner can clear it.');
+    expect(checkPieceTransition('TAG-8802', 'stopped', 'in_stock', 'billed')).toBe('This piece is stopped. Only the owner can start it again.');
+    expect(PIECE_MESSAGES.stopped).toBe('This piece is stopped. Only the owner can start it again.');
     for (const to of ['in_stock', 'scrapped', 'stopped', 'draft'] as const) {
       expect(checkPieceTransition('TAG-7914', 'billed', null, to)).toBe('TAG-7914 is billed. Its weights are locked.');
     }

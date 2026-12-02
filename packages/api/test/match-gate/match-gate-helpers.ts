@@ -90,17 +90,20 @@ export async function pieceStatuses(h: Harness, s: ParcelShop, parcelId: string)
   return rows.map((r) => r.status);
 }
 
-/** Audit entries of one kind in the shop, oldest first. */
+/** Audit entries of one kind in the shop, oldest first; `operation` is a piece move's calling operation (EP-22 detail). */
 export async function entriesOf(h: Harness, s: ParcelShop, kind: string) {
   const { rows } = await h.pool.query<{
     entity_id: string;
     reference: string | null;
     reason: string | null;
+    operation: string | null;
     before: Record<string, unknown> | null;
     after: Record<string, unknown> | null;
     detail: string | null;
   }>(
-    `select entity_id, reference, reason, before_value as before, after_value as after, detail from audit_entries
+    `select entity_id, reference, reason,
+            case when kind = 'piece_state_changed' and detail like '{%' then detail::jsonb ->> 'operation' end as operation,
+            before_value as before, after_value as after, detail from audit_entries
       where shop_id = $1 and kind = $2 order by at, id`,
     [s.shop.shopId, kind],
   );
@@ -150,13 +153,11 @@ export async function stoppedParcel(h: Harness, s: ParcelShop): Promise<string> 
 export async function atVersion(h: Harness, s: ParcelShop, op: string, body: Record<string, unknown>, session: string, code = PARCEL) {
   return h.call(op, { parcelId: code, version: await parcelVersion(h, s, code), ...body }, { session });
 }
-/** An open raised problem on the parcel (EP-24 is not built; seeded). */
-export async function openProblem(h: Harness, s: ParcelShop, parcelId: string): Promise<void> {
-  await h.pool.query(
-    `insert into problems (shop_id, code, target_kind, parcel_id, text, raised_by_role, status)
-     values ($1, 'PR-2301', 'parcel', $2, 'Two kemp stones are loose.', 'staff', 'open')`,
-    [s.shop.shopId, parcelId],
-  );
+/** An open raised problem on the parcel, raised by Rajesh (staff) through EP-24's raiseProblem; it stops an open parcel. */
+export async function openProblem(h: Harness, s: ParcelShop, code = PARCEL): Promise<string> {
+  const res = await h.call('raiseProblem', { targetKind: 'parcel', targetId: code, text: 'Two kemp stones are loose.' }, { session: s.staff });
+  if (res.status !== 200) throw new Error(`raiseProblem answered ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body.id as string;
 }
 /**
  * Job `code` of Mahesh Soni, handed over in the parcel: 447.3000 g issued unless told, linked to

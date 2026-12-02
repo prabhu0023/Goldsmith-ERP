@@ -119,14 +119,14 @@ describeDb('EP-23-S10 the owner points to one tag to re-check', () => {
   });
   it('S10 AC5: TAG-8841 of another parcel is refused with "TAG-8841 is not in this parcel."; staff are forbidden; an open problem is refused', async () => {
     const s = await newParcelShop(h);
-    const parcelId = await stoppedParcel(h, s);
+    await stoppedParcel(h, s);
     const other = await addHandedParcel(h, s, 'BATCH-2026-045');
     await addDraftPiece(h, s, other, 'TAG-8841');
     expect(await recheck(s, 'TAG-8841')).toEqual(refused('TAG-8841 is not in this parcel.'));
     const staff = await recheck(s, 'TAG-9108', s.staff);
     expect(staff.status).toBe(403);
     expect(staff.body).toMatchObject({ code: 'forbidden', message: 'Only the owner can send a tag back for re-checking.' });
-    await openProblem(h, s, parcelId);
+    await openProblem(h, s);
     expect(await recheck(s)).toEqual(refused(MATCH_MESSAGES.clearProblemFirst));
     expect(await releaseRow(h, s)).toMatchObject({ resolution: null, recheck_piece_id: null });
   });

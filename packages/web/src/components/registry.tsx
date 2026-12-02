@@ -64,10 +64,10 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-arrival': ParcelArrival,
   'parcel-tag': TagItem,
   'parcel-qc': QcCheck,
+  'k-jobs': KarigarPortal,
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
   wishes: Wishes,
-  'k-jobs': KarigarPortal,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

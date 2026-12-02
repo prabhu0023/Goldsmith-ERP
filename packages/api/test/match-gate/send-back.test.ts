@@ -152,8 +152,8 @@ describeDb('EP-23-S9 the owner sends a stopped parcel back', () => {
     expect(await sendBack(released)).toEqual(refused('Only a stopped parcel can be sent back.'));
   });
   it('S9 AC5: with a raised problem open the send-back is refused with "Clear the raised problem first."', async () => {
-    const { s, parcelId } = await stoppedJobParcel();
-    await openProblem(h, s, parcelId);
+    const { s } = await stoppedJobParcel();
+    await openProblem(h, s);
     expect(await sendBack(s)).toEqual(refused(MATCH_MESSAGES.clearProblemFirst));
     expect(await jobStatus(s)).toBe('handed_over');
   });

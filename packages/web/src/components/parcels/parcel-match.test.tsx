@@ -5,6 +5,8 @@ import { EVENT_QUERIES } from '../../query/event-query-map';
 import { fail, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { releaseParcel, signedMg, timesCeiling, verdictQuery } from './match-queries';
+import { problemsOnQuery } from '../problems/problem-queries';
+import { problem, problemsOn } from '../problems/problem-test-support';
 import { mismatch044, verdict044 } from './match-test-support';
 import { KIND, parcel044, parcelCache, piece } from './parcel-test-support';
 import { MatchView } from './ParcelMatch';
@@ -104,6 +106,23 @@ describe('match and release (EP-23-S3 to S6)', () => {
     const staff = await render(mismatch044({ resolution: 'rechecking', recheckTagNo: 'TAG-9108' }));
     expect(staff.html).not.toContain('Open the owner');
     expect(staff.html).toContain('Re-tag TAG-9108');
+  });
+  it('EP-24-S3 AC1, AC5: staff see "Stop the line" on an open parcel and the raised problem without a clear button', async () => {
+    const stoppedBy = await render(verdict044({ status: 'stopped', openProblem: true }), parcel(), 'staff', { readProblemsOn: () => problemsOn(problem()) });
+    stoppedBy.queries.subscribe(problemsOnQuery('parcel', 'BATCH-2026-044'), () => {});
+    await flush();
+    const html = renderAs('Rajesh Verma', 'staff', <MatchView parcel={parcel()} verdict={verdict044({ status: 'stopped', openProblem: true })} />, {
+      queries: stoppedBy.queries,
+    });
+    expect(html).toContain('Stopped: Two kemp stones are loose.');
+    expect(html).not.toContain('Clear it and start again');
+    expect(html).toMatch(/<button[^>]*>.*Stop the line<\/button>/);
+    const owner = renderAs('Sanjay Seth', 'owner', <MatchView parcel={parcel()} verdict={verdict044({ status: 'stopped', openProblem: true })} />, {
+      queries: stoppedBy.queries,
+    });
+    expect(owner).toContain('Clear it and start again');
+    const released = await render(verdict044({ status: 'released', releasedByName: 'Rajesh Verma', releasedAt: '2026-10-01T12:00:00.000Z' }));
+    expect(released.html).not.toContain('Stop the line');
   });
   it('a released parcel says who released it and offers nothing to press', async () => {
     const { html } = await render(verdict044({ status: 'released', releasedByName: 'Rajesh Verma', releasedAt: '2026-10-01T12:00:00.000Z' }));

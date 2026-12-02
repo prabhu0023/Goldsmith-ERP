@@ -73,7 +73,7 @@ describeDb('EP-23-S4, S5, S6 release a parcel into stock', () => {
     const parcelKinds = (await auditOf(h, s, PARCEL)).map((e) => e.kind);
     expect(parcelKinds).not.toContain('parcel_last_digit');
     expect(parcelKinds).not.toContain('parcel_released');
-    // EP-22's updatePieceState emits one parcel.released for the stock screen (FU-EP23-02).
+    // EP-23-S4 AC4 (server): the release reaches the stock screen through EP-22's one parcel.released (FU-EP23-02).
     expect((await outboxOf(h, s, 'parcel.released')).map((e) => e.entity_id)).toEqual([PARCEL]);
     const { rows } = await h.pool.query<{ n: number }>('select count(*)::int as n from pieces where parcel_id = $1 and in_stock_at = $2', [parcelId, SERVER_NOW]);
     expect(rows[0].n).toBe(12);
@@ -153,8 +153,7 @@ describeDb('EP-23-S4, S5, S6 release a parcel into stock', () => {
   });
   it('a stopped parcel that weighs up (stopped on a raised problem) is refused with "This parcel is stopped. Only the owner can start it again."', async () => {
     const { s, parcelId } = await checked();
-    await setParcelStatus(h, s, PARCEL, 'stopped');
-    await openProblem(h, s, parcelId);
+    await openProblem(h, s);
     expect(await release(s)).toEqual(refused(MATCH_MESSAGES.stopped));
     expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('draft'));
   });

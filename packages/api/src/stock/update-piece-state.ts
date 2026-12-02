@@ -41,6 +41,8 @@ export interface PieceStateChange {
   stockOutId?: string | null;
   /** Defaults to the session user; the scheduler passes its System actor (EP-06-S6). */
   actor?: AuditActor;
+  /** Outbox payload of the problem.raised and problem.cleared events (EP-24: `{ problemId, openProblems }`). */
+  problemPayload?: Record<string, unknown>;
 }
 
 interface LockedPiece {
@@ -148,9 +150,9 @@ export async function updatePieceState(tx: Tx, ctx: OperationCtx, change: PieceS
     } else if (to === 'scrapped') {
       await emitLiveEvent(tx, ctx.shop, 'piece.scrapped', base(tag));
     } else if (to === 'stopped') {
-      await emitLiveEvent(tx, ctx.shop, 'problem.raised', base(tag));
+      await emitLiveEvent(tx, ctx.shop, 'problem.raised', { ...base(tag), payload: change.problemPayload });
     } else if (from === 'stopped') {
-      await emitLiveEvent(tx, ctx.shop, 'problem.cleared', base(tag));
+      await emitLiveEvent(tx, ctx.shop, 'problem.cleared', { ...base(tag), payload: change.problemPayload });
     }
   }
   if (released.size > 0) {

@@ -16,6 +16,8 @@ import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
+import { ProblemBanner } from '../problems/ProblemBanner';
+import { StopTheLine } from '../problems/StopTheLine';
 import { ActionButton, ActionError, Button, Card, MatchGauge, Notice, QueryBoundary, SectionLabel, StatusChip, StepFrame, cn } from '../ui';
 import { halfStepsAsGrams, type ParcelVerdict, releaseParcel, signedMg, timesCeiling, unitsAsGrams, verdictQuery } from './match-queries';
 import { type ParcelDetail, parcelQuery } from './parcel-queries';
@@ -80,6 +82,7 @@ export function MatchView({ parcel, verdict: v }: { parcel: ParcelDetail; verdic
       }
     >
       <div className="space-y-5">
+        <ProblemBanner targetKind="parcel" targetId={parcel.id} />
         {released && (
           <Notice tone="live">
             Released by {v.releasedByName} on {v.releasedAt ? `${fmtDate(Date.parse(v.releasedAt))} ${fmtTime(Date.parse(v.releasedAt))}` : ''}. {v.tagged} pieces are in stock.
@@ -213,6 +216,11 @@ export function MatchView({ parcel, verdict: v }: { parcel: ParcelDetail; verdic
               <ActionError refusal={release.refusal} maybeNotSaved={release.maybeNotSaved} onRetry={() => void release.retry()} busy={release.busy} />
             </div>
           </Card>
+        )}
+        {!released && role !== 'karigar' && (
+          <div>
+            <StopTheLine targetKind="parcel" targetId={parcel.id} pieces={pieces.length} />
+          </div>
         )}
         <Card className="bg-paper">
           <SectionLabel className="mb-3">The only three answers this screen can give</SectionLabel>

@@ -13,7 +13,7 @@ import type { Handler } from '../pipeline/registry.js';
 import { moveParcelPieces } from './move-parcel-pieces.js';
 import { assertParcelVersion, lockParcel } from './parcel-store.js';
 import { assertNoOpenProblem } from './parcel-verdict.js';
-import { lockPiece } from './tag-write.js';
+import { assertPieceNotStopped, lockPiece } from './tag-write.js';
 export const ownerRecheckTag: Handler<typeof contract.ownerRecheckTag> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const parcel = await lockParcel(tx, ctx, input.parcelId);
@@ -23,6 +23,7 @@ export const ownerRecheckTag: Handler<typeof contract.ownerRecheckTag> = async (
   await assertNoOpenProblem(tx, ctx, parcel.id);
   assertParcelVersion(parcel, input.version);
   const piece = await lockPiece(tx, ctx, input.tagNo);
+  assertPieceNotStopped(piece);
   if (piece === null || piece.parcel_id !== parcel.id) throw new DomainError(notInParcelMessage(input.tagNo));
   await tx.client.query(`update parcels set resolution = 'rechecking', recheck_piece_id = $3 where shop_id = $1 and id = $2`, [
     shopId,

@@ -1,8 +1,10 @@
-import { fmtAuditTime } from '@goldsmith/shared';
+import { fmtAuditTime, PIECE_MESSAGES } from '@goldsmith/shared';
 import type { EditableField } from '@goldsmith/shared';
 import type { ReactNode } from 'react';
 import { useQuery } from '../../query/use-query';
 import { useSession } from '../../shell/session-context';
+import { ProblemBanner } from '../problems/ProblemBanner';
+import { StopTheLine } from '../problems/StopTheLine';
 import { DetailDrawer, DrawerSection, Notice, QueryBoundary, StatusChip } from '../ui';
 import { fieldWords, isWeightField } from './edit-words';
 import { daysText, JUST_NOW_MS, linksById, photoLinksQuery, pieceQuery, stateWord, type PieceFacts } from './stock-queries';
@@ -62,8 +64,10 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
   );
 }
 function PieceBody({ piece }: { piece: PieceFacts }) {
-  const { serverNow } = useSession();
+  const { serverNow, role } = useSession();
   const sold = soldLine(piece, serverNow());
+  // A billed or scrapped piece is closed and cannot be stopped (EP-24-S7 AC4).
+  const canStop = role !== 'karigar' && piece.status !== 'billed' && piece.status !== 'scrapped';
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -75,8 +79,10 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
             {sold && <>{sold}. Sale date {fmtAuditTime(piece.soldAt ?? '')}. </>}Its weights are locked.
           </Notice>
         )}
-        {piece.status === 'stopped' && <Notice tone="stop">{piece.tagNo} is stopped. Only the owner can clear it.</Notice>}
+        {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}
         {piece.status === 'scrapped' && <Notice tone="stop">{piece.tagNo} is scrapped. Its weights are locked.</Notice>}
+        <ProblemBanner targetKind="piece" targetId={piece.tagNo} />
+        {canStop && <StopTheLine targetKind="piece" targetId={piece.tagNo} />}
       </div>
       <DrawerSection title="The facts" defaultOpen>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">

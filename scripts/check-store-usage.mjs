@@ -33,8 +33,6 @@ const ALLOWED = [
   'components/marketing/Broadcast.tsx',
   'components/marketing/CatalogueShare.tsx',
   'components/parcels/util.ts',
-  'components/problems/ProblemBanner.tsx',
-  'components/problems/RaiseProblem.tsx',
   'components/settings/ScalesRules.tsx',
   'components/stock/EditApply.tsx',
   'components/stock/EditPropose.tsx',

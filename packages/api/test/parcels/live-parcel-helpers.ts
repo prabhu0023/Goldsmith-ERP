@@ -56,9 +56,14 @@ async function signIn(h: LiveHarness, userId: string): Promise<string> {
   if (!token) throw new Error('signIn set no session cookie');
   return token;
 }
-/** A signed-in browser with its live connection open. */
-export async function openBrowser(h: LiveHarness, name: string, role: 'owner' | 'staff' | 'karigar' = 'staff'): Promise<Browser> {
-  const user = await h.user(name, role, { password: PASSWORD });
+/** A signed-in browser with its live connection open; `sameUserAs` signs that browser's user in again (a second device). */
+export async function openBrowser(
+  h: LiveHarness,
+  name: string,
+  role: 'owner' | 'staff' | 'karigar' = 'staff',
+  sameUserAs?: Browser,
+): Promise<Browser> {
+  const user = sameUserAs ? { id: sameUserAs.userId } : await h.user(name, role, { password: PASSWORD });
   const token = await signIn(h, user.id);
   const stream = nodeLiveStream({ base: h.base, cookie: sessionCookie(token) });
   const client = createLiveClient({

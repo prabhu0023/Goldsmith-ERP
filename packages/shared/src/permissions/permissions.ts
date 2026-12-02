@@ -23,7 +23,6 @@ export const PLANNED_OPERATIONS = [
   'confirmDueDate',
   'addBenchPhoto',
   'clearMismatch',
-  'clearProblem',
   'proposeEdit',
   'ownerAgreeEdit',
   'applyEdit',
@@ -172,6 +171,10 @@ export const OPERATION_RULES = {
   listSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
+  // Everyone; the handler scopes them (EP-24-S8): the owner sees every problem, staff those on
+  // parcels and pieces, a karigar those on his own jobs.
+  listOpenProblems: everyone,
+  readProblemsOn: everyone,
   // Decision 3b (EP-19-S6): staff or the owner may record these steps for the karigar; the
   // handler gives a karigar only their own job (another karigar's answers not_found).
   acceptJob: everyone,
