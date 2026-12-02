@@ -9,7 +9,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S1: System can limit every karigar read to the signed-in karigar's jobs
 
 - **Story ID:** EP-20-S1
-- **Status:** Not started
+- **Status:** Partial: AC3 is unreachable because the database refuses a karigar user with no linked karigar record; the test asserts that refusal (FU-EP20-04, same as FU-033).
 - **Title:** System can limit every karigar read to the signed-in karigar's jobs
 - **As a:** System
 - **I want:** every karigar-callable operation in this epic (List My jobs, Read My job, the state changes, Create Hand-over, Create Job media, Update Job note, Read Gold with me, Create Raised problem) to filter by the karigar record linked to the session user, and to return a fixed allow-list of fields
@@ -34,7 +34,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S2: Karigar can sign in on the phone
 
 - **Story ID:** EP-20-S2
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Karigar can sign in on the phone
 - **As a:** Karigar
 - **I want:** to sign in on my phone with the method EP-04 provides, land on "My jobs" (`k-jobs`), stay signed in at the bench, and be signed out at once if the owner deactivates me
@@ -59,7 +59,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S3: Karigar can see their own jobs
 
 - **Story ID:** EP-20-S3
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Karigar can see their own jobs
 - **As a:** Karigar
 - **I want:** the Jobs tab to list my open jobs with title, pieces, purity, style, due label and reference image, and a job sheet with "What it should look like", "Finished piece must weigh", "Gold inside it, after stones", "Allowed to be off by" and "Note from the desk"
@@ -84,7 +84,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S4: Karigar can accept a job and confirm a date
 
 - **Story ID:** EP-20-S4
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Karigar can accept a job and confirm a date
 - **As a:** Karigar
 - **I want:** on a job in `sent`, a "Will you make this?" box with "I will deliver by" and "Accept this job", which accepts the job and makes my date the agreed date
@@ -109,7 +109,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S5: Karigar can mark a job worked on and ready
 
 - **Story ID:** EP-20-S5
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Karigar can mark a job worked on and ready
 - **As a:** Karigar
 - **I want:** under "Where is it now?", to tap "Working on it" and later "Ready for checking", one step at a time, with an optional note in "Anything to tell the desk?"
@@ -134,7 +134,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S6: Karigar can hand over a ready job and create the parcel
 
 - **Story ID:** EP-20-S6
-- **Status:** Not started
+- **Status:** Partial: AC2's staff `parcels` screen still reads the prototype store until EP-21; the `parcel.handed_over` event reaching the staff stream is tested (FU-EP20-05, EP-21).
 - **Title:** Karigar can hand over a ready job and create the parcel
 - **As a:** Karigar
 - **I want:** on a `ready` job, to tap "Sent to the showroom", which marks the job handed over and creates the arriving parcel in the same transaction
@@ -159,7 +159,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S7: Karigar can hand over again after a send-back
 
 - **Story ID:** EP-20-S7
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Karigar can hand over again after a send-back
 - **As a:** Karigar
 - **I want:** when the owner has sent my parcel back and the job is on my bench again, to tap "Sent to the showroom" and have the same parcel reset to weighing, with its weighings, QC ticks and draft tags cleared
@@ -184,7 +184,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S8: Karigar can raise a problem on a job
 
 - **Story ID:** EP-20-S8
-- **Status:** Not started
+- **Status:** Partial: AC4's owner `decisions` screen is still prototype until EP-32; the owner stream event and the EP-11-S4 `job_stopped` notice are tested (FU-EP20-05, EP-32). "Problem raised" (G26, proposed) is not emitted.
 - **Title:** Karigar can raise a problem on a job
 - **As a:** Karigar
 - **I want:** a "Raise a problem" button on my open job that asks "What is wrong" and stops the job until the owner starts it again
@@ -209,7 +209,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S9: Karigar can see gold with me
 
 - **Story ID:** EP-20-S9
-- **Status:** Not started
+- **Status:** Partial: AC5: another karigar's code answers `not_found` (the EP-18-S11 rule) instead of being ignored (FU-EP20-03).
 - **Title:** Karigar can see gold with me
 - **As a:** Karigar
 - **I want:** a "GOLD WITH ME" figure on my phone, with the number of jobs it covers, my wastage allowance and the line "You may be off by 500 mg either way", and a Gold tab that lists the gold per open job
@@ -236,7 +236,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 Split note: EP-20-S10 was split into S10a and S10b because the photo and typed note use existing EP-09 storage and can ship with the core flow, while the spoken note depends on the open gap G16 and brings its own storage and recognition cost (epic section 16).
 
 - **Story ID:** EP-20-S10a
-- **Status:** Not started
+- **Status:** Partial: the bench photo is an EP-09 attachment (owner `job`, role `bench`) audited as `file_attached`, not a `job_media` row with `job_photo_added` (FU-EP20-02); the note limit is 500 characters, not the proposed 1,000 (FU-EP20-01); the desk reads the note on `readJob` and the photo on `listAttachments`, but no staff screen shows them yet (FU-EP20-05).
 - **Title:** Karigar can add a photo and a note (part 1: bench photo and typed note)
 - **As a:** Karigar
 - **I want:** "Add a photo (optional)" with "Take a photo of the bench", and a typed note in "Anything to tell the desk?", sent with "Send the update"
@@ -263,7 +263,7 @@ Split note: EP-20-S10 was split into S10a and S10b because the photo and typed n
 Split note: EP-20-S10 was split into S10a and S10b because the photo and typed note use existing EP-09 storage and can ship with the core flow, while the spoken note depends on the open gap G16 and brings its own storage and recognition cost (epic section 16).
 
 - **Story ID:** EP-20-S10b
-- **Status:** Not started
+- **Status:** Not started: G16 answered "not yet" (no spoken notes in v1).
 - **Title:** Karigar can add a photo and a note (part 2: spoken note, G16)
 - **As a:** Karigar
 - **I want:** the "Type or speak" control on "Anything to tell the desk?" to let me record a short spoken note and send it with the update
@@ -287,7 +287,7 @@ Split note: EP-20-S10 was split into S10a and S10b because the photo and typed n
 ## EP-20-S11: Karigar can receive a new job live
 
 - **Story ID:** EP-20-S11
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Karigar can receive a new job live
 - **As a:** Karigar
 - **I want:** a job the desk sends me to appear at the top of "My jobs" while the phone is open, and a late job to show as late, without refreshing
@@ -358,7 +358,7 @@ Deferred: this story is out of scope for v1. Owner decision D6 (22 November 2026
 ## EP-20-S13: Karigar can hand over several jobs at once (G14)
 
 - **Story ID:** EP-20-S13
-- **Status:** Not started
+- **Status:** Not started: G14 answered "not yet" (one job per hand-over, EP-19 stop-gap).
 - **Title:** Karigar can hand over several jobs at once (G14)
 - **As a:** Karigar
 - **I want:** to pick several of my `ready` jobs and send them to the showroom in one hand-over that creates one arriving parcel
@@ -381,7 +381,7 @@ Deferred: this story is out of scope for v1. Owner decision D6 (22 November 2026
 
 ## Open questions affecting these stories
 
-Copied from the epic's section 17. Not answered here.
+Copied from the epic's section 17. The answers are recorded there and in [docs/setup/karigar-portal.md](../setup/karigar-portal.md#decisions).
 
 - D5 is decided: the karigar app is a React web app opened in the phone browser ([decision record](../decisions/D5-D6-karigar-app.md)). (EP-20-S2)
 - D6 is decided: online only, with no offline mode in v1 ([decision record](../decisions/D5-D6-karigar-app.md)). EP-20-S12a and EP-20-S12b are deferred. (EP-20-S10a, S12a, S12b)

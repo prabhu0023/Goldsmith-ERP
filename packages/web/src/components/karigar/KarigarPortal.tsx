@@ -3,9 +3,11 @@ import { Briefcase, Coins, User } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '../../query/use-query';
 import { useSession } from '../../shell/session-context';
-import { Button, QueryBoundary, StatusChip, cn } from '../ui';
+import { QueryBoundary, StatusChip, cn } from '../ui';
+import { GoldSummary, GoldTab } from './GoldTab';
 import { KarigarJobSheet } from './KarigarJobSheet';
 import { jobLine, type MyJob, myBenchQuery, myProfileQuery } from './karigar-queries';
+import { MeTab } from './MeTab';
 type Tab = 'jobs' | 'gold' | 'me';
 const TABS: readonly { id: Tab; label: string; icon: typeof Briefcase }[] = [
   { id: 'jobs', label: 'Jobs', icon: Briefcase },
@@ -34,8 +36,9 @@ export function KarigarPortal() {
       </header>
       <div className="flex-1 space-y-4 p-4">
         {tab === 'jobs' && openId && <KarigarJobSheet jobId={openId} onBack={() => setOpenId(null)} />}
+        {tab === 'jobs' && !openId && <GoldSummary />}
         {tab === 'jobs' && !openId && <JobsTab onOpen={setOpenId} />}
-        {tab === 'gold' && <p className="text-[15px] text-ink-2">Gold with me</p>}
+        {tab === 'gold' && <GoldTab />}
         {tab === 'me' && <MeTab />}
       </div>
       <nav aria-label="Phone tabs" className="sticky bottom-0 grid grid-cols-3 border-t border-line bg-surface">
@@ -110,29 +113,5 @@ function JobCard({ job, onOpen }: { job: MyJob; onOpen: () => void }) {
         <StatusChip kind="job" value={job.stopped ? 'stopped' : job.status} size="karigar" />
       </span>
     </button>
-  );
-}
-/** The Me tab: "Sign out" for now; EP-20 item 5 adds the profile (EP-16-S12). */
-function MeTab() {
-  const { signOut } = useSession();
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div className="space-y-3">
-      <Button
-        size="lg"
-        block
-        onClick={() => {
-          setError(null);
-          void signOut().then(setError);
-        }}
-      >
-        Sign out
-      </Button>
-      {error && (
-        <p role="alert" className="text-[15px] font-semibold text-stop">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

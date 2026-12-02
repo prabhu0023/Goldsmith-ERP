@@ -5,6 +5,8 @@ import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Field, Notice, QueryBoundary, StatusChip, cn } from '../ui';
+import { BenchUpdate } from './BenchUpdate';
+import { KarigarRaiseProblem } from './KarigarRaiseProblem';
 import {
   acceptMyJob,
   acceptRequest,
@@ -32,6 +34,8 @@ export const LADDER: readonly { label: string; reached: readonly MyJob['status']
 ];
 /** The rung the karigar taps next, or -1 when the job is handed over. */
 export const nextRung = (status: MyJob['status']): number => LADDER.findIndex((l) => !l.reached.includes(status));
+/** The note goes with "Working on it" and "Ready for checking", and with "Send the update" (S10a). */
+const takesNote = (status: MyJob['status']): boolean => status === 'accepted' || status === 'on_bench';
 /** The job sheet on the karigar phone (EP-20-S3 to S6): what to make, and the next step. */
 export function KarigarJobSheet({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   const query = useQuery(myJobQuery(jobId));
@@ -50,6 +54,8 @@ function Sheet({ job }: { job: MyJob }) {
   const { shopToday } = useSession();
   const due = karigarDueLabel(job.agreedDate, shopToday());
   const cancelled = job.cancelledAt !== null;
+  const blocked = job.stopped || cancelled;
+  const [note, setNote] = useState('');
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -91,7 +97,9 @@ function Sheet({ job }: { job: MyJob }) {
         </div>
       )}
       {!cancelled && job.status === 'sent' && !job.stopped && <AcceptBox job={job} />}
-      {job.status !== 'sent' && <Steps job={job} blocked={job.stopped || cancelled} />}
+      {job.status !== 'sent' && <Steps job={job} blocked={blocked} note={note} onNoteSent={() => setNote('')} />}
+      {takesNote(job.status) && !blocked && <BenchUpdate job={job} note={note} onNote={setNote} />}
+      <KarigarRaiseProblem job={job} />
     </div>
   );
 }
@@ -152,15 +160,13 @@ function AcceptBox({ job }: { job: MyJob }) {
   );
 }
 /** "Where is it now?" (EP-20-S5, S6): only the next rung can be pressed; a stopped job none. */
-function Steps({ job, blocked }: { job: MyJob; blocked: boolean }) {
+function Steps({ job, blocked, note, onNoteSent }: { job: MyJob; blocked: boolean; note: string; onNoteSent: () => void }) {
   const next = nextRung(job.status);
   const step = next === -1 ? null : LADDER[next].step;
-  const [note, setNote] = useState('');
   const start = useAction(startMyJob);
   const ready = useAction(markMyJobReady);
   const handOver = useAction(handOverMyJob);
   const action = step === 'start' ? start : step === 'ready' ? ready : step === 'handover' ? handOver : null;
-  const withNote = step === 'start' || step === 'ready';
   const press = async () => {
     const benchNote = note.trim() || undefined;
     const answer =
@@ -171,7 +177,7 @@ function Steps({ job, blocked }: { job: MyJob; blocked: boolean }) {
           : step === 'handover'
             ? await handOver.run({ jobId: job.code, version: job.version })
             : null;
-    if (answer?.ok) setNote('');
+    if (answer?.ok && benchNote) onNoteSent();
   };
   return (
     <section aria-label="Where is it now?" className="space-y-3 rounded-xl border border-line bg-surface p-4">
@@ -207,18 +213,6 @@ function Steps({ job, blocked }: { job: MyJob; blocked: boolean }) {
       </ol>
       {action && (
         <ActionError refusal={action.refusal} maybeNotSaved={action.maybeNotSaved} onRetry={() => void action.retry()} busy={action.busy} size="karigar" />
-      )}
-      {withNote && !blocked && (
-        <label className="block">
-          <span className="mb-1 block text-[15px] font-semibold text-ink-2">Anything to tell the desk?</span>
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={500}
-            placeholder="Type here"
-            className={phoneTextareaCls}
-          />
-        </label>
       )}
       {job.status === 'handed_over' && (
         <Notice tone="live" size="karigar">

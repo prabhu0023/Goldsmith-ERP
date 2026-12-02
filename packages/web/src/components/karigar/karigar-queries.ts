@@ -19,6 +19,28 @@ export const acceptMyJob = defineAction({ op: 'acceptJob', affects: () => KARIGA
 export const startMyJob = defineAction({ op: 'startJob', affects: () => KARIGAR_READS });
 export const markMyJobReady = defineAction({ op: 'markJobReady', affects: () => KARIGAR_READS });
 export const handOverMyJob = defineAction({ op: 'handOver', affects: () => KARIGAR_READS });
+/** Raising a problem stops the job (EP-20-S8): the sheet and the bench read it again. */
+export const raiseMyProblem = defineAction({ op: 'raiseProblem', affects: () => KARIGAR_READS });
+/** The typed bench note (EP-20-S10a); the desk reads it on its next read of the job. */
+export const saveMyJobNote = defineAction({ op: 'updateJobNote', affects: () => [{ op: 'readMyJob' }, { op: 'readMyBench' }] });
+/** Bench photos of a job, for a screen that lists them (the desk); refreshed after an upload. */
+export const ATTACHMENT_READS: readonly QueryRef[] = [{ op: 'listAttachments' }];
+/** The raise-a-problem button shows on a job that is not handed over or cancelled (EP-20-S8 AC5). */
+export const canRaiseProblem = (job: Pick<MyJob, 'status' | 'cancelledAt'>): boolean => job.status !== 'handed_over' && job.cancelledAt === null;
+/** "0.8%" for 80 basis points, "1.25%" for 125, "1%" for 100: integer arithmetic, no float. */
+export function wastagePercent(bp: number): string {
+  const whole = Math.trunc(bp / 100);
+  const rest = String(Math.abs(bp % 100)).padStart(2, '0').replace(/0+$/, '');
+  return `${whole}${rest ? `.${rest}` : ''}%`;
+}
+/** "across 2 jobs · 0.8% wastage allowed"; the allowance is left out when the profile is not known. */
+export function goldAcrossLine(openJobs: number, wastageBp: number | null): string {
+  const across = `across ${openJobs} job${openJobs === 1 ? '' : 's'}`;
+  return wastageBp === null ? across : `${across} · ${wastagePercent(wastageBp)} wastage allowed`;
+}
+/** Beside the gold total (BR-20-7, user answer 9); a job's own tolerance shows on its sheet. */
+export const GOLD_TOLERANCE_LINE = 'You may be off by 500 mg either way';
+export const NO_GOLD = 'No gold with you right now.';
 export const PICK_DELIVERY_DATE = 'Pick the date you will deliver by.';
 /**
  * What "Accept this job" sends (EP-20-S4): the job, its version and the date typed, or the
