@@ -61,6 +61,7 @@ const facts = (over: Record<string, unknown> = {}) => ({
     ],
     history: [{ from: 'draft' as const, to: 'in_stock' as const, by: 'Sanjay Seth', at: '2026-09-18T05:00:00.000Z', reason: null }],
     note: null,
+    stockOut: null,
     ...over,
   },
 });
@@ -181,7 +182,7 @@ describe('sold-out designs (EP-22-S9)', () => {
 });
 describe('piece drawer (EP-22-S5, S7, S8)', () => {
   const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) => cacheWith({ readPiece: (_i, n) => answer(n) }, [pieceQuery('TAG-8841')]);
-  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; no sale, edit or share button', async () => {
+  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; no edit or share button', async () => {
     const { queries } = await drawerCache(() => ok(facts()));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
     for (const text of [
@@ -204,7 +205,13 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     ]) {
       expect(html).toContain(text);
     }
-    expect(html).not.toMatch(/Add to a sale|Edit tag|Share|Value|₹/);
+    expect(html).not.toMatch(/Edit tag|Share|Value|₹/);
+  });
+  it('EP-26-S4 AC4, S10 AC2: an in-stock piece offers "Add to a sale", which opens stock-out with the tag', async () => {
+    const { queries } = await drawerCache(() => ok(facts()));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Add to a sale');
+    expect(html).not.toContain('Billed · locked');
   });
   it('S5 AC3: each edit shows the old and new value, who asked and when; the state history names each move', () => {
     const { edits, history } = facts().piece;
@@ -225,6 +232,18 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     expect(html).toContain('Sold by Deepak Rao just now');
     expect(html).toContain('Sale date 2 Oct 2026, 00:09 IST');
     expect(html).not.toMatch(/Add to a sale|Edit tag|In showcase/);
+  });
+  it('EP-26-S10 AC2: a billed piece shows "Billed · locked" and its tax invoice number, and no "Add to a sale"', async () => {
+    const billed = facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z', soldBy: 'Deepak Rao', stockOut: { id: 'SO-109', invoiceNo: 'INV-2026-0855' } });
+    const { queries } = await drawerCache(() => ok(billed));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Billed · locked');
+    expect(html).toContain('Tax invoice INV-2026-0855.');
+    expect(html).not.toMatch(/Add to a sale|Edit tag/);
+  });
+  it('a billed piece with no stock-out record shows no invoice line', async () => {
+    const { queries } = await drawerCache(() => ok(facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z' })));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).not.toContain('Tax invoice');
   });
   it('S5 AC5: a piece billed earlier gives the shop time of the sale', async () => {
     const billed = facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z', soldBy: 'Deepak Rao' });

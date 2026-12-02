@@ -30,7 +30,7 @@ All four are staff and owner (`shopFloor`), not audited.
 ## Live events
 `piece.billed` (now to `role:staff` + `role:owner` except the actor), and the four G26 events accepted by the user (Q2): `parcel.released` (once per parcel per transition, entity the parcel), `piece.scrapped`, `problem.raised` (entering `stopped`) and `problem.cleared` (leaving it), all to `role:staff` + `role:owner`. Only `updatePieceState` emits them; EP-23 adds no release event of its own. A piece entering stock with no parcel (e.g. an EP-27 scrap declined) emits no `parcel.released` (FU-EP22-05). The envelope carries ids and versions only; the seller's name reaches the other browser through the `readPiece` refetch (FU-EP22-04). The web event map is `packages/web/src/query/event-query-map.ts`.
 ## Web
-`stock` (`ShowroomStock.tsx`) and its drawer (`PieceDrawer.tsx`) read the server through `stock-queries.ts`: header from `readStockTotals`, chips Can sell, With QC, Sold out and Billed with server counts, 300 ms debounced search, "Show more" paging, the Sold out list with "Order another" opening the wired order copy. Buttons for flows of later epics (Propose edit EP-25, Take out of stock EP-26, Ask to scrap EP-27, Raise a problem EP-24) are not shown.
+`stock` (`ShowroomStock.tsx`) and its drawer (`PieceDrawer.tsx`) read the server through `stock-queries.ts`: header from `readStockTotals`, chips Can sell, With QC, Sold out and Billed with server counts, 300 ms debounced search, "Show more" paging, the Sold out list with "Order another" opening the wired order copy. "Add to a sale" is shown for an in-stock piece and opens `stock-out` (EP-26, [stock-out.md](stock-out.md)); a billed piece shows "Billed · locked" and its tax invoice number. Buttons for flows of later epics (Propose edit EP-25, Ask to scrap EP-27, Raise a problem EP-24) are not shown.
 ## Decisions
 - "With QC" counts `draft`, `with_owner` and `stopped` (`WITH_QC_STATES`, Q1: the planner's recommendation, reversible; FU-EP22-01 asks the owner to confirm).
 - A piece stays sellable while an edit proposal is open (A4, BR-22-6).
@@ -77,7 +77,7 @@ curl -s -b /tmp/sanjay.jar -X POST localhost:4001/api/ops/setPieceDesign -H 'con
   -H 'Idempotency-Key: run-2' -d '{"tagNo":"TAG-7914","designId":"DS-001","version":1}'
 ```
 
-Two isolated Chrome contexts (no shared cookies or storage) on http://localhost:3001: Rajesh Verma in one and Deepak Rao in the other, each signed in and on `stock`. Pieces are billed through the dev-only route `POST /api/dev/stock/transition` (outside production only, staff or owner, runs Update Piece state with operation `dev_transition`) with Deepak's cookie, because the sale screen is EP-26:
+Two isolated Chrome contexts (no shared cookies or storage) on http://localhost:3001: Rajesh Verma in one and Deepak Rao in the other, each signed in and on `stock`. Pieces are billed through the dev-only route `POST /api/dev/stock/transition` (outside production only, staff or owner, runs Update Piece state with operation `dev_transition`) with Deepak's cookie, because the sale screen was EP-26 and had not shipped (the dev route still stands in for the other transitions; the sale itself is now `stockOut`):
 
 ```bash
 curl -s -b /tmp/deepak.jar -X POST localhost:4001/api/dev/stock/transition \

@@ -9,7 +9,6 @@ import {
   jobOverdueDays,
   openJobsForKarigar,
   ownerQueues,
-  piecesOutToday,
   pureGoldOnFloor,
 } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
@@ -18,6 +17,7 @@ import { ShopRules } from '../settings/ShopRules';
 import { useQuery } from '../../query/use-query';
 import { overdueJobsQuery } from '../jobs/job-queries';
 import { OverdueJobsCard } from '../jobs/OverdueJobsCard';
+import { useOutToday } from './out-today';
 import { fieldWords, showValue } from '../stock/edit-words';
 import { AttentionCard, Button, Card, SectionLabel, StatusChip, WeightReadout } from '../ui';
 import { avgGapMg, firstName, gapPhrase, netGapG, numberWord, plural } from './util';
@@ -132,7 +132,7 @@ export function OwnerDecisions() {
   const releasedToday = state.parcels.filter((p) => p.status === 'released' && p.releasedAt !== null && sameDay(p.releasedAt, now) && p.lossG === null);
   const releasedIds = new Set(releasedToday.map((p) => p.id));
   const releasedPieces = state.pieces.filter((p) => p.parcelId !== null && releasedIds.has(p.parcelId));
-  const outToday = piecesOutToday(state, now);
+  const outToday = useOutToday();
   const wishesToday = state.wishes.filter((w) => sameDay(w.at, now)).length;
 
   // karigars, worst first
@@ -270,7 +270,7 @@ export function OwnerDecisions() {
           />
           <AttentionCard
             tone="closed"
-            title={`${plural(outToday.length, 'piece')} went out · ${plural(wishesToday, 'wish', 'wishes')} sent`}
+            title={`${outToday ? plural(outToday.piecesOut, 'piece') : 'Pieces'} went out · ${plural(wishesToday, 'wish', 'wishes')} sent`}
           />
         </div>
       </Block>
@@ -306,8 +306,8 @@ export function OwnerDecisions() {
           </Card>
           <Card>
             <SectionLabel>Pieces out today</SectionLabel>
-            <p className="mt-2 text-right font-mono text-[26px] font-semibold text-ink tabular">{outToday.length}</p>
-            <p className="mt-1 text-right text-sm text-ink-3">{fmtG(sumG(outToday.map((p) => netOf(p))))} g pure gold</p>
+            <p className="mt-2 text-right font-mono text-[26px] font-semibold text-ink tabular">{outToday?.piecesOut ?? '–'}</p>
+            <p className="mt-1 text-right text-sm text-ink-3">{outToday?.pureGoldG ?? '–'} g pure gold</p>
           </Card>
         </div>
       </Block>

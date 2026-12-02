@@ -1,63 +1,105 @@
+import { fmtAuditTime } from '@goldsmith/shared';
 import { Lock, Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import { fmtDateTime } from '@goldsmith/shared';
-import { fmtG, netOf, sumG } from '@goldsmith/shared';
-import { useStore } from '../../store/StoreProvider';
-import type { Piece } from '@goldsmith/shared';
-import { Button, Card, Field, Input, Notice, PageHeader, SectionLabel, Select } from '../ui';
+import { useQueryClient } from '../../query/QueryProvider';
+import { useAction } from '../../query/use-action';
+import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, QueryBoundary, SectionLabel, Select } from '../ui';
 import { ValueSlot } from '../ui/ValueSlot';
-
-/** Screen 06: which pieces left the showcase, who sold them, and the reference from the billing book. No prices. */
-export function StockOut() {
-  const { state, actions, go, route, actor } = useStore();
-  const [ids, setIds] = useState<string[]>(() => (route.params?.pieceId ? [route.params.pieceId] : []));
+import {
+  checkTag,
+  doneLine,
+  footerLine,
+  normalizeTag,
+  notInStockLine,
+  pieceWord,
+  recentStockOutsQuery,
+  type SellerOption,
+  sellerLabel,
+  sellersQuery,
+  soldElsewhereLine,
+  splitRows,
+  stockOutAction,
+  stockOutQuery,
+  sumPureGold,
+  usePieceReads,
+  type StockOutCard,
+  type StockOutRecord,
+} from './stock-out-queries';
+import { pieceQuery, type PieceFacts } from './stock-queries';
+/**
+ * Screen 06 (EP-26-S4 to S7, S11, S13): which pieces left the showcase, who sold them, and the
+ * reference from the billing book. No prices. The list is a draft held here: nothing is stored or
+ * reserved until "Take them out of stock", and the server checks every piece again then. Each tag
+ * on the list is read from the server, so a "Piece billed" event for it refetches the row and a
+ * piece sold at another counter leaves the list with a line saying who sold it.
+ */
+export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
+  const { route, go } = useNavigation();
+  const { user, serverNow } = useSession();
+  const client = useQueryClient();
+  const [tags, setTags] = useState<string[]>(() => [...(initialTags ?? (route.params?.pieceId ? [normalizeTag(route.params.pieceId)] : []))]);
   const [scan, setScan] = useState('');
-  const [sellerId, setSellerId] = useState<string | null>(null);
-  const [ref, setRef] = useState('');
-  const [invoice, setInvoice] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ n: number; gold: number; invoice: string } | null>(null);
-
-  const sellers = state.staff;
-  const seller = sellerId ?? (sellers.some((m) => m.id === actor.id) ? actor.id : (sellers[0]?.id ?? ''));
-  const pieces = ids.map((id) => state.pieces.find((p) => p.id === id)).filter((p): p is Piece => !!p);
-  const pure = sumG(pieces.map((p) => netOf(p)));
-  const forSale = state.pieces.filter((p) => p.status === 'in_stock' && !ids.includes(p.id));
-
-  const add = () => {
-    setError(null);
-    const t = scan.trim().toUpperCase();
-    if (!t) return;
-    const hit = state.pieces.find((p) => p.id.toUpperCase() === t || p.huid.toUpperCase() === t);
-    if (!hit) return setError(`No piece has the tag or HUID ${t}.`);
-    if (hit.status !== 'in_stock') return setError(`${hit.id} is not in stock, so it cannot go out.`);
-    if (ids.includes(hit.id)) return setError(`${hit.id} is already on the list.`);
-    setIds([...ids, hit.id]);
+  const [scanLine, setScanLine] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [sellerPick, setSellerPick] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
+  const [invoiceNo, setInvoiceNo] = useState('');
+  const [doneId, setDoneId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const sellers = useQuery(sellersQuery);
+  const recent = useQuery(recentStockOutsQuery);
+  const done = useQuery(stockOutQuery(doneId));
+  const action = useAction(stockOutAction);
+  const reads = usePieceReads(tags);
+  const { listed, loading, gone, problems } = splitRows(tags, reads);
+  const options: Pick<SellerOption, 'userId' | 'name'>[] = sellers.data?.items.length ? sellers.data.items : [{ userId: user.userId, name: user.name }];
+  const sellerId = sellerPick ?? user.userId;
+  const sellerName = options.find((o) => o.userId === sellerId)?.name ?? null;
+  const total = sumPureGold(listed.map((p) => p.pureGoldG));
+  const add = async () => {
+    const typed = normalizeTag(scan);
+    if (!typed || checking) return;
+    setScanLine(null);
+    // A repeat of a piece already listed clears the field with no error; a tag that has since been sold is checked again.
+    if (listed.some((p) => p.tagNo === typed)) return setScan('');
+    setChecking(true);
+    const def = pieceQuery(typed);
+    await client.refetch(def);
+    const verdict = checkTag(client.getSnapshot(def));
+    setChecking(false);
+    if (!verdict.ok) return setScanLine(verdict.line);
     setScan('');
+    setTags((now) => (now.includes(verdict.tagNo) ? now : [...now, verdict.tagNo]));
   };
-
-  const submit = () => {
-    setError(null);
-    const r = actions.stockOut({ pieceIds: ids, ref, invoiceNo: invoice, sellerId: seller });
-    if (!r.ok) return setError(r.error ?? 'Could not record it.');
-    setDone({ n: ids.length, gold: pure, invoice: invoice.trim() });
-    setIds([]);
-    setRef('');
-    setInvoice('');
+  const drop = (tagNo: string) => setTags((now) => now.filter((t) => t !== tagNo));
+  const submit = async () => {
+    const result = await action.run({ tagNos: listed.map((p) => p.tagNo), sellerId, reference, invoiceNo });
+    if (result.ok) {
+      setDoneId(result.data.id);
+      setTags([]);
+      setReference('');
+      setInvoiceNo('');
+      setScanLine(null);
+      return;
+    }
+    // A refusal keeps what was typed; every row is read again so a piece someone else took drops out (EP-26-S3 AC3).
+    if (result.code === 'rule_refused' || result.code === 'not_found' || result.code === 'conflict') {
+      await Promise.all(tags.map((t) => client.refetch(pieceQuery(t))));
+    }
   };
-
-  const recent = state.stockOuts.slice(0, 4);
-
   return (
     <div>
       <PageHeader
         title="A piece is leaving · stock-out"
         subtitle="Record which pieces went out, who sold them, and the reference from your billing book. No prices here. That is kept elsewhere."
       />
-      {done && (
+      {done.data && (
         <div className="mb-5">
           <Notice tone="live">
-            Done. {done.n} piece{done.n === 1 ? '' : 's'} · {fmtG(done.gold)} g pure gold are out and locked. Tax invoice {done.invoice}.
+            {doneLine(done.data.stockOut)}
           </Notice>
         </div>
       )}
@@ -65,86 +107,80 @@ export function StockOut() {
         <div className="space-y-5">
           <Card>
             <SectionLabel className="mb-3">What is leaving the showcase</SectionLabel>
-            {pieces.length === 0 ? (
-              <p className="text-[15px] text-ink-2">Nothing yet. Scan a tag or type it below.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {pieces.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-                    {p.photos[0] && <img src={p.photos[0]} alt="" className="h-12 w-12 rounded-lg object-cover" />}
-                    <div className="min-w-[10rem] flex-1">
-                      <p className="text-[15px] font-semibold text-ink">{p.name}</p>
-                      <p className="text-sm text-ink-3">
-                        <span className="font-mono">{p.id}</span> · {p.purity} · <span className="font-mono">{p.huid || 'no HUID'}</span>
-                      </p>
-                      {p.heldForLeadId && <p className="text-sm font-semibold text-wait">Held for a customer</p>}
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-bold uppercase tracking-[0.1em] text-ink-4">Pure gold</p>
-                      <p className="font-mono text-lg font-medium tabular text-ink">{fmtG(netOf(p))} g</p>
-                      <ValueSlot value={p.valueINR} />
-                    </div>
-                    <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Remove ${p.id}`} onClick={() => setIds(ids.filter((x) => x !== p.id))} />
+            {(gone.length > 0 || problems.length > 0) && (
+              <ul className="mb-3 space-y-2">
+                {[
+                  ...gone.map((p) => ({ tagNo: p.tagNo, line: p.status === 'billed' ? soldElsewhereLine(p, serverNow()) : notInStockLine(p.tagNo) })),
+                  ...problems,
+                ].map((n) => (
+                  <li key={n.tagNo} className="flex items-start justify-between gap-3">
+                    <Notice tone="wait">{n.line}</Notice>
+                    <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Dismiss ${n.tagNo}`} onClick={() => drop(n.tagNo)} />
                   </li>
                 ))}
               </ul>
             )}
+            {listed.length > 0 ? (
+              <ul className="divide-y divide-line">
+                {listed.map((p) => (
+                  <PieceRow key={p.tagNo} piece={p} onRemove={() => drop(p.tagNo)} />
+                ))}
+              </ul>
+            ) : loading.length > 0 ? (
+              <p className="text-[15px] text-ink-2">Reading {loading.join(', ')}…</p>
+            ) : (
+              tags.length === 0 && <p className="text-[15px] text-ink-2">Nothing yet. Scan a tag or type it below.</p>
+            )}
             <div className="mt-4 flex flex-wrap items-end gap-3">
               <Field label="Scan another tag" className="min-w-[14rem] flex-1">
                 <Input
-                  list="in-stock-tags"
                   value={scan}
                   onChange={(e) => setScan(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      add();
+                      void add();
                     }
                   }}
-                  placeholder="TAG-8841 or the HUID"
+                  placeholder="TAG-8841"
                   className="font-mono"
                 />
               </Field>
-              <datalist id="in-stock-tags">
-                {forSale.slice(0, 80).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </datalist>
-              <Button icon={<Plus size={16} />} onClick={add}>
+              <Button icon={<Plus size={16} />} disabled={checking} onClick={() => void add()}>
                 Add it
               </Button>
             </div>
+            {scanLine && (
+              <div className="mt-3">
+                <Notice tone="stop">{scanLine}</Notice>
+              </div>
+            )}
             <div className="mt-5 flex flex-wrap items-baseline justify-between gap-3 border-t border-line pt-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.1em] text-ink-4">Leaving the floor</p>
-                <p className="font-mono text-2xl font-semibold tabular text-ink">{fmtG(pure)} g</p>
-                <p className="text-sm text-ink-3">
-                  pure gold · {pieces.length} piece{pieces.length === 1 ? '' : 's'}
-                </p>
+                <p className="font-mono text-2xl font-semibold tabular text-ink">{total ?? '–'} g</p>
+                <p className="text-sm text-ink-3">pure gold · {pieceWord(listed.length)}</p>
               </div>
               <ValueSlot value={null} label="Total value" />
             </div>
           </Card>
-
           <Card>
             <SectionLabel className="mb-3">The record</SectionLabel>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Who sold it" hint="Goes to their count, for later gamification.">
-                <Select value={seller} onChange={(e) => setSellerId(e.target.value)}>
-                  {sellers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
+                <Select value={sellerId} onChange={(e) => setSellerPick(e.target.value)}>
+                  {options.map((m) => (
+                    <option key={m.userId} value={m.userId}>
+                      {sellerLabel(m.name)}
                     </option>
                   ))}
                 </Select>
               </Field>
               <Field label="Reference number">
-                <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="REF-2026-1182" className="font-mono" />
+                <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="REF-2026-1182" className="font-mono" />
               </Field>
               <Field label="Tax invoice number · from your billing book" hint="A reference only. This app does not hold the amount." className="sm:col-span-2">
-                <Input value={invoice} onChange={(e) => setInvoice(e.target.value)} placeholder="INV-2026-0855" className="font-mono" />
+                <Input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="INV-2026-0855" className="font-mono" />
               </Field>
             </div>
             <div className="mt-5 flex gap-3 rounded-lg border border-line bg-paper p-3 text-sm text-ink-2">
@@ -154,22 +190,17 @@ export function StockOut() {
                 <p>Once out, their weights freeze. No edit, not even by the owner.</p>
               </div>
             </div>
-            {error && (
-              <div className="mt-4">
-                <Notice tone="stop">{error}</Notice>
-              </div>
-            )}
+            <div className="mt-4">
+              <ActionError refusal={action.refusal} maybeNotSaved={action.maybeNotSaved} onRetry={() => void action.retry()} busy={action.busy} />
+            </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-ink-2">
-                {pieces.length} piece{pieces.length === 1 ? '' : 's'} · {fmtG(pure)} g pure gold{ref.trim() && invoice.trim() ? ` · ${invoice.trim()}` : ''}
-              </p>
-              <Button variant="primary" size="lg" disabled={pieces.length === 0} onClick={submit}>
+              <p className="text-sm text-ink-2">{footerLine({ count: listed.length, pureGoldG: total ?? '0.0000', sellerName, invoiceNo })}</p>
+              <ActionButton variant="primary" size="lg" busy={action.busy} disabled={listed.length === 0} onClick={() => void submit()}>
                 Take them out of stock
-              </Button>
+              </ActionButton>
             </div>
           </Card>
         </div>
-
         <div className="space-y-5">
           <Card>
             <SectionLabel className="mb-3">Two ways a piece leaves stock</SectionLabel>
@@ -187,25 +218,88 @@ export function StockOut() {
               </div>
             </div>
           </Card>
-          {recent.length > 0 && (
-            <Card>
-              <SectionLabel className="mb-3">Recently recorded</SectionLabel>
-              <ul className="space-y-3">
-                {recent.map((o) => (
-                  <li key={o.id} className="text-sm text-ink-2">
-                    <p className="font-semibold text-ink">
-                      {o.pieceIds.length} piece{o.pieceIds.length === 1 ? '' : 's'} · <span className="font-mono">{o.invoiceNo}</span>
-                    </p>
-                    <p className="text-ink-3">
-                      {o.sellerName} · <span className="font-mono">{o.ref}</span> · {fmtDateTime(o.at)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+          <RecentStockOuts items={recent.data?.items ?? []} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)} />
         </div>
       </div>
+    </div>
+  );
+}
+/** One piece on the draft list: name, tag, purity, HUID and the pure gold (EP-26-S4 AC1). */
+export function PieceRow({ piece, onRemove }: { piece: Pick<PieceFacts, 'tagNo' | 'name' | 'purity' | 'huid' | 'pureGoldG'>; onRemove: () => void }) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <div className="min-w-[10rem] flex-1">
+        <p className="text-[15px] font-semibold text-ink">{piece.name}</p>
+        <p className="text-sm text-ink-3">
+          <span className="font-mono">{piece.tagNo}</span> · {piece.purity ?? 'purity not recorded'} · <span className="font-mono">{piece.huid || 'no HUID'}</span>
+        </p>
+      </div>
+      <div className="text-right">
+        <p className="text-xs font-bold uppercase tracking-[0.1em] text-ink-4">Pure gold</p>
+        <p className="font-mono text-lg font-medium tabular text-ink">{piece.pureGoldG} g</p>
+        <ValueSlot value={null} />
+      </div>
+      <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Remove ${piece.tagNo}`} onClick={onRemove} />
+    </li>
+  );
+}
+/** "Recently recorded": the newest sales; opening one shows the whole record (EP-26-S13 AC4). */
+export function RecentStockOuts({ items, openId, onOpen }: { items: readonly StockOutCard[]; openId: string | null; onOpen: (id: string) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <Card>
+      <SectionLabel className="mb-3">Recently recorded</SectionLabel>
+      <ul className="space-y-3">
+        {items.map((o) => (
+          <li key={o.id} className="text-sm text-ink-2">
+            <button type="button" className="w-full text-left" aria-expanded={openId === o.id} onClick={() => onOpen(o.id)}>
+              <span className="block font-semibold text-ink">
+                {pieceWord(o.pieceCount)} · <span className="font-mono">{o.invoiceNo}</span>
+              </span>
+              <span className="block text-ink-3">
+                {o.sellerName} · <span className="font-mono">{o.reference}</span> · {fmtAuditTime(Date.parse(o.at))}
+              </span>
+            </button>
+            {openId === o.id && <StockOutDetail id={o.id} />}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+/** One sale: time, seller, who recorded it, reference, invoice and each piece. No amount. */
+export function StockOutDetail({ id }: { id: string }) {
+  const read = useQuery(stockOutQuery(id));
+  return (
+    <div className="mt-2 rounded-lg border border-line bg-paper p-3">
+      <QueryBoundary label="sale" query={read}>
+        {read.data && <StockOutRecordView record={read.data.stockOut} />}
+      </QueryBoundary>
+    </div>
+  );
+}
+export function StockOutRecordView({ record }: { record: StockOutRecord }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-ink-3">
+        {fmtAuditTime(Date.parse(record.at))} · sold by {record.seller.name} · recorded by {record.actor.name}
+      </p>
+      <p className="text-ink-3">
+        Reference <span className="font-mono">{record.reference}</span> · tax invoice <span className="font-mono">{record.invoiceNo}</span>
+      </p>
+      <ul className="divide-y divide-line">
+        {record.pieces.map((p) => (
+          <li key={p.tagNo} className="flex items-baseline justify-between gap-3 py-1.5">
+            <span>
+              {p.name} · <span className="font-mono">{p.tagNo}</span>
+            </span>
+            <span className="font-mono tabular text-ink">{p.pureGoldG} g</span>
+          </li>
+        ))}
+      </ul>
+      <p className="font-semibold text-ink">
+        {pieceWord(record.pieceCount)} · <span className="font-mono tabular">{record.pureGoldG}</span> g pure gold
+      </p>
     </div>
   );
 }
