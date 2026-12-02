@@ -7,7 +7,7 @@
  */
 import { unitsToGrams } from '@goldsmith/shared';
 import type { Harness } from '../support/api-harness.js';
-import { addDraftPieces, KINDS, type ParcelShop } from '../parcels/parcel-test-helpers.js';
+import { addDraftPieces, addHandedParcel, KINDS, type ParcelShop, parcelVersion, weighedParcel } from '../parcels/parcel-test-helpers.js';
 
 export const PARCEL = 'BATCH-2026-044';
 /** The 12 items of MANIFEST_12 in list order: 4 Temple Haram, 3 Kundan Choker, 4 Polki Kada, 1 pendant. */
@@ -113,4 +113,99 @@ export async function outboxOf(h: Harness, s: ParcelShop, topic: string) {
     [s.shop.shopId, topic],
   );
   return rows;
+}
+/** BATCH-2026-044 weighed with 11 seeded tags and the pendant saved with these gaps; returns its uuid. */
+export async function twelveTagged(h: Harness, s: ParcelShop, grossGap = 0, stoneGap = 0): Promise<string> {
+  const parcelId = await weighedParcel(h, s);
+  await seedTags(h, s, parcelId);
+  const res = await h.call('saveTag', pendant(grossGap, stoneGap), { session: s.staff });
+  if (res.status !== 200) throw new Error(`pendant answered ${res.status} ${JSON.stringify(res.body)}`);
+  return parcelId;
+}
+/** A check row for every piece of the parcel, as qcTick leaves them. */
+export async function checkAll(h: Harness, s: ParcelShop, parcelId: string): Promise<void> {
+  await h.pool.query(
+    `insert into parcel_qc_ticks (shop_id, parcel_id, piece_id, position, scale_agrees, hallmark, deductions)
+     select $1, $2, p.id, row_number() over (order by p.tag_no), true, true, true
+       from pieces p where p.shop_id = $1 and p.parcel_id = $2
+     on conflict do nothing`,
+    [s.shop.shopId, parcelId],
+  );
+}
+/** BATCH-2026-044 stopped on a mismatch (pendant 0.1380 g short): 12 pieces with the owner. */
+export async function stoppedParcel(h: Harness, s: ParcelShop): Promise<string> {
+  const parcelId = await twelveTagged(h, s, -1380);
+  const { status } = await storedParcel(h, s);
+  if (status !== 'stopped') throw new Error(`BATCH-2026-044 is ${status}, not stopped`);
+  return parcelId;
+}
+/** Call `op` on BATCH-2026-044 (or `code`) at the parcel's current version. */
+export async function atVersion(h: Harness, s: ParcelShop, op: string, body: Record<string, unknown>, session: string, code = PARCEL) {
+  return h.call(op, { parcelId: code, version: await parcelVersion(h, s, code), ...body }, { session });
+}
+/** An open raised problem on the parcel (EP-24 is not built; seeded). */
+export async function openProblem(h: Harness, s: ParcelShop, parcelId: string): Promise<void> {
+  await h.pool.query(
+    `insert into problems (shop_id, code, target_kind, parcel_id, text, raised_by_role, status)
+     values ($1, 'PR-2301', 'parcel', $2, 'Two kemp stones are loose.', 'staff', 'open')`,
+    [s.shop.shopId, parcelId],
+  );
+}
+/**
+ * Job `code` of Mahesh Soni, handed over in the parcel: 447.3000 g issued unless told, linked to
+ * the parcel and to every piece already in it (tag saves after this take the parcel's job).
+ */
+export async function linkJob(
+  h: Harness,
+  s: ParcelShop,
+  parcelId: string,
+  { code = 'MO-2026-118', goldIssuedUnits = 4_473_000, status = 'handed_over' }: { code?: string; goldIssuedUnits?: number; status?: string } = {},
+): Promise<string> {
+  const { rows } = await h.pool.query<{ id: string }>(
+    `insert into karigar_jobs (shop_id, code, karigar_id, title, qty, status, sent_at, due_date, target_gross_units, target_net_units,
+                               tolerance_units, gold_issued_units, parcel_id)
+     values ($1, $2, $3, 'Kundan bridal set', 12, $4, $5, $5, 4855000, 4473000, 5000, $6, $7) returning id`,
+    [s.shop.shopId, code, s.karigarId, status, new Date('2026-11-10T05:00:00Z'), goldIssuedUnits, parcelId],
+  );
+  await h.pool.query('update parcels set job_id = $2 where id = $1', [parcelId, rows[0].id]);
+  await h.pool.query('update pieces set job_id = $2 where parcel_id = $1', [parcelId, rows[0].id]);
+  return rows[0].id;
+}
+/** The parcel's release columns. */
+export async function releaseRow(h: Harness, s: ParcelShop, code = PARCEL) {
+  const { rows } = await h.pool.query<{
+    status: string;
+    stage: number;
+    resolution: string | null;
+    recheck_piece_id: string | null;
+    released_at: Date | null;
+    released_by: string | null;
+    released_by_name: string | null;
+    gap_net_units: number | null;
+    loss_units: number | null;
+    loss_reason: string | null;
+  }>(
+    `select status, stage, resolution, recheck_piece_id, released_at, released_by, released_by_name, gap_net_units, loss_units, loss_reason
+       from parcels where shop_id = $1 and code = $2`,
+    [s.shop.shopId, code],
+  );
+  return rows[0];
+}
+/** An earlier parcel of Mahesh Soni (or `karigarId`), released with this signed gap at `releasedAt`. */
+export async function addReleasedParcel(
+  h: Harness,
+  s: ParcelShop,
+  code: string,
+  gapUnits: number,
+  releasedAt: Date,
+  karigarId = s.karigarId,
+): Promise<string> {
+  const id = await addHandedParcel(h, s, code, { karigarId });
+  await h.pool.query(
+    `update parcels set status = 'released', stage = 3, verdict = case when $2::bigint = 0 then 'exact' else 'last_digit' end,
+            gap_net_units = $2, released_at = $3, released_by_name = 'Rajesh Verma'
+      where id = $1`,
+    [id, gapUnits, releasedAt],
+  );
+  return id;
 }

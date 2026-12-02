@@ -120,15 +120,15 @@ const snapshotValues = ({ evaluation: ev, ceiling }: LockedEvaluation, at: Date)
 ];
 
 /**
- * Store the snapshot on the parcel, with any extra columns (status, stopped_at) in the same
- * update; returns the parcel's new version.
+ * Store the snapshot on the parcel, with any extra columns (status, stopped_at, or the release
+ * columns in `set`, names fixed by the caller) in the same update; returns the parcel's new version.
  */
 export async function writeSnapshot(
   tx: Tx,
   ctx: OperationCtx,
   parcelId: string,
   result: LockedEvaluation,
-  extra: { status?: ParcelStatus; stop?: boolean } = {},
+  extra: { status?: ParcelStatus; stop?: boolean; set?: Readonly<Record<string, unknown>> } = {},
 ): Promise<number> {
   const values = snapshotValues(result, ctx.at);
   const sets = SNAPSHOT_COLUMNS.map((c, i) => `${c} = $${i + 3}`);
@@ -140,6 +140,10 @@ export async function writeSnapshot(
   if (extra.stop) {
     sets.push(`stopped_at = coalesce(stopped_at, $${++n})`);
     values.push(ctx.at);
+  }
+  for (const [column, value] of Object.entries(extra.set ?? {})) {
+    sets.push(`${column} = $${++n}`);
+    values.push(value);
   }
   const { rows } = await tx.client.query<{ version: number }>(
     `update parcels set ${sets.join(', ')} where shop_id = $1 and id = $2 returning version`,

@@ -180,6 +180,24 @@ describe('permission list (EP-05-S1)', () => {
       expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
     }
   });
+  it('EP-23: the shop floor releases and reads the verdict; only the owner clears a stop or reads the recent gaps', () => {
+    for (const op of ['releaseParcel', 'readParcelVerdict']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    for (const op of ['ownerSendBack', 'ownerRecheckTag', 'ownerAcceptLoss', 'readKarigarRecentGaps']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    for (const op of ['releaseParcel', 'ownerSendBack', 'ownerRecheckTag', 'ownerAcceptLoss']) {
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+      expect(Object.hasOwn(contract, op), op).toBe(true);
+    }
+    expect(refusalFor('ownerSendBack')).toBe('Only the owner can send a parcel back.');
+    expect(refusalFor('readKarigarRecentGaps')).toBe("Only the owner can see a karigar's recent gaps.");
+  });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);
   });

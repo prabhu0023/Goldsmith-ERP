@@ -200,6 +200,15 @@ export const OPERATION_AUDIT_KINDS = {
   raiseProblem: ['problem_raised'],
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
+  // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and
+  // job_settled when the parcel has a job (S4, S5, S8; an exact release has no parcel-level entry,
+  // user answer A). The owner's three ways out: send-back (pieces back to draft), re-check (the
+  // one tag back to draft, entity the tag) and accept-loss (the release effects as well).
+  releaseParcel: ['piece_state_changed', 'parcel_last_digit', 'job_settled'],
+  ownerSendBack: ['parcel_sent_back', 'piece_state_changed'],
+  ownerRecheckTag: ['tag_recheck_requested', 'piece_state_changed'],
+  ownerAcceptLoss: ['loss_accepted', 'piece_state_changed', 'job_settled'],
+  readKarigarRecentGaps: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
