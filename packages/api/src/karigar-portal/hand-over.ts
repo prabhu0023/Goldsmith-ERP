@@ -94,6 +94,9 @@ async function resetSentBackParcel(tx: Tx, ctx: OperationCtx, job: LockedJob): P
   });
   if (pieceIds.length > 0) {
     await tx.client.query('delete from attachments where shop_id = $1 and piece_id = any($2)', [ctx.shop.shopId, pieceIds]);
+    // A stopped then sent-back parcel's pieces moved draft → with_owner → draft (EP-23); their
+    // transition rows go with them. The piece_state_changed audit entries stay.
+    await tx.client.query('delete from piece_state_transitions where shop_id = $1 and piece_id = any($2)', [ctx.shop.shopId, pieceIds]);
     await tx.client.query('delete from pieces where shop_id = $1 and id = any($2)', [ctx.shop.shopId, pieceIds]);
   }
   await auditChange(tx, ctx, {

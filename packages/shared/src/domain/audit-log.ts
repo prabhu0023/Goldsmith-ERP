@@ -131,7 +131,6 @@ export const AUDIT_ACTIONS = [
   'access_review_done',
   // EP-23 exact-match gate.
   'parcel_stopped',
-  'piece_state_changed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -248,7 +247,6 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   deletion_run_done: 'Deletion carried out',
   access_review_done: 'Access review done',
   parcel_stopped: 'Parcel stopped',
-  piece_state_changed: 'Piece state changed',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -388,7 +386,6 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   deletion_run_done: 'deletion_request',
   access_review_done: 'access_review',
   parcel_stopped: 'parcel',
-  piece_state_changed: 'piece',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */

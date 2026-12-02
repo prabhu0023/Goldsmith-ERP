@@ -112,7 +112,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-21-S11 Staff can see another staff member's saved tag live: AC5 the event carries tag number and piece version only; the kind and tagger come from the `readParcel` refetch (FU-EP21-03). AC4 catch-up is a refetch on reconnect, because the hub does not replay `parcel:<code>` events (FU-EP21-11).
 - EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Add to a sale" and "Edit tag" belong to EP-26 and EP-25 and are not shown, by design. Tests: docs/setup/stock.md.
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
-- EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) waits for EP-22's `updatePieceState` and `parcel.released` (FU-EP23-02).
+- EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - EP-23-S5 Staff can release a last-digit match with an audit entry: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
 - EP-23-S7 System can stop a mismatched parcel and notify the owner: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).

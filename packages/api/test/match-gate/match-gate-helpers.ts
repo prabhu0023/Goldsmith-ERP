@@ -98,12 +98,19 @@ export async function entriesOf(h: Harness, s: ParcelShop, kind: string) {
     reason: string | null;
     before: Record<string, unknown> | null;
     after: Record<string, unknown> | null;
+    detail: string | null;
   }>(
-    `select entity_id, reference, reason, before_value as before, after_value as after from audit_entries
+    `select entity_id, reference, reason, before_value as before, after_value as after, detail from audit_entries
       where shop_id = $1 and kind = $2 order by at, id`,
     [s.shop.shopId, kind],
   );
-  return rows;
+  // EP-22's piece_state_changed entries carry the calling operation in detail ({"operation": …}).
+  return rows.map(({ detail, ...row }) => ({ ...row, operation: operationOf(detail) }));
+}
+function operationOf(detail: string | null): string | null {
+  if (detail === null || !detail.startsWith('{')) return null;
+  const parsed = JSON.parse(detail) as { operation?: unknown };
+  return typeof parsed.operation === 'string' ? parsed.operation : null;
 }
 
 /** Outbox rows of one topic in the shop. */

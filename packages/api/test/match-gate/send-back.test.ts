@@ -58,7 +58,7 @@ describeDb('EP-23-S9 the owner sends a stopped parcel back', () => {
       before: { resolution: null, jobStatus: 'handed_over' },
       after: { resolution: 'sent_back', jobStatus: 'on_bench', verdict: 'mismatch', netGapG: -1380, worstGapG: 1380, ceilingHalfSteps: 13, piecesMoved: 12 },
     });
-    const moves = (await entriesOf(h, s, 'piece_state_changed')).filter((m) => m.after?.operation === 'parcel_send_back');
+    const moves = (await entriesOf(h, s, 'piece_state_changed')).filter((m) => m.operation === 'parcel_send_back');
     expect(moves).toHaveLength(12);
     for (const m of moves) expect(m).toMatchObject({ before: { status: 'with_owner' }, after: { status: 'draft' } });
   });

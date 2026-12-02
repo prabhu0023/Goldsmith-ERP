@@ -47,7 +47,7 @@ describeDb('EP-23-S11 the owner accepts the loss with a reason', () => {
       released_by_name: 'Sanjay Seth',
     });
     expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('in_stock'));
-    const moves = (await entriesOf(h, s, 'piece_state_changed')).filter((m) => m.after?.operation === 'parcel_accept_loss');
+    const moves = (await entriesOf(h, s, 'piece_state_changed')).filter((m) => m.operation === 'parcel_accept_loss');
     expect(moves).toHaveLength(12);
     for (const m of moves) expect(m).toMatchObject({ before: { status: 'with_owner' }, after: { status: 'in_stock' } });
   });

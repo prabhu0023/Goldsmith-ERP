@@ -68,11 +68,13 @@ describeDb('EP-23-S4, S5, S6 release a parcel into stock', () => {
     expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('in_stock'));
     const moves = await entriesOf(h, s, 'piece_state_changed');
     expect(moves).toHaveLength(12);
-    for (const m of moves) expect(m).toMatchObject({ reference: PARCEL, before: { status: 'draft' }, after: { status: 'in_stock', operation: 'parcel_release' } });
+    for (const m of moves) expect(m).toMatchObject({ operation: 'parcel_release', before: { status: 'draft' }, after: { status: 'in_stock' } });
     expect(moves.map((m) => m.entity_id).sort()).toEqual(Array.from({ length: 12 }, (_, i) => `TAG-${9101 + i}`));
     const parcelKinds = (await auditOf(h, s, PARCEL)).map((e) => e.kind);
     expect(parcelKinds).not.toContain('parcel_last_digit');
     expect(parcelKinds).not.toContain('parcel_released');
+    // EP-22's updatePieceState emits one parcel.released for the stock screen (FU-EP23-02).
+    expect((await outboxOf(h, s, 'parcel.released')).map((e) => e.entity_id)).toEqual([PARCEL]);
     const { rows } = await h.pool.query<{ n: number }>('select count(*)::int as n from pieces where parcel_id = $1 and in_stock_at = $2', [parcelId, SERVER_NOW]);
     expect(rows[0].n).toBe(12);
   });

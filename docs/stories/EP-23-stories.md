@@ -84,7 +84,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S4: Staff can release an exact match into stock
 
 - **Story ID:** EP-23-S4
-- **Status:** Partial: AC4 (the stock screen updates live) waits for EP-22's `updatePieceState` and `parcel.released` (FU-EP23-02).
+- **Status:** Partial: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - **Title:** Staff can release an exact match into stock
 - **As a:** Staff
 - **I want:** to press "Release 12 pieces into stock" on `parcel-match` when the verdict is `exact` and every piece has passed its three quality checks, with the note "Releasing also closes Mahesh Soni's job and settles the gold issued against it."
