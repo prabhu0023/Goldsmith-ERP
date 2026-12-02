@@ -194,7 +194,9 @@ export async function startSeededApp(): Promise<SeededApp> {
     clock,
     log: (message, err) => logged.push({ message, err }),
   });
-  const server: Server = app.listen(0);
+  // Bound to 127.0.0.1, the address called below: on all interfaces another process can hold the
+  // same port on 127.0.0.1 and answer instead.
+  const server: Server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
