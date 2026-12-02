@@ -123,6 +123,9 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listAttachments', () => ({ ownerType: 'piece', ownerId: 'TAG-8841' }), () => owner],
     ['readFileLinks', () => ({ files: [{ fileId: B_FILE, size: 'display' }] }), () => owner],
     ['readRailBadges', () => ({}), () => owner],
+    ['listLeads', () => ({ tab: 'all' }), () => owner],
+    ['readLead', () => ({ leadId: B_LEAD }), () => owner],
+    ['readLateLeads', () => ({}), () => owner],
     ['readPoolBalance', () => ({}), () => owner],
     ['listPoolEntries', () => ({}), () => owner],
     ['readCustodySummary', () => ({}), () => owner],
@@ -149,6 +152,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       404,
     );
     expect((await h.call('readMyJob', { jobId: B_JOB }, { session: karigar })).status).toBe(404);
+    expect((await h.call('readLead', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
   });
   it('lists only shop A rows: the owner and karigar users, TAG-8841 with no attachment, no job runs', async () => {
     const users = await h.call('listUsers', {}, { session: owner });

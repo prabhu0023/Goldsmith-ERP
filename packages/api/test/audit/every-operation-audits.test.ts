@@ -60,6 +60,14 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addLead(h.pool, h.shop, { code: 'LD-2026-601', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
     return () => h.call('markLeadLost', { leadId: 'LD-2026-601', reason: 'Went elsewhere.' }, { session: h.session });
   },
+  async createLead(h) {
+    return () =>
+      h.call('createLead', { customerName: 'Mrs Nair', items: [{ name: 'Polki Choker', qty: 1 }] }, { session: h.session });
+  },
+  async startWorkingLead(h) {
+    await addLead(h.pool, h.shop, { code: 'LD-2026-611', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
+    return () => h.call('startWorkingLead', { leadId: 'LD-2026-611' }, { session: h.session });
+  },
   async retryJobRun(h) {
     await h.pool.query(
       `insert into job_runs (shop_id, code, job_name, scheduled_at, started_at, finished_at, attempts, result, error_text)

@@ -78,6 +78,12 @@ export const auditOperations = {
 
 export const OPERATION_AUDIT_KINDS = {
   markLeadLost: ['lead_lost'],
+  // Leads (EP-28): a photo attached on create writes its own file_attached entry (EP-09).
+  createLead: ['lead_created', 'file_attached'],
+  listLeads: null,
+  readLead: null,
+  startWorkingLead: ['lead_work_started'],
+  readLateLeads: null,
   listJobRuns: null,
   retryJobRun: ['job_run_retried'],
   createUser: ['user_added', 'activation_link_sent'],

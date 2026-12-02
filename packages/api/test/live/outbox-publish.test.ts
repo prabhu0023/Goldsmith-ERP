@@ -33,16 +33,11 @@ const leadVersion = async (tx: Tx, shop: TestShop, code: string): Promise<number
   (await tx.client.query<{ version: number }>('select version from leads where shop_id = $1 and code = $2', [shop.shopId, code]))
     .rows[0].version;
 
-/** The reference markLeadLost (EP-03-S12) extended to cause a test event after its change. */
+/** The reference markLeadLost (EP-03-S12), which records its own lead.alert (EP-28-S13), with a hook after it. */
 const lostThenEvent =
-  (shop: TestShop, hooks: { afterEmit?: () => Promise<void> } = {}): Handler<typeof contract.markLeadLost> =>
+  (hooks: { afterEmit?: () => Promise<void> } = {}): Handler<typeof contract.markLeadLost> =>
   async (tx, ctx, input) => {
     const result = await markLeadLost(tx, ctx, input);
-    await emitLiveEvent(tx, ctx.shop, 'lead.alert', {
-      entityId: input.leadId,
-      entityVersion: await leadVersion(tx, shop, input.leadId),
-      at: ctx.at,
-    });
     await hooks.afterEmit?.();
     return result;
   };
@@ -89,13 +84,13 @@ describeDb('EP-07 publish path', () => {
     const emitted = new Promise<void>((resolve) => {
       inserted = resolve;
     });
-    const handler = lostThenEvent(shop, {
+    const handler = lostThenEvent({
       afterEmit: async () => {
         inserted();
         await gate;
       },
     });
-    const operation = inTransaction(pool, (tx) => handler(tx, ctxFor(shop, userId), { leadId: 'LD-2026-301' }));
+    const operation = inTransaction(pool, (tx) => handler(tx, ctxFor(shop, userId), { leadId: 'LD-2026-301', reason: 'Went elsewhere.' }));
     await emitted;
     // The transaction is still open: its row is invisible, so nothing is stamped or tailed.
     expect(await publisher.stamp()).toEqual([]);
@@ -116,12 +111,12 @@ describeDb('EP-07 publish path', () => {
     const userId = await newUser(pool, shop, { name: 'Rajesh Verma' });
     await addLiveLead(pool, shop, 'LD-2026-302');
     const wakeups = countWakeups();
-    const handler = lostThenEvent(shop, {
+    const handler = lostThenEvent({
       afterEmit: async () => {
         throw new Error('forced failure after the outbox insert');
       },
     });
-    await expect(inTransaction(pool, (tx) => handler(tx, ctxFor(shop, userId), { leadId: 'LD-2026-302' }))).rejects.toThrow(
+    await expect(inTransaction(pool, (tx) => handler(tx, ctxFor(shop, userId), { leadId: 'LD-2026-302', reason: 'Went elsewhere.' }))).rejects.toThrow(
       /forced failure/,
     );
     expect(await liveOutboxRows(pool, shop)).toEqual([]);
@@ -193,7 +188,7 @@ describeDb('EP-07 publish path', () => {
       const res = await fetch(`${base}/api/ops/markLeadLost`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: sessionCookie(session) },
-        body: JSON.stringify({ leadId }),
+        body: JSON.stringify({ leadId, reason: 'Went elsewhere.' }),
       });
       return { status: res.status, body: (await res.json()) as { code?: string } };
     };
@@ -223,7 +218,8 @@ describeDb('EP-07 publish path', () => {
       // The control: the same call on a fresh lead does publish one event.
       await addLiveLead(pool, shop, 'LD-2026-306');
       expect(await call(staffSession, 'LD-2026-306')).toMatchObject({ status: 200 });
-      expect((await stampAll(shopPublisher(pool, shop))).map((r) => r.entityId)).toEqual(['LD-2026-306']);
+      // The test's own event before the rule, and markLeadLost's after its change.
+      expect((await stampAll(shopPublisher(pool, shop))).map((r) => r.entityId)).toEqual(['LD-2026-306', 'LD-2026-306']);
     });
   });
 

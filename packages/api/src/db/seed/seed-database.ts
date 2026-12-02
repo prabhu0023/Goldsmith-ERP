@@ -413,6 +413,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
 
     for (const l of state.leads) {
       const leadId = ref('lead', l.id);
+      // The prototype keeps the taker's name; the schema keeps the user (EP-28-S1).
+      const takenBy = l.takenBy === null ? null : userByName.get(l.takenBy);
+      if (takenBy === undefined) throw new Error(`Seed lead ${l.id} is taken by unknown user ${l.takenBy}`);
+      const lost = l.state === 'lost';
       await ins('leads', {
         id: leadId,
         code: l.id,
@@ -425,8 +429,12 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         phone: l.phone,
         message: l.message,
         needed_by: time(l.neededBy),
-        taken_by_name: l.takenBy,
-        note: l.note,
+        taken_by: takenBy,
+        taken_at: l.state === 'being_worked' && takenBy !== null ? time(l.arrivedAt) : null,
+        // A lost lead's prototype note is its reason.
+        note: lost ? null : l.note,
+        lost_reason: lost ? l.note.trim() || 'Not recorded' : null,
+        sla_limit_hours: s.leadSlaHours,
       });
       for (const [position, item] of l.items.entries()) {
         await ins('lead_items', {

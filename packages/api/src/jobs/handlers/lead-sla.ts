@@ -165,7 +165,8 @@ export const leadSlaBreachJob: JobDefinition = {
     const lead = rows[0];
     if (!lead || !slaRunning({ state: lead.state }) || lead.sla_breached_at !== null || lead.arrived_at === null) return;
     // The setting may have changed since the timer was set: the current one decides.
-    const due = new Date(leadSlaDueAt(lead.arrived_at.getTime(), await slaSettings(tx.client, ctx.shop)));
+    const { settings, leadSlaCounting } = await readShopSettings(tx.client, ctx.shop);
+    const due = new Date(leadSlaDueAt(lead.arrived_at.getTime(), { leadSlaHours: settings.leadSlaHours, leadSlaCounting }));
     if (ctx.now < due) return;
     const updated = await tx.client.query<{ version: number }>(
       'update leads set sla_breached_at = $3, sla_breach_notified = true where shop_id = $1 and id = $2 returning version',
@@ -178,7 +179,8 @@ export const leadSlaBreachJob: JobDefinition = {
       summary: `Lead ${lead.code} marked late`,
       reference: lead.code,
       before: { slaBreachedAt: null },
-      after: { slaBreachedAt },
+      // The limit and who is told, as set when the lead passed (EP-28-S9 AC1, S14 AC3).
+      after: { slaBreachedAt, limitHours: settings.leadSlaHours, audience: settings.lateLeadAudience },
     });
     await emitOutboxEvent(tx.client, ctx.shop, 'lead.sla_passed', { leadId: lead.code, slaBreachedAt }, ctx.now);
     // "Lead arrived / passed its SLA" to staff and owner screens (EP-07-S11).

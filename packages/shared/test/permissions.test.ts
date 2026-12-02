@@ -69,6 +69,11 @@ describe('permission list (EP-05-S1)', () => {
     for (const op of [
       'createLead',
       'markLeadLost',
+      // EP-28: the inbox, one lead, start working and the late-leads summary.
+      'listLeads',
+      'readLead',
+      'startWorkingLead',
+      'readLateLeads',
       'saveTag',
       'qcTick',
       'releaseParcel',

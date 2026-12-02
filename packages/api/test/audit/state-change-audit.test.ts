@@ -93,8 +93,9 @@ describeDb('state changes are audited in their transaction (EP-06-S2)', () => {
         reason: REASON,
         reference: 'LD-2026-213',
         token_reference: null,
-        before_value: { state: 'opened', note: null },
-        after_value: { state: 'lost', note: REASON },
+        // EP-28-S11: the reason is the entry's reason and the lead's lost_reason, no longer its note.
+        before_value: { state: 'opened' },
+        after_value: { state: 'lost' },
       },
     ]);
     expect(JSON.stringify(entries)).not.toMatch(/Priya|customer_?name|71145/i);
