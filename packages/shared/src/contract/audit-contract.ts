@@ -219,6 +219,8 @@ export const OPERATION_AUDIT_KINDS = {
   clearProblem: ['problem_cleared', 'piece_state_changed'],
   listOpenProblems: null,
   readProblemsOn: null,
+  // Staff Today home (EP-31): reads, not audited.
+  readTodayCards: null,
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
   // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and

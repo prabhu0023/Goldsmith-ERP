@@ -31,6 +31,7 @@ export * from './contract/karigar-portal-contract.js';
 export * from './contract/parcels-contract.js';
 export * from './contract/match-gate-contract.js';
 export * from './contract/problems-contract.js';
+export * from './contract/today-contract.js';
 export * from './domain/alert-rules.js';
 export * from './domain/audit-log.js';
 export * from './domain/client-routes.js';

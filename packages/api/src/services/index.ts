@@ -23,6 +23,7 @@ import { DEFAULT_RELEASE_VERSION } from '../config.js';
 import type { Handlers } from '../pipeline/registry.js';
 import { privacyHandlers } from '../privacy/index.js';
 import { problemHandlers } from '../problems/index.js';
+import { todayHandlers } from '../today/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
 import { createReturnEntry } from '../pool/create-return-entry.js';
@@ -101,6 +102,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...karigarPortalHandlers,
     ...parcelHandlers,
     ...problemHandlers,
+    ...todayHandlers,
     ...stockHandlers,
     ...customerHandlers,
     ...leadHandlers,

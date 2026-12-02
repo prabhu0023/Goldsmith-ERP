@@ -56,6 +56,7 @@ it('lists the operations with no required input, so a new required field joins t
     'readRailBadges',
     'readSettings',
     'readStockTotals',
+    'readTodayCards',
     'readWishSetup',
     'reserveTagNumber',
     'signOut',
