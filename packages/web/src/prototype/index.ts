@@ -23,7 +23,6 @@ import { TagItem } from '../components/parcels/TagItem';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
-import { Wishes } from '../components/marketing/Wishes';
 import { EditApply } from '../components/stock/EditApply';
 import { EditPropose } from '../components/stock/EditPropose';
 import { ScrapDecision } from '../components/stock/ScrapDecision';
@@ -51,7 +50,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
   scales: ScalesRules,
-  wishes: Wishes,
   broadcast: Broadcast,
   catalogue: CatalogueShare,
   'k-jobs': KarigarPhone,
