@@ -56,25 +56,27 @@ interface Props {
   onChange: (rows: ItemRow[]) => void;
   /** Flag the weight column ("check this") when the system was unsure. */
   weightFlagged?: boolean;
+  /** A server refusal on a line, by `<row key>.<name|style|qty|weight>` (lead-create). */
+  errors?: Readonly<Record<string, string>>;
 }
 
 /** One line per thing the customer wants: name, style, how many, about how heavy. */
-export function ItemsEditor({ rows, onChange, weightFlagged }: Props) {
+export function ItemsEditor({ rows, onChange, weightFlagged, errors = {} }: Props) {
   const set = (key: string, patch: Partial<ItemRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   return (
     <div className="space-y-3">
       {rows.map((r, i) => (
         <div key={r.key} className="grid grid-cols-[1fr_5rem] gap-2 rounded-lg border border-line bg-paper p-3 sm:grid-cols-[1fr_9rem_5rem_9rem_auto]">
-          <Field label={i === 0 ? 'Item' : 'Item ' + (i + 1)} className="col-span-2 sm:col-span-1">
+          <Field label={i === 0 ? 'Item' : 'Item ' + (i + 1)} className="col-span-2 sm:col-span-1" error={errors[`${r.key}.name`]}>
             <Input value={r.name} onChange={(e) => set(r.key, { name: e.target.value })} placeholder="Temple Haram" />
           </Field>
-          <Field label="Style" className="col-span-2 sm:col-span-1">
+          <Field label="Style" className="col-span-2 sm:col-span-1" error={errors[`${r.key}.style`]}>
             <Input value={r.style} onChange={(e) => set(r.key, { style: e.target.value })} placeholder="Chettinad" />
           </Field>
-          <Field label="How many">
+          <Field label="How many" error={errors[`${r.key}.qty`]}>
             <Input inputMode="numeric" value={r.qty} onChange={(e) => set(r.key, { qty: e.target.value })} />
           </Field>
-          <Field label="About, each (g)" hint={weightFlagged ? 'check this' : undefined}>
+          <Field label="About, each (g)" hint={weightFlagged ? 'check this' : undefined} error={errors[`${r.key}.weight`]}>
             <Input inputMode="decimal" value={r.weight} onChange={(e) => set(r.key, { weight: e.target.value })} placeholder="80.0000" className="font-mono" />
           </Field>
           {rows.length > 1 && (
