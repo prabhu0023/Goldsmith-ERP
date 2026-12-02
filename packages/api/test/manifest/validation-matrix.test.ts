@@ -55,6 +55,7 @@ it('lists the operations with no required input, so a new required field joins t
     'readPoolBalance',
     'readRailBadges',
     'readSettings',
+    'readShowcaseFigures',
     'readStockTotals',
     'readTodayCards',
     'readWishSetup',

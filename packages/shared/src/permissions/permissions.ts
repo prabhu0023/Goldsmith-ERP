@@ -117,6 +117,7 @@ export const OPERATION_RULES = {
   readStockTotals: shopFloor,
   // Staff Today home (EP-31): the cards, built on the server for staff and owner.
   readTodayCards: shopFloor,
+  readShowcaseFigures: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).

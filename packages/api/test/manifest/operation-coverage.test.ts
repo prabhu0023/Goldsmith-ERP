@@ -129,6 +129,7 @@ const MANIFEST: Record<string, Row> = {
   readProblemsOn: row('problems/reads.test.ts', MATRIX_VALIDATION, 'problems/reads.test.ts', 'problems/reads.test.ts'),
   // Staff Today home (EP-31)
   readTodayCards: row('today/cards-rank.test.ts', { na: ok }, { na: 'no business rule: nothing waiting answers cards: [] (today/cards-stops.test.ts)' }, 'today/cards-rank.test.ts'),
+  readShowcaseFigures: row('today/showcase-figures.test.ts', { na: ok }, { na: 'no business rule: an empty floor answers 0 pieces and 0.0000 g (today/showcase-figures.test.ts)' }, 'today/showcase-figures.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

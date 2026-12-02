@@ -29,4 +29,23 @@ export const todayOperations = {
     result: z.object({ ok: z.literal(true), cards: z.array(todayCard) }),
     errors: ERROR_CODES,
   }),
+  /**
+   * The showcase figures under "THE SHOWCASE RIGHT NOW" and "GOLD OUT TODAY": pure gold on the
+   * floor, pieces you can sell, pieces held back, and the pieces billed since midnight in Asia/Kolkata
+   * with their pure gold. Counts and four-decimal gram strings only.
+   */
+  readShowcaseFigures: defineOperation({
+    name: 'readShowcaseFigures',
+    kind: 'read',
+    input: z.object({}),
+    result: z.object({
+      ok: z.literal(true),
+      pureGoldOnFloorG: z.string(),
+      sellableCount: z.number().int(),
+      heldBackCount: z.number().int(),
+      piecesOutTodayCount: z.number().int(),
+      goldOutTodayG: z.string(),
+    }),
+    errors: ERROR_CODES,
+  }),
 } as const;
