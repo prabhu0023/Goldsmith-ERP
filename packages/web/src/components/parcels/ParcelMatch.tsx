@@ -1,15 +1,14 @@
-import { OctagonAlert } from 'lucide-react';
+import { Check, Circle, OctagonAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { fmtDate, fmtTime } from '@goldsmith/shared';
 import { fmtG, fmtMg, fromU, netOf } from '@goldsmith/shared';
 import { evaluate, parcelPieces } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
-import type { Verdict } from '@goldsmith/shared';
+import type { Parcel, Piece, Verdict } from '@goldsmith/shared';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { RaiseProblem } from '../problems/RaiseProblem';
 import { Button, Card, MatchGauge, Notice, SectionLabel, StatusChip, StepFrame, cn } from '../ui';
-import { QcPanel } from './QcCheck';
 import { gapText } from './util';
 
 /** Step 3: parcel said vs tags say, the gauge, and the only three answers this screen can give. */
@@ -261,5 +260,47 @@ function Answer({ chip, title, now, children }: { chip: ReactNode; title: string
       <p className="font-mono text-lg font-semibold text-ink">{title}</p>
       <p className="mt-1 text-sm text-ink-2">{children}</p>
     </div>
+  );
+}
+/** A compact checklist for the match screen: which pieces are checked, and the way in to check more. */
+function QcPanel({ parcel, pieces }: { parcel: Parcel; pieces: Piece[] }) {
+  const { go } = useStore();
+  const checked = pieces.filter((p) => parcel.qcDone.includes(p.id)).length;
+  const all = pieces.length > 0 && checked === pieces.length;
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <SectionLabel>Checks before release</SectionLabel>
+          <p className="mt-1 text-[15px] font-semibold text-ink">
+            {checked} of {pieces.length} pieces checked
+          </p>
+          <p className="text-sm text-ink-3">Scale, hallmark and deductions, one piece at a time.</p>
+        </div>
+        {parcel.status === 'open' && !all && (
+          <Button variant="primary" onClick={() => go('parcel-qc', { parcelId: parcel.id })}>
+            {checked === 0 ? 'Start checking' : 'Keep checking'}
+          </Button>
+        )}
+      </div>
+      <ul className="grid gap-1 sm:grid-cols-2">
+        {pieces.map((p) => {
+          const ok = parcel.qcDone.includes(p.id);
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => go('parcel-qc', { parcelId: parcel.id, pieceId: p.id })}
+                className="flex min-h-9 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink-2 hover:bg-closed-soft"
+              >
+                {ok ? <Check size={16} className="shrink-0 text-live" /> : <Circle size={16} className="shrink-0 text-ink-4" />}
+                <span className="font-mono">{p.id}</span>
+                <span className="truncate text-ink-3">{ok ? 'checked' : 'still to check'}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

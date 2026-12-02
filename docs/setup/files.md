@@ -76,7 +76,7 @@ A file is class `po` when it is uploaded with `purpose=po`, uploaded onto a lead
 
 `npm run db:reset && npm run db:seed` stores the four JPEGs of `packages/web/src/assets/images/` as `FILE-<year>-00001` to `00004` (uploaded by `Seed`, class `standard`) with their copies (12 objects under `seed/<sha256>` keys, so a re-seed overwrites the same objects), and attaches them where the prototype used them: piece photos, order copy reference images and job reference images. It prints `stored_files 4` and `Bucket goldsmith-files-b holds 12 seed objects.` (lane b). Without storage it prints `File storage is not configured: seed images skipped.` The seed refuses production as before.
 
-`npm run lint` runs `scripts/check-bundled-images.mjs`, which fails when a web file outside its allow-list imports `src/assets/images/` or `src/data/images.ts`. The allow-list is the prototype that still uses them (`data/seed.ts`, `data/images.ts`, `components/parcels/TagItem.tsx`, `components/leads/OrderCopyBuilder.tsx`), until EP-08-S19 removes those imports.
+`npm run lint` runs `scripts/check-bundled-images.mjs`, which fails when a web file outside its allow-list imports `src/assets/images/` or `src/data/images.ts`. The allow-list is the prototype that still uses them (`data/seed.ts`, `data/images.ts`, `components/leads/OrderCopyBuilder.tsx`), until EP-08-S19 removes those imports. `components/parcels/TagItem.tsx` left the list with EP-21-S7: its "Photo" and "Add more angles" controls upload through `uploadImage` (`packages/web/src/api/files-client.ts`, `POST /api/files?name=…&purpose=image`) and the check screen shows the first photo through `readFileLinks`.
 
 ## Acceptance criteria and tests
 

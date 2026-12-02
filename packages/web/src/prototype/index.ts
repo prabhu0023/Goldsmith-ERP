@@ -15,11 +15,7 @@ import { LeadInbox } from '../components/leads/LeadInbox';
 import { LeadReview } from '../components/leads/LeadReview';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
 import { OwnerClearMismatch } from '../components/parcels/OwnerClearMismatch';
-import { ParcelArrival } from '../components/parcels/ParcelArrival';
 import { ParcelMatch } from '../components/parcels/ParcelMatch';
-import { ParcelsList } from '../components/parcels/ParcelsList';
-import { QcCheck } from '../components/parcels/QcCheck';
-import { TagItem } from '../components/parcels/TagItem';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -44,10 +40,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'edit-propose': EditPropose,
   'edit-apply': EditApply,
   'scrap-decision': ScrapDecision,
-  parcels: ParcelsList,
-  'parcel-arrival': ParcelArrival,
-  'parcel-tag': TagItem,
-  'parcel-qc': QcCheck,
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
   scales: ScalesRules,

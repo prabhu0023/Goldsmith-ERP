@@ -4,6 +4,10 @@ import type { RouteId } from '../nav';
 import { JobTracker } from './jobs/JobTracker';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { MetalPoolPage } from './pool/MetalPoolPage';
+import { ParcelArrival } from './parcels/ParcelArrival';
+import { ParcelsList } from './parcels/ParcelsList';
+import { QcCheck } from './parcels/QcCheck';
+import { TagItem } from './parcels/TagItem';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
 import { Karigars } from './people/Karigars';
@@ -44,6 +48,10 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'metal-pool': MetalPoolPage,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
+  parcels: ParcelsList,
+  'parcel-arrival': ParcelArrival,
+  'parcel-tag': TagItem,
+  'parcel-qc': QcCheck,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

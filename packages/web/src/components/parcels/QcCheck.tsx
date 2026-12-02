@@ -1,18 +1,42 @@
-import { Check, Circle } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { ago } from '@goldsmith/shared';
-import { fmtG, fmtMg, netOf, parseWeight, toU } from '@goldsmith/shared';
-import { parcelPieces } from '../../store/selectors';
-import { useStore } from '../../store/StoreProvider';
-import type { Parcel, Piece } from '@goldsmith/shared';
-import { Button, Card, Notice, PageHeader, QueueReview, SectionLabel, cn } from '../ui';
+import { ago, PARCEL_MESSAGES, reweighText, sentBackByLabel } from '@goldsmith/shared';
+import { defineQuery } from '../../query/query-client';
+import { useAction } from '../../query/use-action';
+import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { entryLabel, referenceQuery } from '../reference/ReferencePicker';
+import { ActionButton, ActionError, Button, Card, Field, Notice, PageHeader, QueryBoundary, QueueReview, SectionLabel, Textarea, cn } from '../ui';
+import { type ParcelDetail, type ParcelPiece, parcelQuery, qcTick, sendTagBack, typedUnits } from './parcel-queries';
 import { WeightField } from './ScaleAndWeights';
-
-/** Screen 07: three things to confirm for each piece, then on to the next. */
+/** The first photo of a piece as a signed, expiring link (EP-09-S5, EP-21-S7 AC3). */
+export const photoAtTaggingQuery = (fileId: string) => defineQuery({ op: 'readFileLinks', input: { files: [{ fileId, size: 'display' }] } });
+/** The frozen notice of the check screen (S13 AC2), else null. */
+export function checksFrozen(parcel: Pick<ParcelDetail, 'status'>): string | null {
+  if (parcel.status === 'stopped') return PARCEL_MESSAGES.checksPaused;
+  if (parcel.status === 'released') return PARCEL_MESSAGES.released;
+  return null;
+}
+/** "Matches", the differs sentence, or null while nothing valid is typed (S8 AC1). */
+export function reweighLine(piece: Pick<ParcelPiece, 'grossG'>, typed: string): string | null {
+  const tag = typedUnits(piece.grossG);
+  const again = typedUnits(typed);
+  return tag === null || again === null ? null : reweighText(tag, again);
+}
+/** "Checked — on to piece 5", or "Checked" on the last piece. */
+export const checkedLabel = (index: number, total: number): string => (index + 1 < total ? `Checked — on to piece ${index + 2}` : 'Checked');
+/** The piece to open: the one asked for, else the first not yet checked, else the first. */
+export function pieceIndex(pieces: readonly Pick<ParcelPiece, 'tagNo' | 'checked'>[], wanted: string | undefined): number {
+  const at = wanted ? pieces.findIndex((p) => p.tagNo === wanted) : pieces.findIndex((p) => !p.checked);
+  return Math.max(0, at);
+}
+/** Screen 07 (EP-21-S8, S9): three things to confirm for each piece, then on to the next. */
 export function QcCheck() {
-  const { state, route, go } = useStore();
-  const parcel = state.parcels.find((p) => p.id === route.params?.parcelId);
-  if (!parcel) {
+  const { route, go } = useNavigation();
+  const parcelId = route.params?.parcelId ?? '';
+  const query = useQuery(parcelQuery(parcelId));
+  if (!parcelId) {
     return (
       <div>
         <PageHeader title="Check this piece" subtitle="Choose a parcel first." />
@@ -20,93 +44,100 @@ export function QcCheck() {
       </div>
     );
   }
-  const pieces = parcelPieces(state, parcel.id).sort((a, b) => a.taggedAt - b.taggedAt);
-  if (pieces.length === 0) {
-    return (
-      <div>
-        <PageHeader title="Check this piece" subtitle="Nothing has been tagged on this parcel yet." />
-        <Button onClick={() => go('parcel-tag', { parcelId: parcel.id })}>Tag the first item</Button>
-      </div>
-    );
-  }
-  const wanted = route.params?.pieceId;
-  const index = Math.max(
-    0,
-    wanted ? pieces.findIndex((p) => p.id === wanted) : pieces.findIndex((p) => !parcel.qcDone.includes(p.id)),
+  const parcel = query.data?.parcel;
+  return (
+    <QueryBoundary label="parcel" query={query}>
+      {parcel &&
+        (parcel.pieces.length === 0 ? (
+          <div>
+            <PageHeader title="Check this piece" subtitle="Nothing has been tagged on this parcel yet." />
+            <Button onClick={() => go('parcel-tag', { parcelId: parcel.id })}>Tag the first item</Button>
+          </div>
+        ) : (
+          <CheckPiece key={parcel.pieces[pieceIndex(parcel.pieces, route.params?.pieceId)].tagNo} parcel={parcel} index={pieceIndex(parcel.pieces, route.params?.pieceId)} />
+        ))}
+    </QueryBoundary>
   );
-  return <Check1 key={pieces[index].id} parcel={parcel} pieces={pieces} index={index} />;
 }
-
-function Check1({ parcel, pieces, index }: { parcel: Parcel; pieces: Piece[]; index: number }) {
-  const { actions, go, now } = useStore();
+export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: number }) {
+  const { go } = useNavigation();
+  const { serverNow } = useSession();
+  const pieces = parcel.pieces;
   const piece = pieces[index];
-  const done = parcel.qcDone.includes(piece.id);
-  const locked = parcel.status !== 'open';
+  const done = piece.checked;
+  const frozen = checksFrozen(parcel);
   const [reweigh, setReweigh] = useState('');
   const [hallmark, setHallmark] = useState(done);
   const [deductions, setDeductions] = useState(done);
-  const [error, setError] = useState<string | null>(null);
-
-  const typed = parseWeight(reweigh);
-  const agrees = done || (typed !== null && toU(typed) === toU(piece.grossG));
-  const differs = !done && typed !== null && !agrees;
-  const share = piece.grossG > 0 ? (piece.stoneG / piece.grossG) * 100 : 0;
+  const [sending, setSending] = useState(false);
+  const [reason, setReason] = useState('');
+  const tick = useAction(qcTick);
+  const back = useAction(sendTagBack);
+  const purities = useQuery(referenceQuery('purities'));
+  const purity = purities.data?.entries.find((e) => e.id === piece.purityId);
+  const line = done ? PARCEL_MESSAGES.reweighMatches : reweighLine(piece, reweigh);
+  const agrees = line === PARCEL_MESSAGES.reweighMatches;
   const ready = agrees && hallmark && deductions;
-  const at = (i: number) => go('parcel-qc', { parcelId: parcel.id, pieceId: pieces[i].id });
-
-  const finish = () => {
-    setError(null);
-    const r = actions.qcTick({ parcelId: parcel.id, pieceId: piece.id });
-    if (!r.ok) return setError(r.error ?? 'Could not save the check.');
-    const nextIdx = pieces.findIndex((p, i) => i !== index && !parcel.qcDone.includes(p.id) && p.id !== piece.id);
-    if (nextIdx >= 0) at(nextIdx);
+  const grossU = typedUnits(piece.grossG) ?? 0;
+  const stoneU = typedUnits(piece.stoneG) ?? 0;
+  const share = grossU > 0 ? ((stoneU * 100) / grossU).toFixed(1) : '0.0';
+  const tagger = (piece.taggedByName ?? '').split(' ')[0] || 'the tagger';
+  const at = (i: number) => go('parcel-qc', { parcelId: parcel.id, pieceId: pieces[i].tagNo });
+  const finish = async () => {
+    const r = await tick.run({ parcelId: parcel.id, tagNo: piece.tagNo, reweighG: reweigh.trim(), scaleAgrees: agrees, hallmark, deductions });
+    if (!r.ok) return;
+    const next = pieces.findIndex((p, i) => i !== index && !p.checked);
+    if (next >= 0) at(next);
     else go('parcel-match', { parcelId: parcel.id });
   };
-
-  const tagger = piece.taggedBy.split(' ')[0];
+  const sendBack = async () => {
+    const r = await back.run({ parcelId: parcel.id, tagNo: piece.tagNo, version: piece.version, ...(reason.trim() ? { reason: reason.trim() } : {}) });
+    if (r.ok) setSending(false);
+  };
   return (
     <div>
       <PageHeader
         title="Check this piece before the parcel is matched"
         subtitle={`Piece ${index + 1} of ${pieces.length} in ${parcel.id}. Three things to confirm, then on to the next.`}
-        actions={
-          <Button onClick={() => go('parcel-match', { parcelId: parcel.id })}>Back to the match</Button>
-        }
+        actions={<Button onClick={() => go('parcel-match', { parcelId: parcel.id })}>Back to the match</Button>}
       />
-      {locked && (
+      {frozen && (
         <div className="mb-4">
-          <Notice tone="wait">{parcel.status === 'stopped' ? 'This parcel is stopped, so checks are paused.' : 'This parcel has been released.'}</Notice>
+          <Notice tone="wait">{frozen}</Notice>
         </div>
       )}
       <QueueReview
         index={index}
         total={pieces.length}
         noun="Piece"
-        title={`${parcel.qcDone.length} of ${pieces.length} checked`}
+        title={`${parcel.progress.checked} of ${pieces.length} pieces checked`}
         onPrev={() => at(index - 1)}
         onNext={() => at(index + 1)}
       >
         <div className="grid gap-5 lg:grid-cols-[16rem_1fr]">
           <div>
-            {piece.photos[0] ? (
-              <img src={piece.photos[0]} alt={`${piece.name} at tagging`} className="aspect-square w-full rounded-xl object-cover" />
-            ) : (
-              <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-closed-soft text-sm text-ink-3">No photo</div>
-            )}
+            <PhotoAtTagging piece={piece} />
             <p className="mt-2 text-sm text-ink-3">Photo at tagging</p>
             <h2 className="mt-3 text-lg font-semibold text-ink">{piece.name}</h2>
             <p className="text-sm text-ink-2">
-              <span className="font-mono">{piece.id}</span> · {piece.purity}
-              {piece.style && <> · {piece.style}</>}
+              <span className="font-mono">{piece.tagNo}</span>
+              {purity && <> · {entryLabel(purity)}</>}
             </p>
-            <p className="text-sm text-ink-3">
-              Tagged by {piece.taggedBy} {ago(piece.taggedAt, now)}
-            </p>
+            {piece.taggedByName && (
+              <p className="text-sm text-ink-3">
+                Tagged by {piece.taggedByName}
+                {piece.taggedAt && <> {ago(Date.parse(piece.taggedAt), serverNow())}</>}
+              </p>
+            )}
+            {piece.retag && (
+              <p className="mt-2 text-sm font-semibold text-wait">
+                {sentBackByLabel(piece.retag.byName)}
+                {piece.retag.reason && <> · {piece.retag.reason}</>}
+              </p>
+            )}
           </div>
-
-          <div className="space-y-4">
+          <fieldset disabled={frozen !== null} className="space-y-4">
             <SectionLabel>Three things to confirm</SectionLabel>
-
             <Card>
               <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-ink">
                 <Step n={1} ok={agrees} /> Does the scale agree?
@@ -114,118 +145,100 @@ function Check1({ parcel, pieces, index }: { parcel: Parcel; pieces: Piece[]; in
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="mb-1 text-sm font-semibold text-ink-2">Tag says</p>
-                  <p className="font-mono text-xl font-medium text-ink tabular">{fmtG(piece.grossG)} g</p>
+                  <p className="font-mono text-xl font-medium text-ink tabular">{piece.grossG} g</p>
                 </div>
-                <WeightField label="You re-weigh" value={done ? fmtG(piece.grossG) : reweigh} onChange={setReweigh} />
+                <WeightField label="You re-weigh" value={done ? piece.grossG : reweigh} onChange={setReweigh} />
               </div>
-              {agrees && <p className="mt-2 text-sm font-semibold text-live">Matches</p>}
-              {differs && typed !== null && (
-                <p className="mt-2 text-sm font-semibold text-stop">
-                  Differs by {fmtMg((toU(typed) - toU(piece.grossG)) / 100000)}. Send the tag back to be weighed again.
-                </p>
-              )}
+              {line && <p className={cn('mt-2 text-sm font-semibold', agrees ? 'text-live' : 'text-stop')}>{line}</p>}
             </Card>
-
             <Card>
               <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-ink">
                 <Step n={2} ok={hallmark} /> Is the hallmark on the piece?
               </p>
               <p className="text-sm text-ink-2">
-                HUID on the tag <span className="font-mono font-semibold text-ink">{piece.huid || 'none entered'}</span> · purity {piece.purity}
+                HUID on the tag <span className="font-mono font-semibold text-ink">{piece.huid || 'none entered'}</span>
+                {purity && <> · purity {entryLabel(purity)}</>}
               </p>
               <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px] text-ink">
-                <input type="checkbox" className="h-5 w-5" checked={hallmark} disabled={done || locked} onChange={(e) => setHallmark(e.target.checked)} />
+                <input type="checkbox" className="h-5 w-5" checked={hallmark} disabled={done} onChange={(e) => setHallmark(e.target.checked)} />
                 I read the hallmark on the piece and it matches
               </label>
             </Card>
-
             <Card>
               <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-ink">
                 <Step n={3} ok={deductions} /> Do the deductions look honest?
               </p>
               <p className="text-sm text-ink-2">
-                Stones, kemp and lac <span className="font-mono font-semibold text-ink tabular">{fmtG(piece.stoneG)} g</span> of{' '}
-                <span className="font-mono tabular">{fmtG(piece.grossG)} g</span> ({share.toFixed(1)}% of the piece) · pure gold{' '}
-                <span className="font-mono font-semibold text-ink tabular">{fmtG(netOf(piece))} g</span>
+                Stones, kemp and lac <span className="font-mono font-semibold text-ink tabular">{piece.stoneG} g</span> of{' '}
+                <span className="font-mono tabular">{piece.grossG} g</span> ({share}% of the piece) · pure gold{' '}
+                <span className="font-mono font-semibold text-ink tabular">{piece.netG} g</span>
               </p>
               <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px] text-ink">
-                <input type="checkbox" className="h-5 w-5" checked={deductions} disabled={done || locked} onChange={(e) => setDeductions(e.target.checked)} />
+                <input type="checkbox" className="h-5 w-5" checked={deductions} disabled={done} onChange={(e) => setDeductions(e.target.checked)} />
                 I looked at the stones and lac, and they look right
               </label>
             </Card>
-
-            {error && <Notice tone="stop">{error}</Notice>}
+            <ActionError refusal={tick.refusal ?? back.refusal} maybeNotSaved={tick.maybeNotSaved || back.maybeNotSaved} />
             <div className="flex flex-wrap gap-3">
               {done ? (
                 <Notice tone="live">This piece is checked.</Notice>
               ) : (
-                <Button variant="primary" size="lg" disabled={!ready || locked} onClick={finish}>
-                  {index + 1 < pieces.length ? `Checked · on to piece ${index + 2}` : 'Checked'}
-                </Button>
+                <ActionButton variant="primary" size="lg" busy={tick.busy} disabled={!ready} onClick={() => void finish()}>
+                  {checkedLabel(index, pieces.length)}
+                </ActionButton>
               )}
-              {!locked && (
-                <Button size="lg" onClick={() => go('parcel-tag', { parcelId: parcel.id, pieceId: piece.id })}>
+              {!sending && (
+                <Button size="lg" onClick={() => setSending(true)}>
                   Send this tag back to {tagger}
                 </Button>
               )}
             </div>
+            {sending && (
+              <Card>
+                <Field label="Why it goes back (if you want to say)">
+                  <Textarea value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="Re-weigh, scale differs by 20 mg" />
+                </Field>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <ActionButton variant="primary" busy={back.busy} onClick={() => void sendBack()}>
+                    Send it back to {tagger}
+                  </ActionButton>
+                  <Button variant="quiet" onClick={() => setSending(false)}>
+                    Keep it
+                  </Button>
+                </div>
+              </Card>
+            )}
             <p className="text-sm text-ink-3">
-              Checking a piece does not put it on the floor. Once all {pieces.length} are checked, the parcel goes to the match step, and if the weights add up you release it there. There is no separate QC manager. You run the checks.
+              Checking a piece does not put it on the floor. Once all {pieces.length} are checked, the parcel goes to the match step, and if the weights add up you release it there.{' '}
+              {PARCEL_MESSAGES.noSeparateQc} You run the checks.
             </p>
-          </div>
+          </fieldset>
         </div>
       </QueueReview>
     </div>
   );
 }
-
+/** The first photo at tagging, or "No photo" when the tag was saved without one (S7 AC3, AC4). */
+function PhotoAtTagging({ piece }: { piece: ParcelPiece }) {
+  const first = piece.photoFileIds[0];
+  if (!first) {
+    return <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-closed-soft text-sm text-ink-3">No photo</div>;
+  }
+  return <SignedPhoto fileId={first} alt={`${piece.name} at tagging`} />;
+}
+function SignedPhoto({ fileId, alt }: { fileId: string; alt: string }) {
+  const links = useQuery(photoAtTaggingQuery(fileId));
+  const url = links.data?.links[0]?.url;
+  return (
+    <QueryBoundary label="photo" query={links}>
+      {url && <img src={url} alt={alt} className="aspect-square w-full rounded-xl object-cover" />}
+    </QueryBoundary>
+  );
+}
 function Step({ n, ok }: { n: number; ok: boolean }) {
   return (
     <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold', ok ? 'bg-live text-white' : 'bg-closed-soft text-ink-3')}>
       {ok ? <Check size={14} /> : n}
     </span>
-  );
-}
-
-/** A compact checklist for the match screen: which pieces are checked, and the way in to check more. */
-export function QcPanel({ parcel, pieces }: { parcel: Parcel; pieces: Piece[] }) {
-  const { go } = useStore();
-  const checked = pieces.filter((p) => parcel.qcDone.includes(p.id)).length;
-  const all = pieces.length > 0 && checked === pieces.length;
-  return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <SectionLabel>Checks before release</SectionLabel>
-          <p className="mt-1 text-[15px] font-semibold text-ink">
-            {checked} of {pieces.length} pieces checked
-          </p>
-          <p className="text-sm text-ink-3">Scale, hallmark and deductions, one piece at a time.</p>
-        </div>
-        {parcel.status === 'open' && !all && (
-          <Button variant="primary" onClick={() => go('parcel-qc', { parcelId: parcel.id })}>
-            {checked === 0 ? 'Start checking' : 'Keep checking'}
-          </Button>
-        )}
-      </div>
-      <ul className="grid gap-1 sm:grid-cols-2">
-        {pieces.map((p) => {
-          const ok = parcel.qcDone.includes(p.id);
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => go('parcel-qc', { parcelId: parcel.id, pieceId: p.id })}
-                className="flex min-h-9 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink-2 hover:bg-closed-soft"
-              >
-                {ok ? <Check size={16} className="shrink-0 text-live" /> : <Circle size={16} className="shrink-0 text-ink-4" />}
-                <span className="font-mono">{p.id}</span>
-                <span className="truncate text-ink-3">{ok ? 'checked' : 'still to check'}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
   );
 }

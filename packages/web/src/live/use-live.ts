@@ -56,8 +56,12 @@ export function useLiveChannel(): LiveChannel {
   );
 }
 
-/** Who else has `parcelId` open (S8); joins while mounted, with the heartbeat, and leaves on unmount. */
-export function useParcelPresence(parcelId: string | null): LivePresenceOther[] {
+/**
+ * Who else has `parcelId` open (S8); joins while mounted, with the heartbeat, and leaves on unmount.
+ * `pieceId` is the tag number on the open form (EP-21-S12): a change moves this user's entry to the
+ * other item without leaving the parcel, and each other person's `pieceId` says which item they have.
+ */
+export function useParcelPresence(parcelId: string | null, pieceId?: string | null): LivePresenceOther[] {
   const client = useContext(LiveContext);
   const [others, setOthers] = useState<LivePresenceOther[]>([]);
   useEffect(() => {
@@ -66,11 +70,14 @@ export function useParcelPresence(parcelId: string | null): LivePresenceOther[] 
     const off = client.onPresence((p, list) => {
       if (p === parcelId) setOthers(list);
     });
-    client.joinPresence(parcelId);
     return () => {
       off();
       client.leavePresence(parcelId);
     };
   }, [client, parcelId]);
+  useEffect(() => {
+    if (parcelId === null) return;
+    client.joinPresence(parcelId, pieceId ?? undefined);
+  }, [client, parcelId, pieceId]);
   return others;
 }
