@@ -33,7 +33,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-25](stories/EP-25-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-26](stories/EP-26-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
-| [EP-28](stories/EP-28-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
+| [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-30](stories/EP-30-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
 | [EP-31](stories/EP-31-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 199 | 74 | 269 | 5 | 39 |
+| Total | 586 | 209 | 77 | 255 | 6 | 39 |
 
 ## Partial stories
 
@@ -113,6 +113,9 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-20-S8 Karigar can raise a problem on a job: AC4's owner `decisions` screen is still prototype until EP-32; the owner stream event and the EP-11-S4 `job_stopped` notice are tested (FU-EP20-05, EP-32). "Problem raised" (G26, proposed) is not emitted.
 - EP-20-S9 Karigar can see gold with me: AC5: another karigar's code answers `not_found` (the EP-18-S11 rule) instead of being ignored (FU-EP20-03).
 - EP-20-S10a Karigar can add a photo and a note (part 1: bench photo and typed note): the bench photo is an EP-09 attachment (owner `job`, role `bench`) audited as `file_attached`, not a `job_media` row with `job_photo_added` (FU-EP20-02); the note limit is 500 characters, not the proposed 1,000 (FU-EP20-01); the desk reads the note on `readJob` and the photo on `listAttachments`, but no staff screen shows them yet (FU-EP20-05).
+- EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
+- EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
+- EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
 - EP-38-S3 System can back up file storage: S3 versioning and the copy to another region or account are cloud work (D1a, FU-018).
 - EP-38-S4 System can encrypt backups and keep them apart from live data: India region, operator-only IAM access and credentials that cannot delete backups (AC2-4) are cloud work (D1a, FU-018).

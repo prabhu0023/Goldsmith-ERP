@@ -78,6 +78,8 @@ describe('event to query map (S8 AC2)', () => {
   it('the other events follow epic section 11', () => {
     expect(opsOf('edit.proposed')).toEqual(expect.arrayContaining(['listDecisions', 'readPiece']));
     expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['listLeads', 'readTodayCards', 'listDecisions']));
+    // EP-28-S13: an open lead drawer and the late-lead list follow the lead too.
+    expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['readLead', 'readLateLeads']));
     expect(opsOf('karigar_job.status_changed')).toEqual(
       expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
     );

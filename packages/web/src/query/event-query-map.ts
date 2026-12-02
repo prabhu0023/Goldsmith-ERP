@@ -35,6 +35,9 @@ export const REAL_READS = [
   'readJobSettlement',
   'readSettings',
   'listSettingChanges',
+  'listLeads',
+  'readLead',
+  'readLateLeads',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -50,7 +53,6 @@ export const PLANNED_READS = [
   'readParcel', // EP-21 parcel intake and tagging
   'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
-  'listLeads', // EP-28 leads inbox
 ] as const;
 
 export type ReadName = (typeof REAL_READS)[number] | (typeof PLANNED_READS)[number];
@@ -73,7 +75,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'parcel.stopped': () => [R.readParcel, R.listParcels, R.listDecisions, R.readTodayCards, R.readRailBadges],
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.readRailBadges],
-  'lead.alert': () => [R.listLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
+  'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
   'karigar_job.status_changed': () => [
     R.readJob,
     R.readJobTracker,

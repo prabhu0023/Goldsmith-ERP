@@ -1,6 +1,8 @@
 import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { LeadCreate } from './leads/LeadCreate';
+import { LeadInbox } from './leads/LeadInbox';
 import { JobTracker } from './jobs/JobTracker';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
@@ -43,6 +45,8 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   security: SecurityLog,
   'shop-settings': ShopSettings,
   'metal-pool': MetalPoolPage,
+  leads: LeadInbox,
+  'lead-create': LeadCreate,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
   'k-jobs': KarigarPortal,

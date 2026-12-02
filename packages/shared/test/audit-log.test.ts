@@ -93,7 +93,9 @@ describe('audit groups', () => {
     expect(kindsOfGroup('edits')).toEqual(['edit_applied', 'edit_refused']);
     expect(kindsOfGroup('rules')).toEqual(['setting_changed']);
     expect(kindsOfGroup('all')).toEqual(AUDIT_ACTIONS);
-    expect(seen).not.toContain('lead_lost');
+    // EP-28-S14 AC5: the "Leads" group holds the four lead kinds.
+    expect(AUDIT_GROUPS.find((g) => g.id === 'leads')?.label).toBe('Leads');
+    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late']);
   });
   it('EP-19-S14: the Karigar jobs group holds every job kind, the two new ones included', () => {
     expect(AUDIT_GROUPS.find((g) => g.id === 'jobs')?.label).toBe('Karigar jobs');

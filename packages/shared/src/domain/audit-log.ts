@@ -345,7 +345,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'leads'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -386,6 +386,7 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
       'job_reminder_sent',
     ],
   },
+  { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late'] },
 ];
 
 /** The kinds a group shows; Everything shows every kind. */

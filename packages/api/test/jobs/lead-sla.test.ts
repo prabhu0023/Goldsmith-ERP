@@ -95,6 +95,35 @@ describeDb('lead SLA timers (EP-10-S5, S6)', () => {
     expect(runs[0].finished_at).not.toBeNull();
   });
 
+  it('EP-28-S9 AC1, S14 AC3: the lead_marked_late entry holds System, the due time, the limit and the audience; one live event', async () => {
+    const shop = await newJobsShop(pool);
+    await pool.query(`update settings set late_lead_audience = 'owner_only' where shop_id = $1`, [shop.shopId]);
+    const clock = manualClock('2026-11-01T09:00:00Z');
+    const id = await addLead(pool, shop, { code: 'LD-2026-209', arrivedAt: '2026-11-01T09:00:00Z' });
+    const scheduler = makeScheduler(pool, clock, shop, leadJobs);
+    await scheduler.tick();
+    clock.set('2026-11-01T17:02:00Z');
+    await scheduler.tick();
+    expect((await leadRow(shop, id)).sla_breached_at).toEqual(new Date('2026-11-01T17:00:00Z'));
+    const { rows } = await pool.query(
+      `select actor_id, actor_name, actor_role, entity_id, before_value, after_value from audit_entries
+        where shop_id = $1 and kind = 'lead_marked_late'`,
+      [shop.shopId],
+    );
+    expect(rows).toEqual([
+      {
+        actor_id: null,
+        actor_name: 'System (SLA breach job)',
+        actor_role: 'system',
+        entity_id: 'LD-2026-209',
+        before_value: { slaBreachedAt: null },
+        after_value: { slaBreachedAt: '2026-11-01T17:00:00.000Z', limitHours: 8, audience: 'owner_only' },
+      },
+    ]);
+    const alerts = await pool.query(`select entity_id from outbox_events where shop_id = $1 and topic = 'lead.alert'`, [shop.shopId]);
+    expect(alerts.rows).toEqual([{ entity_id: 'LD-2026-209' }]);
+    expect(await lateEvents(shop)).toHaveLength(1);
+  });
   it('S5 AC2: an opened lead is marked late too', async () => {
     const shop = await newJobsShop(pool);
     const clock = manualClock('2026-11-01T09:00:00Z');

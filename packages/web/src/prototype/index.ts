@@ -9,8 +9,6 @@ import type { RouteId } from '../nav';
 import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { StaffToday } from '../components/home/StaffToday';
 import { ConvertLead } from '../components/leads/ConvertLead';
-import { LeadCreate } from '../components/leads/LeadCreate';
-import { LeadInbox } from '../components/leads/LeadInbox';
 import { LeadReview } from '../components/leads/LeadReview';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
 import { OwnerClearMismatch } from '../components/parcels/OwnerClearMismatch';
@@ -33,9 +31,7 @@ import { StockOut } from '../components/stock/StockOut';
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   today: StaffToday,
   decisions: OwnerDecisions,
-  leads: LeadInbox,
   'lead-review': LeadReview,
-  'lead-create': LeadCreate,
   'lead-convert': ConvertLead,
   'order-copy': OrderCopyBuilder,
   stock: ShowroomStock,

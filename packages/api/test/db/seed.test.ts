@@ -284,6 +284,37 @@ describeDb('prototype seed (EP-02-S13)', () => {
     for (const r of rows) expect(r.user_name).toBe(r.actor_name);
   });
 
+  it('EP-28-S1 AC5: seeds 11 leads by state, takers as user ids, lost reasons and no hold column', async () => {
+    const states = await codes('select state, count(*)::int as n from leads group by state order by state');
+    expect(states).toEqual([
+      { state: 'being_worked', n: 3 },
+      { state: 'converted', n: 2 },
+      { state: 'lost', n: 2 },
+      { state: 'needs_glance', n: 3 },
+      { state: 'opened', n: 1 },
+    ]);
+    const takers = await codes(
+      `select l.code, u.name, l.taken_at = l.arrived_at as taken_at_arrival from leads l
+         join users u on u.shop_id = l.shop_id and u.id = l.taken_by
+        where l.code in ('LD-2026-210', 'LD-2026-211', 'LD-2026-213') order by l.code`,
+    );
+    expect(takers).toEqual([
+      { code: 'LD-2026-210', name: 'Rajesh Verma', taken_at_arrival: true },
+      { code: 'LD-2026-211', name: 'Deepak Rao', taken_at_arrival: true },
+      { code: 'LD-2026-213', name: 'Deepak Rao', taken_at_arrival: null },
+    ]);
+    expect(await codes(`select code, lost_reason, note from leads where state = 'lost' order by code`)).toEqual([
+      { code: 'LD-2026-203', lost_reason: 'Customer went elsewhere.', note: null },
+      { code: 'LD-2026-204', lost_reason: 'Quote expired.', note: null },
+    ]);
+    expect(await codes('select distinct sla_limit_hours from leads')).toEqual([{ sla_limit_hours: 8 }]);
+    const holdColumns = await codes(
+      `select table_name, column_name from information_schema.columns
+        where table_schema = 'public' and table_name in ('leads', 'lead_items', 'pieces')
+          and (column_name like '%hold%' or column_name like '%held%')`,
+    );
+    expect(holdColumns).toEqual([]);
+  });
   it('stores HUIDs, holds and tokens the way the schema expects', async () => {
     const [row] = await codes(`select
       (select count(*) from pieces where huid = '') as empty_huids,

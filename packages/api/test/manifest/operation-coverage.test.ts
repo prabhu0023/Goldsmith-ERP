@@ -39,6 +39,12 @@ const ok = 'No input to validate.';
 const MANIFEST: Record<string, Row> = {
   // Leads and jobs
   markLeadLost: row('services/mark-lead-lost.test.ts', 'services/mark-lead-lost.test.ts', 'services/mark-lead-lost.test.ts'),
+  // Leads (EP-28)
+  createLead: row('leads/create-lead.test.ts', 'leads/create-lead.test.ts', 'leads/create-lead.test.ts', 'leads/create-lead.test.ts'),
+  listLeads: row('leads/inbox.test.ts', 'leads/inbox.test.ts', { na: 'no business rule: every tab is a list, an empty one answers items: [] (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
+  readLead: row('leads/inbox.test.ts', MATRIX_VALIDATION, 'leads/inbox.test.ts', 'leads/inbox.test.ts'),
+  startWorkingLead: row('leads/start-working.test.ts', MATRIX_VALIDATION, 'leads/start-working.test.ts', 'leads/start-working.test.ts'),
+  readLateLeads: row('leads/inbox.test.ts', { na: ok }, { na: 'no business rule: no late lead answers count 0 and sentence null (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   // Users

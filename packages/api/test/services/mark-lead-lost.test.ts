@@ -14,6 +14,7 @@ import { createPool } from '../../src/db/connection.js';
 import { migrate } from '../../src/db/migrator.js';
 import { seedPrototype } from '../../src/db/seed/seed-database.js';
 import { createSessionResolver } from '../../src/auth/session-store.js';
+import { rescheduleLeadSlaTimers, scheduleLeadSlaTimer } from '../../src/jobs/handlers/lead-sla.js';
 import { fixedClock } from '../../src/pipeline/server-clock.js';
 import { handlers } from '../../src/services/index.js';
 import { createTempDatabase, describeDb, newShop } from '../db/db-test-helpers.js';
@@ -21,7 +22,7 @@ import { leaksIn, newSession, SERVER_NOW, sessionCookie } from '../support/api-h
 
 interface LeadRow {
   state: string;
-  note: string | null;
+  lost_reason: string | null;
   version: number;
 }
 
@@ -32,6 +33,8 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
   let base: string;
   let session: string;
   let shopId: string;
+  let locationId: string;
+  let rajeshId: string;
   const logged: unknown[] = [];
 
   beforeAll(async () => {
@@ -43,10 +46,10 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
       await pool.query<{ id: string; shop_id: string }>(`select id, shop_id from users where name = 'Rajesh Verma'`)
     ).rows[0];
     shopId = user.shop_id;
+    rajeshId = user.id;
     // Seeded users are pending until they set a password; sessions need an active user (EP-04).
     await pool.query(`update users set status = 'active' where id = $1`, [user.id]);
-    const locationId = (await pool.query<{ id: string }>('select id from locations where shop_id = $1', [shopId]))
-      .rows[0].id;
+    locationId = (await pool.query<{ id: string }>('select id from locations where shop_id = $1', [shopId])).rows[0].id;
     session = await newSession(pool, { shopId, locationId }, user.id);
     const clock = fixedClock(SERVER_NOW);
     const config = loadConfig({
@@ -84,27 +87,84 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
   };
   const lead = async (code: string, shop = shopId): Promise<LeadRow | undefined> =>
     (
-      await pool.query<LeadRow>('select state, note, version from leads where shop_id = $1 and code = $2', [
+      await pool.query<LeadRow>('select state, lost_reason, version from leads where shop_id = $1 and code = $2', [
         shop,
         code,
       ])
     ).rows[0];
 
-  it('AC1: marks an opened lead lost with the reason as its note and answers { ok: true }', async () => {
+  const leadId = async (code: string) =>
+    (await pool.query<{ id: string }>('select id from leads where shop_id = $1 and code = $2', [shopId, code])).rows[0].id;
+  const timerStatus = async (code: string) =>
+    (
+      await pool.query<{ status: string }>(
+        `select status from pending_jobs where shop_id = $1 and job_name = 'lead-sla-breach' and run_key = $2`,
+        [shopId, await leadId(code)],
+      )
+    ).rows[0]?.status;
+  const lostEntries = async (code: string) =>
+    (
+      await pool.query(
+        `select actor_id, before_value, after_value, reason from audit_entries
+          where shop_id = $1 and kind = 'lead_lost' and entity_id = $2 order by at, id`,
+        [shopId, code],
+      )
+    ).rows;
+  it('AC1, EP-28-S11 AC4: marks an opened lead lost with its reason, cancels its timer, and it is never marked late', async () => {
     const before = await lead('LD-2026-213');
     expect(before?.state).toBe('opened');
-    const res = await call({ leadId: 'LD-2026-213', reason: 'Customer went elsewhere.' });
+    await scheduleLeadSlaTimer(pool, { shopId, locationId }, await leadId('LD-2026-213'), SERVER_NOW);
+    expect(await timerStatus('LD-2026-213')).toBe('pending');
+    const res = await call({ leadId: 'LD-2026-213', reason: '  Customer went elsewhere. ' });
     expect(res).toEqual({ status: 200, body: { ok: true } });
     expect(await lead('LD-2026-213')).toEqual({
       state: 'lost',
-      note: 'Customer went elsewhere.',
+      lost_reason: 'Customer went elsewhere.',
       version: (before?.version ?? 0) + 1,
     });
+    expect(await timerStatus('LD-2026-213')).toBe('cancelled');
+    // The every-minute reconcile does not set it again, so the breach job never runs for it.
+    await rescheduleLeadSlaTimers(pool, { shopId, locationId }, new Date(SERVER_NOW.getTime() + 9 * 3600_000));
+    expect(await timerStatus('LD-2026-213')).toBe('cancelled');
+    const late = await pool.query('select sla_breached_at from leads where shop_id = $1 and code = $2', [shopId, 'LD-2026-213']);
+    expect(late.rows).toEqual([{ sla_breached_at: null }]);
+  });
+  it('EP-28-S11 AC1, S14 AC2: a lead whose line points at TAG-8841 is lost with its reason; the piece is untouched', async () => {
+    const piece = async () =>
+      (await pool.query('select status, version from pieces where shop_id = $1 and tag_no = $2', [shopId, 'TAG-8841'])).rows[0];
+    await pool.query(
+      `update lead_items set route_kind = 'stock', route_piece_id = (select id from pieces where shop_id = $1 and tag_no = 'TAG-8841')
+        where shop_id = $1 and lead_id = $2`,
+      [shopId, await leadId('LD-2026-212')],
+    );
+    const before = await piece();
+    expect(before.status).toBe('in_stock');
+    expect((await lead('LD-2026-212'))?.state).toBe('being_worked');
+    expect(await call({ leadId: 'LD-2026-212', reason: 'bought elsewhere' })).toEqual({ status: 200, body: { ok: true } });
+    expect((await lead('LD-2026-212'))?.lost_reason).toBe('bought elsewhere');
+    expect(await piece()).toEqual(before);
+    expect(await lostEntries('LD-2026-212')).toEqual([
+      { actor_id: rajeshId, before_value: { state: 'being_worked' }, after_value: { state: 'lost' }, reason: 'bought elsewhere' },
+    ]);
+  });
+  it('EP-28-S11 AC3: an empty or blank reason is refused with "Say why the lead was lost." and the lead is unchanged', async () => {
+    const before = await lead('LD-2026-211');
+    for (const body of [{ leadId: 'LD-2026-211' }, { leadId: 'LD-2026-211', reason: '' }, { leadId: 'LD-2026-211', reason: '   ' }]) {
+      expect(await call(body)).toEqual({ status: 422, body: { code: 'rule_refused', message: 'Say why the lead was lost.' } });
+    }
+    expect(await lead('LD-2026-211')).toEqual(before);
+  });
+  it('EP-28-S11 AC5: a lead already lost is returned unchanged, with no second audit entry', async () => {
+    const before = await lead('LD-2026-212');
+    expect(await call({ leadId: 'LD-2026-212', reason: 'Asked again' })).toEqual({ status: 200, body: { ok: true } });
+    expect(await lead('LD-2026-212')).toEqual(before);
+    expect(await lostEntries('LD-2026-212')).toHaveLength(1);
   });
 
   it('AC2: refuses a converted lead with rule_refused and leaves it unchanged', async () => {
     const before = await lead('LD-2026-201');
     expect(before?.state).toBe('converted');
+    // EP-28-S11 AC2: Deepak's or Rajesh's, the same refusal.
     const res = await call({ leadId: 'LD-2026-201', reason: 'Changed mind.' });
     expect(res).toEqual({
       status: 422,
@@ -141,7 +201,7 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
     await pool.query(`insert into leads (shop_id, code, source, state) values ($1, 'LD-2026-777', 'counter', 'opened')`, [
       other.shopId,
     ]);
-    expect(await call({ leadId: 'LD-2026-777' })).toEqual({
+    expect(await call({ leadId: 'LD-2026-777', reason: 'Gone' })).toEqual({
       status: 404,
       body: { code: 'not_found', message: 'Lead LD-2026-777 was not found.' },
     });
@@ -149,11 +209,11 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
   });
 
   it('ignores by and at in the body: actor and time stay the server’s', async () => {
-    const res = await call({ leadId: 'LD-2026-213', by: { name: 'Sanjay Seth' }, at: '2025-01-01T00:00:00Z' });
+    const res = await call({ leadId: 'LD-2026-213', reason: 'Gone', by: { name: 'Sanjay Seth' }, at: '2025-01-01T00:00:00Z' });
     expect(res).toEqual({ status: 200, body: { ok: true } });
   });
 
-  it('NFR: two parallel calls on the same lead give 200 or 409 conflict, never 500, and leave it lost', async () => {
+  it('NFR, S11 AC5: two parallel calls on the same lead give one change and one unchanged result, one audit entry', async () => {
     const target = (
       await pool.query<{ code: string }>(
         `select code from leads where shop_id = $1 and state not in ('converted', 'lost') order by code limit 1`,
@@ -165,12 +225,9 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
       call({ leadId: target.code, reason: 'First.' }),
       call({ leadId: target.code, reason: 'Second.' }),
     ]);
-    for (const r of results) {
-      expect([200, 409]).toContain(r.status);
-      if (r.status === 409) expect(r.body.code).toBe('conflict');
-    }
-    expect(results.some((r) => r.status === 200)).toBe(true);
+    for (const r of results) expect(r).toEqual({ status: 200, body: { ok: true } });
     expect((await lead(target.code))?.state).toBe('lost');
+    expect(await lostEntries(target.code)).toHaveLength(1);
     expect(logged).toEqual([]);
   });
 });

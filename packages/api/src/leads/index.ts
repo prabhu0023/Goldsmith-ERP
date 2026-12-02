@@ -1,0 +1,22 @@
+/**
+ * The lead operations (EP-28). Staff and owner create, list, read and start working leads and read
+ * the late-leads summary; a karigar is refused by the central permission check before any
+ * validation. Mark lost is the EP-03 reference service in services/mark-lead-lost.ts.
+ * `insertLead` is the server function the automatic intakes (EP-12 WhatsApp, EP-29 email PO) call
+ * to store a lead (FU-EP28-04).
+ */
+import type { contract } from '@goldsmith/shared';
+import type { Handlers } from '../pipeline/registry.js';
+import { createLead } from './create-lead.js';
+import { listLeads } from './list-leads.js';
+import { readLateLeads } from './read-late-leads.js';
+import { readLead } from './read-lead.js';
+import { startWorkingLead } from './start-working-lead.js';
+export { insertLead, type LeadDraft, type LeadItemDraft } from './lead-store.js';
+export const leadHandlers: Handlers<typeof contract> = {
+  createLead,
+  listLeads,
+  readLead,
+  startWorkingLead,
+  readLateLeads,
+};
