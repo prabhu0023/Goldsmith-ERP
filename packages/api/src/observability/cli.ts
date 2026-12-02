@@ -2,10 +2,11 @@
  * The outside-app watcher and alert commands (EP-37-S4, S6, S10), run via npm scripts:
  *   uptime-check            one Read Health check (npm run uptime:check); exit 1 when it failed
  *   missed-runs             raise job_missed for every scheduled job that did not run; exit 1 when one did not
- *   ops-watch               uptime check, missed runs, then resend unacknowledged high alerts (npm run ops:watch, every minute)
+ *   ops-watch               uptime check, missed runs, live-delivery median, then resend unacknowledged high alerts
+ *                           (npm run ops:watch, every minute)
  *   alerts-list [--all]     open alerts (or every alert), newest first (npm run alerts:list)
  *   alerts-ack <code> --by <name>   acknowledge an open alert once (npm run alerts:ack)
- * Reads DATABASE_URL, APP_ENV, LANE, ALERT_*, UPTIME_*, JOB_MISSED_GRACE_MINUTES, OBSERVABILITY_DIR and the
+ * Reads DATABASE_URL, APP_ENV, LANE, ALERT_*, UPTIME_*, JOB_MISSED_GRACE_MINUTES, LIVE_LATENCY_*, OBSERVABILITY_DIR and the
  * email sender settings (watch-env.ts). It runs apart from the api process, so an api or scheduler
  * outage is still reported. Exit code 0 on success, 1 with a one-line error otherwise.
  */
@@ -17,6 +18,7 @@ import { redactErrorText } from '../jobs/redact-error-text.js';
 import { systemClock } from '../pipeline/server-clock.js';
 import { type AlertRoute, createAlertRoute, installationShopId, resendDueAlerts } from './alerts/alert-route.js';
 import { acknowledgeAlert, listAlerts } from './alerts/alert-store.js';
+import { checkLiveLatencyAll } from './live-latency.js';
 import { createLogger } from './logger.js';
 import { checkMissedRuns } from './missed-runs.js';
 import { runUptimeCheck } from './uptime-check.js';
@@ -102,6 +104,14 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
       };
       await step('uptime check', () => uptime(env, route));
       await step('missed-run check', () => missedRuns(env, pool, route));
+      await step('live-latency check', async () => {
+        const results = await checkLiveLatencyAll(pool, systemClock.now(), {
+          route,
+          windowMinutes: env.liveLatencyWindowMinutes,
+          minSamples: env.liveLatencyMinSamples,
+        });
+        for (const r of results.filter((x) => x.alerted)) console.log(`Live delivery slow: median ${r.medianMs} ms over ${r.samples} samples; alert raised.`);
+      });
       await step('alert resend', async () => {
         const sent = await resendDueAlerts(pool, route, systemClock.now(), env.alertResendMinutes);
         if (sent.length > 0) console.log(`Resent ${sent.length} unacknowledged high alert(s): ${sent.join(', ')}.`);

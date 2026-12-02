@@ -108,6 +108,9 @@ const MANIFEST: Record<string, Row> = {
   listMyNotifications: row('notifications/notification-list.test.ts', 'notifications/notification-list.test.ts', { na: 'no business rule: the list is always the caller\'s own notices (notifications/notification-list.test.ts)' }),
   markNotificationRead: row('notifications/notification-list.test.ts', MATRIX_VALIDATION, 'notifications/notification-list.test.ts'),
   readNotificationDelivery: row('notifications/notification-list.test.ts', MATRIX_VALIDATION, 'notifications/notification-list.test.ts', 'notifications/notification-list.test.ts'),
+  // Client telemetry (EP-37)
+  createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
+  createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

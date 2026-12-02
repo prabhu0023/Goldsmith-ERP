@@ -12,6 +12,9 @@ import { readRailBadges } from '../live/read-rail-badges.js';
 import { listMyNotifications } from '../notifications/list-my-notifications.js';
 import { markNotificationRead } from '../notifications/mark-notification-read.js';
 import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
+import { createClientReportHandlers } from '../observability/client-reports.js';
+import { defaultLogger, type Logger } from '../observability/logger.js';
+import { DEFAULT_RELEASE_VERSION } from '../config.js';
 import type { Handlers } from '../pipeline/registry.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
@@ -59,8 +62,14 @@ export const handlers: Handlers<typeof contract> = {
 
 /**
  * Every production handler, including the user operations, which need the account mailer (EP-05),
- * and the live channel's operations (EP-07).
+ * the live channel's operations (EP-07) and the client reports, which need the logger and release
+ * (EP-37).
  */
-export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof contract> {
-  return { ...handlers, ...createUserHandlers(deps), ...createKarigarHandlers(deps), ...customerHandlers, ...scaleHandlers, ...liveHandlers };
+export interface ServiceHandlerDeps extends UserHandlerDeps {
+  logger?: Logger;
+  release?: string;
+}
+export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof contract> {
+  const reports = createClientReportHandlers({ logger: deps.logger ?? defaultLogger, release: deps.release ?? DEFAULT_RELEASE_VERSION });
+  return { ...handlers, ...createUserHandlers(deps), ...createKarigarHandlers(deps), ...customerHandlers, ...scaleHandlers, ...liveHandlers, ...reports };
 }

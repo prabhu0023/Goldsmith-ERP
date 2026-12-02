@@ -18,42 +18,13 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { LANDING_ROUTES } from '@goldsmith/shared';
-import type { RailBadgeKey, RoleId } from '@goldsmith/shared';
+import type { ClientRouteId, RailBadgeKey, RoleId } from '@goldsmith/shared';
 
-/** Every screen has one id. FEAT-002 onwards replace the placeholder behind an id in components/registry.tsx. */
-export type RouteId =
-  | 'today'
-  | 'decisions'
-  | 'leads'
-  | 'lead-review'
-  | 'lead-create'
-  | 'lead-convert'
-  | 'order-copy'
-  | 'stock'
-  | 'metal-pool'
-  | 'stock-out'
-  | 'edit-propose'
-  | 'edit-apply'
-  | 'scrap-decision'
-  | 'parcels'
-  | 'parcel-arrival'
-  | 'parcel-tag'
-  | 'parcel-qc'
-  | 'parcel-match'
-  | 'parcel-clear'
-  | 'customers'
-  | 'customer-new'
-  | 'karigars'
-  | 'karigar-new'
-  | 'staff-directory'
-  | 'staff-new'
-  | 'scales'
-  | 'security'
-  | 'shop-settings'
-  | 'wishes'
-  | 'broadcast'
-  | 'catalogue'
-  | 'k-jobs';
+/**
+ * Every screen has one id (the shared CLIENT_ROUTE_IDS, so the api can check the route a client
+ * report names). FEAT-002 onwards replace the placeholder behind an id in components/registry.tsx.
+ */
+export type RouteId = ClientRouteId;
 
 export interface Route {
   id: RouteId;

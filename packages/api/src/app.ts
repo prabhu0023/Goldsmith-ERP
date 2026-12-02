@@ -105,7 +105,7 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   const onEmailFailed = alerts && (async (f: Parameters<typeof emailFailedAlert>[0]) => void (await alerts.raise(emailFailedAlert(f))));
   const auth = pool ? { ...configured, mailer: recordingAccountMailer(pool, configured.mailer, clock, onEmailFailed) } : configured;
   const handlers = deps.handlers ?? {
-    ...createServiceHandlers({ mailer: auth.mailer, appUrl: auth.appUrl, log }),
+    ...createServiceHandlers({ mailer: auth.mailer, appUrl: auth.appUrl, log, logger, release: config.releaseVersion }),
     // The file operations (EP-09) are served only when object storage is configured.
     ...(deps.files ? createFileHandlers(deps.files) : {}),
   };

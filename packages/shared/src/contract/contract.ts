@@ -12,6 +12,7 @@ import { ERROR_CODES } from './error-codes.js';
 import { settingsOperations } from './settings-contract.js';
 import { liveOperations } from './live-contract.js';
 import { notificationOperations } from './notifications-contract.js';
+import { observabilityOperations } from './observability-contract.js';
 import { pieceOperations } from './pieces-contract.js';
 import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
@@ -78,6 +79,7 @@ export const contract = {
   ...auditOperations,
   ...liveOperations,
   ...notificationOperations,
+  ...observabilityOperations,
 } as const;
 
 export type OperationName = keyof typeof contract;

@@ -146,6 +146,9 @@ export const OPERATION_RULES = {
   // Each caller's own notices (EP-11-S10); the handler scopes them to the session's user.
   listMyNotifications: everyone,
   markNotificationRead: everyone,
+  // Client telemetry (EP-37-S3, S7, S8): every signed-in screen reports its own errors and timings.
+  createClientErrorReport: everyone,
+  createClientTiming: everyone,
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
