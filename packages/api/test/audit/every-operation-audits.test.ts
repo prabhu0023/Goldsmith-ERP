@@ -316,6 +316,7 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
+  'ops-retention': { exempt: 'deletes operational rows only (timings, request metrics, closed alerts); no business record changes (EP-37-S11)' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
