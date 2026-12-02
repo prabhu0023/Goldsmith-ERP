@@ -42,7 +42,7 @@ Raise, per target:
 
 Clear restores only when no other problem stays open on the target (S10):
 
-- **Piece:** `updatePieceState` back to `prev_status` (operation `problem_cleared`).
+- **Piece:** `updatePieceState` back to `prev_status` (operation `problem_cleared`). A parcel's piece locks the parcel first. A piece stopped `with_owner` whose parcel has reopened since (an owner re-check that weighed up) missed the reopen's move, so it then follows it to `draft` (operation `parcel_reopen`); otherwise the parcel's release, which moves `draft` pieces, would leave it out of stock.
 - **Job:** `stopped = false`.
 - **Parcel:** the verdict is worked out again (`evaluateLocked`). A mismatch, or a parcel the owner sent back, stays `stopped`; otherwise the parcel goes back to `open` and its pieces `with_owner → draft` (as EP-23's reopen).
 
@@ -62,7 +62,9 @@ Published after commit through the outbox; envelopes carry ids and versions only
 | --- | --- | --- |
 | Parcel | `parcel.stopped`, payload `{ reason: 'raised', problemId }`; owners get the `parcel_problem` notice | `parcel.problem_cleared`, payload `{ problemId, openProblems, status }`; no notice |
 | Job | `karigar_job.status_changed`, payload `{ reason: 'stopped', problemId }`; owners get `job_stopped` | `karigar_job.status_changed`, payload `{ reason: 'cleared', problemId, openProblems }`; no notice |
-| Piece | `problem.raised` (from `updatePieceState`; a second problem on a stopped piece emits it with `{ problemId }`) | `problem.cleared` (from `updatePieceState`; with other problems open it is emitted with `{ problemId, openProblems }`) |
+| Piece | `problem.raised`, payload `{ problemId }` (from `updatePieceState`, or emitted directly for a second problem on a stopped piece) | `problem.cleared`, payload `{ problemId, openProblems }` (from `updatePieceState` when the piece goes back, else emitted directly) |
+
+The events carry ids and counts only, not the raiser's name, role, text or time (S11): screens refetch `readProblemsOn` and `listOpenProblems` for those, as the live envelope rule asks (FU-EP22-04).
 
 On the web (`packages/web/src/query/event-query-map.ts`) all five topics refetch `readProblemsOn` and `listOpenProblems`, so banners and the owner's cards follow within the live delay.
 

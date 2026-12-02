@@ -9,8 +9,11 @@
  *
  * The target goes back only when no other problem stays open on it (S10), counted under its lock:
  *   * piece: EP-22's updatePieceState back to `prev_status` (operation problem_cleared), which
- *     emits `problem.cleared`; while others stay open, `problem.cleared` is emitted here with
- *     `{ problemId, openProblems }` and the piece stays stopped.
+ *     emits `problem.cleared` with `{ problemId, openProblems }`; while others stay open, that
+ *     event is emitted here and the piece stays stopped. A piece of a parcel locks the parcel
+ *     first (the parcel operations' order). A piece stopped with the owner whose parcel reopened
+ *     meanwhile (an owner re-check) skipped the reopen's move, so it then follows it to draft
+ *     (operation parcel_reopen), or the parcel's release would leave it out of stock.
  *   * job: `stopped` false; `karigar_job.status_changed` with `{ reason: 'cleared', problemId,
  *     openProblems }` either way (no notice is sent for it).
  *   * parcel: re-evaluated (EP-23). A mismatch, or a parcel sent back, stays stopped; otherwise it
@@ -23,7 +26,7 @@ import { updateVersioned } from '../db/versioned.js';
 import { emitJobChanged, loadJobForUpdate } from '../karigar-jobs/job-store.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import { moveParcelPieces } from '../parcels/move-parcel-pieces.js';
-import { lockParcel } from '../parcels/parcel-store.js';
+import { type LockedParcel, lockParcel } from '../parcels/parcel-store.js';
 import { evaluateLocked, writeSnapshot } from '../parcels/parcel-verdict.js';
 import { lockPiece } from '../parcels/tag-write.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
@@ -148,6 +151,7 @@ const clearOnJob: Clear = async (tx, ctx, code, targetId) => {
   });
 };
 const clearOnPiece: Clear = async (tx, ctx, code, targetId) => {
+  const parcel = await lockParcelOfPiece(tx, ctx, targetId);
   const piece = await lockPiece(tx, ctx, targetId);
   if (piece === null) throw new NotFoundError('Piece', targetId);
   const cleared = await clearLocked(tx, ctx, code, 'piece', piece.id);
@@ -159,9 +163,21 @@ const clearOnPiece: Clear = async (tx, ctx, code, targetId) => {
   ]);
   const prevStatus = rows[0].prev_status;
   const before = { status: piece.status, prevStatus };
+  const payload = { problemId: problem.code, openProblems: remaining };
   if (remaining === 0 && piece.status === 'stopped' && prevStatus !== null) {
-    await updatePieceState(tx, ctx, { tagNos: [piece.tag_no], to: prevStatus, reason: raisedByLine(problem), operation: 'problem_cleared' });
-    await auditClear(tx, ctx, problem, piece.tag_no, before, { status: prevStatus, prevStatus: null }, remaining);
+    await updatePieceState(tx, ctx, {
+      tagNos: [piece.tag_no],
+      to: prevStatus,
+      reason: raisedByLine(problem),
+      operation: 'problem_cleared',
+      problemPayload: payload,
+    });
+    let status = prevStatus;
+    if (parcel?.status === 'open' && prevStatus === 'with_owner') {
+      await moveParcelPieces(tx, ctx, { parcel, from: ['with_owner'], to: 'draft', operation: 'parcel_reopen', onlyPieceId: piece.id });
+      status = 'draft';
+    }
+    await auditClear(tx, ctx, problem, piece.tag_no, before, { status, prevStatus: null }, remaining);
     return;
   }
   await auditClear(tx, ctx, problem, piece.tag_no, before, before, remaining);
@@ -169,7 +185,16 @@ const clearOnPiece: Clear = async (tx, ctx, code, targetId) => {
     entityId: piece.tag_no,
     entityVersion: piece.version,
     at: ctx.at,
-    payload: { problemId: problem.code, openProblems: remaining },
+    payload,
   });
 };
+/** The parcel holding this tag, locked `for update`; null for a piece with no parcel (or no such tag). */
+async function lockParcelOfPiece(tx: Tx, ctx: OperationCtx, tagNo: string): Promise<LockedParcel | null> {
+  const { rows } = await tx.client.query<{ code: string }>(
+    `select pa.code from pieces pi join parcels pa on pa.shop_id = pi.shop_id and pa.id = pi.parcel_id
+      where pi.shop_id = $1 and pi.tag_no = $2`,
+    [ctx.shop.shopId, tagNo],
+  );
+  return rows[0] ? lockParcel(tx, ctx, rows[0].code) : null;
+}
 const CLEAR: Record<ProblemTargetKind, Clear> = { parcel: clearOnParcel, job: clearOnJob, piece: clearOnPiece };

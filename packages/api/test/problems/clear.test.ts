@@ -4,12 +4,12 @@
  * unstopped, a parcel re-evaluated (an exact one reopens, a mismatch stays stopped for the owner's
  * ways out). Clearing a cleared problem changes nothing and writes nothing.
  */
-import { MATCH_MESSAGES } from '@goldsmith/shared';
+import { MATCH_MESSAGES, unitsToGrams } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
 import { addOtherKarigar, type JobShop, jobVersion, newJobShop, sendJob } from '../karigar-jobs/job-api-helpers.js';
 import { atVersion, checkAll, PARCEL, pieceStatuses, stoppedParcel, storedParcel, twelveTagged } from '../match-gate/match-gate-helpers.js';
-import { addStaff, newParcelShop } from '../parcels/parcel-test-helpers.js';
+import { addCheck, addStaff, KINDS, newParcelShop, pieceVersion } from '../parcels/parcel-test-helpers.js';
 import { type Harness, SERVER_NOW, startHarness } from '../support/api-harness.js';
 import { clear, HALLMARK, LOOSE, pieceState, problemRow, raise, stockPiece, UNDER, userIdOf, writesOf } from './problem-test-helpers.js';
 const ONLY_OWNER = { status: 403, body: { code: 'forbidden', message: 'Only the owner can clear a problem.' } };
@@ -102,6 +102,36 @@ describeDb('EP-24-S9 the owner clears a problem and the target goes back', () =>
     expect(await pieceState(h, s.shop, 'TAG-9101')).toMatchObject({ status: 'stopped', prev_status: 'draft' });
     expect((await clear(h, s.owner, code)).status).toBe(200);
     expect(await pieceState(h, s.shop, 'TAG-9101')).toMatchObject({ status: 'draft', prev_status: null });
+  });
+  it('S10 rule: a piece stopped with the owner, cleared after a re-check reopened its parcel, goes to draft and is released with the rest', async () => {
+    const s = await newParcelShop(h);
+    const parcelId = await stoppedParcel(h, s);
+    const code = (await raise(h, s.staff, 'piece', 'TAG-9105', HALLMARK)).body.id as string;
+    expect(await pieceState(h, s.shop, 'TAG-9105')).toMatchObject({ status: 'stopped', prev_status: 'with_owner' });
+    await addCheck(h, s, parcelId, 'TAG-9108');
+    expect(await atVersion(h, s, 'ownerRecheckTag', { tagNo: 'TAG-9108' }, s.owner)).toEqual({ status: 200, body: { ok: true } });
+    const retag = await h.call(
+      'updateTag',
+      {
+        parcelId: PARCEL,
+        tagNo: 'TAG-9108',
+        kindId: KINDS.kada.code,
+        name: 'Polki Kada',
+        grossG: unitsToGrams(401_380),
+        stoneG: '3.0000',
+        scaleId: 'SC-BENCH',
+        version: await pieceVersion(h, s, 'TAG-9108'),
+      },
+      { session: s.staff },
+    );
+    expect(retag).toEqual({ status: 200, body: { ok: true } });
+    expect((await storedParcel(h, s)).status).toBe('open');
+    expect((await clear(h, s.owner, code)).status).toBe(200);
+    expect(await pieceState(h, s.shop, 'TAG-9105')).toMatchObject({ status: 'draft', prev_status: null });
+    await checkAll(h, s, parcelId);
+    const release = await atVersion(h, s, 'releaseParcel', {}, s.staff);
+    expect(release.status, JSON.stringify(release.body)).toBe(200);
+    expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('in_stock'));
   });
   it('S9 rule: staff and a karigar are refused; an unknown problem is not_found; an empty id is a validation refusal', async () => {
     const s = await newParcelShop(h);

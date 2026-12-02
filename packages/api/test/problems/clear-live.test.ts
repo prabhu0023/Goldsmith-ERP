@@ -73,7 +73,7 @@ describeDb('EP-24-S12 a clearance is pushed live', () => {
   const outboxFor = async (entityId: string) =>
     (
       await h.pool.query<{ topic: string; payload: Record<string, unknown> }>(
-        'select topic, payload from outbox_events where shop_id = $1 and entity_id = $2',
+        'select topic, payload from outbox_events where shop_id = $1 and entity_id = $2 order by insert_order',
         [h.shop.shopId, entityId],
       )
     ).rows;
@@ -108,10 +108,10 @@ describeDb('EP-24-S12 a clearance is pushed live', () => {
     expect(await canSell()).toContain('TAG-8802');
     expect(await openOnTablet()).toBe(before - 1);
   });
-  it('S12 AC4: one of two problems on TAG-8803 cleared: the event says 1 remains and the piece stays stopped', async () => {
+  it('S12 AC4: one of two problems on TAG-8803 cleared: the event says 1 remains and the piece stays stopped; the last clear says 0', async () => {
     await stockPiece(h, h.shop, 'TAG-8803');
     const first = await raise(rajesh.token, 'piece', 'TAG-8803', HALLMARK);
-    await raise(deepak.token, 'piece', 'TAG-8803', 'Clasp bent');
+    const second = await raise(deepak.token, 'piece', 'TAG-8803', 'Clasp bent');
     const from = deepak.events.length;
     await clear(first);
     await until(eventAfter(deepak, PIECE_CLEARED, 'TAG-8803', from), 1_000, 'Deepak receiving the partial clear');
@@ -120,6 +120,13 @@ describeDb('EP-24-S12 a clearance is pushed live', () => {
     ]);
     const piece = await h.call('readPiece', { tagNo: 'TAG-8803' }, deepak.token);
     expect((piece.body.piece as { status: string }).status).toBe('stopped');
+    await clear(second);
+    const outbox = await outboxFor('TAG-8803');
+    expect(outbox.filter((r) => r.topic === 'problem.raised')).toMatchObject([{ payload: { problemId: first } }, { payload: { problemId: second } }]);
+    expect(outbox.filter((r) => r.topic === 'problem.cleared')).toMatchObject([
+      { payload: { problemId: first, openProblems: 1 } },
+      { payload: { problemId: second, openProblems: 0 } },
+    ]);
   });
   it('S12 AC5: a no-op clear of a cleared problem records no outbox row', async () => {
     await stockPiece(h, h.shop, 'TAG-8804');

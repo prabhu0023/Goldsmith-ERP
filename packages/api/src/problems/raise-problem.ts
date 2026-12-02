@@ -8,8 +8,8 @@
  *   * job: stopped (EP-20-S8); a cancelled or handed-over job is refused; another karigar's job
  *     answers not_found (S6).
  *   * piece: EP-22's updatePieceState moves it to stopped and keeps the state it had (S4); a second
- *     problem on a stopped piece changes no piece field and emits `problem.raised` itself. A billed
- *     or scrapped piece is refused (S7).
+ *     problem on a stopped piece changes no piece field and emits `problem.raised` itself. Either
+ *     way the event carries `{ problemId }`. A billed or scrapped piece is refused (S7).
  *
  * A karigar raises only on their own job: a parcel or piece is forbidden before anything is read.
  * Every branch locks the target first, then takes the code, so a raise and a transition in flight
@@ -118,7 +118,13 @@ const raiseOnPiece: Raise = async (tx, ctx, targetId, text) => {
   ]);
   const prevStatus = rows[0].prev_status;
   if (piece.status !== 'stopped') {
-    await updatePieceState(tx, ctx, { tagNos: [piece.tag_no], to: 'stopped', reason: text, operation: 'problem_raised' });
+    await updatePieceState(tx, ctx, {
+      tagNos: [piece.tag_no],
+      to: 'stopped',
+      reason: text,
+      operation: 'problem_raised',
+      problemPayload: { problemId: code },
+    });
   } else {
     await emitLiveEvent(tx, ctx.shop, 'problem.raised', {
       entityId: piece.tag_no,
