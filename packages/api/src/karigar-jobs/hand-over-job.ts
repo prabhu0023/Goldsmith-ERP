@@ -2,7 +2,7 @@
  * Hand over a job with its parcel (EP-19-S6). Internal: no contract operation. The EP-20
  * `handOver` operation (karigar-portal/hand-over.ts) calls it inside its own transaction after it
  * has made the parcel; a test caller also does. The hand-over rules are `assertHandOver`: a ready
- * job, or an on_bench job whose parcel the owner sent back; never a stopped or cancelled one.
+ * job, or an on_bench or ready job whose parcel the owner sent back; never a stopped or cancelled one.
  */
 import { assertHandOver } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';

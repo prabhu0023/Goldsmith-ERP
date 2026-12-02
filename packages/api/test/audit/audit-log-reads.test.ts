@@ -295,7 +295,7 @@ describeDb('the owner reads the security log (EP-06-S9 to S12)', () => {
       },
     });
   });
-  it('S11 AC2: a lost lead shows its state and note before and after, and the reason', async () => {
+  it('S11 AC2: a lost lead shows its state before and after, and the reason (EP-28-S11 keeps it as lost_reason)', async () => {
     await h.pool.query(
       `insert into leads (shop_id, code, source, state, customer_name, phone, arrived_at)
        values ($1, 'LD-2026-301', 'counter', 'opened', 'Priya Sharma', '+91 98410 71145', now())`,
@@ -307,11 +307,27 @@ describeDb('the owner reads the security log (EP-06-S9 to S12)', () => {
     expect(item).toMatchObject({ kind: 'lead_lost', actorName: 'Rajesh Verma', actorRole: 'staff', tokenUsed: false });
     const res = await h.asOwner('readAuditEntry', { id: item.id });
     expect(res.body.entry).toMatchObject({
-      before: { state: 'opened', note: null },
-      after: { state: 'lost', note: 'Customer went elsewhere.' },
+      before: { state: 'opened' },
+      after: { state: 'lost' },
       reason: 'Customer went elsewhere.',
       tokenReference: null,
     });
+  });
+  it('EP-28-S14 AC5: the Leads group with entity LD-2026-214 lists its entries newest first; staff are refused', async () => {
+    const s = await ownedShop();
+    const at = (min: number) => new Date(Date.parse('2026-11-22T05:00:00Z') + min * 60_000);
+    const lead = (min: number, kind: AuditWrite['kind'], entityId = 'LD-2026-214') =>
+      write(s.shop, { at: at(min), actor: ownerActor(s), kind, entityType: 'lead', entityId, ref: entityId, summary: `${kind} ${entityId}` });
+    await lead(1, 'lead_created');
+    await write(s.shop, { at: at(2), actor: { kind: 'system', name: 'System (SLA breach job)' }, kind: 'lead_marked_late', entityId: 'LD-2026-214', summary: 'late' });
+    await lead(3, 'lead_work_started');
+    await lead(4, 'lead_lost');
+    await lead(5, 'lead_created', 'LD-2026-215');
+    await write(s.shop, { at: at(6), actor: ownerActor(s), kind: 'stock_out', entityId: 'LD-2026-214', summary: 'not a lead kind' });
+    const res = await list(s.owner, { group: 'leads', entity: 'LD-2026-214' });
+    expect(res.status).toBe(200);
+    expect(itemsOf(res).map((i) => i.kind)).toEqual(['lead_lost', 'lead_work_started', 'lead_marked_late', 'lead_created']);
+    expect(await list(h.session, { group: 'leads', entity: 'LD-2026-214' })).toEqual(REFUSED);
   });
   it('S11 AC4: an unknown id, a non-uuid id or another shop’s entry is not found', async () => {
     const s = await ownedShop();

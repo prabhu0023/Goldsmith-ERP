@@ -10,6 +10,7 @@ import { createDesignHandlers } from '../designs/index.js';
 import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { karigarPortalHandlers } from '../karigar-portal/index.js';
+import { leadHandlers } from '../leads/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
 import { parcelHandlers } from '../parcels/index.js';
@@ -17,6 +18,7 @@ import { listMyNotifications } from '../notifications/list-my-notifications.js';
 import { markNotificationRead } from '../notifications/mark-notification-read.js';
 import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
 import type { Handlers } from '../pipeline/registry.js';
+import { privacyHandlers } from '../privacy/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
 import { createReturnEntry } from '../pool/create-return-entry.js';
@@ -32,6 +34,8 @@ import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
+import { createWhatsAppHandlers } from '../whatsapp/index.js';
+import type { WhatsAppProvider } from '../whatsapp/provider.js';
 import { listJobRuns } from './list-job-runs.js';
 import { listMyJobs } from './list-my-jobs.js';
 import { markLeadLost } from './mark-lead-lost.js';
@@ -67,11 +71,15 @@ export const handlers: Handlers<typeof contract> = {
   readNotificationDelivery,
 };
 
+export interface ServiceHandlerDeps extends UserHandlerDeps {
+  /** The WhatsApp provider for template registration (EP-12-S2); unset when WhatsApp is disabled. */
+  whatsappProvider?: WhatsAppProvider;
+}
 /**
  * Every production handler, including the user operations, which need the account mailer (EP-05),
- * and the live channel's operations (EP-07).
+ * the live channel's operations (EP-07) and the WhatsApp template operations (EP-12).
  */
-export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof contract> {
+export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof contract> {
   return {
     ...handlers,
     ...createUserHandlers(deps),
@@ -81,7 +89,10 @@ export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof co
     ...karigarPortalHandlers,
     ...parcelHandlers,
     ...customerHandlers,
+    ...leadHandlers,
+    ...privacyHandlers,
     ...scaleHandlers,
     ...liveHandlers,
+    ...createWhatsAppHandlers({ provider: deps.whatsappProvider }),
   };
 }

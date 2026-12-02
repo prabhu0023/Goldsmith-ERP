@@ -1,15 +1,18 @@
-import { ROLE_INFO } from '@goldsmith/shared';
-import type { RoleId } from '@goldsmith/shared';
+import { formatShopTime, ROLE_INFO } from '@goldsmith/shared';
+import type { OperationResult, RoleId } from '@goldsmith/shared';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { type ActionDef, defineAction } from '../../query/action-controller';
+import { defineQuery } from '../../query/query-client';
 import { useAction } from '../../query/use-action';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
+import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Card, DetailDrawer, Field, Input, Notice, PageHeader, QueryBoundary, ReadError, Select, StatusChip } from '../ui';
 import type { Tone } from '../ui';
+import { consentTimeLabel } from './customer-rows';
 import { initialsOf } from './util';
 import { drawerNotice, rowActions, statusLabel } from './user-rows';
 import type { RowAction, UserRow } from './user-rows';
@@ -22,8 +25,8 @@ const ACTION_LABEL: Record<RowAction, string> = {
 };
 const statusTone = (u: UserRow): Tone =>
   u.status === 'deactivated' ? 'closed' : u.lockedUntilLocal ? 'stop' : u.status === 'pending_activation' ? 'wait' : 'live';
-/** Every write here changes the user list, so the list is read again from the server after it (S7). */
-const affectsList = () => [{ op: 'listUsers' }];
+/** Every write here changes the user list, so the list (and the access review) is read again from the server after it (S7). */
+const affectsList = () => [{ op: 'listUsers' }, { op: 'readAccessReview' }];
 const resendActivation = defineAction({ op: 'resendActivation', affects: affectsList });
 const deactivateUser = defineAction({ op: 'deactivateUser', affects: affectsList });
 const reactivateUser = defineAction({ op: 'reactivateUser', affects: affectsList });
@@ -31,6 +34,7 @@ const unlockUser = defineAction({ op: 'unlockUser', affects: affectsList });
 const updateUserProfile = defineAction({ op: 'updateUserProfile', affects: affectsList });
 const updateUserRole = defineAction({ op: 'updateUserRole', affects: affectsList });
 const linkKarigar = defineAction({ op: 'linkKarigar', affects: affectsList });
+const recordAccessReview = defineAction({ op: 'recordAccessReview', affects: () => [{ op: 'readAccessReview' }] });
 /** One row button with its own action, so a refusal shows under the button that caused it. */
 function RowActionButton<I, R>({ def, input, action }: { def: ActionDef<I, R>; input: I; action: RowAction }) {
   const handle = useAction(def);
@@ -72,6 +76,7 @@ export function StaffDirectory() {
 }
 function UserDirectory() {
   const { go } = useNavigation();
+  const { can } = useSession();
   const list = usePagedQuery({ op: 'listUsers', input: {} });
   const [openId, setOpenId] = useState<string | null>(null);
   const users = list.items;
@@ -135,7 +140,79 @@ function UserDirectory() {
         </div>
       )}
       {open && <UserDrawer key={open.id} user={open} onClose={() => setOpenId(null)} />}
+      {can('readAccessReview') && <AccessReview />}
     </div>
+  );
+}
+type ReviewUser = OperationResult<'readAccessReview'>['users'][number];
+/** "21 Nov 2026" in shop time, from a UTC instant. */
+const shopDateLabel = (iso: string): string => consentTimeLabel(formatShopTime(Date.parse(iso))).split(',')[0];
+/**
+ * The access review (EP-39-S12), owner only: everyone who can still sign in, with their last
+ * sign-in ("Never" when they have not), a Deactivate button (the same operation as the list's,
+ * which ends their sessions at once) and "Mark review done". The users deactivated here leave the
+ * list, so they are kept and sent with the reviewed users to be counted.
+ */
+function AccessReview() {
+  const review = useQuery(defineQuery({ op: 'readAccessReview', input: {} }));
+  return (
+    <section className="mt-8" aria-label="Access review">
+      <h2 className="mb-1 text-lg font-semibold text-ink">Access review</h2>
+      <QueryBoundary label="access review" query={review}>
+        {review.data && <AccessReviewBody data={review.data} />}
+      </QueryBoundary>
+    </section>
+  );
+}
+function AccessReviewBody({ data }: { data: OperationResult<'readAccessReview'> }) {
+  const [deactivatedHere, setDeactivatedHere] = useState<string[]>([]);
+  const done = useAction(recordAccessReview);
+  const reviewedUserIds = [...new Set([...data.users.map((u) => u.id), ...deactivatedHere])];
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-3">
+        {data.dueAtLocal ? `Next review due ${consentTimeLabel(data.dueAtLocal).split(',')[0]}.` : 'No review is due yet.'}
+        {data.lastDoneAt ? ` Last done ${shopDateLabel(data.lastDoneAt)}.` : ''} Check who can sign in and deactivate anyone who should not.
+      </p>
+      <ul className="space-y-2">
+        {data.users.map((u) => (
+          <li key={u.id}>
+            <ReviewRow user={u} onDeactivated={() => setDeactivatedHere((ids) => [...ids, u.id])} />
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col items-start gap-1">
+        <ActionButton variant="primary" busy={done.busy} disabled={reviewedUserIds.length === 0} onClick={() => void done.run({ reviewedUserIds })}>
+          Mark review done
+        </ActionButton>
+        <ActionError refusal={done.refusal} maybeNotSaved={done.maybeNotSaved} onRetry={() => void done.retry()} busy={done.busy} />
+      </div>
+    </div>
+  );
+}
+function ReviewRow({ user, onDeactivated }: { user: ReviewUser; onDeactivated: () => void }) {
+  const deactivate = useAction(deactivateUser);
+  const run = () =>
+    void deactivate.run({ userId: user.id, version: user.version, reason: 'Access review' }).then((result) => {
+      if (result.ok) onDeactivated();
+    });
+  return (
+    <Card className="flex flex-wrap items-center gap-4">
+      <div className="min-w-[12rem] flex-1">
+        <p className="text-[15px] font-semibold text-ink">{user.name}</p>
+        <p className="text-sm text-ink-3">
+          {roleLabel(user.role)} · Last sign-in {user.lastSignInLocal ? consentTimeLabel(user.lastSignInLocal) : 'Never'} · Added {shopDateLabel(user.createdAt)}
+        </p>
+      </div>
+      {user.role !== 'owner' && (
+        <div className="flex flex-col items-start gap-1">
+          <ActionButton size="sm" variant="danger" busy={deactivate.busy} onClick={run}>
+            Deactivate
+          </ActionButton>
+          <ActionError refusal={deactivate.refusal} maybeNotSaved={deactivate.maybeNotSaved} onRetry={() => void deactivate.retry()} busy={deactivate.busy} />
+        </div>
+      )}
+    </Card>
   );
 }
 const DRAWER_FIELDS = ['name', 'phone', 'email', 'karigarId'];

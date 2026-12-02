@@ -8,7 +8,7 @@ CI (`.github/workflows/ci.yml`, workflow name `CI`) reports five checks on every
 | `Typecheck` | `tsc --noEmit` for shared, web and api (one step each) |
 | `Test` | Vitest for shared, web and api (one step each) |
 | `Build` | build of shared, then web, then api; on main it stores the `release-<commit sha>` artefact |
-| `Secret scan` | gitleaks over the full history, values redacted |
+| `Secret scan` | gitleaks over the full history of the commit under test (not other branches), values redacted |
 
 GitHub only offers a check in the settings after it has run once, so push the branch (or open a pull request) and let CI finish before step 4.
 

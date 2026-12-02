@@ -1,7 +1,7 @@
 /**
  * EP-20-S1: every karigar read and write is filtered by the karigar record linked to the session
  * user, and every karigar response is an allow-list (epic acceptance criteria 1 and 6). Lakshmi
- * Devi is KG-LD, Vijay Kumar KG-VK. FEAT-002 adds updateJobNote and raiseProblem to the lists below.
+ * Devi is KG-LD, Vijay Kumar KG-VK.
  */
 import { refusalFor } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -59,8 +59,12 @@ describeDb('EP-20-S1 karigar filter and allow-list', () => {
   });
   it("S1 AC2: Vijay writing to Lakshmi's job gets not_found and nothing changes", async () => {
     const version = await jobVersion(h, s, lakshmiJob);
-    /** Every karigar write on a job; FEAT-002 adds updateJobNote and raiseProblem here. */
-    const writes: Array<[string, Record<string, unknown>]> = [['handOver', { jobId: lakshmiJob, version }]];
+    /** Every karigar write on a job. */
+    const writes: Array<[string, Record<string, unknown>]> = [
+      ['handOver', { jobId: lakshmiJob, version }],
+      ['updateJobNote', { jobId: lakshmiJob, version, benchNote: 'Kemp stones set deep as asked' }],
+      ['raiseProblem', { targetKind: 'job', targetId: lakshmiJob, text: 'Two kemp stones are loose.' }],
+    ];
     const before = await jobRow(lakshmiJob);
     const parcels = await parcelCount();
     for (const [op, input] of writes) {
@@ -68,6 +72,8 @@ describeDb('EP-20-S1 karigar filter and allow-list', () => {
     }
     expect(await jobRow(lakshmiJob)).toEqual(before);
     expect(await parcelCount()).toBe(parcels);
+    const problems = await h.pool.query('select 1 from problems where shop_id = $1', [s.shop.shopId]);
+    expect(problems.rows).toEqual([]);
     // Media (createAttachment on another karigar's job) is test/files/attachments.test.ts "S10 AC2".
   });
   it('S1 AC3: a karigar user with no linked karigar record cannot be stored, so the empty answer is unreachable (FU-EP20-04)', async () => {
@@ -81,14 +87,18 @@ describeDb('EP-20-S1 karigar filter and allow-list', () => {
   });
   it('S1 AC4, S3 AC3: no karigar response carries a price, margin, invoice, customer, lead, stock or another karigar field', async () => {
     const version = await jobVersion(h, s, lakshmiJob);
-    /** Every karigar-callable operation with a body; FEAT-002 adds updateJobNote and raiseProblem. */
+    // A job of her own to raise the problem on, so the hand-over is not stopped.
+    const spareJob = await sendJob(h, s);
+    /** Every karigar-callable operation with a body. */
     const calls: Array<[string, Record<string, unknown>]> = [
       ['listMyJobs', {}],
       ['readMyJob', { jobId: lakshmiJob }],
       ['readMyBench', {}],
       ['readGoldWithKarigar', { karigarId: s.karigarCode }],
       ['readMyKarigarProfile', {}],
-      ['handOver', { jobId: lakshmiJob, version }],
+      ['updateJobNote', { jobId: lakshmiJob, version, benchNote: 'Kemp stones set deep as asked' }],
+      ['handOver', { jobId: lakshmiJob, version: version + 1 }],
+      ['raiseProblem', { targetKind: 'job', targetId: spareJob, text: 'Two kemp stones are loose.' }],
     ];
     for (const [op, input] of calls) {
       const res = await h.call(op, input, { session: s.karigar, idempotencyKey: `s1-ac4-${op}` });

@@ -2,9 +2,10 @@
  * The request pipeline for contract operations: `POST /api/ops/:operation` with a JSON body.
  *
  *   body size limit (express.json)  -> too large: validation, field body
- *   (a) look up the operation       -> not_found, nothing else runs
+ *   (a) look up the operation
  *   (b) resolve the session (may be none)
- *   (c) rate-limit hook             -> rate_limited (EP-03-S11; sees no body)
+ *   (c) rate-limit hook             -> rate_limited (EP-03-S11; sees no body); an unknown name is
+ *       counted as `unknownOperation` (FU-003) and then answers not_found, nothing else runs
  *   (d) require a session           -> unauthenticated (EP-03-S3)
  *   (d2) permission hook with the session actor -> forbidden (EP-05-S2); runs before input
  *       validation and before the transaction, so a refused call reads and writes nothing
@@ -105,16 +106,16 @@ export function createOperationRouter(deps: OperationRouterDeps): Router {
       const name = req.params.operation;
       // (a)
       const op = registry.get(name);
-      if (!op) throw new ApiError('not_found', `There is no operation named ${name}.`);
       // (b)
       const session = await sessions.resolve(req);
-      // (c)
+      // (c) An unknown name is counted too, as `unknownOperation` (FU-003), before not_found.
       const limit = await rateLimiter({
-        operation: name,
+        operation: op ? name : 'unknownOperation',
         userId: session?.userId ?? null,
         clientAddress: clientAddressOf(req),
       });
-      if (!limit.allowed) throw new RateLimitedError();
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
+      if (!op) throw new ApiError('not_found', `There is no operation named ${name}.`);
       // (d)
       if (!session) throw new UnauthenticatedError();
       // (d2)
@@ -154,6 +155,13 @@ export function createOperationRouter(deps: OperationRouterDeps): Router {
   router.get('/api/contract-version', async (req, res, next) => {
     try {
       const session = await sessions.resolve(req);
+      // Counted like every other call (FU-003), before the session check.
+      const limit = await rateLimiter({
+        operation: 'readContractVersion',
+        userId: session?.userId ?? null,
+        clientAddress: clientAddressOf(req),
+      });
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
       if (!session) throw new UnauthenticatedError();
       res.json({ ok: true, version: CONTRACT_VERSION });
     } catch (err) {

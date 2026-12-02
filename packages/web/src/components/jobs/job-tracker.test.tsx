@@ -5,7 +5,7 @@ import { createConnectionStore } from '../../query/connection';
 import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
-import { acceptJob, cancelJob, jobTrackerQuery } from './job-queries';
+import { acceptJob, cancelJob, handOverJob, jobTrackerQuery } from './job-queries';
 import { cardKarigarLine, JobTracker } from './JobTracker';
 const card = (id: string, status: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -74,6 +74,22 @@ describe('job tracker (EP-19-S8)', () => {
     expect(otherLanes).toContain('>On the bench<');
     expect(otherLanes).toContain('>Ready<');
     expect(html).toContain('New order copy');
+  });
+  it('3b: Ready card offers Handed over; it hands the job over and reads the tracker again', async () => {
+    const { queries, fake } = await cacheWith(ok(seven));
+    const html = renderAs('Rajesh Verma', 'staff', <JobTracker />, { queries });
+    const ready = /<section aria-label="Ready">(.*?)<\/section>/.exec(html)?.[1] ?? '';
+    expect(ready).toMatch(/<button(?![^>]*disabled="")[^>]*>Handed over</);
+    expect(ready).not.toContain('Waits for the karigar');
+    const others = ['Sent', 'Accepted', 'On the bench'].map((l) => new RegExp(`<section aria-label="${l}">(.*?)</section>`).exec(html)?.[1] ?? '').join('');
+    expect(others).not.toContain('>Handed over<');
+    fake.on('handOver', () => ok({ ok: true, id: 'BATCH-2026-001' }));
+    const handOver = createActionController({ def: handOverJob, api: fake.api, queries, newKey: () => 'k1' });
+    await handOver.run({ jobId: 'MO-2026-117', version: 1 });
+    await flush();
+    expect(fake.callsOf('handOver')[0].input).toEqual({ jobId: 'MO-2026-117', version: 1 });
+    expect(fake.callsOf('readJobTracker')).toHaveLength(2);
+    expect(handOverJob.affects?.({ jobId: 'MO-2026-117', version: 1 }, undefined).map((r) => r.op)).toEqual(['readJob', 'readJobTracker', 'readOverdueJobs']);
   });
   it('a stopped card keeps its step buttons disabled with the stopped sentence', async () => {
     const stopped = {

@@ -4,14 +4,18 @@
  * success body.
  */
 import { z } from 'zod';
+import { accessReviewOperations } from './access-review-contract.js';
 import { auditOperations } from './audit-contract.js';
 import { okResult, pageInput, pageResult } from './contract-fields.js';
 import { customerOperations } from './customers-contract.js';
+import { leadOperations } from './leads-contract.js';
+import { deletionRequestOperations } from './deletion-requests-contract.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 import { settingsOperations } from './settings-contract.js';
 import { liveOperations } from './live-contract.js';
 import { notificationOperations } from './notifications-contract.js';
+import { whatsappOperations } from './whatsapp-contract.js';
 import { pieceOperations } from './pieces-contract.js';
 import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
@@ -74,6 +78,9 @@ export const contract = {
   }),
   ...userOperations,
   ...customerOperations,
+  ...leadOperations,
+  ...deletionRequestOperations,
+  ...accessReviewOperations,
   ...karigarOperations,
   ...pieceOperations,
   ...poolOperations,
@@ -85,6 +92,7 @@ export const contract = {
   ...referenceOperations,
   ...designOperations,
   ...notificationOperations,
+  ...whatsappOperations,
   ...jobOperations,
   ...karigarPortalOperations,
   ...parcelOperations,
