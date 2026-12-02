@@ -13,7 +13,7 @@ The engine turns committed events into notices for the right people, on the chan
 | Quiet hours | Hold 21:00 to 09:00 Asia/Kolkata, send in the morning | WhatsApp only. App and email are not held; escalation timing is not shifted. |
 | G21: notification centre screen | Current reading: EP-11 builds the API only | Screen and route wait for a screen epic (FU-051) |
 | G12: may staff change the notify settings? | No, only the owner | `setSetting` stays owner only |
-| Channels for staff and karigars | The owner sets them per role | `staffNotifyChannels`, `karigarNotifyChannels` (app only by default), audited as `setting_changed` |
+| Channels for staff and karigars | The owner sets them per role | `staffNotifyChannels`, `karigarNotifyChannels` (app only by default), audited as `setting_changed`; set on the `shop-settings` page (EP-13), where all three off is refused |
 | D4a: email provider | Gmail | `ACCOUNT_EMAIL_MODE=gmail` (below) |
 
 ## Tables
@@ -94,7 +94,7 @@ Account emails (EP-04 activation and reset) use the same sender. Each one is rec
 
 `WhatsAppSender` (`whatsapp-sender.ts`) is the seam to EP-12, chosen by `WHATSAPP_DELIVERY_MODE` ([whatsapp.md](whatsapp.md)):
 
-- `whatsapp`: `whatsAppNotificationSender` sends each notice as a Meta template message (`whatsapp_template_ref`, values in the order of [the variable-order rule](whatsapp.md#variable-order-for-jgd_-templates)) with idempotency key `notify:<NT code>`. The template must be registered and approved (FU-080); a refused or failed send throws, so the attempt is recorded and retried. Meta's delivered and read receipts reach `recordDeliveryReceipt` through the EP-12 webhook.
+- `whatsapp`: `whatsAppNotificationSender` sends each notice as a Meta template message (`whatsapp_template_ref`, values in the order of [the variable-order rule](whatsapp.md#variable-order-for-jgd_-templates)) with idempotency key `notify:<NT code>`. The template must be registered and approved (FU-EP12-01); a refused or failed send throws, so the attempt is recorded and retried. Meta's delivered and read receipts reach `recordDeliveryReceipt` through the EP-12 webhook.
 - `stub` (the default outside production): the stub records each send and logs the masked phone.
 - unset in production: the sender fails every send, so WhatsApp notices are retried, end `failed` and are reported.
 

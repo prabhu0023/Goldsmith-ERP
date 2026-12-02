@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(75);
+    expect(AUDIT_ACTIONS).toHaveLength(86);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -94,6 +94,23 @@ describe('audit groups', () => {
     expect(kindsOfGroup('rules')).toEqual(['setting_changed']);
     expect(kindsOfGroup('all')).toEqual(AUDIT_ACTIONS);
     expect(seen).not.toContain('lead_lost');
+  });
+  it('EP-19-S14: the Karigar jobs group holds every job kind, the two new ones included', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'jobs')?.label).toBe('Karigar jobs');
+    expect(kindsOfGroup('jobs')).toEqual([
+      'order_copy_job_created',
+      'job_accepted',
+      'job_started',
+      'job_marked_ready',
+      'job_handed_over',
+      'job_cancelled',
+      'job_settled',
+      'job_marked_overdue',
+      'job_reminder_sent',
+    ]);
+    for (const kind of kindsOfGroup('jobs')) expect(AUDIT_ACTION_ENTITY[kind], kind).toBe('job');
+    expect(AUDIT_ACTION_LABELS.job_cancelled).toBe('Job cancelled');
+    expect(AUDIT_ACTION_LABELS.job_settled).toBe('Job settled');
   });
 });
 

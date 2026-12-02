@@ -104,7 +104,13 @@ export const OPERATION_AUDIT_KINDS = {
   readCustomer: null,
   findCustomerByPhone: null,
   recordConsent: ['customer_consent_recorded', 'customer_opted_out'],
+  listConsentHistory: null,
   eraseCustomer: ['customer_erased'],
+  createDeletionRequest: ['deletion_request_recorded'],
+  listDeletionRequests: null,
+  decideDeletionRequest: ['deletion_request_approved', 'deletion_request_refused'],
+  readAccessReview: null,
+  recordAccessReview: ['access_review_done'],
   listMyJobs: null,
   readMyJob: null,
   readPiece: null,
@@ -115,7 +121,13 @@ export const OPERATION_AUDIT_KINDS = {
   createAdjustmentEntry: ['pool_adjusted'],
   readCustodySummary: null,
   readGoldWithKarigar: null,
+  listScales: null,
+  readMyLastScale: null,
+  setMyLastScale: null,
+  computeCeiling: null,
+  readSettings: null,
   setSetting: ['setting_changed'],
+  listSettingChanges: null,
   listAuditEntries: null,
   readAuditEntry: null,
   readFileLinks: null,
@@ -128,6 +140,16 @@ export const OPERATION_AUDIT_KINDS = {
   joinParcelPresence: null,
   leaveParcelPresence: null,
   readRailBadges: null,
+  // Reference data (EP-15): reserveTagNumber is exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
+  listReference: null,
+  reserveTagNumber: null,
+  checkHuid: null,
+  createDesign: ['design_added'],
+  updateDesign: ['design_edited', 'design_retired'],
+  setPieceDesign: ['piece_design_set'],
+  readDesign: null,
+  listDesigns: null,
+  countSoldOutDesigns: null,
   // Notifications (EP-11): not audited (epic section 13); marking read is exempt with a reason.
   listMyNotifications: null,
   markNotificationRead: null,
@@ -136,20 +158,37 @@ export const OPERATION_AUDIT_KINDS = {
   createWhatsAppTemplate: ['whatsapp_template_registered'],
   listWhatsAppTemplates: null,
   readWhatsAppMessageStatus: null,
+  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
+  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
+  readJob: null,
+  readSuggestedGold: null,
+  acceptJob: ['job_accepted'],
+  startJob: ['job_started'],
+  markJobReady: ['job_marked_ready'],
+  readJobTracker: null,
+  readOverdueJobs: null,
+  cancelJob: ['job_cancelled'],
+  readJobSettlement: null,
+  readReorderDraft: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
- * Commands that write no audit entry, each with the reason. They change no stored state: the live
- * channel's subscriptions and parcel presence (join, which is also the heartbeat, and leave) live
- * in memory with the open stream and end with it (EP-07).
+ * Commands that write no audit entry, each with the reason. The live channel's subscriptions and
+ * parcel presence (join, which is also the heartbeat, and leave) live in memory with the open
+ * stream and end with it (EP-07). The remembered scale is the caller's own preference (EP-14-S9).
+ * Reserve Next tag number moves only the shop's tag counter; the story says no audit entry until a
+ * tag is saved (EP-15-S6).
  */
 export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, string>>> = {
   subscribeLiveChannel: 'adds a channel to the open live stream, in memory only; no stored state changes',
   unsubscribeLiveChannel: 'removes a channel from the open live stream, in memory only; no stored state changes',
   joinParcelPresence: 'records presence (join or heartbeat) in memory for the open stream; no stored state changes',
   leaveParcelPresence: 'removes in-memory presence for the open stream; no stored state changes',
+  reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  setMyLastScale:
+    "remembers the caller's own picker choice for the session; a preference, not a shop record (EP-14-S9: no audit entry)",
 };
 /**
  * The sign-in operations (EP-04), served by the auth router (not wrapped). A reset request for an

@@ -4,9 +4,11 @@
  * success body.
  */
 import { z } from 'zod';
+import { accessReviewOperations } from './access-review-contract.js';
 import { auditOperations } from './audit-contract.js';
 import { okResult, pageInput, pageResult } from './contract-fields.js';
 import { customerOperations } from './customers-contract.js';
+import { deletionRequestOperations } from './deletion-requests-contract.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 import { settingsOperations } from './settings-contract.js';
@@ -16,8 +18,12 @@ import { whatsappOperations } from './whatsapp-contract.js';
 import { pieceOperations } from './pieces-contract.js';
 import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
+import { scaleOperations } from './scales-contract.js';
 import { userOperations } from './users-contract.js';
 import { filesContract } from './files-contract.js';
+import { designOperations } from './designs-contract.js';
+import { referenceOperations } from './reference-contract.js';
+import { jobOperations } from './jobs-contract.js';
 
 /** Bumped when an operation's input or result changes shape. */
 export const CONTRACT_VERSION = '1.0.0';
@@ -69,15 +75,21 @@ export const contract = {
   }),
   ...userOperations,
   ...customerOperations,
+  ...deletionRequestOperations,
+  ...accessReviewOperations,
   ...karigarOperations,
   ...pieceOperations,
   ...poolOperations,
+  ...scaleOperations,
   ...filesContract,
   ...settingsOperations,
   ...auditOperations,
   ...liveOperations,
+  ...referenceOperations,
+  ...designOperations,
   ...notificationOperations,
   ...whatsappOperations,
+  ...jobOperations,
 } as const;
 
 export type OperationName = keyof typeof contract;

@@ -103,6 +103,38 @@ describe('loadConfig', () => {
       expect(() => loadConfig({ ...valid, [name]: bad })).toThrow(`${name} must be a positive integer`);
     }
   });
+  it('defaults the general API limit (EP-39-S3) to 60 s, 300 per user, 1200 per address and reads set values', () => {
+    expect(loadConfig(valid).apiRateLimits).toEqual({ windowSeconds: 60, perUser: 300, perAddress: 1200 });
+    expect(
+      loadConfig({ ...valid, API_RATE_WINDOW_SECONDS: '30', API_RATE_PER_USER: '5', API_RATE_PER_ADDRESS: '9' })
+        .apiRateLimits,
+    ).toEqual({ windowSeconds: 30, perUser: 5, perAddress: 9 });
+  });
+  it.each(['API_RATE_WINDOW_SECONDS', 'API_RATE_PER_USER', 'API_RATE_PER_ADDRESS'])(
+    'names %s when it is not a positive integer',
+    (name) => {
+      for (const bad of ['0', '-1', '2.5', 'many']) {
+        expect(() => loadConfig({ ...valid, [name]: bad })).toThrow(`${name} must be a positive integer`);
+      }
+    },
+  );
+  it('defaults the access review interval (EP-39-S12) to 90 days and refuses a non-positive value', () => {
+    expect(loadConfig(valid).accessReviewIntervalDays).toBe(90);
+    expect(loadConfig({ ...valid, ACCESS_REVIEW_INTERVAL_DAYS: '30' }).accessReviewIntervalDays).toBe(30);
+    for (const bad of ['0', '-1', '2.5', 'many']) {
+      expect(() => loadConfig({ ...valid, ACCESS_REVIEW_INTERVAL_DAYS: bad })).toThrow(
+        'ACCESS_REVIEW_INTERVAL_DAYS must be a positive integer',
+      );
+    }
+  });
+  it('defaults the WhatsApp opt-out words (EP-39-S5) to STOP and reads a comma list', () => {
+    expect(loadConfig(valid).whatsappOptOutWords).toEqual(['STOP']);
+    expect(loadConfig({ ...valid, WHATSAPP_OPT_OUT_WORDS: ' STOP , Unsubscribe,' }).whatsappOptOutWords).toEqual([
+      'STOP',
+      'Unsubscribe',
+    ]);
+    expect(() => loadConfig({ ...valid, WHATSAPP_OPT_OUT_WORDS: ' , ' })).toThrow('WHATSAPP_OPT_OUT_WORDS must list at least one word');
+  });
   it('defaults the storage and file settings (EP-09) and reads set values', () => {
     expect(loadConfig(valid)).toMatchObject({
       storageEndpoint: undefined,

@@ -28,6 +28,7 @@ const OWNER_EXTRAS = [
   'readKarigarScorecard',
   'upsertScale',
   'setSetting',
+  'listSettingChanges',
   'listJobRuns',
   'retryJobRun',
   'listAuditEntries',
@@ -40,18 +41,12 @@ const OWNER_EXTRAS = [
   'createReturnEntry',
   'createAdjustmentEntry',
   'readCustodySummary',
+  'updateDesign',
 ];
 
-const KARIGAR_OWN_JOB_OPS = [
-  'listMyJobs',
-  'readMyJob',
-  'acceptJob',
-  'confirmDueDate',
-  'startJob',
-  'addBenchPhoto',
-  'markJobReady',
-  'handOver',
-];
+const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'confirmDueDate', 'addBenchPhoto', 'handOver'];
+/** Job steps a karigar takes on their own job, which staff or the owner may record for them (EP-19 decision 3b). */
+const JOB_STEP_OPS = ['acceptJob', 'startJob', 'markJobReady'];
 
 /** File operations a karigar may call; the file service limits them to own jobs (EP-09). */
 const KARIGAR_OWN_JOB_FILE_OPS = ['readFileLinks', 'createAttachment', 'listAttachments'];
@@ -81,6 +76,7 @@ describe('permission list (EP-05-S1)', () => {
     for (const op of OWNER_EXTRAS) expect(staff, op).not.toContain(op);
     for (const op of KARIGAR_OWN_JOB_OPS) expect(staff, op).not.toContain(op);
     for (const op of [...KARIGAR_OWN_JOB_FILE_OPS, 'deleteAttachment']) expect(staff, op).toContain(op);
+    for (const op of JOB_STEP_OPS) expect(staff, op).toContain(op);
   });
 
   it('AC3: owner may do everything staff may, plus the owner extras', () => {
@@ -93,19 +89,38 @@ describe('permission list (EP-05-S1)', () => {
     expect([...ROLE_PERMISSIONS.karigar].sort()).toEqual(
       [
         ...KARIGAR_OWN_JOB_OPS,
+        ...JOB_STEP_OPS,
         ...KARIGAR_OWN_JOB_FILE_OPS,
         ...KARIGAR_OWN_GOLD_OPS,
         'raiseProblem',
         'readMyKarigarProfile',
+        'listReference',
         // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
         'listMyNotifications',
         'markNotificationRead',
       ].sort(),
     );
     const reads = ROLE_PERMISSIONS.karigar.filter((op) => /^(list|read)/.test(op));
-    expect(reads.sort()).toEqual(['listAttachments', 'listMyJobs', 'listMyNotifications', 'readFileLinks', 'readGoldWithKarigar', 'readMyJob', 'readMyKarigarProfile']);
+    expect(reads.sort()).toEqual([
+      'listAttachments',
+      'listMyJobs',
+      'listMyNotifications',
+      'listReference',
+      'readFileLinks',
+      'readGoldWithKarigar',
+      'readMyJob',
+      'readMyKarigarProfile',
+    ]);
   });
 
+  it('EP-14: staff and owner use the scale picker, memory and ceiling; a karigar does not', () => {
+    for (const op of ['listScales', 'readMyLastScale', 'setMyLastScale', 'computeCeiling']) {
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    expect(PLANNED_OPERATIONS).toContain('upsertScale');
+  });
   it('EP-18: staff and owner read the pool balance, the owner alone reads the ledger and posts, a karigar reads only their own gold', () => {
     expect(roleMay('staff', 'readPoolBalance')).toBe(true);
     expect(roleMay('owner', 'readPoolBalance')).toBe(true);
@@ -119,6 +134,33 @@ describe('permission list (EP-05-S1)', () => {
     expect(roleMay('owner', 'readGoldWithKarigar')).toBe(true);
     expect(roleMay('karigar', 'readGoldWithKarigar')).toBe(true);
     expect(roleMay('staff', 'readGoldWithKarigar')).toBe(false);
+  });
+  it('EP-15: everyone reads the lists, the shop floor reserves tags, checks HUIDs and keeps designs, the owner alone changes one', () => {
+    for (const role of ROLE_IDS) expect(roleMay(role, 'listReference'), role).toBe(true);
+    for (const op of ['reserveTagNumber', 'checkHuid', 'createDesign', 'setPieceDesign', 'readDesign', 'listDesigns', 'countSoldOutDesigns']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('A karigar can only work on their own jobs.');
+    }
+    expect(roleMay('owner', 'updateDesign')).toBe(true);
+    expect(roleMay('staff', 'updateDesign')).toBe(false);
+    expect(roleMay('karigar', 'updateDesign')).toBe(false);
+    expect(refusalFor('updateDesign')).toBe('Only the owner can change a design.');
+  });
+  it('EP-19: the shop floor sends and reads jobs; accept, start and ready are open to every role (decision 3b)', () => {
+    for (const op of ['createOrderCopyAndJob', 'readJob', 'readSuggestedGold']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('A karigar can only work on their own jobs.');
+    }
+    for (const op of JOB_STEP_OPS) {
+      for (const role of ROLE_IDS) expect(roleMay(role, op), `${role} ${op}`).toBe(true);
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+    }
+    expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('createOrderCopyAndJob');
+    expect(PLANNED_OPERATIONS as readonly string[]).toContain('handOver');
   });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);
@@ -171,6 +213,15 @@ describe('permission list (EP-05-S1)', () => {
       expect(roleMay('karigar', op), `karigar ${op}`).toBe(false);
     }
   });
+  it('EP-13: staff and owner read the shop rules; only the owner changes them or reads their history', () => {
+    expect(roleMay('staff', 'readSettings')).toBe(true);
+    expect(roleMay('owner', 'readSettings')).toBe(true);
+    expect(roleMay('karigar', 'readSettings')).toBe(false);
+    expect(refusalFor('readSettings')).toBe('Only the owner and staff can read the shop rules.');
+    for (const op of ['setSetting', 'setLeadTimer']) expect(refusalFor(op), op).toBe('Only the owner can change the shop rules.');
+    expect(refusalFor('listSettingChanges')).toBe('Only the owner can see the history of the shop rules.');
+  });
+
   it('answers each refusal with its sentence', () => {
     expect(refusalFor('clearMismatch')).toBe('Only the owner can clear a mismatch.');
     expect(refusalFor('createUser')).toBe('Only the owner can add staff or change a role.');

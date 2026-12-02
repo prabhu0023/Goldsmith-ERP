@@ -14,11 +14,11 @@ Decisions the user made (EP-11 planning):
 | Quiet hours | 21:00 to 09:00 Asia/Kolkata | Built in EP-11 (`whatsappSendAt`); EP-12 does not change it |
 | Which notices go by WhatsApp | Not answered; EP-11's reading kept | Every owner notice except the info group, when its kind has a template reference |
 
-Open questions from the epic's section 17. None blocks a story; each is listed for the owner in FU-083.
+Open questions from the epic's section 17. None blocks a story; each is listed for the owner in FU-EP12-04.
 
 | Question | What is built until it is answered |
 | --- | --- |
-| D8 template approval lead time | Nothing in code; registration and approval are FU-080 |
+| D8 template approval lead time | Nothing in code; registration and approval are FU-EP12-01 |
 | D10: does Meta store message data in India? | Nothing depends on it |
 | G20: how many sender numbers; can "Priya (Manager)" send? | `WHATSAPP_SENDERS` takes any number of senders; no role rule is added |
 | UX-SPEC §7 Q5: approve an edit by WhatsApp reply | Not built (epic section 5, EP-25) |
@@ -30,7 +30,7 @@ Open questions from the epic's section 17. None blocks a story; each is listed f
 Readings where the stories leave a gap:
 
 1. `WHATSAPP_DELIVERY_MODE` is `stub` or `whatsapp`. Unset means `stub` outside production and no WhatsApp in production (the EP-11 `disabledWhatsAppSender`). `stub` is refused in production.
-2. In `stub` mode, notices still go through EP-11's `StubWhatsAppSender`: no OutboundMessage and no approval check. Only `whatsapp` mode sends notices through the EP-12 outbound service, so there the `jgd_*` templates must be registered and approved first (FU-080).
+2. In `stub` mode, notices still go through EP-11's `StubWhatsAppSender`: no OutboundMessage and no approval check. Only `whatsapp` mode sends notices through the EP-12 outbound service, so there the `jgd_*` templates must be registered and approved first (FU-EP12-01).
 3. Every provider call goes through one interface, `WhatsAppProvider` (`provider.ts`). It has three implementations: `MetaCloudProvider`, `StubWhatsAppProvider` (development; registration answers pending) and the test-only `FakeWhatsAppProvider`.
 4. Sends are internal functions, not contract operations. `POST /api/ops/sendWhatsAppTemplate` and `/sendWhatsAppSession` answer `not_found`.
 5. A refused send stores nothing and makes no provider call. The refusal reasons are `template_not_approved`, `variables_missing`, `sender_unknown`, `no_phone`, `consent_off`, `window_closed` and `price_in_text`. A provider error stores the OutboundMessage as `failed` with its reason.
@@ -39,7 +39,7 @@ Readings where the stories leave a gap:
 8. Secret variables are template positions (1-based) set at registration from `secretVariables`. For purpose `edit_token`, an omitted list makes the last variable secret. A send passes a secret value as `{ secret, reference }`, and the stored variables hold `{ ref: reference }` only. A plain string at a secret position is refused (`variables_missing`).
 9. The webhook verifies the call, then schedules one `whatsapp-webhook` job and answers 200. The job does the processing.
 10. Until EP-29 exists, inbound media is stored without a lead: `storeInboundFile` takes an optional `leadCode`, and without it the file is kept but not attached or audited. The file ids go in the intake handoff.
-11. Lead intake is the `LeadIntake` interface. The default `recordingLeadIntake` records the handoff and returns no lead, so `handed_to_lead_code` stays empty until EP-29 (FU-082).
+11. Lead intake is the `LeadIntake` interface. The default `recordingLeadIntake` records the handoff and returns no lead, so `handed_to_lead_code` stays empty until EP-29 (FU-EP12-03).
 12. A webhook call belongs to the installation's shop (`installationShop`). With no shop yet the webhook answers 500, so Meta retries.
 13. `/health` gets a `whatsapp: 'up' | 'down'` key only when a provider is configured. The 200 or 503 status still depends on the database and the shared rules only.
 14. The conversation window is Meta's customer-service window: 24 hours from the customer's message (`WHATSAPP_WINDOW_HOURS`).
@@ -69,7 +69,7 @@ In `whatsapp` mode a missing variable stops the api with a problem that names th
 3. In the Meta app's settings, copy the app secret (`WHATSAPP_APP_SECRET`).
 4. Under WhatsApp > Configuration, set the callback URL to `https://<api host>/api/whatsapp/webhook`, enter a verify token of your choice (`WHATSAPP_VERIFY_TOKEN`) and subscribe to the `messages` and `message_template_status_update` fields.
 5. Set `WHATSAPP_SENDERS`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` and `WHATSAPP_DELIVERY_MODE=whatsapp`, then start the api. Each sender becomes a `whatsapp_sender_identities` row (refreshed on every start). When no shop exists yet, the sync is logged and skipped.
-6. As the owner, register the templates with `createWhatsAppTemplate` and wait for Meta's approval (FU-080).
+6. As the owner, register the templates with `createWhatsAppTemplate` and wait for Meta's approval (FU-EP12-01).
 
 ## Tables
 
@@ -89,7 +89,7 @@ All tables carry `shop_id`. Phone and text columns are marked `personal data (DP
 3. The sender is known. Otherwise it answers "The WhatsApp sender <name> is not set up.". No sender means the default sender.
 4. The recipient's phone is read at send time. For a customer, `customers.opted_in` is read at that moment too; false, erased or missing answers `consent_off`, "This customer has not agreed to WhatsApp messages, so nothing was sent.". A user recipient has no consent check.
 
-It then claims a `queued` message in its own transaction, calls the provider with the plain values, and records `sent` with the provider id or `failed` with the reason. A row still `queued` 60 s after its claim (`STALE_QUEUED_MS`, the 10 s provider timeout plus a margin) was left by a process that died or could not record the outcome. The next claim with the same key marks it `failed` ("No outcome was recorded for this send in time, so it was given up and sent again.") and sends again. If the first call did reach Meta, the recipient gets the message twice. A timed-out call that Meta accepted has the same risk, because the Cloud API takes no request idempotency key. The reason is `timeout` for a timeout. A rejected send reads "The WhatsApp template <name> was refused by the provider (provider error <code>): …". When `finalAttempt` is set, a failure goes to `reportFailure` with the message code, template name and error code only. That hook logs today; EP-37 fills it in (FU-084).
+It then claims a `queued` message in its own transaction, calls the provider with the plain values, and records `sent` with the provider id or `failed` with the reason. A row still `queued` 60 s after its claim (`STALE_QUEUED_MS`, the 10 s provider timeout plus a margin) was left by a process that died or could not record the outcome. The next claim with the same key marks it `failed` ("No outcome was recorded for this send in time, so it was given up and sent again.") and sends again. If the first call did reach Meta, the recipient gets the message twice. A timed-out call that Meta accepted has the same risk, because the Cloud API takes no request idempotency key. The reason is `timeout` for a timeout. A rejected send reads "The WhatsApp template <name> was refused by the provider (provider error <code>): …". When `finalAttempt` is set, a failure goes to `reportFailure` with the message code, template name and error code only. That hook logs today; EP-37 fills it in (FU-EP12-05).
 
 `sendSessionMessage` sends free text only while the latest `window_ends_at` for the phone is after the server clock. Otherwise it answers "The conversation with this number has closed, so only an approved template can be sent.". Text with a price is refused ("WhatsApp messages in v1 carry no price."). The consent check applies as above.
 
@@ -110,7 +110,7 @@ The webhook is mounted only in `whatsapp` mode. It has no session.
 
 ## Webhook job (`inbound.ts`)
 
-`whatsapp-webhook` (label `WhatsApp intake`) processes one verified body. The checked body, which holds phones and text, is the job's payload; there is no purge (FU-083).
+`whatsapp-webhook` (label `WhatsApp intake`) processes one verified body. The checked body, which holds phones and text, is the job's payload; there is no purge (FU-EP12-04).
 
 - **Messages.** Each message is inserted once by provider message id. `received_at` comes from the server clock. `window_ends_at` is 24 hours after the message's Meta `timestamp` (the server clock when it is missing), so a late or retried job does not stretch the window past Meta's. The row is locked and skipped when it was already processed.
   - An opt-out keyword (the whole text, trimmed, any case) sets `opt_out`. When the phone matches a customer, the job calls `recordConsentEvent` with source `whatsapp_reply` and actor `System (WhatsApp intake)`, reason "Opt-out keyword received in WhatsApp message <wamid>". A customer already off writes nothing. The message is not handed to lead intake.
@@ -142,7 +142,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S2 | 2, 3 approved, rejected with reason | `applyTemplateStatus` | `templates.test.ts` "AC2", "AC3"; `receipts.test.ts` "S2 AC2, AC3: provider template status updates" |
 | S2 | 4 list, staff forbidden | `listWhatsAppTemplates` | `templates.test.ts` "AC4" |
 | S2 | 5 English only, no price | `checkTemplateText` | `templates.test.ts` "AC5", shared tests |
-| S3 | 1, 2 edit token to Sanjay, reference stored | `sendTemplateMessage` | `outbound.test.ts` "AC1, AC2, S11 AC1" (at the send function; EP-25's apply is FU-081) |
+| S3 | 1, 2 edit token to Sanjay, reference stored | `sendTemplateMessage` | `outbound.test.ts` "AC1, AC2, S11 AC1" (at the send function; EP-25's apply is FU-EP12-02) |
 | S3 | 3 pending refused | approval check | `outbound.test.ts` "AC3" |
 | S3 | 4 too few values | variable count | `outbound.test.ts` "AC4" |
 | S3 | 5 one provider call per key | partial unique index | `outbound.test.ts` "AC5", `notify-handoff.test.ts` "S3 AC5, S12 AC1, AC2" |
@@ -163,7 +163,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S7 | 4 broadcast reply | `context.id` → outbound code | `inbound.test.ts` "AC4" |
 | S7 | 6 opt-out not handed over | keyword check | `inbound.test.ts` "AC1, S7 AC6" |
 | S8 | 1 image stored and handed over | `storeInboundFile` without a lead | `inbound-media.test.ts` "AC1" |
-| S8 | 2 open the image on `leads` | not built (EP-28, EP-29: FU-082) | |
+| S8 | 2 open the image on `leads` | not built (EP-28, EP-29: FU-EP12-03) | |
 | S8 | 3 refused file noted | `inboundNotKeptNote` | `inbound-media.test.ts` "AC3" |
 | S8 | 4 one file on redelivery | inbound key `whatsapp:<wamid>:<media id>` | `inbound-media.test.ts` "AC4" |
 | S8 | 5 no provider URL | | `inbound-media.test.ts` "AC5" |
@@ -179,7 +179,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S11 | 1 reference stored | secret positions | `outbound.test.ts` "AC1, AC2, S11 AC1", `templates.test.ts` "secret positions (EP-12-S11)" |
 | S11 | 2 no digits in logs | `redactWhatsAppText` | `outbound.test.ts` "S11" "AC2" |
 | S11 | 3 echoed error redacted | `redactWhatsAppText` | `outbound.test.ts` "S11" "AC3", `meta-cloud-provider.test.ts` "S11 AC3" |
-| S11 | 4 EP-25 audit holds the reference | not built (EP-25: FU-081) | stored messages: `security/no-secrets-in-logs.test.ts` "S11 AC4, AC5" |
+| S11 | 4 EP-25 audit holds the reference | not built (EP-25: FU-EP12-02) | stored messages: `security/no-secrets-in-logs.test.ts` "S11 AC4, AC5" |
 | S12 | 1, 2 timeout, retry with the same key | `outbound.ts`, `notify-deliver.ts` | `outbound.test.ts` "S12" "AC1, AC2", `notify-handoff.test.ts` "S3 AC5, S12 AC1, AC2" |
 | S12 | 3 last attempt to the hook, no personal data | `reportFailure` | `outbound.test.ts` "AC3", `notify-handoff.test.ts` "S12 AC3" |
 | S12 | 4 failed receipt reported | `applyReceipt` | `receipts.test.ts` "AC3, S12 AC4" |
@@ -187,4 +187,4 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 
 ## Open items
 
-Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-080), EP-25's edit-token send and its audit entry (FU-081), EP-29's lead intake and media attachment (FU-082), the owner's open questions (FU-083), and the EP-37 failure and health alerts (FU-084). The wishes run and the broadcast queue that call the send are FU-035.
+Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-EP12-01), EP-25's edit-token send and its audit entry (FU-EP12-02), EP-29's lead intake and media attachment (FU-EP12-03), the owner's open questions (FU-EP12-04), and the EP-37 failure and health alerts (FU-EP12-05). The wishes run and the broadcast queue that call the send are FU-035.

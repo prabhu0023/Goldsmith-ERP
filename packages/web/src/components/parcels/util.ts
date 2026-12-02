@@ -1,6 +1,6 @@
 import type { RouteId } from '../../nav';
 import { evaluate } from '../../store/selectors';
-import type { AppState, Parcel, RoleId } from '@goldsmith/shared';
+import { type AppState, type Parcel, PROTOTYPE_PURITIES, purityOptionLabel, type RoleId } from '@goldsmith/shared';
 
 export interface Target {
   id: RouteId;
@@ -31,12 +31,8 @@ export function nextTagNumber(s: AppState): string {
   return `TAG-${max + 1}`;
 }
 
-export const PURITIES = [
-  { value: '24K', label: '24K (999)' },
-  { value: '22K', label: '22K (916)' },
-  { value: '18K', label: '18K (750)' },
-  { value: '14K', label: '14K (585)' },
-];
+/** The prototype purities, from the one shared list the dev seed also loads (EP-15-S2). */
+export const PURITIES = PROTOTYPE_PURITIES.map((p) => ({ value: p.label, label: purityOptionLabel(p.label, p.fineness) }));
 
 /** "gap" in milligrams with a sign: "0", "−138 mg", "+0.3 mg". */
 export function gapText(gapG: number): string {

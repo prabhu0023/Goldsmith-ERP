@@ -49,6 +49,7 @@ export const ENV_VARS = [
   { name: 'WHATSAPP_SENDERS', required: false },
   { name: 'WHATSAPP_API_BASE_URL', required: false },
   { name: 'WHATSAPP_OPT_OUT_KEYWORDS', required: false },
+  { name: 'WHATSAPP_OPT_OUT_WORDS', required: false },
   { name: 'EMAIL_IMAP_HOST', required: false },
   { name: 'EMAIL_IMAP_USER', required: false },
   { name: 'EMAIL_IMAP_PASSWORD', required: false },
@@ -64,10 +65,19 @@ export const ENV_VARS = [
   { name: 'AUTH_SIGN_IN_PER_DEVICE', required: false },
   { name: 'AUTH_RESET_PER_PHONE', required: false },
   { name: 'AUTH_RESET_PER_DEVICE', required: false },
+  { name: 'API_RATE_WINDOW_SECONDS', required: false },
+  { name: 'API_RATE_PER_USER', required: false },
+  { name: 'API_RATE_PER_ADDRESS', required: false },
+  { name: 'ACCESS_REVIEW_INTERVAL_DAYS', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
 
+/** The opt-out replies until the word list is decided (EP-39-S5, FU-101). */
+export const DEFAULT_WHATSAPP_OPT_OUT_WORDS = ['STOP'] as const;
+
+/** The owner reviews who can sign in every 90 days (EP-39-S12). */
+export const DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS = 90;
 /** Largest request body the api parses (EP-03-S2): 100 kB. */
 export const DEFAULT_MAX_BODY_BYTES = 102400;
 /** How long a create's idempotency key is kept (EP-03-S8): 24 hours. */
@@ -86,6 +96,11 @@ export const DEFAULT_AUTH_LIMITS: AuthLimitsConfig = {
   resetPerPhone: 3,
   resetPerDevice: 10,
 };
+/**
+ * The general API limit per window (EP-39-S3, user-approved; provisional, tune in staging):
+ * 300 requests per signed-in user and 1200 per client address per 60 s.
+ */
+export const DEFAULT_API_RATE_LIMITS: ApiRateLimitsConfig = { windowSeconds: 60, perUser: 300, perAddress: 1200 };
 /** Object storage region when STORAGE_REGION is unset (S3-compatible stores accept any name). */
 export const DEFAULT_STORAGE_REGION = 'us-east-1';
 /** Largest uploaded file (EP-09, open item): 10 MB. */
@@ -165,6 +180,11 @@ export interface AuthLimitsConfig {
   resetPerDevice: number;
 }
 
+export interface ApiRateLimitsConfig {
+  windowSeconds: number;
+  perUser: number;
+  perAddress: number;
+}
 export interface Config {
   appEnv: AppEnv;
   appUrl: string;
@@ -205,6 +225,8 @@ export interface Config {
   fileRetentionStandardDays?: number;
   whatsappPhoneNumberId?: string;
   whatsappAccessToken?: string;
+  /** The whole-message replies that withdraw WhatsApp consent (EP-39-S5), compared ignoring case. */
+  whatsappOptOutWords: string[];
   emailImapHost?: string;
   emailImapUser?: string;
   emailImapPassword?: string;
@@ -227,6 +249,10 @@ export interface Config {
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
   authLimits: AuthLimitsConfig;
+  /** Fixed-window general limit on every request per signed-in user and per client address. */
+  apiRateLimits: ApiRateLimitsConfig;
+  /** Days from one access review to the next, and from the reminder job's first run to the first (EP-39-S12). */
+  accessReviewIntervalDays: number;
 }
 
 export class ConfigError extends Error {
@@ -325,6 +351,21 @@ export function loadConfig(env: Env = process.env): Config {
     resetPerPhone: positive('AUTH_RESET_PER_PHONE', DEFAULT_AUTH_LIMITS.resetPerPhone, 'requests'),
     resetPerDevice: positive('AUTH_RESET_PER_DEVICE', DEFAULT_AUTH_LIMITS.resetPerDevice, 'requests'),
   };
+  const apiRateLimits: ApiRateLimitsConfig = {
+    windowSeconds: positive('API_RATE_WINDOW_SECONDS', DEFAULT_API_RATE_LIMITS.windowSeconds, 'seconds'),
+    perUser: positive('API_RATE_PER_USER', DEFAULT_API_RATE_LIMITS.perUser, 'requests'),
+    perAddress: positive('API_RATE_PER_ADDRESS', DEFAULT_API_RATE_LIMITS.perAddress, 'requests'),
+  };
+  const accessReviewIntervalDays = positive('ACCESS_REVIEW_INTERVAL_DAYS', DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS, 'days');
+  const optOutText = read('WHATSAPP_OPT_OUT_WORDS');
+  const whatsappOptOutWords =
+    optOutText === undefined
+      ? [...DEFAULT_WHATSAPP_OPT_OUT_WORDS]
+      : optOutText
+          .split(',')
+          .map((word) => word.trim())
+          .filter((word) => word !== '');
+  if (whatsappOptOutWords.length === 0) problems.push('WHATSAPP_OPT_OUT_WORDS must list at least one word');
   const storageEndpoint = read('STORAGE_ENDPOINT');
   if (storageEndpoint !== undefined && !URL.canParse(storageEndpoint)) {
     problems.push('STORAGE_ENDPOINT must be an absolute URL, e.g. http://localhost:8333');
@@ -422,6 +463,7 @@ export function loadConfig(env: Env = process.env): Config {
     fileRetentionStandardDays,
     whatsappPhoneNumberId: read('WHATSAPP_PHONE_NUMBER_ID'),
     whatsappAccessToken: read('WHATSAPP_ACCESS_TOKEN'),
+    whatsappOptOutWords,
     emailImapHost: read('EMAIL_IMAP_HOST'),
     emailImapUser: read('EMAIL_IMAP_USER'),
     emailImapPassword: read('EMAIL_IMAP_PASSWORD'),
@@ -435,5 +477,7 @@ export function loadConfig(env: Env = process.env): Config {
     whatsappOptOutKeywords,
     sessionIdleMinutes,
     authLimits,
+    apiRateLimits,
+    accessReviewIntervalDays,
   };
 }

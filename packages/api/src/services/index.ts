@@ -6,6 +6,8 @@ import type { contract } from '@goldsmith/shared';
 import { customerHandlers } from '../customers/index.js';
 import { listAuditEntries } from '../audit/list-audit-entries.js';
 import { readAuditEntry } from '../audit/read-audit-entry.js';
+import { createDesignHandlers } from '../designs/index.js';
+import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
@@ -13,6 +15,7 @@ import { listMyNotifications } from '../notifications/list-my-notifications.js';
 import { markNotificationRead } from '../notifications/mark-notification-read.js';
 import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
 import type { Handlers } from '../pipeline/registry.js';
+import { privacyHandlers } from '../privacy/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
 import { createReturnEntry } from '../pool/create-return-entry.js';
@@ -20,6 +23,12 @@ import { listPoolEntries } from '../pool/list-pool-entries.js';
 import { readCustodySummary } from '../pool/read-custody-summary.js';
 import { readGoldWithKarigar } from '../pool/read-gold-with-karigar.js';
 import { readPoolBalance } from '../pool/read-pool-balance.js';
+import { checkHuid } from '../reference/check-huid.js';
+import { listReference } from '../reference/list-reference.js';
+import { reserveTagNumber } from '../reference/reserve-tag-number.js';
+import { scaleHandlers } from '../scales/index.js';
+import { listSettingChanges } from '../settings/list-setting-changes.js';
+import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { createWhatsAppHandlers } from '../whatsapp/index.js';
@@ -45,10 +54,15 @@ export const handlers: Handlers<typeof contract> = {
   createAdjustmentEntry,
   readCustodySummary,
   readGoldWithKarigar,
+  readSettings,
   setSetting,
+  listSettingChanges,
   listAuditEntries,
   readAuditEntry,
   readRailBadges,
+  listReference,
+  reserveTagNumber,
+  checkHuid,
   listMyNotifications,
   markNotificationRead,
   readNotificationDelivery,
@@ -67,7 +81,11 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...handlers,
     ...createUserHandlers(deps),
     ...createKarigarHandlers(deps),
+    ...createDesignHandlers(deps),
+    ...createJobHandlers(deps),
     ...customerHandlers,
+    ...privacyHandlers,
+    ...scaleHandlers,
     ...liveHandlers,
     ...createWhatsAppHandlers({ provider: deps.whatsappProvider }),
   };

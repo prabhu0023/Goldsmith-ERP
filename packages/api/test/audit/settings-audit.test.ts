@@ -1,10 +1,14 @@
 /**
- * Set Setting is audited (EP-06-S8 AC1-AC4, S3 AC3): one `setting_changed` entry per change with
- * the key's old and new value, none for a refused value or a value equal to the stored one.
+ * Set Setting is audited (EP-06-S8 AC1-AC4, S3 AC3; EP-13-S3): one `setting_changed` entry per
+ * change with the key's old and new value and the summary "<key> <before> → <after>", in the
+ * change's transaction; none for a refused value or a value equal to the stored one.
  */
+import { randomUUID } from 'node:crypto';
 import { SETTING_KEYS, type SettingKey } from '@goldsmith/shared';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { INTERNAL_MESSAGE } from '../../src/pipeline/api-errors.js';
 import { describeDb } from '../db/db-test-helpers.js';
+import { SERVER_NOW } from '../support/api-harness.js';
 import { refused, startUsersHarness, type UsersHarness } from '../users/user-test-helpers.js';
 
 interface EntryRow {
@@ -20,11 +24,12 @@ interface EntryRow {
   after_value: unknown;
 }
 
-/** The prototype defaults every new shop starts with (migration 0010). */
+/** The prototype defaults every new shop starts with (migration 0010), at version 1. */
 const DEFAULTS = `pricing_enabled = false, lead_sla_hours = 8, require_edit_token = true, notify_whatsapp = true,
   notify_app = true, notify_email = false, late_lead_audience = 'staff_then_owner', auto_send_wishes = false,
   staff_notify_whatsapp = false, staff_notify_app = true, staff_notify_email = false,
-  karigar_notify_whatsapp = false, karigar_notify_app = true, karigar_notify_email = false`;
+  karigar_notify_whatsapp = false, karigar_notify_app = true, karigar_notify_email = false,
+  ageing_threshold_days = null, version = 1, updated_at = null, updated_by = null`;
 
 /** A value different from the default for each key. */
 const CHANGED: Record<SettingKey, unknown> = {
@@ -37,6 +42,7 @@ const CHANGED: Record<SettingKey, unknown> = {
   // EP-11-S9: the owner sets staff and karigar channels per role.
   staffNotifyChannels: { whatsapp: true, app: true, email: false },
   karigarNotifyChannels: { whatsapp: false, app: true, email: true },
+  ageingThresholdDays: 90,
 };
 
 describeDb('setSetting is audited (EP-06-S8)', () => {
@@ -61,7 +67,10 @@ describeDb('setSetting is audited (EP-06-S8)', () => {
     ).rows;
   /** The entries written since the test began. */
   const newEntries = async () => (await allEntries()).filter((e) => !seen.has(e.id));
-  const set = (key: string, value: unknown) => h.asOwner('setSetting', { key, value });
+  const version = async () =>
+    (await h.pool.query<{ version: number }>('select version from settings where shop_id = $1', [h.shop.shopId])).rows[0].version;
+
+  const set = async (key: string, value: unknown) => h.asOwner('setSetting', { key, value, version: await version() });
 
   beforeEach(async () => {
     await h.pool.query(`update settings set ${DEFAULTS} where shop_id = $1`, [h.shop.shopId]);
@@ -79,7 +88,7 @@ describeDb('setSetting is audited (EP-06-S8)', () => {
         entity_type: 'setting',
         entity_id: 'pricingEnabled',
         reference: 'pricingEnabled',
-        summary: 'Rule changed: pricingEnabled',
+        summary: 'pricingEnabled false → true',
         before_value: { pricingEnabled: false },
         after_value: { pricingEnabled: true },
       },
@@ -148,10 +157,79 @@ describeDb('setSetting is audited (EP-06-S8)', () => {
   });
 
   it('staff may not change a rule', async () => {
-    expect(await h.call('setSetting', { key: 'pricingEnabled', value: true }, { session: h.session })).toEqual({
+    expect(await h.call('setSetting', { key: 'pricingEnabled', value: true, version: 1 }, { session: h.session })).toEqual({
       status: 403,
-      body: { code: 'forbidden', message: 'Only the owner can change the rules.' },
+      body: { code: 'forbidden', message: 'Only the owner can change the shop rules.' },
     });
     expect(await newEntries()).toEqual([]);
+  });
+
+  it('EP-13-S3 AC1: the lead timer 8 -> 6 writes one entry: ref leadSlaHours, 8 before, 6 after, Sanjay Seth, server time, "leadSlaHours 8 → 6"', async () => {
+    expect((await set('leadSlaHours', 6)).status).toBe(200);
+    const { rows } = await h.pool.query(
+      `select kind, reference, before_value, after_value, actor_name, at, summary from audit_entries
+        where shop_id = $1 and kind = 'setting_changed' and not (id = any($2::uuid[]))`,
+      [h.shop.shopId, [...seen]],
+    );
+    expect(rows).toEqual([
+      {
+        kind: 'setting_changed',
+        reference: 'leadSlaHours',
+        before_value: { leadSlaHours: 8 },
+        after_value: { leadSlaHours: 6 },
+        actor_name: 'Sanjay Seth',
+        at: SERVER_NOW,
+        summary: 'leadSlaHours 8 → 6',
+      },
+    ]);
+  });
+
+  it('EP-13-S3 AC2: switching pricing on is audited the same way, with no exception for the pricing key', async () => {
+    expect((await set('pricingEnabled', true)).status).toBe(200);
+    expect(await newEntries()).toEqual([
+      expect.objectContaining({
+        entity_id: 'pricingEnabled',
+        reference: 'pricingEnabled',
+        summary: 'pricingEnabled false → true',
+        before_value: { pricingEnabled: false },
+        after_value: { pricingEnabled: true },
+      }),
+    ]);
+  });
+
+  it('EP-13-S3 AC3: when the audit insert fails the setting is not changed either (and no live event is left)', async () => {
+    const outbox = async () =>
+      Number(
+        (await h.pool.query(`select count(*) from outbox_events where shop_id = $1 and topic = 'settings.changed'`, [h.shop.shopId]))
+          .rows[0].count,
+      );
+    const eventsBefore = await outbox();
+    const suffix = randomUUID().replaceAll('-', '');
+    const fn = `audit_refuse_${suffix}`;
+    await h.pool.query(
+      `create function ${fn}() returns trigger language plpgsql as $$
+       begin
+         if new.shop_id = '${h.shop.shopId}' then raise exception 'audit insert refused by the test'; end if;
+         return new;
+       end $$`,
+    );
+    try {
+      await h.pool.query(`create trigger ${fn} before insert on audit_entries for each row execute function ${fn}()`);
+      expect(await set('leadSlaHours', 6)).toEqual({ status: 500, body: { code: 'internal', message: INTERNAL_MESSAGE } });
+    } finally {
+      await h.pool.query(`drop trigger if exists ${fn} on audit_entries`);
+      await h.pool.query(`drop function if exists ${fn}()`);
+    }
+    const { rows } = await h.pool.query('select lead_sla_hours, version from settings where shop_id = $1', [h.shop.shopId]);
+    expect(rows[0]).toEqual({ lead_sla_hours: 8, version: 1 });
+    expect(await newEntries()).toEqual([]);
+    expect(await outbox()).toBe(eventsBefore);
+  });
+
+  it('EP-13-S3 AC5: a save equal to the stored value writes no entry and keeps the version', async () => {
+    expect(await set('leadSlaHours', 8)).toEqual({ status: 200, body: { ok: true } });
+    expect(await set('ageingThresholdDays', null)).toEqual({ status: 200, body: { ok: true } });
+    expect(await newEntries()).toEqual([]);
+    expect(await version()).toBe(1);
   });
 });

@@ -265,7 +265,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S11: System can keep budget and spend dark behind the pricing switch
 
 - **Story ID:** EP-17-S11
-- **Status:** Partial: AC5 (the sockets render when the owner switches pricing on) waits for the pricing flag of EP-13-S9; `usePricingEnabled` is a constant false (FU-037).
+- **Status:** Done. AC5: `usePricingEnabled` reads `pricingEnabled` from Read Settings (EP-13-S9), so the sockets render, still empty, once the owner switches pricing on.
 - **Title:** System can keep budget and spend dark behind the pricing switch
 - **As a:** System
 - **I want:** the customer service to refuse any write to `budgetINR` or `spentINR`, the customer responses to carry them only as null, and every screen to render them only through `ValueSlot`, which draws nothing while the pricing flag is off

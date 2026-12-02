@@ -2,11 +2,13 @@
  * Shop scoping over the production contract (EP-40-S5 AC8, D7): a signed-in user of shop A who
  * calls every list and read operation, with or without a forged `shopId` in the body, never sees
  * a record of shop B, and shop B's rows are unchanged afterwards. The shop comes from the session
- * only; a `shopId` in the body is ignored or refused.
+ * only; a `shopId` in the body is ignored or refused. The EP-39 operations (consent history,
+ * deletion requests, access review) are covered too, writes included (EP-39-S15 AC6, epic AC7).
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, type TestShop } from '../db/db-test-helpers.js';
-import { addKarigarJob, addLead } from '../jobs/job-test-helpers.js';
+import { addCustomer, addKarigarJob, addLead } from '../jobs/job-test-helpers.js';
+import { addEntry } from '../reference/reference-test-helpers.js';
 import { type Harness, newSession, newUser, startHarness } from '../support/api-harness.js';
 const B_USER = 'Bhavna Quillfeather';
 const B_PHONE = '+91 98765 43210';
@@ -21,7 +23,33 @@ const B_POOL_KARIGAR = 'KG-B-POOL';
 const B_POOL_JOB = 'MO-B-POOL-1';
 const B_WA_TEMPLATE = 'shop_b_private_offer';
 const B_WA_MESSAGE = 'WA-2026-0B001';
-const B_TABLES = ['users', 'pieces', 'stored_files', 'attachments', 'karigar_jobs', 'leads', 'job_runs', 'audit_entries', 'metal_pools', 'pool_entries', 'whatsapp_templates', 'whatsapp_outbound_messages'];
+const B_DESIGN = 'DS-0901';
+const B_DESIGN_NAME = 'Shop B Peacock 7731';
+const B_CUSTOMER = 'CU-B-0001';
+const B_CUSTOMER_NAME = 'Bhavna Customer Zephyr';
+const B_CUSTOMER_PHONE = '+91 98765 11122';
+const B_EVIDENCE = 'wamid.shop-b-7731';
+const B_DELETION = 'DR-001';
+const B_DELETION_REASON = 'Shop B deletion reason 4410';
+const B_REVIEW = 'AR-001';
+const B_TABLES = [
+  'users',
+  'pieces',
+  'stored_files',
+  'attachments',
+  'karigar_jobs',
+  'leads',
+  'job_runs',
+  'audit_entries',
+  'metal_pools',
+  'pool_entries',
+  'customers',
+  'consent_events',
+  'deletion_requests',
+  'access_reviews',
+  'whatsapp_templates',
+  'whatsapp_outbound_messages',
+];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
   typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(stringsIn) : [];
@@ -31,6 +59,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
   let owner: string;
   let karigar: string;
   let bAuditId: string;
+  let bUserId: string;
   let markers: string[];
   async function snapshotB(): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
@@ -106,6 +135,36 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
        values ($1, $2, 'user', $3, '+919876543210', $4, $5, false, 'sent', now(), 'broadcast', $3)`,
       [shopB.shopId, B_WA_MESSAGE, userB, senderB.rows[0].id, templateB.rows[0].id],
     );
+    // Shop B's sold-out design: its only piece was billed, made by shop B's karigar.
+    const categoryB = await addEntry(h.pool, shopB, 'categories', { code: 'CAT-0901', name: 'Shop B category' });
+    const styleB = await addEntry(h.pool, shopB, 'styles', { code: 'STY-0901', name: 'Shop B style' });
+    const designB = await h.pool.query<{ id: string }>(
+      'insert into designs (shop_id, code, name, category_id, style_id) values ($1, $2, $3, $4, $5) returning id',
+      [shopB.shopId, B_DESIGN, B_DESIGN_NAME, categoryB, styleB],
+    );
+    const soldB = await addPiece(h.pool, shopB, 'TAG-0901');
+    await h.pool.query(`update pieces set design_id = $2, made_by_id = $3, status = 'billed', sold_at = now() where id = $1`, [
+      soldB,
+      designB.rows[0].id,
+      karigarB,
+    ]);
+    // Shop B's customer with a consent entry, an open deletion request and a done access review.
+    const customerB = await addCustomer(h.pool, shopB, { code: B_CUSTOMER, name: B_CUSTOMER_NAME, phone: B_CUSTOMER_PHONE });
+    await h.pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, recorded_by, at, evidence_ref)
+       values ($1, $2, 'opt_in', 'whatsapp_reply', null, now(), $3)`,
+      [shopB.shopId, customerB, B_EVIDENCE],
+    );
+    await h.pool.query(
+      `insert into deletion_requests (shop_id, code, customer_id, received_via, received_at, recorded_by, reason)
+       values ($1, $2, $3, 'counter', now(), $4, $5)`,
+      [shopB.shopId, B_DELETION, customerB, userB, B_DELETION_REASON],
+    );
+    await h.pool.query(
+      `insert into access_reviews (shop_id, code, due_at, done_at, done_by, users_reviewed, users_deactivated)
+       values ($1, $2, now(), now(), $3, 7, 3)`,
+      [shopB.shopId, B_REVIEW, userB],
+    );
     bAuditId = (
       await h.pool.query<{ id: string }>(
         `insert into audit_entries (shop_id, at, actor_id, actor_name, actor_role, kind, entity_type, entity_id, summary)
@@ -125,11 +184,19 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       B_AUDIT_SUMMARY,
       B_POOL_NOTE,
       B_POOL_JOB,
+      B_DESIGN_NAME,
       '555.1234',
       bAuditId,
       'Shop B run failure',
       B_WA_TEMPLATE,
+      B_CUSTOMER_NAME,
+      B_CUSTOMER_PHONE,
+      '9876511122',
+      B_EVIDENCE,
+      B_DELETION_REASON,
+      customerB,
     ];
+    bUserId = userB;
   }, 30_000);
   afterAll(async () => {
     await h?.close();
@@ -147,10 +214,26 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listPoolEntries', () => ({}), () => owner],
     ['readCustodySummary', () => ({}), () => owner],
     ['readGoldWithKarigar', () => ({ karigarId: 'KG-B-POOL' }), () => owner],
+    ['readSettings', () => ({}), () => owner],
+    ['listSettingChanges', () => ({}), () => owner],
     ['listMyJobs', () => ({}), () => karigar],
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
     ['listWhatsAppTemplates', () => ({}), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
+    ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
+    ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
+    ['readJobTracker', () => ({}), () => owner],
+    ['readJobTracker', () => ({ karigarId: B_POOL_KARIGAR }), () => owner],
+    ['readOverdueJobs', () => ({}), () => owner],
+    ['readJobSettlement', () => ({ jobId: B_POOL_JOB }), () => owner],
+    ['readReorderDraft', () => ({ designId: B_DESIGN }), () => owner],
+    ['listConsentHistory', () => ({ customerId: B_CUSTOMER }), () => owner],
+    ['listDeletionRequests', () => ({}), () => owner],
+    ['listDeletionRequests', () => ({ customerId: B_CUSTOMER }), () => owner],
+    ['readAccessReview', () => ({}), () => owner],
+    ['createDeletionRequest', () => ({ customerId: B_CUSTOMER, receivedVia: 'counter' }), () => owner],
+    ['decideDeletionRequest', () => ({ requestId: B_DELETION, version: 1, decision: 'approve', reason: 'Forged' }), () => owner],
+    ['recordAccessReview', () => ({ reviewedUserIds: [bUserId] }), () => owner],
   ];
   it.each(CALLS)('%s shows nothing of shop B, with and without a forged shopId', async (op, input, session) => {
     for (const forged of [undefined, 'shopId', 'shop_id']) {
@@ -170,6 +253,19 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     );
     expect((await h.call('readMyJob', { jobId: B_JOB }, { session: karigar })).status).toBe(404);
     expect((await h.call('readWhatsAppMessageStatus', { id: B_WA_MESSAGE }, { session: owner })).status).toBe(404);
+    expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
+    expect(
+      (await h.call('decideDeletionRequest', { requestId: B_DELETION, version: 1, decision: 'refuse', reason: 'x' }, { session: owner }))
+        .status,
+    ).toBe(404);
+  });
+  it('the EP-39 lists show no shop B row: no deletion request, an access review of shop A users only', async () => {
+    expect((await h.call('listDeletionRequests', {}, { session: owner })).body.items).toEqual([]);
+    const review = await h.call('readAccessReview', {}, { session: owner });
+    expect(review.status).toBe(200);
+    const names = (review.body.users as Array<{ name: string }>).map((u) => u.name);
+    expect(names).not.toContain(B_USER);
+    expect(review.body.lastDoneAt).toBeNull();
   });
   it('lists only shop A rows: the owner and karigar users, TAG-8841 with no attachment, no job runs', async () => {
     const users = await h.call('listUsers', {}, { session: owner });

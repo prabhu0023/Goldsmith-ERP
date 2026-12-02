@@ -22,6 +22,8 @@ export interface ConsentEventInput {
   /** A signed-in user, or System for the WhatsApp reply handler and the import. */
   actor: AuditActor;
   at: Date;
+  /** The inbound message id of a WhatsApp reply (EP-39-S5); also the audit entry's ref. */
+  evidenceRef?: string | null;
   /** Write the audit entry (default). Create Customer passes false: its own entry holds the consent. */
   audit?: boolean;
   /** The audit entry's reason, e.g. the WhatsApp STOP message (EP-12-S10). */
@@ -37,7 +39,7 @@ export interface ConsentOutcome {
 export async function recordConsentEvent(
   client: pg.PoolClient,
   shop: ShopContext,
-  { customerId, customerCode, kind, source, actor, at, audit = true, reason }: ConsentEventInput,
+  { customerId, customerCode, kind, source, actor, at, evidenceRef = null, audit = true, reason }: ConsentEventInput,
 ): Promise<ConsentOutcome> {
   const wantOptedIn = kind === 'opt_in';
   const { rows } = await client.query<{ opted_in: boolean }>(
@@ -47,16 +49,16 @@ export async function recordConsentEvent(
   const current = rows[0]?.opted_in ?? false;
   if (current === wantOptedIn) return { optedIn: current, recorded: false };
   await client.query(
-    `insert into consent_events (shop_id, customer_id, kind, source, recorded_by, at)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [shop.shopId, customerId, kind, source, actor.kind === 'user' ? actor.id : null, at],
+    `insert into consent_events (shop_id, customer_id, kind, source, recorded_by, at, evidence_ref)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [shop.shopId, customerId, kind, source, actor.kind === 'user' ? actor.id : null, at, evidenceRef],
   );
   await client.query('update customers set opted_in = $3 where shop_id = $1 and id = $2', [
     shop.shopId,
     customerId,
     wantOptedIn,
   ]);
-  if (audit) await writeConsentAudit(client, shop, { actor, at, customerCode, kind, source, reason });
+  if (audit) await writeConsentAudit(client, shop, { actor, at, customerCode, kind, source, reason, ref: evidenceRef });
   return { optedIn: wantOptedIn, recorded: true };
 }
 

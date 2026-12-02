@@ -14,7 +14,12 @@ export interface RateLimitInfo {
   clientAddress: string;
 }
 
-export type RateLimiter = (info: RateLimitInfo) => { allowed: boolean } | Promise<{ allowed: boolean }>;
+/** A refusal may say how many seconds until the caller may try again (the Retry-After header). */
+export interface RateLimitResult {
+  allowed: boolean;
+  retryAfterSeconds?: number;
+}
+export type RateLimiter = (info: RateLimitInfo) => RateLimitResult | Promise<RateLimitResult>;
 
 export const allowAllRateLimiter: RateLimiter = () => ({ allowed: true });
 

@@ -59,7 +59,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S3: System can send an approved template message with variables
 
 - **Story ID:** EP-12-S3
-- **Status:** Partial: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is built and tested at the send function with the `edit_token` template and a token reference (FU-081).
+- **Status:** Partial: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is built and tested at the send function with the `edit_token` template and a token reference (FU-EP12-02).
 - **Title:** System can send an approved template message with variables
 - **As a:** System
 - **I want:** an internal Send Template message operation that takes a template name, a recipient (user or customer, with phone), a sender identity and variables, sends it through the provider and stores an OutboundMessage with the provider message id
@@ -184,7 +184,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S8: System can store inbound media through file storage
 
 - **Story ID:** EP-12-S8
-- **Status:** Partial: AC2 (opening the original image from `leads`) needs the leads screen and EP-29 to create the lead and attach the stored file; the file is stored and its id handed to lead intake (FU-082).
+- **Status:** Partial: AC2 (opening the original image from `leads`) needs the leads screen and EP-29 to create the lead and attach the stored file; the file is stored and its id handed to lead intake (FU-EP12-03).
 - **Title:** System can store inbound media through file storage
 - **As a:** System
 - **I want:** each media item on an inbound message downloaded from the provider and handed to EP-09 Create Inbound file, with the returned file id added to the InboundMessage media file ids before the handoff to lead intake
@@ -260,7 +260,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S11: System can keep owner edit codes and other secret values out of logs and stored messages
 
 - **Story ID:** EP-12-S11
-- **Status:** Partial: AC4 (the edit-token send audit entry holds the token reference only) is written by EP-25; stored messages, logs and provider errors are covered (FU-081).
+- **Status:** Partial: AC4 (the edit-token send audit entry holds the token reference only) is written by EP-25; stored messages, logs and provider errors are covered (FU-EP12-02).
 - **Title:** System can keep owner edit codes and other secret values out of logs and stored messages
 - **As a:** System
 - **I want:** template variables marked secret (the owner edit code, also called the edit token) to be stored on OutboundMessage only as a reference to the token record, and redacted from request logs, provider client logs and error reports
@@ -308,9 +308,9 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 
 ## Open questions affecting these stories
 
-Copied from the epic's section 17. Only D8's first half is answered; the others are open and listed for the owner in FU-083, with the reading EP-12 built until each is answered.
+Copied from the epic's section 17. Only D8's first half is answered; the others are open and listed for the owner in FU-EP12-04, with the reading EP-12 built until each is answered.
 
-- D8: Meta Cloud API directly, or a Business Solution Provider? What is the current template approval lead time? (EP-12-S1, S2, S3, S4, S6) Answered (EP-11 planning): Meta WhatsApp Cloud API directly. The approval lead time is open; registration and approval are FU-080.
+- D8: Meta Cloud API directly, or a Business Solution Provider? What is the current template approval lead time? (EP-12-S1, S2, S3, S4, S6) Answered (EP-11 planning): Meta WhatsApp Cloud API directly. The approval lead time is open; registration and approval are FU-EP12-01.
 - D10 is decided (India region): does the WhatsApp provider also store message data in India? (EP-12-S1) Open; nothing in code depends on it.
 - G20: how many sender numbers are there, and can "Priya (Manager)" be a sender when only three roles exist? (EP-12-S1, S3) Open; `WHATSAPP_SENDERS` takes any number of senders and no role rule is added.
 - UX-SPEC §7 Q5: may the owner approve an edit-code request by replying on WhatsApp? (EP-12-S7) Open; not built (EP-25).

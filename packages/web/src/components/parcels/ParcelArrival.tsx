@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
+import { useEffect, useState } from 'react';
+import { capacityWarning, fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
 import { useStore } from '../../store/StoreProvider';
 import { Button, Card, Field, Input, Notice, SectionLabel, Select, StepFrame } from '../ui';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { pinDefaultScale, useScaleChoice } from './scale-queries';
 import { parcelTarget } from './util';
 
 interface Row {
@@ -42,12 +43,22 @@ function Form() {
   const [karigarId, setKarigarId] = useState(parcel?.karigarId ?? '');
   const [poRef, setPoRef] = useState(parcel?.poRef ?? '');
   const [trays, setTrays] = useState(false);
-  const [rows, setRows] = useState<Row[]>([{ scaleId: state.lastScaleId, gross: '', stone: '' }]);
+  // The scale comes from the server's registry (EP-14). A row starts on '' and is pinned to the
+  // default scale once that is known, so picking a scale for one tray never moves another.
+  // The rest of this screen stays on the prototype store until EP-21.
+  const choice = useScaleChoice();
+  const { defaultId } = choice;
+  const [rows, setRows] = useState<Row[]>([{ scaleId: defaultId ?? '', gross: '', stone: '' }]);
+  useEffect(() => setRows((rs) => pinDefaultScale(rs, defaultId)), [defaultId]);
   const [kinds, setKinds] = useState<Kind[]>([{ kind: '', count: '' }]);
   const [error, setError] = useState<string | null>(null);
 
   const karigar = state.karigars.find((k) => k.id === (parcel?.karigarId ?? karigarId));
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const warningFor = (r: Row) => {
+    const scale = choice.scaleOf(r.scaleId);
+    return scale ? capacityWarning(scale, r.gross) : null;
+  };
   const setKind = (i: number, patch: Partial<Kind>) => setKinds(kinds.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const parsed = rows.map((r) => ({ g: parseWeight(r.gross), s: parseWeight(r.stone) }));
@@ -68,7 +79,7 @@ function Form() {
       if (g === null || g <= 0) return setError(`${label}: type what is on the scale, in grams (up to four decimals).`);
       if (s === null) return setError(`${label}: type the stones, pearls and lac. Type 0 if there are none.`);
       if (toU(s) > toU(g)) return setError(`${label}: the stones cannot weigh more than everything together.`);
-      weighings.push({ label, scaleId: rows[i].scaleId, grossG: g, stoneG: s });
+      weighings.push({ label, scaleId: choice.resolve(rows[i].scaleId) ?? '', grossG: g, stoneG: s });
     }
     const manifest = kinds.filter((k) => k.kind.trim() && Number(k.count) > 0).map((k) => ({ kind: k.kind.trim(), count: Number(k.count) }));
     if (kinds.some((k) => k.kind.trim() && !(Number.isInteger(Number(k.count)) && Number(k.count) > 0))) {
@@ -135,7 +146,12 @@ function Form() {
                   <ScalePicker value={r.scaleId} onChange={(scaleId) => setRow(i, { scaleId })} label={trays ? 'Which scale is this tray on?' : 'Which scale is this on?'} />
                   <p className="mb-3 mt-1 text-sm text-ink-3">The scale sets how exact the match must be. Pick the one you are really using.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <WeightField label={trays ? 'Everything on this tray together' : 'Everything on the scale together'} value={r.gross} onChange={(gross) => setRow(i, { gross })} />
+                    <WeightField
+                      label={trays ? 'Everything on this tray together' : 'Everything on the scale together'}
+                      value={r.gross}
+                      onChange={(gross) => setRow(i, { gross })}
+                      warning={warningFor(r)}
+                    />
                     <WeightField label="Of that, the stones, pearls, lac. Anything not gold" value={r.stone} onChange={(stone) => setRow(i, { stone })} />
                   </div>
                 </div>
@@ -143,7 +159,7 @@ function Form() {
             </div>
             {trays ? (
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button icon={<Plus size={16} />} onClick={() => setRows([...rows, { scaleId: state.lastScaleId, gross: '', stone: '' }])}>
+                <Button icon={<Plus size={16} />} onClick={() => setRows([...rows, { scaleId: defaultId ?? '', gross: '', stone: '' }])}>
                   Add another tray
                 </Button>
                 <Button

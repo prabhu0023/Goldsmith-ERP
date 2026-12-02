@@ -23,12 +23,8 @@ export const PLANNED_OPERATIONS = [
   'startWorkingLead',
   'routeLeadItemToStock',
   'releaseHold',
-  'createOrderCopyAndJob',
-  'acceptJob',
   'confirmDueDate',
-  'startJob',
   'addBenchPhoto',
-  'markJobReady',
   'handOver',
   'recordParcelArrival',
   'saveTag',
@@ -74,7 +70,7 @@ const KARIGAR = ['karigar'] as const;
 const KARIGAR_REFUSED = 'A karigar can only work on their own jobs.';
 const KARIGAR_ONLY = 'Only a karigar can do this, on their own job.';
 const USERS_REFUSED = 'Only the owner can add staff or change a role.';
-const RULES_REFUSED = 'Only the owner can change the rules.';
+const RULES_REFUSED = 'Only the owner can change the shop rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
@@ -99,6 +95,14 @@ export const OPERATION_RULES = {
   routeLeadItemToStock: shopFloor,
   releaseHold: shopFloor,
   createOrderCopyAndJob: shopFloor,
+  // The desk's job read and the gold hint (EP-19-S4, S5).
+  readJob: shopFloor,
+  readSuggestedGold: shopFloor,
+  // The tracker, the overdue summary, cancel and the reorder draft (EP-19-S8, S10, S11, S13).
+  readJobTracker: shopFloor,
+  readOverdueJobs: shopFloor,
+  cancelJob: shopFloor,
+  readReorderDraft: shopFloor,
   recordParcelArrival: shopFloor,
   saveTag: shopFloor,
   qcTick: shopFloor,
@@ -111,6 +115,12 @@ export const OPERATION_RULES = {
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
+  // Scale registry (EP-14): picker, session memory and ceiling; changes to scales are S3–S8
+  // (upsertScale stays planned).
+  listScales: shopFloor,
+  readMyLastScale: shopFloor,
+  setMyLastScale: shopFloor,
+  computeCeiling: shopFloor,
   // The customer master (EP-17); a karigar never sees a customer (S12). Erase is below.
   createCustomer: shopFloor,
   updateCustomer: shopFloor,
@@ -118,6 +128,10 @@ export const OPERATION_RULES = {
   readCustomer: shopFloor,
   findCustomerByPhone: shopFloor,
   recordConsent: shopFloor,
+  listConsentHistory: shopFloor,
+  // Deletion requests (EP-39-S7, S8): staff and owner record and list; the owner decides (below).
+  createDeletionRequest: shopFloor,
+  listDeletionRequests: shopFloor,
   onboardCustomer: shopFloor,
   sendWishes: shopFloor,
   sendBroadcast: shopFloor,
@@ -133,8 +147,24 @@ export const OPERATION_RULES = {
   leaveParcelPresence: shopFloor,
   // Rail badge counts (EP-07-S9): the karigar app has no rail.
   readRailBadges: shopFloor,
+  // Reference data (EP-15): the tag counter and the HUID check are for the shop floor.
+  reserveTagNumber: shopFloor,
+  checkHuid: shopFloor,
+  // The design master (EP-15-S10, S11): owner and staff create designs and set a piece's design.
+  createDesign: shopFloor,
+  setPieceDesign: shopFloor,
+  readDesign: shopFloor,
+  listDesigns: shopFloor,
+  countSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
+  // Decision 3b (EP-19-S6): staff or the owner may record these steps for the karigar; the
+  // handler gives a karigar only their own job (another karigar's answers not_found).
+  acceptJob: everyone,
+  startJob: everyone,
+  markJobReady: everyone,
+  // Every picker's words (EP-15-S1); the handler gives a karigar only the entries on own jobs.
+  listReference: everyone,
   // Everyone here; a karigar only on own jobs, which the file service decides (EP-09
   // file-roles.ts), so it can answer not_found or forbidden as S6, S7, S9 and S10 require.
   readFileLinks: everyone,
@@ -146,11 +176,8 @@ export const OPERATION_RULES = {
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
-  acceptJob: karigarOnly,
   confirmDueDate: karigarOnly,
-  startJob: karigarOnly,
   addBenchPhoto: karigarOnly,
-  markJobReady: karigarOnly,
   handOver: karigarOnly,
   // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
   readGoldWithKarigar: { roles: ['owner', 'karigar'], refusal: 'Only the owner or the karigar can see the gold with a karigar.' },
@@ -166,6 +193,7 @@ export const OPERATION_RULES = {
   refuseEdit: ownerOnly('Only the owner can refuse an edit.'),
   ownerScrap: ownerOnly('Only the owner can mark a piece as scrap.'),
   ownerDeclineScrap: ownerOnly('Only the owner can decline a scrap request.'),
+  updateDesign: ownerOnly('Only the owner can change a design.'),
   onboardKarigar: karigarWrites,
   updateKarigarDetails: karigarWrites,
   updateKarigarWastage: karigarWrites,
@@ -173,10 +201,18 @@ export const OPERATION_RULES = {
   linkKarigarAccount: karigarAccess,
   listKarigars: ownerOnly('Only the owner can see the karigar directory.'),
   readKarigarScorecard: ownerOnly('Only the owner can see the karigar scorecard.'),
+  // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
+  readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
+  decideDeletionRequest: ownerOnly('Only the owner can decide a deletion request.'),
+  // Access review (EP-39-S12).
+  readAccessReview: ownerOnly('Only the owner can run the access review.'),
+  recordAccessReview: ownerOnly('Only the owner can run the access review.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),
+  readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },
   setSetting: ownerOnly(RULES_REFUSED),
+  listSettingChanges: ownerOnly('Only the owner can see the history of the shop rules.'),
   setLeadTimer: ownerOnly(RULES_REFUSED),
   readReports: ownerOnly('Only the owner can read the reports.'),
   listJobRuns: ownerOnly(JOB_RUNS_REFUSED),

@@ -1,8 +1,11 @@
 /**
- * Set Setting (EP-06-S8): the owner changes one shop rule. The value is parsed with the key's
- * shared schema; the lead timer must be at least one hour. The shop's settings row is locked,
- * and a value equal to the stored one changes nothing and writes no entry. Otherwise the
- * column(s) are updated and one `setting_changed` entry records the key's old and new value.
+ * Set Setting (EP-06-S8, EP-13-S2 to S10, S14): the owner changes one shop rule. The value is
+ * parsed with the key's shared schema; the lead timer is a whole number of at least one hour and
+ * at least one notification channel stays on. The shop's settings row is locked and the caller's
+ * version must be the stored one, else nothing changes. A value equal to the stored one changes
+ * nothing and writes no entry. Otherwise the column(s), the version and who changed it when are
+ * updated, one `setting_changed` entry records the key's old and new value, and one
+ * `settings.changed` live event is recorded, all in the operation's transaction.
  */
 import {
   type contract,
@@ -11,73 +14,14 @@ import {
   SETTING_VALUE_SCHEMAS,
   type SettingKey,
   type Settings,
+  settingChangeSummary,
 } from '@goldsmith/shared';
 import { auditChange, changedFields } from '../audit/audit-writer.js';
 import { auditNoChange } from '../audit/audited-operation.js';
-import { ValidationError } from '../pipeline/api-errors.js';
+import { emitLiveEvent } from '../live/emit-live-event.js';
+import { ApiError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
-
-interface SettingsRow {
-  pricing_enabled: boolean;
-  lead_sla_hours: number;
-  require_edit_token: boolean;
-  notify_whatsapp: boolean;
-  notify_app: boolean;
-  notify_email: boolean;
-  late_lead_audience: Settings['lateLeadAudience'];
-  auto_send_wishes: boolean;
-  staff_notify_whatsapp: boolean;
-  staff_notify_app: boolean;
-  staff_notify_email: boolean;
-  karigar_notify_whatsapp: boolean;
-  karigar_notify_app: boolean;
-  karigar_notify_email: boolean;
-}
-
-function settingsOf(row: SettingsRow): Settings {
-  return {
-    pricingEnabled: row.pricing_enabled,
-    leadSlaHours: row.lead_sla_hours,
-    requireEditToken: row.require_edit_token,
-    notifyChannels: { whatsapp: row.notify_whatsapp, app: row.notify_app, email: row.notify_email },
-    lateLeadAudience: row.late_lead_audience,
-    autoSendWishes: row.auto_send_wishes,
-    staffNotifyChannels: { whatsapp: row.staff_notify_whatsapp, app: row.staff_notify_app, email: row.staff_notify_email },
-    karigarNotifyChannels: {
-      whatsapp: row.karigar_notify_whatsapp,
-      app: row.karigar_notify_app,
-      email: row.karigar_notify_email,
-    },
-  };
-}
-
-/** The columns a key's value is stored in. */
-function columnsFor(key: SettingKey, value: unknown): Partial<SettingsRow> {
-  switch (key) {
-    case 'pricingEnabled':
-      return { pricing_enabled: value as boolean };
-    case 'leadSlaHours':
-      return { lead_sla_hours: value as number };
-    case 'requireEditToken':
-      return { require_edit_token: value as boolean };
-    case 'notifyChannels': {
-      const channels = value as Settings['notifyChannels'];
-      return { notify_whatsapp: channels.whatsapp, notify_app: channels.app, notify_email: channels.email };
-    }
-    case 'lateLeadAudience':
-      return { late_lead_audience: value as Settings['lateLeadAudience'] };
-    case 'autoSendWishes':
-      return { auto_send_wishes: value as boolean };
-    case 'staffNotifyChannels': {
-      const channels = value as Settings['staffNotifyChannels'];
-      return { staff_notify_whatsapp: channels.whatsapp, staff_notify_app: channels.app, staff_notify_email: channels.email };
-    }
-    case 'karigarNotifyChannels': {
-      const channels = value as Settings['karigarNotifyChannels'];
-      return { karigar_notify_whatsapp: channels.whatsapp, karigar_notify_app: channels.app, karigar_notify_email: channels.email };
-    }
-  }
-}
+import { columnsFor, SETTINGS_COLUMNS, type SettingsRow, settingsOf } from './settings-store.js';
 
 function parseValue(key: SettingKey, value: unknown): unknown {
   const parsed = SETTING_VALUE_SCHEMAS[key].safeParse(value);
@@ -86,37 +30,57 @@ function parseValue(key: SettingKey, value: unknown): unknown {
   throw new ValidationError('value', `value is not valid: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
 }
 
+/** The rules a parsed value must meet beyond its shape. */
+function checkRules(key: SettingKey, value: unknown): void {
+  if (key === 'leadSlaHours') {
+    const hours = value as number;
+    if (hours < 1) throw new DomainError(SETTING_MESSAGES.leadTimerMin);
+    if (!Number.isInteger(hours)) throw new ValidationError('value', SETTING_MESSAGES.leadTimerWhole);
+  }
+  if (key === 'notifyChannels' || key === 'staffNotifyChannels' || key === 'karigarNotifyChannels') {
+    const channels = value as Settings['notifyChannels'];
+    if (!channels.whatsapp && !channels.app && !channels.email) {
+      throw new DomainError(key === 'notifyChannels' ? SETTING_MESSAGES.oneChannelOn : SETTING_MESSAGES.oneChannelOnOthers);
+    }
+  }
+}
+
 export const setSetting: Handler<typeof contract.setSetting> = async (tx, ctx, input) => {
   const { key } = input;
   const value = parseValue(key, input.value);
-  if (key === 'leadSlaHours' && (value as number) < 1) throw new DomainError(SETTING_MESSAGES.leadTimerMin);
-  const { rows } = await tx.client.query<SettingsRow>(
-    `select pricing_enabled, lead_sla_hours, require_edit_token, notify_whatsapp, notify_app, notify_email,
-            late_lead_audience, auto_send_wishes, staff_notify_whatsapp, staff_notify_app, staff_notify_email,
-            karigar_notify_whatsapp, karigar_notify_app, karigar_notify_email
-       from settings where shop_id = $1 for update`,
+  checkRules(key, value);
+  const { rows } = await tx.client.query<SettingsRow & { version: number }>(
+    `select ${SETTINGS_COLUMNS}, version from settings where shop_id = $1 for update`,
     [ctx.shop.shopId],
   );
-  if (!rows[0]) throw new Error(`Shop ${ctx.shop.shopId} has no settings row`);
-  const before = { [key]: settingsOf(rows[0])[key] };
+  const row = rows[0];
+  if (!row) throw new Error(`Shop ${ctx.shop.shopId} has no settings row`);
+  if (input.version !== row.version) throw new ApiError('conflict', SETTING_MESSAGES.staleVersion);
+  const before = { [key]: settingsOf(row)[key] };
   const after = { [key]: value };
   if (Object.keys(changedFields(before, after).after ?? {}).length === 0) {
     auditNoChange(tx.client);
     return { ok: true };
   }
   const columns = Object.entries(columnsFor(key, value));
-  await tx.client.query(
-    `update settings set ${columns.map(([column], i) => `${column} = $${i + 2}`).join(', ')} where shop_id = $1`,
-    [ctx.shop.shopId, ...columns.map(([, v]) => v)],
+  const updated = await tx.client.query<{ version: number }>(
+    `update settings
+        set ${columns.map(([column], i) => `${column} = $${i + 4}`).join(', ')},
+            version = version + 1, updated_at = $2, updated_by = $3
+      where shop_id = $1
+      returning version`,
+    [ctx.shop.shopId, ctx.at, ctx.by.id, ...columns.map(([, v]) => v)],
   );
+  const version = updated.rows[0].version;
   await auditChange(tx, ctx, {
     kind: 'setting_changed',
     entityType: 'setting',
     entityId: key,
     ref: key,
-    summary: `Rule changed: ${key}`,
+    summary: settingChangeSummary(key, before[key], value),
     before,
     after,
   });
+  await emitLiveEvent(tx, ctx.shop, 'settings.changed', { entityId: key, entityVersion: version, at: ctx.at });
   return { ok: true };
 };

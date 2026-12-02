@@ -7,10 +7,11 @@
  * setting (S5 AC3) and a lost cancel are all picked up within a minute. The breach job re-reads
  * the lead under a row lock and acts only while its clock still runs (S6 AC2, S11 AC5).
  */
-import { type LeadSlaCounting, type LeadState, leadSlaDueAt, slaRunning } from '@goldsmith/shared';
+import { type LeadState, leadSlaDueAt, slaRunning } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { ShopContext } from '../../db/shop-context.js';
 import { emitLiveEvent } from '../../live/emit-live-event.js';
+import { readShopSettings } from '../../settings/settings-store.js';
 import { writeJobAudit } from '../job-audit.js';
 import type { JobDefinition } from '../job-definition.js';
 import { cancelJob } from '../job-store.js';
@@ -26,19 +27,10 @@ const RUNNING_STATES = ['needs_glance', 'opened'];
 
 const breachKey = (leadCode: string): string => `${leadCode}:sla-breach`;
 
-interface SlaSettingsRow {
-  lead_sla_hours: number;
-  lead_sla_counting: LeadSlaCounting;
-}
-
+/** The shop's SLA setting; the seed default (8 clock hours) when its row is missing (EP-13-S1 AC5). */
 async function slaSettings(client: Queryable, shop: ShopContext) {
-  const { rows } = await client.query<SlaSettingsRow>(
-    'select lead_sla_hours, lead_sla_counting from settings where shop_id = $1',
-    [shop.shopId],
-  );
-  const row = rows[0];
-  if (!row) throw new Error('The shop has no settings row');
-  return { leadSlaHours: row.lead_sla_hours, leadSlaCounting: row.lead_sla_counting };
+  const { settings, leadSlaCounting } = await readShopSettings(client, shop);
+  return { leadSlaHours: settings.leadSlaHours, leadSlaCounting };
 }
 
 interface TimerLead {

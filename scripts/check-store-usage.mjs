@@ -42,7 +42,6 @@ const ALLOWED = [
   'components/parcels/ParcelMatch.tsx',
   'components/parcels/ParcelsList.tsx',
   'components/parcels/QcCheck.tsx',
-  'components/parcels/ScaleAndWeights.tsx',
   'components/parcels/TagItem.tsx',
   'components/parcels/util.ts',
   'components/problems/ProblemBanner.tsx',

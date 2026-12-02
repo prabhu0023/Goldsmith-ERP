@@ -2,7 +2,7 @@
  * The lead intake interface (EP-12-S7). EP-29 creates the lead from a handoff and returns its code
  * (LD-…); until EP-29 exists, `recordingLeadIntake` keeps the most recent handoffs in memory,
  * logs one line without the phone or text, and returns null, so the InboundMessage's
- * handed_to_lead_code stays empty (FU-082). The InboundMessage row is the record of receipt.
+ * handed_to_lead_code stays empty (FU-EP12-03). The InboundMessage row is the record of receipt.
  */
 import type { ShopContext } from '../db/shop-context.js';
 import type { Tx } from '../pipeline/operation-transaction.js';

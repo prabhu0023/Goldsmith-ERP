@@ -21,13 +21,14 @@ describeDb('prototype seed (EP-02-S13)', () => {
   let pool: pg.Pool;
   let state: AppState;
   let counts: Record<string, number>;
+  const seedLog: string[] = [];
   const storage = new MemoryStorage();
   beforeAll(async () => {
     temp = await createTempDatabase();
     pool = createPool(temp.url, 2);
     await migrate(pool, new URL('../../migrations/', import.meta.url));
     state = await loadPrototypeState();
-    counts = await seedPrototype(pool, { appEnv: 'development', now: NOW, storage });
+    counts = await seedPrototype(pool, { appEnv: 'development', now: NOW, storage, log: (l) => seedLog.push(l) });
   }, 60_000);
   afterAll(async () => {
     await pool?.end();
@@ -54,9 +55,12 @@ describeDb('prototype seed (EP-02-S13)', () => {
       'ST-02',
       'ST-03',
     ]);
-    expect(await codes('select code, readability_units, capacity_units from scales order by code')).toEqual([
-      { code: 'SC-BENCH', readability_units: 1, capacity_units: 6000000 },
-      { code: 'SC-PLAT', readability_units: 100, capacity_units: 300000000 },
+    expect(
+      await codes('select code, name, readability_units, capacity_units, status, version, counter_key from scales order by code'),
+    ).toEqual([
+      // EP-14-S2 AC1: the two scales, active, version 1, no counter yet.
+      { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6000000, status: 'active', version: 1, counter_key: null },
+      { code: 'SC-PLAT', name: 'Platform scale', readability_units: 100, capacity_units: 300000000, status: 'active', version: 1, counter_key: null },
     ]);
   });
 
@@ -86,6 +90,11 @@ describeDb('prototype seed (EP-02-S13)', () => {
       scales: state.scales.length,
       karigars: 3,
       karigar_specialties: 5,
+      categories: 11,
+      styles: 8,
+      purities: 4,
+      inclusion_types: 4,
+      specialties: 7,
       staff_members: 3,
       users: 6,
       customers: 8,
@@ -123,6 +132,72 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(counts.karigar_jobs).toBe(state.jobs.length);
   });
 
+  const names = async (table: string) =>
+    (await codes(`select code, name, status from ${table} order by sort_order`)).map((r) => {
+      expect(r.status).toBe('active');
+      return r.name as string;
+    });
+  it('EP-15-S2 AC1: seeds the four purities in order with label and fineness', async () => {
+    expect(await codes('select code, label, fineness, status from purities order by sort_order')).toEqual([
+      { code: 'PUR-001', label: '24K', fineness: 999, status: 'active' },
+      { code: 'PUR-002', label: '22K', fineness: 916, status: 'active' },
+      { code: 'PUR-003', label: '18K', fineness: 750, status: 'active' },
+      { code: 'PUR-004', label: '14K', fineness: 585, status: 'active' },
+    ]);
+  });
+  it('EP-15-S2 AC2: seeds the seven styles and specialties in prototype order', async () => {
+    const seven = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'];
+    expect(await names('specialties')).toEqual(seven);
+    expect((await names('styles')).slice(0, 7)).toEqual(seven);
+  });
+  it('EP-15-S2 AC3: seeds every distinct kind as a category, and the inclusion types with a unit', async () => {
+    const categories = await names('categories');
+    for (const kind of [
+      'Temple Haram',
+      'Kundan Choker',
+      'Polki Kada',
+      'Meenakari Pendant',
+      'Temple Nakshi Ring',
+      'Kasu Mala',
+      'Jadau Emerald Ring',
+      'Antique Jhumka',
+      'Peacock Ruby Pendant',
+      'Meenakari Bangle',
+    ]) {
+      expect(categories).toContain(kind);
+    }
+    expect(new Set(categories.map((c) => c.toLowerCase())).size).toBe(categories.length);
+    expect(await codes('select name, unit from inclusion_types order by sort_order')).toEqual([
+      { name: 'stones', unit: 'ct' },
+      { name: 'kemp', unit: 'g' },
+      { name: 'lac', unit: 'g' },
+      { name: 'pearls', unit: 'g' },
+    ]);
+  });
+  it('EP-15-S2 AC4: maps the manifest of BATCH-2026-044 and TAG-8841 to their entries', async () => {
+    const rows = await codes(
+      `select m.kind, c.name from parcel_manifest_rows m join parcels p on p.id = m.parcel_id
+         left join categories c on c.id = m.category_id where p.code = 'BATCH-2026-044' order by m.position`,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.name, r.kind).toBe(r.kind);
+    expect(await codes(`select count(*)::int as n from parcel_manifest_rows where category_id is null`)).toEqual([{ n: 0 }]);
+    const [piece] = await codes(
+      `select s.name as style, u.label as purity, c.name as category from pieces p
+         join styles s on s.id = p.style_id join purities u on u.id = p.purity_id join categories c on c.id = p.category_id
+        where p.tag_no = 'TAG-8841'`,
+    );
+    expect(piece).toEqual({ style: 'Kundan', purity: '22K', category: 'Kundan Choker' });
+    expect(await codes(`select count(*)::int as n from pieces where style is not null and style <> '' and style_id is null`)).toEqual([{ n: 0 }]);
+    expect(await codes(`select count(*)::int as n from order_copies where purity is not null and purity_id is null`)).toEqual([{ n: 0 }]);
+    expect(await codes(`select count(*)::int as n from karigar_specialties where specialty_id is null`)).toEqual([{ n: 0 }]);
+  });
+  it('EP-15-S2 AC5: adds the style "Nakshi", which matches no prototype style, and names it in the seed output', async () => {
+    expect((await names('styles'))[7]).toBe('Nakshi');
+    const line = seedLog.find((l) => l.startsWith('Reference entries added from seed data:'));
+    expect(line).toContain('styles Nakshi');
+    expect(line).toContain('categories Kundan Choker');
+  });
   it('moves demo times so the demo now is the load time, stored in UTC (AC6)', async () => {
     const shift = NOW.getTime() - DEMO_BASE;
     const rows = await codes(
@@ -219,9 +294,12 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(users.filter((u) => u.role === 'karigar')).toHaveLength(3);
   });
 
-  it('refuses a second run and changes nothing (EP-09-S13 AC3: still 4 stored files)', async () => {
+  it('refuses a second run and changes nothing (EP-09-S13 AC3: still 4 stored files; EP-14-S2 AC2: still 2 scales)', async () => {
+    const scalesBefore = await codes('select code, version from scales order by code');
     await expect(seedPrototype(pool, { appEnv: 'development', storage })).rejects.toBeInstanceOf(SeedRefusedError);
     expect(await countRows(pool)).toEqual(counts);
+    expect(await codes('select code, version from scales order by code')).toEqual(scalesBefore);
+    expect(scalesBefore).toHaveLength(2);
     expect(storage.keys()).toHaveLength(12);
   });
   it('refuses to run in production (EP-09-S13 AC5: no object written)', async () => {
@@ -309,7 +387,10 @@ describeDb('prototype seed (EP-02-S13)', () => {
       await migrate(thirdPool, new URL('../../migrations/', import.meta.url));
       const plain = await seedPrototype(thirdPool, { appEnv: 'development', now: NOW, log: (l) => lines.push(l) });
       expect(plain).toMatchObject({ stored_files: 0, attachments: 0, pieces: counts.pieces });
-      expect(lines).toEqual(['File storage is not configured: seed images skipped.']);
+      expect(lines).toContain('File storage is not configured: seed images skipped.');
+      expect(lines.filter((l) => !l.startsWith('Reference entries added from seed data:'))).toEqual([
+        'File storage is not configured: seed images skipped.',
+      ]);
     } finally {
       await thirdPool.end();
       await third.drop();

@@ -4,6 +4,7 @@
  * with the error so the pool discards it instead of handing a broken connection to the next caller.
  */
 import type pg from 'pg';
+import { releaseSecrets } from '../audit/audit-writer.js';
 
 /** Clients with an open transaction opened by withTransaction. */
 const open = new WeakSet<pg.PoolClient>();
@@ -34,6 +35,7 @@ export async function withTransaction<T>(pool: pg.Pool, fn: (client: pg.PoolClie
     throw e;
   } finally {
     open.delete(client);
+    releaseSecrets(client);
     // A broken client keeps the listener: it is discarded, and a late error event must not crash.
     if (!broken) client.removeListener('error', onError);
     client.release(broken);

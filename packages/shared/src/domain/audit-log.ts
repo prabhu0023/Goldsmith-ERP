@@ -67,6 +67,8 @@ export const AUDIT_ACTIONS = [
   'job_started',
   'job_marked_ready',
   'job_handed_over',
+  'job_cancelled',
+  'job_settled',
   'parcel_arrived',
   'tag_saved',
   'qc_ticked',
@@ -95,6 +97,18 @@ export const AUDIT_ACTIONS = [
   // EP-12 WhatsApp templates.
   'whatsapp_template_registered',
   'whatsapp_template_status_changed',
+  // EP-15 design master.
+  'design_added',
+  'design_edited',
+  'design_retired',
+  'piece_design_set',
+  // EP-39 deletion requests.
+  'deletion_request_recorded',
+  'deletion_request_approved',
+  'deletion_request_refused',
+  'deletion_run_done',
+  // EP-39 access review.
+  'access_review_done',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -158,6 +172,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   job_started: 'Job started',
   job_marked_ready: 'Job ready',
   job_handed_over: 'Job handed over',
+  job_cancelled: 'Job cancelled',
+  job_settled: 'Job settled',
   parcel_arrived: 'Parcel arrived',
   tag_saved: 'Tag saved',
   qc_ticked: 'QC ticked',
@@ -183,6 +199,15 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   customer_erased: 'Customer erased',
   whatsapp_template_registered: 'WhatsApp template registered',
   whatsapp_template_status_changed: 'WhatsApp template status changed',
+  design_added: 'Design added',
+  design_edited: 'Design edited',
+  design_retired: 'Design retired',
+  piece_design_set: 'Piece design set',
+  deletion_request_recorded: 'Deletion request recorded',
+  deletion_request_approved: 'Deletion request approved',
+  deletion_request_refused: 'Deletion request refused',
+  deletion_run_done: 'Deletion carried out',
+  access_review_done: 'Access review done',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -207,6 +232,9 @@ export const AUDIT_ENTITY_TYPES = [
   'order_copy',
   'metal_pool',
   'whatsapp_template',
+  'design',
+  'deletion_request',
+  'access_review',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -264,6 +292,8 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   job_started: 'job',
   job_marked_ready: 'job',
   job_handed_over: 'job',
+  job_cancelled: 'job',
+  job_settled: 'job',
   parcel_arrived: 'parcel',
   tag_saved: 'piece',
   qc_ticked: 'piece',
@@ -289,6 +319,15 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   customer_erased: 'customer',
   whatsapp_template_registered: 'whatsapp_template',
   whatsapp_template_status_changed: 'whatsapp_template',
+  design_added: 'design',
+  design_edited: 'design',
+  design_retired: 'design',
+  piece_design_set: 'piece',
+  deletion_request_recorded: 'deletion_request',
+  deletion_request_approved: 'deletion_request',
+  deletion_request_refused: 'deletion_request',
+  deletion_run_done: 'deletion_request',
+  access_review_done: 'access_review',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */
@@ -296,7 +335,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -307,7 +346,10 @@ export interface AuditGroup {
   kinds: readonly AuditAction[];
 }
 
-/** The security log's filter groups, as in the prototype. Kinds added since are under Everything only. */
+/**
+ * The security log's filter groups: the prototype ones, and Karigar jobs (EP-19-S14). Other kinds
+ * added since are under Everything only.
+ */
 export const AUDIT_GROUPS: readonly AuditGroup[] = [
   { id: 'all', label: 'Everything', kinds: [] },
   { id: 'edits', label: 'Tag edits', kinds: ['edit_applied', 'edit_refused'] },
@@ -316,6 +358,21 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
   { id: 'scrap', label: 'Scrap', kinds: ['scrap_marked', 'scrap_declined'] },
   { id: 'stock-out', label: 'Stock-out', kinds: ['stock_out'] },
   { id: 'rules', label: 'Rules', kinds: ['setting_changed'] },
+  {
+    id: 'jobs',
+    label: 'Karigar jobs',
+    kinds: [
+      'order_copy_job_created',
+      'job_accepted',
+      'job_started',
+      'job_marked_ready',
+      'job_handed_over',
+      'job_cancelled',
+      'job_settled',
+      'job_marked_overdue',
+      'job_reminder_sent',
+    ],
+  },
 ];
 
 /** The kinds a group shows; Everything shows every kind. */
