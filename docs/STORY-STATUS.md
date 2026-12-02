@@ -16,8 +16,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-08](stories/EP-08-stories.md) | 19 | 18 | 1 | 0 | 0 | 0 |
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
-| [EP-11](stories/EP-11-stories.md) | 14 | 7 | 7 | 0 | 0 | 0 |
-| [EP-12](stories/EP-12-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
+| [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
+| [EP-12](stories/EP-12-stories.md) | 12 | 7 | 5 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 186 | 64 | 292 | 5 | 39 |
+| Total | 586 | 194 | 68 | 280 | 5 | 39 |
 
 ## Partial stories
 
@@ -69,7 +69,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S8 Karigar can get notified about changes and reminders on their own jobs: AC1 and AC5 need the desk and karigar status changes of EP-19 and EP-20 (the actor in the event payload); the rule is built and tested with emitted events (FU-050).
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and read error on the screen) waits for the notification centre screen and route (G21, FU-051); the operations are built.
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the grouped list is built; the screen that shows it waits for G21 (FU-051), and the scrap request producer is EP-27 (FU-050).
-- EP-11-S13 System can hand WhatsApp notifications to the WhatsApp integration and record status: the Meta WhatsApp Cloud API sender and its receipt handler are EP-12; until then a stub sends outside production and production WhatsApp sends fail and are reported (FU-049).
+- EP-12-S3 System can send an approved template message with variables: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is built and tested at the send function with the `edit_token` template and a token reference (FU-EP12-02).
+- EP-12-S5 System can refuse a customer message when consent is off: the wishes run (EP-33) and the broadcast queue (EP-34) that call the send are not built; the send-time consent check is built and tested at the send function, including the 86-customer broadcast case (FU-035).
+- EP-12-S8 System can store inbound media through file storage: AC2 (opening the original image from `leads`) needs the leads screen and EP-29 to create the lead and attach the stored file; the file is stored and its id handed to lead intake (FU-EP12-03).
+- EP-12-S10 System can switch off a customer's consent on an opt-out keyword: AC2 waits for the 9 am wishes run of EP-33; the refusal after STOP is tested at the send function (FU-035).
+- EP-12-S11 System can keep owner edit codes and other secret values out of logs and stored messages: AC4 (the edit-token send audit entry holds the token reference only) is written by EP-25; stored messages, logs and provider errors are covered (FU-EP12-02).
 - EP-13-S1 System can store shop settings with seed defaults: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
@@ -94,7 +98,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-16-S12 Karigar can see their own profile: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20). AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
-- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34, AC2 (broadcast skips her) for EP-12-S5, and AC3 (the STOP keyword handler calls the consent service) for EP-12-S10 (FU-035).
+- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34; AC2 (the send-time consent check, EP-12-S5) and AC3 (the STOP keyword handler, EP-12-S10) are met (FU-035).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
 - EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
 - EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-073). The lead path (`leadId`) stays the prototype builder until EP-30.

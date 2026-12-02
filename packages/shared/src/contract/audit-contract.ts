@@ -154,6 +154,10 @@ export const OPERATION_AUDIT_KINDS = {
   listMyNotifications: null,
   markNotificationRead: null,
   readNotificationDelivery: null,
+  // WhatsApp (EP-12-S2): a status change from the provider is audited by the webhook job.
+  createWhatsAppTemplate: ['whatsapp_template_registered'],
+  listWhatsAppTemplates: null,
+  readWhatsAppMessageStatus: null,
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
   readJob: null,

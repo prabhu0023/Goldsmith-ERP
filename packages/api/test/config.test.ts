@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, DEFAULT_API_PORT, ENV_VARS, loadConfig } from '../src/config.js';
+import { ConfigError, DEFAULT_API_PORT, ENV_VARS, loadConfig, parseWhatsAppSenders } from '../src/config.js';
 
 const valid = {
   APP_ENV: 'development',
@@ -235,5 +235,102 @@ describe('.env.example', () => {
   it('holds no values, only names', () => {
     const filled = [...entries].filter(([, value]) => value !== '' && value !== '""').map(([name]) => name);
     expect(filled, 'these variables have a value in .env.example').toEqual([]);
+  });
+});
+describe('WhatsApp configuration (EP-12-S1)', () => {
+  // Distinctive fake values: a message that printed any of them would fail the checks below.
+  const meta = {
+    WHATSAPP_DELIVERY_MODE: 'whatsapp',
+    WHATSAPP_BUSINESS_ACCOUNT_ID: 'fake-waba-7731',
+    WHATSAPP_PHONE_NUMBER_ID: 'fake-pn-1001',
+    WHATSAPP_ACCESS_TOKEN: 'fake-access-token-zq81',
+    WHATSAPP_APP_SECRET: 'fake-app-secret-kw42',
+    WHATSAPP_VERIFY_TOKEN: 'fake-verify-token-pp09',
+    WHATSAPP_SENDERS: 'Sanjay Seth|+919841033333|fake-pn-1001; Shop desk|+919800000002|fake-pn-1002',
+  };
+  const problemsOf = (env: Record<string, string>): string => {
+    try {
+      loadConfig(env);
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError);
+      return (e as Error).message;
+    }
+    return expect.unreachable('loadConfig should have refused');
+  };
+  it('defaults to the stub outside production and to disabled in production; STOP is the opt-out keyword', () => {
+    expect(loadConfig(valid).whatsappMode).toBe('stub');
+    expect(loadConfig({ ...valid, APP_ENV: 'staging' }).whatsappMode).toBe('stub');
+    expect(loadConfig({ ...valid, APP_ENV: 'production' }).whatsappMode).toBe('disabled');
+    expect(loadConfig(valid).whatsapp).toBeUndefined();
+    expect(loadConfig(valid).whatsappOptOutKeywords).toEqual(['STOP']);
+    expect(loadConfig({ ...valid, WHATSAPP_OPT_OUT_KEYWORDS: 'STOP, Unsubscribe' }).whatsappOptOutKeywords).toEqual([
+      'STOP',
+      'Unsubscribe',
+    ]);
+  });
+  it('refuses the stub in production and an unknown mode', () => {
+    expect(problemsOf({ ...valid, APP_ENV: 'production', WHATSAPP_DELIVERY_MODE: 'stub' })).toContain(
+      'WHATSAPP_DELIVERY_MODE=stub is not allowed in production',
+    );
+    expect(problemsOf({ ...valid, WHATSAPP_DELIVERY_MODE: 'twilio' })).toContain(
+      'WHATSAPP_DELIVERY_MODE must be stub, whatsapp or unset',
+    );
+  });
+  it('AC1: whatsapp mode reads every provider variable and the sender list', () => {
+    const c = loadConfig({ ...valid, APP_ENV: 'staging', ...meta });
+    expect(c.whatsappMode).toBe('whatsapp');
+    expect(c.whatsapp).toEqual({
+      businessAccountId: 'fake-waba-7731',
+      phoneNumberId: 'fake-pn-1001',
+      accessToken: 'fake-access-token-zq81',
+      appSecret: 'fake-app-secret-kw42',
+      verifyToken: 'fake-verify-token-pp09',
+      apiBaseUrl: 'https://graph.facebook.com/v21.0',
+      senders: [
+        { displayName: 'Sanjay Seth', phoneE164: '+919841033333', providerAccountRef: 'fake-pn-1001' },
+        { displayName: 'Shop desk', phoneE164: '+919800000002', providerAccountRef: 'fake-pn-1002' },
+      ],
+      optOutKeywords: ['STOP'],
+    });
+    expect(loadConfig({ ...valid, ...meta, WHATSAPP_API_BASE_URL: 'http://127.0.0.1:9/v21.0/' }).whatsapp?.apiBaseUrl).toBe(
+      'http://127.0.0.1:9/v21.0',
+    );
+  });
+  it('AC2: production without the access token refuses to start, naming the variable and no value', () => {
+    const { WHATSAPP_ACCESS_TOKEN: _omitted, ...withoutToken } = meta;
+    const msg = problemsOf({ ...valid, APP_ENV: 'production', ...withoutToken });
+    expect(msg).toContain('WHATSAPP_ACCESS_TOKEN is required when WHATSAPP_DELIVERY_MODE=whatsapp');
+    for (const value of Object.values(meta)) if (value !== 'whatsapp') expect(msg).not.toContain(value);
+    expect(msg).not.toContain(valid.SESSION_SECRET);
+  });
+  it.each([
+    'WHATSAPP_BUSINESS_ACCOUNT_ID',
+    'WHATSAPP_PHONE_NUMBER_ID',
+    'WHATSAPP_ACCESS_TOKEN',
+    'WHATSAPP_APP_SECRET',
+    'WHATSAPP_VERIFY_TOKEN',
+    'WHATSAPP_SENDERS',
+  ] as const)('names %s when it is missing in whatsapp mode, and prints no value', (name) => {
+    const msg = problemsOf({ ...valid, ...meta, [name]: '' });
+    expect(msg).toContain(`${name} is required when WHATSAPP_DELIVERY_MODE=whatsapp`);
+    for (const value of Object.values(meta)) if (value !== 'whatsapp') expect(msg).not.toContain(value);
+  });
+  it('AC5: refuses a malformed sender list and a default sender that is not in it', () => {
+    expect(problemsOf({ ...valid, ...meta, WHATSAPP_SENDERS: 'Sanjay Seth|9841033333|fake-pn-1001' })).toContain(
+      'WHATSAPP_SENDERS must list entries as Name|+phone|phone number id separated by ;',
+    );
+    expect(problemsOf({ ...valid, ...meta, WHATSAPP_PHONE_NUMBER_ID: 'fake-pn-9999' })).toContain(
+      'WHATSAPP_PHONE_NUMBER_ID must be the phone number id of one entry in WHATSAPP_SENDERS',
+    );
+    expect(problemsOf({ ...valid, ...meta, WHATSAPP_API_BASE_URL: 'graph api' })).toContain(
+      'WHATSAPP_API_BASE_URL must be an absolute URL',
+    );
+  });
+  it('parses sender entries separated by ; and ignores a trailing separator', () => {
+    expect(parseWhatsAppSenders('Shop|+919800000002|pn-2;')).toEqual([
+      { displayName: 'Shop', phoneE164: '+919800000002', providerAccountRef: 'pn-2' },
+    ]);
+    expect(parseWhatsAppSenders('Shop|+919800000002')).toBeNull();
+    expect(parseWhatsAppSenders(' ; ')).toBeNull();
   });
 });

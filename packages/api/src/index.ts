@@ -12,7 +12,12 @@ import { createScheduler, type Scheduler } from './jobs/scheduler.js';
 import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSender } from './notifications/email-sender.js';
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
-import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
+import { installationShop } from './auth/installation-shop.js';
+import { loadShopContext } from './db/shop-context.js';
+import { syncSenderIdentities } from './whatsapp/sender-identities.js';
+import { whatsappWebhookJob } from './whatsapp/inbound.js';
+import { recordingLeadIntake } from './whatsapp/lead-intake.js';
+import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { deletionRunJob } from './privacy/deletion-run.js';
 import { createGeneralRateLimiter } from './security/general-rate-limiter.js';
@@ -86,19 +91,30 @@ async function start(): Promise<void> {
     };
     console.log(`[files] object storage bucket ${storage.bucket} ready`);
   }
-  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp is a stub until EP-12,
-  // and in production every WhatsApp send fails (and is reported) until then.
+  // Notice delivery (EP-11): email follows ACCOUNT_EMAIL_MODE; WhatsApp follows
+  // WHATSAPP_DELIVERY_MODE (EP-12): the Meta Cloud API, the dev stub, or off (every send fails).
   const email: EmailSender =
     config.accountEmailMode === 'gmail' && config.gmail
       ? gmailEmailSender(config.gmail)
       : config.accountEmailMode === 'stub'
         ? new StubEmailSender()
         : disabledEmailSender;
-  const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
-  const baseJobs = pool
+  const whatsapp = whatsAppFromConfig(config, { pool, clock: systemClock });
+  if (whatsapp.mode === 'whatsapp' && config.whatsapp && pool) {
+    // Every configured sender number exists as a SenderIdentity row (EP-12-S1 AC5).
+    try {
+      const shopId = await installationShop(pool);
+      if (shopId === null) console.log('[whatsapp] no shop yet: sender numbers are set up on the next start');
+      else await syncSenderIdentities(pool, await loadShopContext(pool, shopId), config.whatsapp.senders);
+    } catch (err) {
+      console.error(`[whatsapp] could not set up the sender numbers: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
+  const notifyJobs = pool
     ? [
         ...productionJobs,
-        notifyDeliverJob({ pool, email, whatsapp }),
+        notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender }),
         rateCounterCleanupJob,
         // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
         deletionRunJob({ storage, log: console.log }),
@@ -106,6 +122,20 @@ async function start(): Promise<void> {
         accessReviewReminderJob({ intervalDays: config.accessReviewIntervalDays }),
       ]
     : productionJobs;
+  // The webhook's work (EP-12-S7 to S10): stored messages, opt-outs, media, receipts, template status.
+  const baseJobs =
+    pool && whatsapp.mode === 'whatsapp' && whatsapp.provider && whatsapp.webhook
+      ? [
+          ...notifyJobs,
+          whatsappWebhookJob({
+            pool,
+            provider: whatsapp.provider,
+            intake: recordingLeadIntake(),
+            files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
+            optOutKeywords: whatsapp.webhook.optOutKeywords,
+          }),
+        ]
+      : notifyJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -130,7 +160,14 @@ async function start(): Promise<void> {
   const rateLimiter = pool
     ? createGeneralRateLimiter({ pool, clock: systemClock, limits: config.apiRateLimits, secret: config.sessionSecret })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live, rateLimiter }).listen(config.port, () => {
+  const server = createApp(config, {
+    pool,
+    sessions,
+    files,
+    live,
+    rateLimiter,
+    whatsapp: { provider: whatsapp.provider, webhook: whatsapp.webhook },
+  }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();

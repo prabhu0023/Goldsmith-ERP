@@ -21,6 +21,8 @@ const B_AUDIT_SUMMARY = 'Shop B private change';
 const B_POOL_NOTE = 'Shop B pool note 7731';
 const B_POOL_KARIGAR = 'KG-B-POOL';
 const B_POOL_JOB = 'MO-B-POOL-1';
+const B_WA_TEMPLATE = 'shop_b_private_offer';
+const B_WA_MESSAGE = 'WA-2026-0B001';
 const B_DESIGN = 'DS-0901';
 const B_DESIGN_NAME = 'Shop B Peacock 7731';
 const B_CUSTOMER = 'CU-B-0001';
@@ -45,6 +47,8 @@ const B_TABLES = [
   'consent_events',
   'deletion_requests',
   'access_reviews',
+  'whatsapp_templates',
+  'whatsapp_outbound_messages',
 ];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
@@ -114,6 +118,23 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
        values ($1, $2, $3, 'on_bench', 100000, 90000, 500, 5551234)`,
       [shopB.shopId, B_POOL_JOB, karigarB],
     );
+    // Shop B's WhatsApp: a template and a message sent to its owner (EP-12).
+    const senderB = await h.pool.query<{ id: string }>(
+      `insert into whatsapp_sender_identities (shop_id, display_name, phone_e164, provider_account_ref)
+       values ($1, 'Shop B desk', '+919876543210', 'pn-b-1') returning id`,
+      [shopB.shopId],
+    );
+    const templateB = await h.pool.query<{ id: string }>(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, status, created_at, updated_at)
+       values ($1, $2, 'broadcast', 'en', 'Shop B offer for {{1}}', 'approved', now(), now()) returning id`,
+      [shopB.shopId, B_WA_TEMPLATE],
+    );
+    await h.pool.query(
+      `insert into whatsapp_outbound_messages (shop_id, code, recipient_type, recipient_user_id, recipient_phone, sender_identity_id,
+         template_id, session, status, created_at, source_kind, requested_by_user_id)
+       values ($1, $2, 'user', $3, '+919876543210', $4, $5, false, 'sent', now(), 'broadcast', $3)`,
+      [shopB.shopId, B_WA_MESSAGE, userB, senderB.rows[0].id, templateB.rows[0].id],
+    );
     // Shop B's sold-out design: its only piece was billed, made by shop B's karigar.
     const categoryB = await addEntry(h.pool, shopB, 'categories', { code: 'CAT-0901', name: 'Shop B category' });
     const styleB = await addEntry(h.pool, shopB, 'styles', { code: 'STY-0901', name: 'Shop B style' });
@@ -167,6 +188,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       '555.1234',
       bAuditId,
       'Shop B run failure',
+      B_WA_TEMPLATE,
       B_CUSTOMER_NAME,
       B_CUSTOMER_PHONE,
       '9876511122',
@@ -196,6 +218,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listSettingChanges', () => ({}), () => owner],
     ['listMyJobs', () => ({}), () => karigar],
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
+    ['listWhatsAppTemplates', () => ({}), () => owner],
+    ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
     ['readJobTracker', () => ({}), () => owner],
@@ -228,6 +252,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       404,
     );
     expect((await h.call('readMyJob', { jobId: B_JOB }, { session: karigar })).status).toBe(404);
+    expect((await h.call('readWhatsAppMessageStatus', { id: B_WA_MESSAGE }, { session: owner })).status).toBe(404);
     expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
     expect(
       (await h.call('decideDeletionRequest', { requestId: B_DELETION, version: 1, decision: 'refuse', reason: 'x' }, { session: owner }))
