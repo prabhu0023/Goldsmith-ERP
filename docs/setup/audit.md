@@ -24,7 +24,7 @@ Weights in before and after are integers of 0.0001 g (`grossG: 486500` is 48.650
 
 ## Kinds and groups
 
-`packages/shared/src/domain/audit-log.ts` holds the one list `AUDIT_ACTIONS`: the 10 prototype kinds, EP-04's sign-in kinds, EP-10's job kinds, EP-05's user kinds, EP-09's four file kinds, EP-18's three metal pool kinds (`pool_opening_recorded`, `pool_return_recorded`, `pool_adjusted`, entity type `metal_pool`) and the 25 EP-06-S7 kinds for transitions that arrive in later epics. `AUDIT_ACTION_LABELS` names each on the screen, `AUDIT_ACTION_ENTITY` gives its default entity type. The database check `audit_entries_kind_check` holds exactly this list (`audit-store.test.ts` compares them). A migration that adds kinds widens the check with the order-safe DO block ([parallel-lanes.md](parallel-lanes.md)); kinds and entity types use only `a-z` and `_`.
+`packages/shared/src/domain/audit-log.ts` holds the one list `AUDIT_ACTIONS`: the 10 prototype kinds, EP-04's sign-in kinds, EP-10's job kinds, EP-05's user kinds, EP-09's four file kinds, EP-18's three metal pool kinds (`pool_opening_recorded`, `pool_return_recorded`, `pool_adjusted`, entity type `metal_pool`), EP-12's two WhatsApp template kinds (`whatsapp_template_registered`, `whatsapp_template_status_changed`, entity type `whatsapp_template`) and the 25 EP-06-S7 kinds for transitions that arrive in later epics. `AUDIT_ACTION_LABELS` names each on the screen, `AUDIT_ACTION_ENTITY` gives its default entity type. The database check `audit_entries_kind_check` holds exactly this list (`audit-store.test.ts` compares them). A migration that adds kinds widens the check with the order-safe DO block ([parallel-lanes.md](parallel-lanes.md)); kinds and entity types use only `a-z` and `_`.
 
 `AUDIT_GROUPS` are the screen's filter buttons, as in the prototype: Everything, Tag edits (`edit_applied`, `edit_refused`), Parcels and losses (`loss_accepted`, `parcel_sent_back`, `parcel_last_digit`), Problems (`problem_cleared`), Scrap (`scrap_marked`, `scrap_declined`), Stock-out (`stock_out`), Rules (`setting_changed`). A kind is in at most one group; every newer kind is under Everything only.
 
@@ -84,6 +84,7 @@ The api connects as `goldsmith_app` (`APP_DATABASE_URL`), which has only `SELECT
 | `deleteAttachment` | `/api/ops` | `file_detached` |
 | upload with a target | `POST /api/files` | `file_attached` (not wrapped; `attachments.test.ts` checks the entry) |
 | inbound PO file | server only (intake) | `po_attachment_stored`, actor `System (WhatsApp intake)` or `System (email intake)` |
+| `createWhatsAppTemplate` | `/api/ops` | `whatsapp_template_registered` (entity `whatsapp_template`, id the template name, after `{ status: 'pending', purpose }`) |
 | `signIn` | `/api/auth` | `signed_in`, `sign_in_failed`, `sign_in_locked` |
 | `signOut` | `/api/auth` | `signed_out` |
 | `requestPasswordReset` | `/api/auth` | `password_reset_requested` (an unknown phone writes nothing) |
@@ -94,6 +95,7 @@ The api connects as `goldsmith_app` (`APP_DATABASE_URL`), which has only `SELECT
 | job `karigar-overdue` | scheduler | `job_marked_overdue`, `job_reminder_sent` |
 | job `edit-token-expiry` | scheduler | `edit_token_expired` (with the token reference) |
 | job `file-retention` | scheduler (added when storage is on) | `file_removed_by_retention`, one per owner of the removed file |
+| job `whatsapp-webhook` | scheduler (whatsapp mode only) | `whatsapp_template_status_changed` (Meta's approval or rejection, before and after status), `customer_opted_out` (opt-out keyword, with the reason naming the WhatsApp message); actor `System (WhatsApp intake)` |
 | job `lead-sla-timers` | scheduler | exempt: reschedules job-internal timer rows only |
 | job `wishes-9am` | scheduler | exempt: emits an outbox event only, no record changes |
 | `subscribeLiveChannel`, `unsubscribeLiveChannel` | `/api/ops` | exempt: in-memory channels of the open live stream (EP-07, `AUDIT_EXEMPT_OPERATIONS`) |

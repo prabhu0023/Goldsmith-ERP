@@ -44,7 +44,7 @@ const OWNER_EXTRAS = [
   'updateDesign',
 ];
 
-const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'readMyBench', 'confirmDueDate', 'addBenchPhoto'];
+const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'readMyBench', 'updateJobNote', 'confirmDueDate', 'addBenchPhoto'];
 /**
  * Job steps a karigar takes on their own job, which staff or the owner may record for them (EP-19
  * decision 3b; the hand-over by EP-20 user answer 3).
@@ -66,6 +66,11 @@ describe('permission list (EP-05-S1)', () => {
     for (const op of [
       'createLead',
       'markLeadLost',
+      // EP-28: the inbox, one lead, start working and the late-leads summary.
+      'listLeads',
+      'readLead',
+      'startWorkingLead',
+      'readLateLeads',
       'saveTag',
       'qcTick',
       'releaseParcel',
@@ -101,6 +106,9 @@ describe('permission list (EP-05-S1)', () => {
         // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
         'listMyNotifications',
         'markNotificationRead',
+        // Client telemetry from the portal (EP-37-S3, S7, S8).
+        'createClientErrorReport',
+        'createClientTiming',
       ].sort(),
     );
     const reads = ROLE_PERMISSIONS.karigar.filter((op) => /^(list|read)/.test(op));
@@ -175,7 +183,7 @@ describe('permission list (EP-05-S1)', () => {
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('handOver');
   });
   it('EP-21: the shop floor records arrivals and reads parcels; a karigar is refused', () => {
-    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'listParcels', 'readParcel']) {
+    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'listParcels', 'readParcel']) {
       expect(roleMay('owner', op), op).toBe(true);
       expect(roleMay('staff', op), op).toBe(true);
       expect(roleMay('karigar', op), op).toBe(false);

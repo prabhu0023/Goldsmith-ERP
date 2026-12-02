@@ -4,6 +4,7 @@
  */
 import type pg from 'pg';
 import type { ShopContext } from '../db/shop-context.js';
+import { currentRequestId } from '../observability/request-context.js';
 
 type Queryable = pg.Pool | pg.PoolClient;
 
@@ -21,13 +22,14 @@ export interface ScheduleJobInput {
 /**
  * Schedule an occurrence, or move a pending one to the new due time. A cancelled occurrence is
  * scheduled afresh; a running or finished one is left as it is. True when the row is pending.
+ * The row keeps the scheduling request's id, so its run logs under it (EP-37-S1 AC2).
  */
 export async function scheduleJob(client: Queryable, shop: ShopContext, input: ScheduleJobInput): Promise<boolean> {
   const res = await client.query(
-    `insert into pending_jobs (shop_id, job_name, run_key, due_at, payload, idempotency_key, max_attempts, created_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)
+    `insert into pending_jobs (shop_id, job_name, run_key, due_at, payload, idempotency_key, max_attempts, created_at, request_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      on conflict (shop_id, job_name, run_key) do update
-       set due_at = excluded.due_at, payload = excluded.payload,
+       set due_at = excluded.due_at, payload = excluded.payload, request_id = excluded.request_id,
            idempotency_key = excluded.idempotency_key, max_attempts = excluded.max_attempts,
            status = 'pending',
            attempts = case when pending_jobs.status = 'cancelled' then 0 else pending_jobs.attempts end,
@@ -43,6 +45,7 @@ export async function scheduleJob(client: Queryable, shop: ShopContext, input: S
       input.idempotencyKey ?? null,
       input.maxAttempts,
       input.now,
+      currentRequestId() ?? null,
     ],
   );
   return res.rowCount === 1;

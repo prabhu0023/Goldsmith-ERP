@@ -1,137 +1,241 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { capacityWarning, fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
-import { useStore } from '../../store/StoreProvider';
-import { Button, Card, Field, Input, Notice, SectionLabel, Select, StepFrame } from '../ui';
+import { alreadyWeighedNotice, capacityWarning, PARCEL_MESSAGES } from '@goldsmith/shared';
+import { useAction } from '../../query/use-action';
+import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
+import { KarigarPicker } from '../people/KarigarPicker';
+import { CategoryPicker } from '../reference/ReferencePicker';
+import { ActionButton, ActionError, Button, Card, Field, Input, QueryBoundary, SectionLabel, StepFrame } from '../ui';
+import { addParcelWeighings, grossToSend, type ParcelDetail, parcelQuery, pureGold, recordParcelArrival, removeParcelWeighing } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
 import { pinDefaultScale, useScaleChoice } from './scale-queries';
-import { parcelTarget } from './util';
-
-interface Row {
+export interface WeighingRow {
   scaleId: string;
   gross: string;
   stone: string;
 }
-interface Kind {
-  kind: string;
+export interface KindRow {
+  kindId: string;
   count: string;
 }
-
-/** Step 1: weigh the whole parcel, then say what is inside. */
+/** "That is 12 items to tag in the next step": the rows' counts added up; there is no total field (S2 AC4). */
+export function itemsToTag(kinds: readonly KindRow[]): number {
+  return kinds.reduce((sum, k) => {
+    const n = Number(k.count);
+    return sum + (k.count !== '' && Number.isInteger(n) && n > 0 ? n : 0);
+  }, 0);
+}
+export const itemsToTagLine = (n: number): string => `That is ${n} item${n === 1 ? '' : 's'} to tag in the next step`;
+/** A kind picked without a whole number of pieces (the prototype's sentence), else null. */
+export function kindRowsRefusal(kinds: readonly KindRow[]): string | null {
+  const bad = kinds.some((k) => k.kindId !== '' && !(Number.isInteger(Number(k.count)) && Number(k.count) > 0));
+  return bad ? 'Every kind of item needs a whole number of pieces.' : null;
+}
+/**
+ * The arrival request from the form: the weighings in order (labels and positions are the
+ * server's), the manifest rows that name a kind, and for a parcel with no job its karigar and PO.
+ */
+export function arrivalInput(
+  parcel: Pick<ParcelDetail, 'id' | 'version'> | undefined,
+  rows: readonly WeighingRow[],
+  kinds: readonly KindRow[],
+  who: { karigarId: string; poRef: string },
+  resolveScale: (id: string) => string | undefined,
+) {
+  const weighings = rows.map((r) => ({ scaleId: resolveScale(r.scaleId) ?? '', grossG: grossToSend(r.gross), stoneG: r.stone.trim() }));
+  const manifest = kinds.filter((k) => k.kindId !== '' && Number(k.count) > 0).map((k) => ({ kindId: k.kindId, count: Number(k.count) }));
+  if (parcel) return { parcelId: parcel.id, version: parcel.version, weighings, manifest };
+  const poRef = who.poRef.trim();
+  return { karigarId: who.karigarId, ...(poRef ? { poRef } : {}), weighings, manifest };
+}
+/**
+ * Step 1 (EP-21-S2, S3, S4): weigh the whole parcel, or each tray, then say what is inside. With a
+ * `parcelId` it records the arrival of a handed-over parcel; without one it receives a parcel with
+ * no job from a picked karigar and an optional PO reference.
+ */
 export function ParcelArrival() {
-  const { state, route, go, role } = useStore();
-  const parcel = state.parcels.find((p) => p.id === route.params?.parcelId);
-  if (parcel && parcel.weighings.length > 0) {
-    const t = parcelTarget(state, parcel, role);
-    return (
-      <StepFrame step={1} title={`${parcel.id} is already weighed`} subtitle="Its weights and list are saved. Carry on from where it got to.">
+  const { route } = useNavigation();
+  const parcelId = route.params?.parcelId ?? '';
+  if (!parcelId) return <ArrivalForm key="new" />;
+  return <HandedOverArrival key={parcelId} parcelId={parcelId} />;
+}
+function HandedOverArrival({ parcelId }: { parcelId: string }) {
+  const query = useQuery(parcelQuery(parcelId));
+  const parcel = query.data?.parcel;
+  return (
+    <QueryBoundary label="parcel" query={query}>
+      {parcel && (parcel.weighings.length > 0 ? <AlreadyWeighed parcel={parcel} /> : <ArrivalForm parcel={parcel} />)}
+    </QueryBoundary>
+  );
+}
+/** S2 AC5: a weighed parcel shows its saved figures and carries on; trays can still be added or removed before tagging (S3). */
+export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
+  const { go } = useNavigation();
+  const next = parcel.stage === 3 || parcel.status === 'stopped' ? 'parcel-match' : 'parcel-tag';
+  const remove = useAction(removeParcelWeighing);
+  // A mistyped tray comes off before the first tag; the last weighing stays (S3).
+  const removable = parcel.pieces.length === 0 && parcel.status === 'open' && parcel.weighings.length > 1;
+  return (
+    <StepFrame step={1} title={alreadyWeighedNotice(parcel.id)} subtitle="Its weights and list are saved. Carry on from where it got to.">
+      <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-5">
+          <Card>
+            <SectionLabel className="mb-3">Saved weighings</SectionLabel>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-ink-3">
+                  <th className="py-1 font-semibold">Weighing</th>
+                  <th className="py-1 font-semibold">Scale</th>
+                  <th className="py-1 text-right font-semibold">Everything</th>
+                  <th className="py-1 text-right font-semibold">Stones</th>
+                  <th className="py-1 text-right font-semibold">Pure gold</th>
+                  {removable && <th className="py-1" />}
+                </tr>
+              </thead>
+              <tbody className="font-mono tabular">
+                {parcel.weighings.map((w) => (
+                  <tr key={w.trayNo}>
+                    <td className="py-1 font-sans">{w.label}</td>
+                    <td className="py-1">{w.scaleId ?? '—'}</td>
+                    <td className="py-1 text-right">{w.grossG} g</td>
+                    <td className="py-1 text-right">{w.stoneG} g</td>
+                    <td className="py-1 text-right">{w.netG} g</td>
+                    {removable && (
+                      <td className="py-1 text-right font-sans">
+                        <ActionButton
+                          variant="ghost"
+                          size="sm"
+                          busy={remove.busy}
+                          icon={<Trash2 size={14} />}
+                          aria-label={`Remove ${w.label}`}
+                          onClick={() => void remove.run({ parcelId: parcel.id, version: parcel.version, trayNo: w.trayNo })}
+                        >
+                          Remove this tray
+                        </ActionButton>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ActionError refusal={remove.refusal} maybeNotSaved={remove.maybeNotSaved} />
+            <p className="mt-3 font-mono text-[15px] font-semibold text-ink tabular">
+              Pure gold {parcel.totals.netG} g · {parcel.totals.grossG} − {parcel.totals.stoneG}
+            </p>
+          </Card>
+          <Card>
+            <SectionLabel className="mb-2">What is inside</SectionLabel>
+            <ul className="space-y-1 text-sm text-ink-2">
+              {parcel.manifest.map((m, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: manifest rows have no id of their own and keep their order
+                <li key={i}>
+                  {m.kind} · {m.count}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          {parcel.pieces.length === 0 && parcel.status === 'open' && <AddTray parcel={parcel} />}
+        </div>
         <Card>
-          <Button variant="primary" onClick={() => go(t.id === 'parcel-arrival' ? 'parcel-tag' : t.id, t.params)}>
+          <Button variant="primary" onClick={() => go(next, { parcelId: parcel.id })}>
             Carry on with this parcel
           </Button>
         </Card>
-      </StepFrame>
-    );
-  }
-  return <Form key={parcel?.id ?? 'new'} />;
+      </div>
+    </StepFrame>
+  );
 }
-
-function Form() {
-  const { state, actions, route, go } = useStore();
-  const parcel = state.parcels.find((p) => p.id === route.params?.parcelId);
-  const job = parcel?.jobId ? state.jobs.find((j) => j.id === parcel.jobId) : undefined;
-  const [karigarId, setKarigarId] = useState(parcel?.karigarId ?? '');
-  const [poRef, setPoRef] = useState(parcel?.poRef ?? '');
-  const [trays, setTrays] = useState(false);
-  // The scale comes from the server's registry (EP-14). A row starts on '' and is pinned to the
-  // default scale once that is known, so picking a scale for one tray never moves another.
-  // The rest of this screen stays on the prototype store until EP-21.
+/** Add one more tray to a weighed parcel before any tag is saved (S3 AC4). */
+function AddTray({ parcel }: { parcel: ParcelDetail }) {
   const choice = useScaleChoice();
   const { defaultId } = choice;
-  const [rows, setRows] = useState<Row[]>([{ scaleId: defaultId ?? '', gross: '', stone: '' }]);
+  const [row, setRow] = useState<WeighingRow>({ scaleId: defaultId ?? '', gross: '', stone: '' });
+  useEffect(() => setRow((r) => pinDefaultScale([r], defaultId)[0]), [defaultId]);
+  const add = useAction(addParcelWeighings);
+  const scale = choice.scaleOf(row.scaleId);
+  const trayNo = parcel.weighings.length + 1;
+  const submit = async () => {
+    const r = await add.run({
+      parcelId: parcel.id,
+      version: parcel.version,
+      weighings: [{ scaleId: choice.resolve(row.scaleId) ?? '', grossG: grossToSend(row.gross), stoneG: row.stone.trim() }],
+    });
+    if (r.ok) setRow({ scaleId: row.scaleId, gross: '', stone: '' });
+  };
+  return (
+    <Card>
+      <SectionLabel className="mb-3">Add Tray {trayNo} · before tagging starts</SectionLabel>
+      <ScalePicker value={row.scaleId} onChange={(scaleId) => setRow({ ...row, scaleId })} label="Which scale is this tray on?" />
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <WeightField
+          label="Everything on this tray together"
+          value={row.gross}
+          onChange={(gross) => setRow({ ...row, gross })}
+          warning={scale ? capacityWarning(scale, row.gross) : null}
+        />
+        <WeightField label="Of that, the stones, pearls, lac. Anything not gold" value={row.stone} onChange={(stone) => setRow({ ...row, stone })} />
+      </div>
+      <div className="mt-4 space-y-2">
+        <ActionError refusal={add.refusal} maybeNotSaved={add.maybeNotSaved} onRetry={() => void add.retry()} busy={add.busy} />
+        <ActionButton busy={add.busy} icon={<Plus size={16} />} onClick={() => void submit()}>
+          Add Tray {trayNo}
+        </ActionButton>
+      </div>
+    </Card>
+  );
+}
+export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
+  const { go } = useNavigation();
+  const [karigarId, setKarigarId] = useState('');
+  const [poRef, setPoRef] = useState('');
+  const [trays, setTrays] = useState(false);
+  // A row starts on '' and is pinned to the default scale once that is known, so picking a scale
+  // for one tray never moves another (EP-14-S9).
+  const choice = useScaleChoice();
+  const { defaultId } = choice;
+  const [rows, setRows] = useState<WeighingRow[]>([{ scaleId: defaultId ?? '', gross: '', stone: '' }]);
   useEffect(() => setRows((rs) => pinDefaultScale(rs, defaultId)), [defaultId]);
-  const [kinds, setKinds] = useState<Kind[]>([{ kind: '', count: '' }]);
-  const [error, setError] = useState<string | null>(null);
-
-  const karigar = state.karigars.find((k) => k.id === (parcel?.karigarId ?? karigarId));
-  const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const warningFor = (r: Row) => {
+  const [kinds, setKinds] = useState<KindRow[]>([{ kindId: '', count: '' }]);
+  const [formError, setFormError] = useState<string | null>(null);
+  const arrive = useAction(recordParcelArrival);
+  const setRow = (i: number, patch: Partial<WeighingRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const setKind = (i: number, patch: Partial<KindRow>) => setKinds(kinds.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const warningFor = (r: WeighingRow) => {
     const scale = choice.scaleOf(r.scaleId);
     return scale ? capacityWarning(scale, r.gross) : null;
   };
-  const setKind = (i: number, patch: Partial<Kind>) => setKinds(kinds.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-
-  const parsed = rows.map((r) => ({ g: parseWeight(r.gross), s: parseWeight(r.stone) }));
-  const allTyped = parsed.every((p) => p.g !== null && p.s !== null);
-  const grossU = parsed.reduce((a, p) => a + (p.g === null ? 0 : toU(p.g)), 0);
-  const stoneU = parsed.reduce((a, p) => a + (p.s === null ? 0 : toU(p.s)), 0);
-  const netU = grossU - stoneU;
-  const total = kinds.reduce((a, k) => a + (Number.isInteger(Number(k.count)) && Number(k.count) > 0 ? Number(k.count) : 0), 0);
-
-  const start = () => {
-    setError(null);
-    if (!parcel && !karigarId) return setError('Say which karigar it came from.');
-    const weighings: { label: string; scaleId: string; grossG: number; stoneG: number }[] = [];
-    for (let i = 0; i < rows.length; i++) {
-      const label = trays ? `Tray ${i + 1}` : 'Whole parcel';
-      const g = parsed[i].g;
-      const s = parsed[i].s;
-      if (g === null || g <= 0) return setError(`${label}: type what is on the scale, in grams (up to four decimals).`);
-      if (s === null) return setError(`${label}: type the stones, pearls and lac. Type 0 if there are none.`);
-      if (toU(s) > toU(g)) return setError(`${label}: the stones cannot weigh more than everything together.`);
-      weighings.push({ label, scaleId: choice.resolve(rows[i].scaleId) ?? '', grossG: g, stoneG: s });
-    }
-    const manifest = kinds.filter((k) => k.kind.trim() && Number(k.count) > 0).map((k) => ({ kind: k.kind.trim(), count: Number(k.count) }));
-    if (kinds.some((k) => k.kind.trim() && !(Number.isInteger(Number(k.count)) && Number(k.count) > 0))) {
-      return setError('Every kind of item needs a whole number of pieces.');
-    }
-    const r = actions.recordParcelArrival({
-      parcelId: parcel?.id,
-      karigarId: parcel ? undefined : karigarId,
-      poRef: poRef.trim() || null,
-      weighings,
-      manifest,
-    });
-    if (!r.ok) return setError(r.error ?? 'Could not save the parcel.');
-    go('parcel-tag', { parcelId: r.id ?? parcel?.id ?? '' });
+  const gold = pureGold(rows);
+  const total = itemsToTag(kinds);
+  const start = async () => {
+    setFormError(null);
+    const refusal = kindRowsRefusal(kinds);
+    if (refusal) return setFormError(refusal);
+    const r = await arrive.run(arrivalInput(parcel, rows, kinds, { karigarId, poRef }, choice.resolve));
+    if (r.ok) go('parcel-tag', { parcelId: r.data.id });
   };
-
-  const sameKinds = state.parcels.flatMap((p) => p.manifest.map((m) => m.kind));
-  const suggestions = [...new Set(sameKinds)].sort();
-
+  const title = parcel ? `A parcel has arrived from ${parcel.karigar.name}` : 'A parcel has arrived';
+  const subtitle = parcel?.jobId ? `Against job ${parcel.jobId} · weigh the whole thing first, then say what is inside` : PARCEL_MESSAGES.noJobSubtitle;
   return (
-    <StepFrame
-      step={1}
-      title={karigar ? `A parcel has arrived from ${karigar.name}` : 'A parcel has arrived'}
-      subtitle={job ? `Against job ${job.id} · weigh the whole thing first, then say what is inside` : 'Weigh the whole thing first, then say what is inside'}
-    >
+    <StepFrame step={1} title={title} subtitle={subtitle}>
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="space-y-5">
           {!parcel && (
             <Card>
               <SectionLabel className="mb-3">Who sent it</SectionLabel>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Which karigar?">
-                  <Select value={karigarId} onChange={(e) => setKarigarId(e.target.value)}>
-                    <option value="">Choose a karigar</option>
-                    {state.karigars.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {k.name} · {k.id}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <KarigarPicker label="Which karigar?" value={karigarId} onChange={setKarigarId} />
                 <Field label="Order reference (if there is one)">
-                  <Input value={poRef} onChange={(e) => setPoRef(e.target.value)} placeholder="PO-2026-915" />
+                  <Input value={poRef} maxLength={40} onChange={(e) => setPoRef(e.target.value)} placeholder="PO-2026-915" />
                 </Field>
               </div>
             </Card>
           )}
-
           <Card>
             <SectionLabel className="mb-3">Weigh the whole parcel · all three figures</SectionLabel>
             <div className="space-y-5">
               {rows.map((r, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a tray is its position; removing one renumbers the rest
                 <div key={i} className={trays ? 'rounded-lg border border-line p-4' : ''}>
                   {trays && (
                     <div className="mb-3 flex items-center justify-between">
@@ -183,70 +287,60 @@ function Form() {
             )}
             <div className="mt-5 rounded-xl bg-gold-soft p-4">
               <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">So the pure gold in this parcel is</p>
-              <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{allTyped ? `${fmtG(fromU(netU))} g` : '—'}</p>
-              {allTyped && (
-                <p className="font-mono text-sm text-ink-2 tabular">
-                  {fmtG(fromU(grossU))} − {fmtG(fromU(stoneU))}
-                </p>
-              )}
+              <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
+              {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
             </div>
           </Card>
-
           <Card>
             <SectionLabel className="mb-1">Say what is inside · mixed is fine</SectionLabel>
             <p className="mb-3 text-sm text-ink-3">List the items. Counts add up as you go. You never set a total.</p>
-            <datalist id="kinds">
-              {suggestions.map((k) => (
-                <option key={k} value={k} />
-              ))}
-            </datalist>
             <div className="space-y-3">
               {kinds.map((k, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a manifest row is its position until it is saved
                 <div key={i} className="flex items-end gap-3">
-                  <Field label={i === 0 ? 'Kind of item' : 'Another kind'} className="flex-1">
-                    <Input list="kinds" value={k.kind} onChange={(e) => setKind(i, { kind: e.target.value })} placeholder="Temple Haram · Chettinad" />
-                  </Field>
+                  <div className="flex-1">
+                    <CategoryPicker label={i === 0 ? 'Kind of item' : 'Another kind'} value={k.kindId} onChange={(kindId) => setKind(i, { kindId })} />
+                  </div>
                   <Field label="How many" className="w-28">
                     <Input inputMode="numeric" value={k.count} onChange={(e) => setKind(i, { count: e.target.value.replace(/\D/g, '') })} placeholder="0" />
                   </Field>
                   {kinds.length > 1 && (
-                    <Button variant="ghost" icon={<Trash2 size={16} />} onClick={() => setKinds(kinds.filter((_, j) => j !== i))} aria-label={`Remove ${k.kind || 'this row'}`} />
+                    <Button variant="ghost" icon={<Trash2 size={16} />} onClick={() => setKinds(kinds.filter((_, j) => j !== i))} aria-label={`Remove row ${i + 1}`} />
                   )}
                 </div>
               ))}
             </div>
-            <Button className="mt-4" icon={<Plus size={16} />} onClick={() => setKinds([...kinds, { kind: '', count: '' }])}>
+            <Button className="mt-4" icon={<Plus size={16} />} onClick={() => setKinds([...kinds, { kindId: '', count: '' }])}>
               Add another kind of item
             </Button>
-            <p className="mt-4 text-[15px] font-semibold text-ink">That is {total} item{total === 1 ? '' : 's'} to tag in the next step</p>
+            <p className="mt-4 text-[15px] font-semibold text-ink">{itemsToTagLine(total)}</p>
           </Card>
         </div>
-
         <div className="space-y-5">
           <Card>
             <SectionLabel className="mb-2">Open the parcel for tagging</SectionLabel>
             <p className="text-sm text-ink-2">
               The three weights above are what the {total || 'N'} tags will have to add up to, exactly, on this scale. Nothing can be released until every item is tagged and the sums match.
             </p>
-            {error && (
-              <div className="mt-4">
-                <Notice tone="stop">{error}</Notice>
-              </div>
-            )}
-            <Button variant="primary" size="lg" block className="mt-5" onClick={start}>
-              Start tagging · 0 of {total || 0}
-            </Button>
+            <div className="mt-4 space-y-2">
+              <ActionError
+                refusal={formError ? { message: formError } : arrive.refusal}
+                maybeNotSaved={arrive.maybeNotSaved}
+                onRetry={() => void arrive.retry()}
+                busy={arrive.busy}
+              />
+            </div>
+            <ActionButton variant="primary" size="lg" block className="mt-5" busy={arrive.busy} onClick={() => void start()}>
+              Start tagging · 0 of {total}
+            </ActionButton>
             <Button variant="quiet" block className="mt-2" onClick={() => go('parcels')}>
               Back to parcels
             </Button>
           </Card>
-          {job && (
+          {parcel?.jobId && (
             <Card>
               <SectionLabel className="mb-2">The job it came back from</SectionLabel>
-              <p className="text-[15px] font-semibold text-ink">{job.title}</p>
-              <p className="text-sm text-ink-3">
-                {job.id} · gold issued {fmtG(job.goldIssuedG)} g
-              </p>
+              <p className="font-mono text-sm text-ink-2">{parcel.jobId}</p>
             </Card>
           )}
         </div>

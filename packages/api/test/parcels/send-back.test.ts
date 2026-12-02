@@ -119,6 +119,18 @@ describeDb('EP-21-S9 send a tag back for re-tag', () => {
       checked: false,
     });
   });
+  it('S9 rule (user decision): a sent-back piece is refused a check until it is re-tagged, even at the matching weight', async () => {
+    const s = await newParcelShop(h);
+    const parcelId = await checkedRing(s);
+    expect((await sendBack(s, { reason: 'Re-weigh' })).status).toBe(200);
+    const check = (reweighG: string) =>
+      h.call('qcTick', { parcelId: P43, tagNo: 'TAG-9110', reweighG, scaleAgrees: true, hallmark: true, deductions: true }, { session: s.staff });
+    expect(await check('14.8500')).toMatchObject(refused('This piece was sent back. Re-tag it before checking.'));
+    expect(await ringRow(parcelId)).toMatchObject({ checked: false });
+    expect((await h.call('updateTag', { ...RING, version: await pieceVersion(h, s, 'TAG-9110') }, { session: s.staff })).status).toBe(200);
+    expect(await check('14.8300')).toEqual({ status: 200, body: { ok: true } });
+    expect(await ringRow(parcelId)).toMatchObject({ checked: true, retag_requested_at: null });
+  });
   it('S9 AC5: on a stopped or released parcel the send-back is refused with the stopped or released sentence', async () => {
     const s = await newParcelShop(h);
     const parcelId = await checkedRing(s);

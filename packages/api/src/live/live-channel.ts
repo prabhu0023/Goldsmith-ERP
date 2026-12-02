@@ -13,6 +13,7 @@
 import { LIVE_CATALOGUE, LIVE_PING_MS, type LiveCatalogue } from '@goldsmith/shared';
 import type { Router } from 'express';
 import type pg from 'pg';
+import type { Logger } from '../observability/logger.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Clock } from '../pipeline/server-clock.js';
 import type { SessionResolver } from '../pipeline/session-resolver.js';
@@ -24,6 +25,8 @@ import { endedSessionIds } from './session-sweep.js';
 import { sseTransport } from './sse-transport.js';
 import type { LiveTransport } from './transport.js';
 
+/** How long sent events stay replayable by default (EP-07-S7; 5 minutes until decided). */
+export const LIVE_REPLAY_WINDOW_MS = 300_000;
 export interface LiveChannelOptions {
   pool: pg.Pool;
   sessions: SessionResolver;
@@ -31,6 +34,8 @@ export interface LiveChannelOptions {
   /** The web app's URL; a stream request from another origin is refused. */
   appUrl: string;
   log: ErrorLog;
+  /** The publisher's structured lines (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
   transport?: LiveTransport;
   pollMs?: number;
   sweepMs?: number;
@@ -72,18 +77,19 @@ export function createLiveChannel({
   clock,
   appUrl,
   log,
+  logger,
   transport,
   pollMs = 500,
   sweepMs = 1_000,
   heartbeatMs = LIVE_PING_MS,
   presenceTimeoutMs = 30_000,
-  replayWindowMs = 300_000,
+  replayWindowMs = LIVE_REPLAY_WINDOW_MS,
   pruneEveryMs = 60_000,
   catalogue = LIVE_CATALOGUE,
   shopIds,
   now = Date.now,
 }: LiveChannelOptions): LiveChannel {
-  const publisher = createLivePublisher({ pool, clock, catalogue, log, batchSize: BATCH, shopIds });
+  const publisher = createLivePublisher({ pool, clock, catalogue, log, logger, batchSize: BATCH, shopIds });
   const hub = createHub({ pool, publisher, log, clockNow: () => clock.now(), now });
   const authenticate = streamAuthenticator(sessions, appUrl);
   const router = (transport ?? sseTransport({ heartbeatMs })).router({

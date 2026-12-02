@@ -8,18 +8,11 @@ import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
 import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { StaffToday } from '../components/home/StaffToday';
-import { KarigarPhone } from '../components/karigar/KarigarPhone';
 import { ConvertLead } from '../components/leads/ConvertLead';
-import { LeadCreate } from '../components/leads/LeadCreate';
-import { LeadInbox } from '../components/leads/LeadInbox';
 import { LeadReview } from '../components/leads/LeadReview';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
 import { OwnerClearMismatch } from '../components/parcels/OwnerClearMismatch';
-import { ParcelArrival } from '../components/parcels/ParcelArrival';
 import { ParcelMatch } from '../components/parcels/ParcelMatch';
-import { ParcelsList } from '../components/parcels/ParcelsList';
-import { QcCheck } from '../components/parcels/QcCheck';
-import { TagItem } from '../components/parcels/TagItem';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -33,26 +26,19 @@ import { StockOut } from '../components/stock/StockOut';
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   today: StaffToday,
   decisions: OwnerDecisions,
-  leads: LeadInbox,
   'lead-review': LeadReview,
-  'lead-create': LeadCreate,
   'lead-convert': ConvertLead,
   'order-copy': OrderCopyBuilder,
   'stock-out': StockOut,
   'edit-propose': EditPropose,
   'edit-apply': EditApply,
   'scrap-decision': ScrapDecision,
-  parcels: ParcelsList,
-  'parcel-arrival': ParcelArrival,
-  'parcel-tag': TagItem,
-  'parcel-qc': QcCheck,
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
   scales: ScalesRules,
   wishes: Wishes,
   broadcast: Broadcast,
   catalogue: CatalogueShare,
-  'k-jobs': KarigarPhone,
 };
 
 export { KarigarFrame, PrototypeNotice, PrototypeStoreProvider } from './prototype-parts';

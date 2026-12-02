@@ -12,26 +12,45 @@
  *     (they survive the job's rollback), the row stays queued and the error is rethrown, so the
  *     scheduler retries after EP-10's backoff (30 s, doubling). On the last attempt the row is
  *     marked failed, which is final, and handed to reportDeliveryFailure with the notification
- *     id, channel and error only: no phone, address or message text (S14 AC2). The app row of the
- *     same event is untouched (S14 AC3).
+ *     id, kind, template reference, channel, error and error code only: no phone, address or
+ *     message text (S14 AC2). EP-37 raises the send_failed alert from it (EP-37-S5). The app row
+ *     of the same event is untouched (S14 AC3).
+ *
+ * Each send writes one log line (EP-37-S1 AC2): service whatsapp or email, operation send, the
+ * notification code and template reference, the outcome and duration, under the request id the
+ * run carries. No address, phone or message text is in it.
  */
-import { type NoticeGroup, type NotificationChannel, renderTemplate, type TemplateVariables } from '@goldsmith/shared';
+import {
+  type NoticeGroup,
+  type NotificationChannel,
+  renderTemplate,
+  type TemplateVariables,
+  templateVariables,
+} from '@goldsmith/shared';
 import type pg from 'pg';
 import { maskEmail } from '../auth/mask.js';
 import { withTransaction } from '../db/transaction.js';
 import type { JobDefinition } from '../jobs/job-definition.js';
 import { redactErrorText } from '../jobs/redact-error-text.js';
+import { errorCodeOf } from '../observability/alerts/error-code.js';
+import { defaultLogger, type Logger, type LogOutcome } from '../observability/logger.js';
 import type { EmailSender } from './email-sender.js';
 import { NOTIFY_DELIVER_JOB, NOTIFY_DELIVER_MAX_ATTEMPTS, renderNotice } from './notification-store.js';
 import type { WhatsAppSender } from './whatsapp-sender.js';
 
-/** What a final failure hands to alerting (EP-37 fills the hook in). */
+/** What a final failure hands to alerting (EP-37-S5: the send_failed alert). */
 export interface DeliveryFailure {
   shopId: string;
   /** The notification's code, e.g. NT-2026-00042. */
   notificationId: string;
+  /** The notification kind (its template), e.g. parcel_mismatch; names the message kind. */
+  kind: string;
+  /** The WhatsApp template name, or null (email notices have none). */
+  templateRef: string | null;
   channel: NotificationChannel;
   error: string;
+  /** The provider's or transport's error code, or send_error (errorCodeOf). */
+  errorCode: string;
 }
 
 export interface NotifyDeliverDeps {
@@ -40,11 +59,14 @@ export interface NotifyDeliverDeps {
   whatsapp: WhatsAppSender;
   reportDeliveryFailure?: (failure: DeliveryFailure) => void | Promise<void>;
   log?: (message: string, detail?: unknown) => void;
+  /** One structured line per send (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
 }
 
 interface DeliveryRow {
   id: string;
   code: string;
+  recipient_user_id: string;
   channel: NotificationChannel;
   status: string;
   kind: string;
@@ -60,6 +82,7 @@ interface DeliveryRow {
 
 export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
   const log = deps.log ?? ((message: string, detail?: unknown) => console.error(message, detail ?? ''));
+  const logger = deps.logger ?? defaultLogger;
   const report =
     deps.reportDeliveryFailure ??
     ((f: DeliveryFailure) => log('[notify] delivery failed for good', { notificationId: f.notificationId, channel: f.channel, error: f.error }));
@@ -73,7 +96,7 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
       if (notificationId === null) return;
       // No row lock: a failed attempt records itself in another transaction (see above).
       const { rows } = await tx.client.query<DeliveryRow>(
-        `select n.id, n.code, n.channel, n.status, n.kind, n.notice_group, n.variables, u.email, u.phone_e164,
+        `select n.id, n.code, n.recipient_user_id, n.channel, n.status, n.kind, n.notice_group, n.variables, u.email, u.phone_e164,
                 t.subject as t_subject, t.text as t_text, t.body as t_body, t.whatsapp_template_ref as t_ref
            from notifications n
            join users u on u.shop_id = n.shop_id and u.id = n.recipient_user_id
@@ -92,6 +115,15 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         body: row.t_body,
         whatsappRef: row.t_ref,
       };
+      const sendStarted = performance.now();
+      const sendLine = (outcome: LogOutcome): void =>
+        logger.line({
+          service: row.channel,
+          operation: 'send',
+          outcome,
+          durationMs: Math.round(performance.now() - sendStarted),
+          detail: { notificationId: row.code, templateRef: row.t_ref },
+        });
       let providerMessageId: string | null;
       try {
         if (row.channel === 'email') {
@@ -108,15 +140,26 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         } else {
           if (row.phone_e164 === null || row.t_ref === null) throw new Error('The recipient has no WhatsApp number or the notice no template');
           const values = Object.fromEntries(Object.keys(row.variables).map((k) => [k, renderTemplate(`{${k}}`, row.variables)]));
+          // Meta's {{1}}…{{n}}: each variable in order of first use in the text, then the body (EP-12).
+          const params = templateVariables(`${row.t_text}\n${row.t_body ?? ''}`).map((k) => renderTemplate(`{${k}}`, row.variables));
           const sent = await deps.whatsapp.send({
             to: row.phone_e164,
             templateRef: row.t_ref,
             variables: values,
             text: renderNotice(template, row.variables).text,
+            params,
+            context: {
+              shopId: ctx.shop.shopId,
+              recipientUserId: row.recipient_user_id,
+              notificationCode: row.code,
+              idempotencyKey: `notify:${row.code}`,
+              finalAttempt: ctx.attempt >= NOTIFY_DELIVER_MAX_ATTEMPTS,
+            },
           });
           providerMessageId = sent.providerMessageId;
         }
       } catch (err) {
+        sendLine('error');
         const error = redactErrorText(err);
         const final = ctx.attempt >= NOTIFY_DELIVER_MAX_ATTEMPTS;
         await withTransaction(deps.pool, (client) =>
@@ -128,13 +171,22 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         );
         if (final) {
           try {
-            await report({ shopId: ctx.shop.shopId, notificationId: row.code, channel: row.channel, error });
+            await report({
+              shopId: ctx.shop.shopId,
+              notificationId: row.code,
+              kind: row.kind,
+              templateRef: row.t_ref,
+              channel: row.channel,
+              error,
+              errorCode: errorCodeOf(err),
+            });
           } catch (hookErr) {
             log('[notify] failure hook failed', hookErr instanceof Error ? hookErr.message : String(hookErr));
           }
         }
         throw new Error(`${row.channel} send failed: ${error}`);
       }
+      sendLine('ok');
       await withTransaction(deps.pool, (client) =>
         client.query(
           `update notifications set status = 'sent', sent_at = $3, attempts = $4, provider_message_id = $5, last_error = null

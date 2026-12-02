@@ -7,7 +7,7 @@
  * setting (S5 AC3) and a lost cancel are all picked up within a minute. The breach job re-reads
  * the lead under a row lock and acts only while its clock still runs (S6 AC2, S11 AC5).
  */
-import { type LeadState, leadSlaDueAt, slaRunning } from '@goldsmith/shared';
+import { leadAlertPayload, type LeadSource, type LeadState, leadSlaDueAt, slaRunning } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { ShopContext } from '../../db/shop-context.js';
 import { emitLiveEvent } from '../../live/emit-live-event.js';
@@ -146,6 +146,7 @@ interface BreachLeadRow {
   id: string;
   code: string;
   state: LeadState;
+  source: LeadSource;
   arrived_at: Date | null;
   sla_breached_at: Date | null;
 }
@@ -159,13 +160,14 @@ export const leadSlaBreachJob: JobDefinition = {
     const leadId = ctx.payload.leadId;
     if (typeof leadId !== 'string') return;
     const { rows } = await tx.client.query<BreachLeadRow>(
-      'select id, code, state, arrived_at, sla_breached_at from leads where shop_id = $1 and id = $2 for update',
+      'select id, code, state, source, arrived_at, sla_breached_at from leads where shop_id = $1 and id = $2 for update',
       [ctx.shop.shopId, leadId],
     );
     const lead = rows[0];
     if (!lead || !slaRunning({ state: lead.state }) || lead.sla_breached_at !== null || lead.arrived_at === null) return;
     // The setting may have changed since the timer was set: the current one decides.
-    const due = new Date(leadSlaDueAt(lead.arrived_at.getTime(), await slaSettings(tx.client, ctx.shop)));
+    const { settings, leadSlaCounting } = await readShopSettings(tx.client, ctx.shop);
+    const due = new Date(leadSlaDueAt(lead.arrived_at.getTime(), { leadSlaHours: settings.leadSlaHours, leadSlaCounting }));
     if (ctx.now < due) return;
     const updated = await tx.client.query<{ version: number }>(
       'update leads set sla_breached_at = $3, sla_breach_notified = true where shop_id = $1 and id = $2 returning version',
@@ -178,7 +180,8 @@ export const leadSlaBreachJob: JobDefinition = {
       summary: `Lead ${lead.code} marked late`,
       reference: lead.code,
       before: { slaBreachedAt: null },
-      after: { slaBreachedAt },
+      // The limit and who is told, as set when the lead passed (EP-28-S9 AC1, S14 AC3).
+      after: { slaBreachedAt, limitHours: settings.leadSlaHours, audience: settings.lateLeadAudience },
     });
     await emitOutboxEvent(tx.client, ctx.shop, 'lead.sla_passed', { leadId: lead.code, slaBreachedAt }, ctx.now);
     // "Lead arrived / passed its SLA" to staff and owner screens (EP-07-S11).
@@ -186,6 +189,7 @@ export const leadSlaBreachJob: JobDefinition = {
       entityId: lead.code,
       entityVersion: updated.rows[0].version,
       at: ctx.now,
+      payload: leadAlertPayload({ state: lead.state, source: lead.source, slaPhase: 'late' }),
     });
   },
 };

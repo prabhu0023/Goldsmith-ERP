@@ -16,6 +16,8 @@ function setup(answer: () => Response = () => json(200, { ok: true, items: [], n
     now: clock.now,
     fetchFn,
     windowLike: { navigator: { onLine: true }, addEventListener: () => {}, removeEventListener: () => {} },
+    // No client timings here, so the fetch counts are the cache's alone.
+    sampleRates: { liveEvent: 0, screenLoad: 0 },
   });
   const l = fakeLive('open');
   const detach = runtime.attach(l.live as LiveHandle);
@@ -29,7 +31,8 @@ const unmount = ({ runtime, detach }: ReturnType<typeof setup>) => {
 describe('session end (EP-08-S14 AC4, S15)', () => {
   it('S8 AC1: the runtime listens to one live client and nothing else', () => {
     const s = setup();
-    expect(s.l.counts()).toEqual({ status: 1, event: 1, refetch: 1 });
+    // Two event listeners: the cache bridge and the EP-37 timing reporter.
+    expect(s.l.counts()).toEqual({ status: 1, event: 2, refetch: 1 });
   });
   it('S1 AC5: a 401 from any call ends the session', async () => {
     const s = setup(() => json(401, { ok: false, code: 'unauthenticated', message: 'Sign in to continue.' }));

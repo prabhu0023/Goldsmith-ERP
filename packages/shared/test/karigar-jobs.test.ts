@@ -164,6 +164,10 @@ describe('hand-over rules (EP-20-S6, S7)', () => {
   it('S7 AC1: an on_bench job whose parcel was sent back goes back in the same parcel', () => {
     expect(assertHandOver(job('on_bench'), 'sent_back')).toBe('reset');
   });
+  it('S7 AC1, AC2: a sent-back job the karigar marked ready again also goes back in the same parcel', () => {
+    expect(assertHandOver(job('ready'), 'sent_back')).toBe('reset');
+    expect(assertHandOver(job('ready'), 'rechecking')).toBe('new_parcel');
+  });
   it('S6 AC3, S7 AC3: anything else is told to mark the job ready first', () => {
     expect(refusal(() => assertHandOver(job('on_bench'), null))).toBe('Mark the job ready before handing it over.');
     expect(refusal(() => assertHandOver(job('on_bench'), 'rechecking'))).toBe(JOB_MESSAGES.readyFirst);

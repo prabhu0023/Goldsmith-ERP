@@ -1,6 +1,7 @@
 /**
  * QC Tick (EP-21-S8): the three checks on one piece, by Staff or the Owner (there is no QC role,
- * BR-21-6). The parcel is locked and must be open (S13); the piece must be on it. All three parts
+ * BR-21-6). The parcel is locked and must be open (S13); the piece must be on it and not sent back
+ * (a send-back stands until the re-tag, user decision on review finding 3). All three parts
  * must be true ("Confirm all three checks first.") and the re-weigh must equal the tag's gross in
  * integer units, else the differs sentence. One check row per parcel and piece: a check already
  * stored answers success and writes nothing (S8 AC5). The row holds who checked, their name, the
@@ -18,6 +19,7 @@ export const qcTick: Handler<typeof contract.qcTick> = async (tx, ctx, input) =>
   assertParcelOpen(parcel);
   const piece = await lockPiece(tx, ctx, input.tagNo);
   if (piece === null || piece.parcel_id !== parcel.id) throw new DomainError(notInParcelMessage(input.tagNo.toUpperCase()));
+  if (piece.retag_requested_at !== null) throw new DomainError(PARCEL_MESSAGES.sentBackRetagFirst);
   if (!(input.scaleAgrees && input.hallmark && input.deductions)) throw new DomainError(PARCEL_MESSAGES.confirmAllChecks);
   const grossUnits = Number(piece.gross_units);
   if (input.reweighG !== grossUnits) throw new DomainError(reweighText(grossUnits, input.reweighG));

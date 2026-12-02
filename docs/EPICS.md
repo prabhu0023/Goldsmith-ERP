@@ -81,7 +81,7 @@ and the lead closes to "converted" only once both lines are routed.
 
 The artisan's phone-first view.
 
-- Screen: `k-jobs` (`src/components/karigar/KarigarPhone.tsx`), phone frame.
+- Screen: `k-jobs` (`src/components/karigar/KarigarPortal.tsx`), phone frame.
 - Mockup: 09.
 - Rules: shows only the signed-in karigar's own jobs; target gross/net, gold issued, wastage window;
   no prices, no customers, no other karigar's work. Accept a job and confirm the date; status updates;

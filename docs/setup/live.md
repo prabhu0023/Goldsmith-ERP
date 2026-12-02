@@ -43,7 +43,7 @@ All have the rule `shopFloor` (staff and owner), so a karigar is refused `forbid
 | --- | --- | --- |
 | `subscribeLiveChannel` | `connectionId, channel` | Joins `parcel:<code>` or `karigar_job:<code>` after the entity read check; at most 50 channels per stream. User and role channels come from the session and cannot be asked for. |
 | `unsubscribeLiveChannel` | `connectionId, channel` | Leaves an entity channel (and that parcel's presence). |
-| `joinParcelPresence` | `connectionId, parcelId` | Shows the caller on the parcel (and subscribes `parcel:<code>`); answers `{ ok, others }`. Repeat it as the heartbeat: the client repeats it every 10 s while the screen is open. |
+| `joinParcelPresence` | `connectionId, parcelId, pieceId?` | Shows the caller on the parcel (and subscribes `parcel:<code>`); answers `{ ok, others }`. `pieceId` (EP-21-S12) is the tag number open on the tag form; each entry in `others` carries `pieceId` only when its person gave one, and joining again with another `pieceId` moves the entry. Repeat it as the heartbeat: the client repeats it every 10 s while the screen is open. |
 | `leaveParcelPresence` | `connectionId, parcelId` | Leaves the parcel's presence list. |
 | `readRailBadges` | `{}` | `{ ok, badges: { decisions?, leads?, parcels?, stock? } }` for the caller's role (S9), by the shared `railBadgeCounts` rule. |
 
@@ -54,7 +54,7 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 | Topic | Name | Entity | Audience | Badge refresh |
 | --- | --- | --- | --- | --- |
 | `piece.billed` | Piece billed by one staff member | piece | `role:staff` + `role:owner` except the actor (EP-22-S7, S10) | yes |
-| `parcel.stopped` | Parcel stopped (mismatch or raised problem) | parcel | `role:owner` | yes |
+| `parcel.stopped` | Parcel stopped (mismatch or raised problem) | parcel | `role:owner` + `parcel:<code>` (EP-21-S13: the staff with the parcel open on the tag or check form, param `parcelId`) | yes |
 | `edit.proposed` | Edit proposed / token sent | piece_edit | `role:owner` | yes |
 | `edit.applied` | Edit applied | piece | `user:<proposer>` + `role:staff` | yes |
 | `lead.alert` | Lead arrived / passed its SLA | lead | `role:staff` + `role:owner` | yes |

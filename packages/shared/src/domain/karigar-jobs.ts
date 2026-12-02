@@ -131,15 +131,15 @@ export function assertTransition(job: TransitionJob, to: JobStatus): void {
 export type HandOverPath = 'new_parcel' | 'reset';
 /**
  * Refuse a hand-over the state order does not allow (EP-20-S6, S7): a cancelled or stopped job
- * cannot be handed over; a `ready` job makes a new parcel; an `on_bench` job whose parcel the owner
- * sent back (`parcelResolution` 'sent_back') goes back in the same parcel; anything else is told to
- * mark the job ready first.
+ * cannot be handed over; a job whose parcel the owner sent back (`parcelResolution` 'sent_back')
+ * goes back in the same parcel, from `on_bench` or after the karigar marked it `ready` again; any
+ * other `ready` job makes a new parcel; anything else is told to mark the job ready first.
  */
 export function assertHandOver(job: TransitionJob, parcelResolution: string | null): HandOverPath {
   if (job.cancelledAt !== null && job.cancelledAt !== undefined) throw new DomainError(JOB_MESSAGES.cancelled);
   if (job.stopped) throw new DomainError(JOB_MESSAGES.stopped);
+  if ((job.status === 'on_bench' || job.status === 'ready') && parcelResolution === 'sent_back') return 'reset';
   if (job.status === 'ready') return 'new_parcel';
-  if (job.status === 'on_bench' && parcelResolution === 'sent_back') return 'reset';
   throw new DomainError(JOB_MESSAGES.readyFirst);
 }
 export interface DueLabel {

@@ -18,9 +18,7 @@ export const ROLE_IDS = ['owner', 'staff', 'karigar'] as const satisfies readonl
  * feature epic that ports one into the contract deletes it from here; its rule stays.
  */
 export const PLANNED_OPERATIONS = [
-  'createLead',
   'confirmLead',
-  'startWorkingLead',
   'routeLeadItemToStock',
   'releaseHold',
   'confirmDueDate',
@@ -30,7 +28,6 @@ export const PLANNED_OPERATIONS = [
   'ownerSendBack',
   'ownerRecheckTag',
   'ownerAcceptLoss',
-  'raiseProblem',
   'clearProblem',
   'proposeEdit',
   'ownerAgreeEdit',
@@ -70,6 +67,7 @@ const RULES_REFUSED = 'Only the owner can change the shop rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
+const WHATSAPP_TEMPLATES_REFUSED = 'Only the owner can register and list WhatsApp templates.';
 const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
 
 const everyone = { roles: ['staff', 'owner', 'karigar'], refusal: DEFAULT_REFUSAL } as const;
@@ -87,6 +85,10 @@ export const OPERATION_RULES = {
   confirmLead: shopFloor,
   startWorkingLead: shopFloor,
   markLeadLost: shopFloor,
+  // The lead inbox and the late-leads summary (EP-28); a karigar never sees a lead.
+  listLeads: shopFloor,
+  readLead: shopFloor,
+  readLateLeads: shopFloor,
   routeLeadItemToStock: shopFloor,
   releaseHold: shopFloor,
   createOrderCopyAndJob: shopFloor,
@@ -98,10 +100,11 @@ export const OPERATION_RULES = {
   readOverdueJobs: shopFloor,
   cancelJob: shopFloor,
   readReorderDraft: shopFloor,
-  // Parcel intake (EP-21): arrival, added trays, the parcels-in list, one parcel, tags, re-tags,
+  // Parcel intake (EP-21): arrival, added or removed trays, the parcels-in list, one parcel, tags, re-tags,
   // the three checks and the send-back.
   recordParcelArrival: shopFloor,
   addParcelWeighings: shopFloor,
+  removeParcelWeighing: shopFloor,
   listParcels: shopFloor,
   readParcel: shopFloor,
   saveTag: shopFloor,
@@ -133,9 +136,15 @@ export const OPERATION_RULES = {
   readCustomer: shopFloor,
   findCustomerByPhone: shopFloor,
   recordConsent: shopFloor,
+  listConsentHistory: shopFloor,
+  // Deletion requests (EP-39-S7, S8): staff and owner record and list; the owner decides (below).
+  createDeletionRequest: shopFloor,
+  listDeletionRequests: shopFloor,
   onboardCustomer: shopFloor,
   sendWishes: shopFloor,
   sendBroadcast: shopFloor,
+  // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
+  readWhatsAppMessageStatus: shopFloor,
   // The default sentence, as the file service answered before the matrix (EP-09 file-roles.ts).
   deleteAttachment: { roles: SHOP_FLOOR, refusal: DEFAULT_REFUSAL },
   // The live channel (EP-07): entity channels and parcel presence are for the shop floor; a
@@ -175,10 +184,14 @@ export const OPERATION_RULES = {
   // Each caller's own notices (EP-11-S10); the handler scopes them to the session's user.
   listMyNotifications: everyone,
   markNotificationRead: everyone,
+  // Client telemetry (EP-37-S3, S7, S8): every signed-in screen reports its own errors and timings.
+  createClientErrorReport: everyone,
+  createClientTiming: everyone,
   // Karigar only, on their own jobs.
   listMyJobs: karigarOnly,
   readMyJob: karigarOnly,
   readMyBench: karigarOnly,
+  updateJobNote: karigarOnly,
   confirmDueDate: karigarOnly,
   addBenchPhoto: karigarOnly,
   // The owner, or a karigar on their own gold only; the handler scopes it (EP-18-S11).
@@ -206,6 +219,10 @@ export const OPERATION_RULES = {
   // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
   readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
+  decideDeletionRequest: ownerOnly('Only the owner can decide a deletion request.'),
+  // Access review (EP-39-S12).
+  readAccessReview: ownerOnly('Only the owner can run the access review.'),
+  recordAccessReview: ownerOnly('Only the owner can run the access review.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),
   readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },
@@ -223,6 +240,9 @@ export const OPERATION_RULES = {
   createAdjustmentEntry: ownerOnly('Only the owner can adjust the metal pool.'),
   readCustodySummary: ownerOnly('Only the owner can see where the gold is.'),
   readNotificationDelivery: ownerOnly(DELIVERY_REFUSED),
+  // WhatsApp templates (EP-12-S2): owner only until the operations-access question is decided.
+  createWhatsAppTemplate: ownerOnly(WHATSAPP_TEMPLATES_REFUSED),
+  listWhatsAppTemplates: ownerOnly(WHATSAPP_TEMPLATES_REFUSED),
   createUser: usersRule,
   resendActivation: usersRule,
   updateUserProfile: usersRule,

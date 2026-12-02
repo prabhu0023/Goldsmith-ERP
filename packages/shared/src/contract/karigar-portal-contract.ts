@@ -4,7 +4,7 @@
  * invoice, customer, lead or stock field is in any result.
  */
 import { z } from 'zod';
-import { createdResult } from './contract-fields.js';
+import { createdResult, okResult } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 import { myJob } from './users-contract.js';
@@ -32,6 +32,29 @@ export const karigarPortalOperations = {
     kind: 'read',
     input: z.object({}),
     result: z.object({ ok: z.literal(true), jobs: z.array(myJob), finishedThisYear: z.number().int() }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Write the bench note the desk reads (EP-20-S10a) on the karigar's own job that is not handed
+   * over or cancelled. Trimmed, at most 500 characters (FU-EP20-01); an empty note clears it.
+   */
+  updateJobNote: defineOperation({
+    name: 'updateJobNote',
+    kind: 'command',
+    input: z.object({ jobId: jobCode, version, benchNote: z.string().trim().max(500) }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Raise a problem on a job (EP-20-S8): the problem (PR-NNN) is stored open and the job stops
+   * until the owner starts it again. `id` is the problem code. A karigar raises only on their own
+   * job that is not handed over; EP-24 widens `targetKind` to parcels and pieces.
+   */
+  raiseProblem: defineOperation({
+    name: 'raiseProblem',
+    kind: 'create',
+    input: z.object({ targetKind: z.literal('job'), targetId: jobCode, text: z.string().max(1000) }),
+    result: createdResult,
     errors: ERROR_CODES,
   }),
 } as const;

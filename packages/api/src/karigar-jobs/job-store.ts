@@ -147,17 +147,19 @@ export function toDeskJob(row: DeskJobRow, now: Date): DeskJob {
 /**
  * Record "Karigar job status changed" (EP-19-S7) in the operation's transaction, for staff, the
  * owner and the karigar user linked to the job. The envelope carries the job code and version only.
+ * `payload` is merged over `{ status }` for the notification rules (EP-20-S8 sends
+ * `{ reason: 'stopped', problemId }`).
  */
 export async function emitJobChanged(
   tx: Tx,
   ctx: OperationCtx,
-  job: { code: string; karigarId: string; version: number; status: JobStatus },
+  job: { code: string; karigarId: string; version: number; status: JobStatus; payload?: Record<string, unknown> },
 ): Promise<void> {
   await emitLiveEvent(tx, ctx.shop, 'karigar_job.status_changed', {
     entityId: job.code,
     entityVersion: job.version,
     at: ctx.at,
-    payload: { status: job.status },
+    payload: { status: job.status, ...job.payload },
     karigarUserId: await karigarUserIdOf(tx.client, ctx.shop, job.karigarId),
   });
 }

@@ -15,6 +15,7 @@ import { loadShopContext } from '../../src/db/shop-context.js';
 import { emitLiveEvent, type LiveEmit } from '../../src/live/emit-live-event.js';
 import { createLiveChannel, type LiveChannel, type LiveChannelOptions } from '../../src/live/live-channel.js';
 import { type LivePublisher, type LivePublisherOptions, type LiveRow, createLivePublisher } from '../../src/live/publisher.js';
+import { silentLogger } from '../../src/observability/logger.js';
 import { runInTransaction, type Tx } from '../../src/pipeline/operation-transaction.js';
 import type { Clock } from '../../src/pipeline/server-clock.js';
 import { addKarigar, addPiece, newShop, type TestShop, testPool } from '../db/db-test-helpers.js';
@@ -48,6 +49,7 @@ export function shopPublisher(
     pool,
     clock: opts.clock ?? { now: () => new Date(SERVER_NOW.getTime()) },
     log: () => {},
+    logger: silentLogger,
     ...opts,
     shopIds: [shop.shopId],
   });
@@ -278,6 +280,7 @@ export async function startLiveHarness(opts: LiveHarnessOptions = {}): Promise<L
     clock,
     appUrl: LIVE_APP_URL,
     log,
+    logger: silentLogger,
     pollMs: 50,
     sweepMs: 100,
     heartbeatMs: 200,
@@ -291,6 +294,7 @@ export async function startLiveHarness(opts: LiveHarnessOptions = {}): Promise<L
     sessions,
     clock,
     log,
+    logger: silentLogger,
     live,
     auth: {
       installationShop: async () => shop.shopId,

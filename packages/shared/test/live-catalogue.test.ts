@@ -89,6 +89,8 @@ describe('live-event catalogue (EP-07-S11)', () => {
     // a user's own account events pass in the receiver filter regardless.
     expect(ENTITY_READ_PERMISSIONS.user).toEqual(['listUsers']);
     expect(ENTITY_READ_PERMISSIONS.piece).toEqual(['readPiece']);
+    // EP-28-S13 AC5: staff and owner read a lead, so they receive 'Lead arrived / passed its SLA'; a karigar does not.
+    expect(ENTITY_READ_PERMISSIONS.lead).toEqual(['readLead']);
     // Staff and owner read the pool balance, so they receive 'Metal pool changed'; a karigar does not (EP-18-S12).
     expect(ENTITY_READ_PERMISSIONS.metal_pool).toEqual(['readPoolBalance']);
     // EP-13-S14 AC4: staff and owner read the shop rules, so they receive 'Setting changed'; a karigar does not.

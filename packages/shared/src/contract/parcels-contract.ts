@@ -171,6 +171,17 @@ export const parcelOperations = {
     errors: ERROR_CODES,
   }),
   /**
+   * Remove one tray (its 1-based `trayNo`) from a weighed parcel before any tag is saved (S3 "add
+   * or remove trays before tagging"). The last weighing can't be removed; the rest are relabelled.
+   */
+  removeParcelWeighing: defineOperation({
+    name: 'removeParcelWeighing',
+    kind: 'command',
+    input: z.object({ parcelId: parcelCode, version, trayNo: z.number().int().min(1) }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /**
    * Tag one piece of the parcel (S5, S6, S7): a `draft` piece with its own weights, counted against
    * the manifest under the parcel lock. `id` is the tag number. A create, so the Idempotency-Key
    * answers a repeat with the same tag.

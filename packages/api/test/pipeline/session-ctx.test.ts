@@ -32,11 +32,13 @@ describeDb('actor from the session, time from the server clock (EP-03-S3, S1 AC6
     expect(call.ctx.by).toEqual({ id: h.userId, name: 'Rajesh Verma', role: 'staff' });
     expect(call.ctx.shop).toEqual(h.shop);
     expect(call.input).not.toHaveProperty('by');
-    const { rows } = await h.pool.query('select shop_id, taken_by_name from leads where code = $1 and shop_id = $2', [
-      res.body.id,
-      h.shop.shopId,
-    ]);
-    expect(rows).toEqual([{ shop_id: h.shop.shopId, taken_by_name: 'Rajesh Verma' }]);
+    const { rows } = await h.pool.query(
+      `select l.shop_id, l.taken_by, u.name as taken_by_name
+         from leads l join users u on u.shop_id = l.shop_id and u.id = l.taken_by
+        where l.code = $1 and l.shop_id = $2`,
+      [res.body.id, h.shop.shopId],
+    );
+    expect(rows).toEqual([{ shop_id: h.shop.shopId, taken_by: h.userId, taken_by_name: 'Rajesh Verma' }]);
   });
 
   it('AC2: the time is the server clock (UTC), not the at the body sends', async () => {

@@ -15,6 +15,7 @@ export const PARCEL_MESSAGES = {
   listContents: 'List what is inside the parcel.',
   alreadyWeighed: 'This parcel has already been weighed.',
   taggingStarted: 'Tagging has started. Weighings can no longer change.',
+  keepOneWeighing: 'A parcel keeps at least one weighing.',
   pickKarigar: 'Say which karigar it came from.',
   noJobSubtitle: 'Weigh the whole thing first, then say what is inside',
   // Tagging (S5, S6, S7).
@@ -28,6 +29,7 @@ export const PARCEL_MESSAGES = {
   photoNotYours: 'Pick a photo you uploaded that is not on another record.',
   // Checks (S8).
   confirmAllChecks: 'Confirm all three checks first.',
+  sentBackRetagFirst: 'This piece was sent back. Re-tag it before checking.',
   reweighMatches: 'Matches',
   checkEveryPiece: 'Check every piece before releasing the parcel.',
   noSeparateQc: 'There is no separate QC manager.',

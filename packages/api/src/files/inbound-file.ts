@@ -10,6 +10,8 @@
  *     delivered twice gives one StoredFile and one Attachment (AC5).
  *   - Stored with retention class po by the system actor "System (WhatsApp intake)" / "System
  *     (email intake)"; the attachment and its `po_attachment_stored` audit entry commit with it.
+ *   - Without a lead code (WhatsApp media before EP-29 makes the lead, EP-12-S8) the StoredFile is
+ *     kept on its own, with no attachment and no audit entry; the intake hands its id on.
  */
 import type pg from 'pg';
 import type { ShopContext } from '../db/shop-context.js';
@@ -35,8 +37,8 @@ export interface InboundFile {
   channel: InboundChannel;
   /** The provider's message id; a repeat delivery carries the same one. */
   messageKey: string;
-  /** The lead the intake created (LD-…). */
-  leadCode: string;
+  /** The lead the intake created (LD-…); unset keeps the file without attaching it. */
+  leadCode?: string;
   bytes: Buffer;
   originalName: string;
 }
@@ -68,7 +70,7 @@ export async function storeInboundFile(
     contentType = checkType(input.bytes.subarray(0, SNIFF_BYTES), 'po');
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
-    deps.log(`[files] inbound ${input.channel} file for ${input.leadCode} not kept: ${err.message}`);
+    deps.log(`[files] inbound ${input.channel} file for ${input.leadCode ?? input.messageKey} not kept: ${err.message}`);
     return { kept: false, reason: err.message };
   }
   const actor: FileActor = { id: null, name: systemActorName(CHANNEL_LABELS[input.channel]), role: 'system' };
@@ -87,13 +89,15 @@ export async function storeInboundFile(
             { originalName: input.originalName, retentionClass: 'po', uploadedBy: actor, at, inboundKey },
             deps.log,
           );
-          await attach(tx, shop, actor, at, { file, ownerType: 'lead', ownerId: input.leadCode, role: 'po' }, 'po_attachment_stored');
+          if (input.leadCode !== undefined) {
+            await attach(tx, shop, actor, at, { file, ownerType: 'lead', ownerId: input.leadCode, role: 'po' }, 'po_attachment_stored');
+          }
           return file.code;
         },
         errorLog,
       ),
     );
-    deps.log(`[files] inbound ${input.channel} file ${fileId} stored for ${input.leadCode}`);
+    deps.log(`[files] inbound ${input.channel} file ${fileId} stored for ${input.leadCode ?? input.messageKey}`);
     return { kept: true, fileId, repeated: false };
   } catch (err) {
     // The same message delivered twice at once: the other delivery stored it first.

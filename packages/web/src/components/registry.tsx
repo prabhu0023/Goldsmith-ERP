@@ -1,9 +1,16 @@
 import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { LeadCreate } from './leads/LeadCreate';
+import { LeadInbox } from './leads/LeadInbox';
 import { JobTracker } from './jobs/JobTracker';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
+import { KarigarPortal } from './karigar/KarigarPortal';
 import { MetalPoolPage } from './pool/MetalPoolPage';
+import { ParcelArrival } from './parcels/ParcelArrival';
+import { ParcelsList } from './parcels/ParcelsList';
+import { QcCheck } from './parcels/QcCheck';
+import { TagItem } from './parcels/TagItem';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
 import { Karigars } from './people/Karigars';
@@ -43,9 +50,16 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   security: SecurityLog,
   'shop-settings': ShopSettings,
   'metal-pool': MetalPoolPage,
+  leads: LeadInbox,
+  'lead-create': LeadCreate,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
   stock: ShowroomStock,
+  parcels: ParcelsList,
+  'parcel-arrival': ParcelArrival,
+  'parcel-tag': TagItem,
+  'parcel-qc': QcCheck,
+  'k-jobs': KarigarPortal,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

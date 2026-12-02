@@ -188,7 +188,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S8: Staff can pick only active karigars on the order copy and parcel forms
 
 - **Story ID:** EP-16-S8
-- **Status:** Partial: the picker and the active check are used on `order-copy` (EP-19); `parcel-arrival` does not use them yet (FU-030, EP-21).
+- **Status:** Done. The picker and the active check are used on `order-copy` (EP-19) and `parcel-arrival` (EP-21, branch `ep21-parcel-tagging`; FU-030 closed).
 - **Title:** Staff can pick only active karigars on the order copy and parcel forms
 - **As a:** Staff
 - **I want:** a karigar picker on `order-copy` and `parcel-arrival` that lists only active karigars with name, code, specialties and allowance, and no phone, location or scorecard, plus a shared server check that refuses an inactive or unknown karigar on those forms
@@ -290,7 +290,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S12: Karigar can see their own profile
 
 - **Story ID:** EP-16-S12
-- **Status:** Partial: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20). AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
+- **Status:** Partial: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - **Title:** Karigar can see their own profile
 - **As a:** Karigar
 - **I want:** the "Me" tab on my phone to show my own name, code, phone, workshop location, specialties, wastage allowed and finished jobs, read through Read My karigar profile

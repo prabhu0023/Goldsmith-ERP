@@ -7,7 +7,7 @@
  * (`optedIn`, `status`, `budgetINR`, `spentINR`, `id`).
  */
 import { z } from 'zod';
-import { CUSTOMER_GROUPS, STAFF_CONSENT_SOURCES } from '../domain/customer-rules.js';
+import { CONSENT_CHANNELS, CONSENT_KINDS, CONSENT_SOURCES, CUSTOMER_GROUPS, STAFF_CONSENT_SOURCES } from '../domain/customer-rules.js';
 import { createdResult, okResult, pageInput, pageResult } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
@@ -32,6 +32,19 @@ const customerFields = {
 };
 /** Grams as a four-decimal string, built from integer units. */
 const grams = z.string();
+/**
+ * One consent ledger entry (EP-39-S1). `recordedBy` is the staff member's name, null for System;
+ * `evidenceRef` is the inbound message id of a WhatsApp reply, else null.
+ */
+const consentEntry = z.object({
+  kind: z.enum(CONSENT_KINDS),
+  source: z.enum(CONSENT_SOURCES),
+  channel: z.enum(CONSENT_CHANNELS),
+  at: z.string(),
+  atLocal: z.string(),
+  recordedBy: z.string().nullable(),
+  evidenceRef: z.string().nullable(),
+});
 
 export const customerOperations = {
   createCustomer: defineOperation({
@@ -84,15 +97,7 @@ export const customerOperations = {
         notes: z.string().nullable(),
         optedIn: z.boolean(),
         /** Newest first. `recordedBy` is the staff member's name, null for System. */
-        consent: z.array(
-          z.object({
-            kind: z.enum(['opt_in', 'opt_out']),
-            source: z.enum(['counter', 'whatsapp_reply', 'form', 'import']),
-            at: z.string(),
-            atLocal: z.string(),
-            recordedBy: z.string().nullable(),
-          }),
-        ),
+        consent: z.array(consentEntry),
         /** Newest first, then by tag. */
         history: z.array(
           z.object({
@@ -129,6 +134,14 @@ export const customerOperations = {
     kind: 'command',
     input: z.object({ customerId, kind: z.enum(['opt_in', 'opt_out']), source: consentSource }),
     result: z.object({ ok: z.literal(true), optedIn: z.boolean(), recorded: z.boolean() }),
+    errors: ERROR_CODES,
+  }),
+  /** A customer's consent ledger, newest first by time then entry order (EP-39-S1). */
+  listConsentHistory: defineOperation({
+    name: 'listConsentHistory',
+    kind: 'list',
+    input: z.object({ customerId, ...pageInput }),
+    result: pageResult(consentEntry),
     errors: ERROR_CODES,
   }),
   eraseCustomer: defineOperation({

@@ -1,6 +1,6 @@
 import type { RouteId } from '../../nav';
 import { evaluate } from '../../store/selectors';
-import { type AppState, type Parcel, PROTOTYPE_PURITIES, purityOptionLabel, type RoleId } from '@goldsmith/shared';
+import type { AppState, Parcel, RoleId } from '@goldsmith/shared';
 
 export interface Target {
   id: RouteId;
@@ -21,18 +21,7 @@ export function parcelTarget(s: AppState, p: Parcel, role: RoleId): Target {
   return { id: 'parcel-match', params };
 }
 
-/** The next free tag number, one above the highest "TAG-n" already in use. */
-export function nextTagNumber(s: AppState): string {
-  let max = 0;
-  for (const p of s.pieces) {
-    const m = /^TAG-(\d+)$/.exec(p.id);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `TAG-${max + 1}`;
-}
 
-/** The prototype purities, from the one shared list the dev seed also loads (EP-15-S2). */
-export const PURITIES = PROTOTYPE_PURITIES.map((p) => ({ value: p.label, label: purityOptionLabel(p.label, p.fineness) }));
 
 /** "gap" in milligrams with a sign: "0", "−138 mg", "+0.3 mg". */
 export function gapText(gapG: number): string {
