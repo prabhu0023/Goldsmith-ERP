@@ -52,12 +52,17 @@ export interface InboundMessageInput {
   senderAddress: string | null;
   senderName: string | null;
   subject: string | null;
-  /** When the message arrived; the lead's arrival and SLA start (S3 AC2). */
+  /** When the message arrived; the lead's arrival and SLA start (S3 AC2) unless leadArrivedAt is set. */
   receivedAt: Date;
+  /**
+   * The lead's arrival and SLA start when it is not receivedAt: the backfill hands old messages
+   * over with the backfill time, so they do not breach their SLA at once (review 2026-12-03).
+   */
+  leadArrivedAt?: Date;
   text: string | null;
   /** StoredFile codes of the attachments kept (EP-09 Create Inbound file), in order. */
   fileCodes: readonly string[];
-  /** One inboundNotKeptNote per attachment that was not kept (S4 AC3). */
+  /** Lines added to the lead's message: one inboundNotKeptNote per attachment not kept (S4 AC3), and mail server warnings. */
   notKeptNotes: readonly string[];
   /** The WhatsApp OutboundMessage code replied to, when Meta names it. */
   repliedToOutboundCode: string | null;
@@ -251,7 +256,7 @@ export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date,
     state: 'needs_glance',
     confidence,
     title,
-    arrivedAt: input.receivedAt,
+    arrivedAt: input.leadArrivedAt ?? input.receivedAt,
     customerName,
     phone: input.senderPhone,
     customerId: customer?.id ?? null,

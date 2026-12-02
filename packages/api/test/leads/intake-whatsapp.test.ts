@@ -252,10 +252,22 @@ describeDb('EP-29 WhatsApp lead intake', () => {
       await scheduleWhatsAppLeadBackfill(pool, s.shop.ctx, s.clock.now());
       await scheduler.tick();
       const leads = await leadsOf(pool, s.shop);
+      // The leads arrive, and their SLA starts, at the backfill time; the intake rows keep the original time.
+      const backfilledAt = s.clock.now();
       expect(leads.map((l) => [l.code, l.title, l.arrived_at])).toEqual([
-        ['LD-2026-001', 'Ramesh Sharma', new Date(MESSAGE_AT)],
-        ['LD-2026-002', 'A photo we could not read · +91 90037 44120', new Date(Date.parse(MESSAGE_AT) + 60_000)],
+        ['LD-2026-001', 'Ramesh Sharma', backfilledAt],
+        ['LD-2026-002', 'A photo we could not read · +91 90037 44120', backfilledAt],
       ]);
+      expect((await intakeRowsOf(pool, s.shop)).map((r) => r.received_at)).toEqual([
+        new Date(MESSAGE_AT),
+        new Date(Date.parse(MESSAGE_AT) + 60_000),
+      ]);
+      const timers = await pool.query<{ due_at: Date }>(
+        `select due_at from pending_jobs where shop_id = $1 and job_name = 'lead-sla-breach' and status = 'pending'`,
+        [s.shop.shopId],
+      );
+      expect(timers.rows).toHaveLength(2);
+      for (const t of timers.rows) expect(t.due_at.getTime()).toBeGreaterThan(backfilledAt.getTime());
       expect((await inboundOf(pool, s.shop.ctx)).map((r) => [r.provider_message_id, r.handed_to_lead_code])).toEqual([
         ['wamid.B.1', 'LD-2026-001'],
         ['wamid.B.2', 'LD-2026-002'],

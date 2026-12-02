@@ -14,7 +14,10 @@
  *      `<Message-ID or SES id>:<index>` (one file per attachment however often it arrives, S4 AC4);
  *      a refused file is an inboundNotKeptNote and the lead is still made (S4 AC3); without file
  *      storage each attachment gets the EP-12 storage-off note.
- *   5. intakeInboundMessage runs in the job's transaction with the SES receive time as the
+ *   5. SES's verdicts (review 2026-12-03): on virus FAIL no attachment is stored and each gets
+ *      VIRUS_NOTE; on spam FAIL the lead gets SPAM_NOTE; on SPF or DKIM FAIL it gets
+ *      UNVERIFIED_SENDER_NOTE. The lead is still made, and staff can close it as Not an order.
+ *   6. intakeInboundMessage runs in the job's transaction with the SES receive time as the
  *      arrival (S2 AC2).
  * The log holds ids and codes only, never the subject, text or an address.
  */
@@ -36,12 +39,24 @@ export interface EmailIntakeJobDeps {
   /** Gets ids and codes only. */
   log?: (line: string) => void;
 }
+const verdictStatus = z.string().nullable().default(null);
 const payloadSchema = z.object({
   bucket: z.string().min(1),
   key: z.string().min(1),
   sesMessageId: z.string().min(1),
   receivedAt: z.iso.datetime({ offset: true }),
+  // A job scheduled before verdicts were read has none.
+  verdicts: z
+    .object({ virus: verdictStatus, spam: verdictStatus, spf: verdictStatus, dkim: verdictStatus })
+    .default({ virus: null, spam: null, spf: null, dkim: null }),
 });
+/** The line put on the lead for each attachment of an email SES found a virus in. */
+export const VIRUS_NOTE = inboundNotKeptNote('the mail server found a virus in this email.');
+/** The line put on the lead of an email SES marked as spam. */
+export const SPAM_NOTE = 'The mail server marked this email as possible spam.';
+/** The line put on the lead of an email whose sender SES could not verify (SPF or DKIM failed). */
+export const UNVERIFIED_SENDER_NOTE = 'The mail server could not verify the sender of this email.';
+const FAIL = 'FAIL';
 /** The ids in a References / In-Reply-To / Message-ID header, without the angle brackets. */
 function headerIds(value: string | undefined): string[] {
   if (value === undefined) return [];
@@ -84,7 +99,8 @@ export function emailIntakeJob(deps: EmailIntakeJobDeps): JobDefinition {
         log(`[email] intake job ${ctx.runCode} has a payload it cannot read; skipped`);
         return;
       }
-      const { bucket, key, sesMessageId, receivedAt } = parsed.data;
+      const { bucket, key, sesMessageId, receivedAt, verdicts } = parsed.data;
+      const virus = verdicts.virus === FAIL;
       // A read failure throws, so the job is tried again.
       const raw = await deps.source.fetchRaw(bucket, key);
       const email = await PostalMime.parse(raw);
@@ -96,6 +112,10 @@ export function emailIntakeJob(deps: EmailIntakeJobDeps): JobDefinition {
       const notKeptNotes: string[] = [];
       const keyBase = emailMessageId ?? sesMessageId;
       for (const [index, attachment] of email.attachments.entries()) {
+        if (virus) {
+          notKeptNotes.push(VIRUS_NOTE);
+          continue;
+        }
         if (!deps.files) {
           notKeptNotes.push(STORAGE_OFF_NOTE);
           continue;
@@ -109,6 +129,8 @@ export function emailIntakeJob(deps: EmailIntakeJobDeps): JobDefinition {
         if (stored.kept) fileCodes.push(stored.fileId);
         else notKeptNotes.push(inboundNotKeptNote(stored.reason));
       }
+      if (verdicts.spam === FAIL) notKeptNotes.push(SPAM_NOTE);
+      if (verdicts.spf === FAIL || verdicts.dkim === FAIL) notKeptNotes.push(UNVERIFIED_SENDER_NOTE);
       // The inbound row needs a sender; an email without a From address is kept under SES's id.
       const senderAddress = from.address ?? nonEmpty(email.returnPath)?.toLowerCase() ?? `unknown:${sesMessageId}`;
       const { leadCode, duplicate } = await intakeInboundMessage(tx, ctx.shop, ctx.now, {
@@ -127,6 +149,7 @@ export function emailIntakeJob(deps: EmailIntakeJobDeps): JobDefinition {
         notKeptNotes,
         repliedToOutboundCode: null,
       });
+      if (virus) log(`[email] message ${sesMessageId}: virus verdict FAIL, ${email.attachments.length} attachment(s) not stored`);
       log(`[email] message ${sesMessageId} handed to lead intake as ${leadCode}${duplicate ? ' (a copy)' : ''}`);
     },
   };

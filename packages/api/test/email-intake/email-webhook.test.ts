@@ -122,11 +122,26 @@ describeDb('EP-29-S2 email webhook (SES -> SNS)', () => {
           run_key: 'ses-good-1',
           status: 'pending',
           due_at: SERVER_NOW,
-          payload: { bucket: BUCKET, key: 'inbound/ses-good-1', sesMessageId: 'ses-good-1', receivedAt: '2026-12-01T10:00:00.000Z' },
+          payload: {
+            bucket: BUCKET,
+            key: 'inbound/ses-good-1',
+            sesMessageId: 'ses-good-1',
+            receivedAt: '2026-12-01T10:00:00.000Z',
+            verdicts: { virus: null, spam: null, spf: null, dkim: null },
+          },
           max_attempts: 5,
         },
       ]);
       expect(certs.urls.every((u) => u.startsWith('https://sns.ap-south-1.amazonaws.com/'))).toBe(true);
+      await clear();
+    });
+    it("SES's virus, spam, SPF and DKIM verdicts are handed to the job", async () => {
+      await clear();
+      const message = received('ses-verdicts', { verdicts: { virus: 'FAIL', spam: 'PASS', spf: 'FAIL', dkim: 'GRAY' } });
+      expect((await post(signSns(message))).status).toBe(200);
+      expect((await jobs()).map((j) => (j.payload as { verdicts: unknown }).verdicts)).toEqual([
+        { virus: 'FAIL', spam: 'PASS', spf: 'FAIL', dkim: 'GRAY' },
+      ]);
       await clear();
     });
     it('an SES notification that is not a received email is acknowledged without a job', async () => {

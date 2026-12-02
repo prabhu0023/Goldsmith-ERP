@@ -3,7 +3,9 @@
  * message to a lead intake that made no lead, so those InboundMessages were processed with no
  * handed_to_lead_code. This job hands each such message (not an opt-out) to the EP-29 intake once,
  * with its text, kept media, replied-to OutboundMessage and received time, and sets
- * handed_to_lead_code. Rows are locked `for update skip locked`; a handed row no longer matches, so
+ * handed_to_lead_code. The lead arrives, and its SLA starts, at the backfill time; the intake
+ * message keeps the original received time. An old message therefore does not breach its SLA and
+ * send late notices the moment it is handed over. Rows are locked `for update skip locked`; a handed row no longer matches, so
  * a second run does nothing. Notes about media that was not kept were not stored, so they are not
  * on a backfilled lead. Scheduled once at each start for the installation shop (src/index.ts).
  */
@@ -51,6 +53,7 @@ export const whatsappLeadBackfillJob: JobDefinition = {
         senderName: null,
         subject: null,
         receivedAt: row.received_at,
+        leadArrivedAt: ctx.now,
         text: row.text,
         fileCodes: row.media_file_ids,
         notKeptNotes: [],

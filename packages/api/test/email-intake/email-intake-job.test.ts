@@ -5,6 +5,7 @@
  */
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SPAM_NOTE, UNVERIFIED_SENDER_NOTE, VIRUS_NOTE } from '../../src/email-intake/email-intake-job.js';
 import { STORAGE_OFF_NOTE } from '../../src/whatsapp/inbound.js';
 import { leadSlaSettings, loadLead, toLeadRow } from '../../src/leads/lead-store.js';
 import { describeDb, testPool } from '../db/db-test-helpers.js';
@@ -106,6 +107,45 @@ describeDb('EP-29 email lead intake', () => {
       await s.deliver(buildMime({ text: 'two', messageId: 'm2@x', inReplyTo: '<m1@x>' }), { sesMessageId: 'ses-t2' });
       await s.deliver(buildMime({ text: 'three', messageId: 'm3@x' }), { sesMessageId: 'ses-t3' });
       expect((await emailRowsOf(s.shop.shopId)).map((r) => r.thread_id)).toEqual(['root@x', 'm1@x', 'm3@x']);
+    });
+  });
+  describe('SES verdicts', () => {
+    const PASS = { virus: 'PASS', spam: 'PASS', spf: 'PASS', dkim: 'PASS' };
+    it('virus FAIL: no attachment is stored, each gets the virus note, and the lead is still made', async () => {
+      const s = await startEmailIntake(pool, 'Email virus');
+      await s.deliver(
+        buildMime({
+          subject: SUBJECT,
+          text: BODY,
+          attachments: [
+            { filename: 'po.pdf', contentType: 'application/pdf', bytes: pdf() },
+            { filename: 'design.jpg', contentType: 'image/jpeg', bytes: await jpeg() },
+          ],
+        }),
+        { sesMessageId: 'ses-virus', verdicts: { ...PASS, virus: 'FAIL' } },
+      );
+      const [lead] = await leadsOf(pool, s.shop);
+      expect(lead).toMatchObject({ state: 'needs_glance', message: [BODY, VIRUS_NOTE, VIRUS_NOTE].join('\n') });
+      expect(await attachmentsOf(pool, s.shop, lead.code)).toEqual([]);
+      expect(s.storage.objects.size).toBe(0);
+      const { rows } = await pool.query('select count(*)::int as n from stored_files where shop_id = $1', [s.shop.shopId]);
+      expect(rows[0].n).toBe(0);
+      expect(s.lines).toContain('[email] message ses-virus: virus verdict FAIL, 2 attachment(s) not stored');
+    });
+    it('spam FAIL and SPF or DKIM FAIL add warnings to the lead and keep the attachments', async () => {
+      const s = await startEmailIntake(pool, 'Email spam');
+      await s.deliver(buildMime({ subject: SUBJECT, text: BODY, attachments: [{ filename: 'po.pdf', contentType: 'application/pdf', bytes: pdf() }] }), {
+        sesMessageId: 'ses-spam',
+        verdicts: { ...PASS, spam: 'FAIL', dkim: 'FAIL' },
+      });
+      const [lead] = await leadsOf(pool, s.shop);
+      expect(lead.message).toBe([BODY, SPAM_NOTE, UNVERIFIED_SENDER_NOTE].join('\n'));
+      expect(await attachmentsOf(pool, s.shop, lead.code)).toHaveLength(1);
+    });
+    it('all PASS adds nothing', async () => {
+      const s = await startEmailIntake(pool, 'Email pass');
+      await s.deliver(buildMime({ subject: SUBJECT, text: BODY }), { sesMessageId: 'ses-pass', verdicts: PASS });
+      expect((await leadsOf(pool, s.shop))[0].message).toBe(BODY);
     });
   });
   describe('S4 email attachments', () => {

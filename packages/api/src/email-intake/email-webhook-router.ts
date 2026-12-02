@@ -42,6 +42,14 @@ export interface EmailIntakePayload {
   sesMessageId: string;
   /** SES mail.timestamp (ISO 8601). */
   receivedAt: string;
+  /** SES receipt verdict statuses ("PASS", "FAIL", …); null when SES sent none. */
+  verdicts?: EmailVerdicts;
+}
+export interface EmailVerdicts {
+  virus: string | null;
+  spam: string | null;
+  spf: string | null;
+  dkim: string | null;
 }
 /** The configured SES intake: inbox, topic and bucket (EmailIntakeConfig without the region). */
 export interface EmailWebhookSettings {
@@ -66,12 +74,18 @@ export interface EmailWebhookRouterDeps extends EmailIntakeAppDeps {
   maxBodyBytes: number;
   log: (line: string) => void;
 }
+/** An SES verdict (PASS, FAIL, GRAY, PROCESSING_FAILED, DISABLED); missing when SES sent none. */
+const verdict = z.looseObject({ status: z.string() }).optional();
 /** The fields of an SES `Received` notification this code reads; others pass through. */
 const sesReceived = z.looseObject({
   notificationType: z.literal('Received'),
   mail: z.looseObject({ messageId: z.string().min(1), timestamp: z.iso.datetime({ offset: true }) }),
   receipt: z.looseObject({
     recipients: z.array(z.string()),
+    virusVerdict: verdict,
+    spamVerdict: verdict,
+    spfVerdict: verdict,
+    dkimVerdict: verdict,
     action: z.looseObject({ type: z.string(), bucketName: z.string().optional(), objectKey: z.string().optional() }),
   }),
 });
@@ -136,6 +150,12 @@ export function createEmailWebhookRouter(deps: EmailWebhookRouterDeps): Router {
         key: action.objectKey,
         sesMessageId: mail.messageId,
         receivedAt: mail.timestamp,
+        verdicts: {
+          virus: receipt.virusVerdict?.status ?? null,
+          spam: receipt.spamVerdict?.status ?? null,
+          spf: receipt.spfVerdict?.status ?? null,
+          dkim: receipt.dkimVerdict?.status ?? null,
+        },
       };
       await withTransaction(pool, async (client) => {
         const shopId = await installationShop(client);

@@ -72,6 +72,8 @@ export interface SesMail {
   bucket?: string;
   objectKey?: string;
   timestamp?: string;
+  /** SES receipt verdict statuses; unset leaves them out. */
+  verdicts?: { virus?: string; spam?: string; spf?: string; dkim?: string };
   /** Sender and subject as SES puts them in commonHeaders (checked to stay out of logs). */
   source?: string;
   subject?: string;
@@ -92,6 +94,10 @@ export function sesReceivedMessage(m: SesMail = {}): Record<string, unknown> {
     receipt: {
       timestamp: m.timestamp ?? '2026-12-01T10:00:00.000Z',
       recipients: m.recipients ?? [INBOX],
+      ...(m.verdicts?.virus ? { virusVerdict: { status: m.verdicts.virus } } : {}),
+      ...(m.verdicts?.spam ? { spamVerdict: { status: m.verdicts.spam } } : {}),
+      ...(m.verdicts?.spf ? { spfVerdict: { status: m.verdicts.spf } } : {}),
+      ...(m.verdicts?.dkim ? { dkimVerdict: { status: m.verdicts.dkim } } : {}),
       action: { type: 'S3', topicArn: TOPIC_ARN, bucketName: m.bucket ?? BUCKET, objectKeyPrefix: 'inbound/', objectKey: m.objectKey ?? `inbound/${sesMessageId}` },
     },
   };
@@ -178,7 +184,10 @@ export async function startEmailIntake(pool: pg.Pool, name: string, opts: { at?:
   const lines: string[] = [];
   const files = { storage, clock, limits: { maxBytes: opts.maxBytes ?? 10 * MB }, log: (l: string) => lines.push(l) };
   const job = emailIntakeJob({ pool, source, files: opts.storage === false ? undefined : files, log: (l) => lines.push(l) });
-  const deliver = async (raw: Buffer, m: { sesMessageId: string; receivedAt?: string }) => {
+  const deliver = async (
+    raw: Buffer,
+    m: { sesMessageId: string; receivedAt?: string; verdicts?: { virus: string | null; spam: string | null; spf: string | null; dkim: string | null } },
+  ) => {
     const key = `inbound/${m.sesMessageId}`;
     source.put(BUCKET, key, raw);
     await scheduleJob(pool, shop.ctx, {
@@ -187,7 +196,13 @@ export async function startEmailIntake(pool: pg.Pool, name: string, opts: { at?:
       dueAt: clock.now(),
       maxAttempts: EMAIL_INTAKE_MAX_ATTEMPTS,
       now: clock.now(),
-      payload: { bucket: BUCKET, key, sesMessageId: m.sesMessageId, receivedAt: m.receivedAt ?? '2026-12-01T10:00:00.000Z' },
+      payload: {
+        bucket: BUCKET,
+        key,
+        sesMessageId: m.sesMessageId,
+        receivedAt: m.receivedAt ?? '2026-12-01T10:00:00.000Z',
+        ...(m.verdicts ? { verdicts: m.verdicts } : {}),
+      },
     });
     await makeScheduler(pool, clock, shop, [job]).tick();
   };
