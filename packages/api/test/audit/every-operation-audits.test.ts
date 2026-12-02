@@ -633,7 +633,7 @@ describeDb('production jobs audit their changes (EP-06-S6, EP-10-S12)', () => {
   it('edit-token-expiry', async () => {
     const shop = await newJobsShop(pool);
     const now = Date.parse('2026-11-01T10:00:00Z');
-    await addPieceEdit(pool, shop, { code: 'ED-602', tokenRef: 'tokref-602', tokenIssuedAt: new Date(now - 11 * MIN) });
+    await addPieceEdit(pool, shop, { code: 'ED-602', tokenIssuedAt: new Date(now - 11 * MIN) });
     await makeScheduler(pool, manualClock(new Date(now)), shop, [editTokenExpiryJob]).tick();
     const kinds = await kindsIn(shop.shopId);
     expect(kinds.length).toBeGreaterThan(0);

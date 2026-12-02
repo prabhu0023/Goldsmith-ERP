@@ -61,7 +61,7 @@ describeDb('EP-07-S6 karigar receives only own-job events', () => {
   it('S6 AC3: piece billed, lead alert, edit proposed and metal pool events never reach a karigar', async () => {
     await h.emit('piece.billed', { entityId: 'TAG-6001', entityVersion: 2, actorUserId: sanjay.id });
     await h.emit('lead.alert', { entityId: 'LD-2026-601', entityVersion: 1 });
-    await h.emit('edit.proposed', { entityId: 'ED-601', entityVersion: 1 });
+    await h.emit('edit.proposed', { entityId: 'ED-601', entityVersion: 1, proposerUserId: null });
     await h.emit('metal_pool.changed', { entityId: 'metal-pool', entityVersion: 4 });
     await waitEntity(r, 'metal-pool');
     for (const c of [l, m]) {

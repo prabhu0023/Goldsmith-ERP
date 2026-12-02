@@ -20,7 +20,7 @@
  * A karigar is reached only through the job in the event (karigarUserIdOf), so a karigar never
  * hears about another karigar's job, a lead, a customer or stock (S3 AC2, AC3).
  */
-import { jobOverdueDays, type JobStatus, type RoleId, shopDate, unitsToGrams } from '@goldsmith/shared';
+import { EDIT_FIELD_WORDS, type EditableField, jobOverdueDays, type JobStatus, type RoleId, shopDate, unitsToGrams } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { ShopContext } from '../db/shop-context.js';
 import { scheduleJob } from '../jobs/job-store.js';
@@ -122,36 +122,35 @@ const parcelStopped: EventRule = async (tx, event, { shop, now, log }) => {
   });
 };
 
-const FIELD_NAMES: Record<string, string> = {
-  grossG: 'gross weight',
-  stoneG: 'stone weight',
-  stoneCount: 'stone count',
-  purity: 'purity',
-  huid: 'HUID',
-  name: 'name',
-};
 
 const editProposed: EventRule = async (tx, event, { shop, now, log }) => {
   const code = event.entityId;
   if (code === null) return;
-  // token_ref is never read: no token reaches a notification (S5 AC3).
+  // EP-25 emits edit.proposed again on agree, refuse and void; only the proposal itself is a notice.
+  const status = event.payload.status;
+  if (status !== undefined && status !== null && status !== 'proposed') return;
+  // edit_tokens is never read: no token reaches a notification (S5 AC3).
   const { rows } = await tx.client.query<{
     field: string;
     before_units: string | null;
     after_units: string | null;
     before_text: string | null;
     after_text: string | null;
+    before_count: number | null;
+    after_count: number | null;
     proposed_by_name: string | null;
     tag_no: string;
   }>(
-    `select e.field, e.before_units, e.after_units, e.before_text, e.after_text, e.proposed_by_name, p.tag_no
+    `select e.field, e.before_units, e.after_units, e.before_text, e.after_text, e.before_count, e.after_count,
+            e.proposed_by_name, p.tag_no
        from piece_edits e join pieces p on p.shop_id = e.shop_id and p.id = e.piece_id
       where e.shop_id = $1 and e.code = $2`,
     [shop.shopId, code],
   );
   const edit = rows[0];
   if (!edit) return log('[notify] edit.proposed for an unknown edit; skipped', { edit: code });
-  const shown = (units: string | null, value: string | null) => (units === null ? (value ?? '') : `${unitsToGrams(Number(units))} g`);
+  const shown = (units: string | null, count: number | null, value: string | null) =>
+    units !== null ? `${unitsToGrams(Number(units))} g` : count !== null ? String(count) : (value ?? '');
   await createNotifications(tx, shop, {
     sourceKey: event.id,
     sourceEventName: sourceName(event.topic),
@@ -160,10 +159,10 @@ const editProposed: EventRule = async (tx, event, { shop, now, log }) => {
     entityId: code,
     variables: {
       proposerName: edit.proposed_by_name ?? 'Staff',
-      field: FIELD_NAMES[edit.field] ?? edit.field,
+      field: EDIT_FIELD_WORDS[edit.field as EditableField] ?? edit.field,
       tagNo: edit.tag_no,
-      before: shown(edit.before_units, edit.before_text),
-      after: shown(edit.after_units, edit.after_text),
+      before: shown(edit.before_units, edit.before_count, edit.before_text),
+      after: shown(edit.after_units, edit.after_count, edit.after_text),
     },
     recipients: without(await usersWithRoles(tx.client, shop, ['owner']), text(event.payload.actorUserId)),
     at: now,

@@ -71,6 +71,7 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
       before_units: 486_000,
       after_units: 486_500,
       status: 'applied',
+      decided_by_id: h.userId,
       proposed_at: new Date('2026-11-09T05:00:00Z'),
       decided_at: new Date('2026-11-09T06:00:00Z'),
     });
@@ -79,6 +80,7 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
       before_text: '9X82K0',
       after_text: '9X82K1',
       status: 'applied',
+      decided_by_id: h.userId,
       proposed_by_name: 'Deepak Rao',
       proposed_at: new Date('2026-11-10T05:00:00Z'),
       decided_at: new Date('2026-11-10T06:00:00Z'),
