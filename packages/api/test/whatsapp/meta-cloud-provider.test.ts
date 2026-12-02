@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { metaCloudProvider } from '../../src/whatsapp/meta-cloud-provider.js';
-import { WhatsAppProviderError } from '../../src/whatsapp/provider.js';
+import { MediaTooLargeError, WhatsAppProviderError } from '../../src/whatsapp/provider.js';
 const TOKEN = 'fake-meta-token-qx7731';
 interface Seen {
   method: string;
@@ -128,6 +128,25 @@ describe('metaCloudProvider (EP-12-S1)', () => {
       ['GET', '/v21.0/media-77', `Bearer ${TOKEN}`],
       ['GET', '/v21.0/files/media-77', `Bearer ${TOKEN}`],
     ]);
+  });
+  it('stops a media download at the caller\'s limit, by its declared length or while streaming', async () => {
+    const big = Buffer.alloc(5000, 1);
+    let declare = true;
+    reply = (req, res) => {
+      if (req.url === '/v21.0/media-88') return json(res, 200, { url: `${base}/files/media-88`, mime_type: 'image/jpeg' });
+      res.setHeader('content-type', 'image/jpeg');
+      if (declare) {
+        res.setHeader('content-length', String(big.length));
+        res.end(big);
+      } else {
+        res.write(big.subarray(0, 2500));
+        res.end(big.subarray(2500));
+      }
+    };
+    await expect(provider().downloadMedia('media-88', 4096)).rejects.toBeInstanceOf(MediaTooLargeError);
+    declare = false;
+    await expect(provider().downloadMedia('media-88', 4096)).rejects.toBeInstanceOf(MediaTooLargeError);
+    expect((await provider().downloadMedia('media-88', 5000)).bytes).toEqual(big);
   });
   it('S1 AC4: ping is up when the business account answers and down when it does not', async () => {
     reply = (_req, res) => json(res, 200, { id: 'waba-1' });

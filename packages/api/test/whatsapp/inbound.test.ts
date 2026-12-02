@@ -22,6 +22,7 @@ import {
   inboundOf,
   messagesChange,
   metaBody,
+  metaTime,
   queueWebhook,
   runWebhookHandler,
   textMessage,
@@ -97,6 +98,14 @@ describeDb('EP-12-S7, S10 inbound messages', () => {
       ]);
       expect(s.logs.join('\n')).not.toContain('9003744120');
       expect(s.logs.join('\n')).not.toContain('gold chains');
+    });
+    it('the window ends 24 hours after the message was sent, also when the job runs late', async () => {
+      const s = await setup();
+      s.clock.advance(3 * 60 * 60 * 1000);
+      await s.deliver(textMessage('wamid.S7.late', PRIYA_PHONE, PO_TEXT, { timestamp: metaTime('2026-12-01T05:00:00.000Z') }));
+      const [row] = await inboundOf(pool, s.shop.ctx);
+      expect(row.received_at).toEqual(new Date('2026-12-01T08:30:00.000Z'));
+      expect(row.window_ends_at).toEqual(new Date('2026-12-02T05:00:00.000Z'));
     });
     it('AC2: the same message id delivered again stores no second row and does not call lead intake again', async () => {
       const s = await setup();

@@ -109,6 +109,18 @@ describeDb('EP-12-S6 inbound webhook', () => {
       ]);
       expect(intake.handoffs).toHaveLength(1);
     });
+    it('a signed body with a receipt status this code does not know is accepted, not refused', async () => {
+      await clear();
+      const raw = JSON.stringify(
+        metaBody({
+          field: 'messages',
+          value: { messages: [textMessage('wamid.S6.2', PHONE, TEXT)], statuses: [{ id: 'wamid.out.1', status: 'deleted', timestamp: '1764567000' }] },
+        }),
+      );
+      expect((await signed(raw)).status).toBe(200);
+      expect(await jobs()).toHaveLength(1);
+      await clear();
+    });
     it('a signed body of the wrong shape is a validation error and stores nothing', async () => {
       await clear();
       for (const raw of ['{"object":"page","entry":[]}', JSON.stringify(metaBody({ field: 'messages', value: { messages: [{ id: 'x' }] } })), 'not json']) {

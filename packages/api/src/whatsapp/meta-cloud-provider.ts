@@ -10,6 +10,7 @@
  */
 import { maskPhone } from '../auth/mask.js';
 import {
+  MediaTooLargeError,
   type RegisterTemplateRequest,
   type SendTemplateRequest,
   type SendTextRequest,
@@ -28,6 +29,30 @@ export interface MetaCloudProviderOptions {
 export const DEFAULT_META_TIMEOUT_MS = 10000;
 interface MetaError {
   error?: { message?: unknown; code?: unknown; error_data?: { details?: unknown } };
+}
+/** The body, read only up to `maxBytes`: a larger declared or streamed body is cancelled. */
+async function cappedBody(res: Response, maxBytes: number | undefined): Promise<Buffer> {
+  if (maxBytes === undefined) return Buffer.from(await res.arrayBuffer());
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel();
+    throw new MediaTooLargeError(maxBytes);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new MediaTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }
 const digitsOnly = (phone: string): string => phone.replace(/[^0-9]/g, '');
 const TEMPLATE_STATUS: Record<string, 'pending' | 'approved' | 'rejected'> = { APPROVED: 'approved', REJECTED: 'rejected' };
@@ -120,7 +145,7 @@ export function metaCloudProvider(options: MetaCloudProviderOptions): WhatsAppPr
       log(`[whatsapp] template ${name} submitted`);
       return { providerTemplateId: answer.id, status: TEMPLATE_STATUS[String(answer.status)] ?? 'pending' };
     },
-    async downloadMedia(mediaId: string) {
+    async downloadMedia(mediaId: string, maxBytes?: number) {
       const meta = await json<{ url?: unknown; mime_type?: unknown }>(
         await call(`${apiBaseUrl}/${encodeURIComponent(mediaId)}`, { method: 'GET' }, []),
       );
@@ -128,7 +153,7 @@ export function metaCloudProvider(options: MetaCloudProviderOptions): WhatsAppPr
         throw new WhatsAppProviderError('unavailable', 'The WhatsApp provider sent no media link.');
       }
       const res = await call(meta.url, { method: 'GET' }, []);
-      const bytes = Buffer.from(await res.arrayBuffer());
+      const bytes = await cappedBody(res, maxBytes);
       const mimeType = typeof meta.mime_type === 'string' ? meta.mime_type : (res.headers.get('content-type') ?? 'application/octet-stream');
       return { bytes, mimeType };
     },

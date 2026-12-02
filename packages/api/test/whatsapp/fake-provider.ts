@@ -4,6 +4,7 @@
  * Never touches the network.
  */
 import {
+  MediaTooLargeError,
   type RegisterTemplateRequest,
   type SendTemplateRequest,
   type SendTextRequest,
@@ -79,9 +80,15 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
     this.bodies.set(request.name, request.body);
     return { providerTemplateId: `fake-tpl-${this.registered.length}`, status: 'pending' as const };
   }
-  async downloadMedia(mediaId: string) {
+  /** Media ids whose download was stopped at the size limit. */
+  readonly stoppedAtLimit: string[] = [];
+  async downloadMedia(mediaId: string, maxBytes?: number) {
     const found = this.media.get(mediaId);
     if (!found) throw new WhatsAppProviderError('rejected', 'The WhatsApp provider has no such media (404)', 100);
+    if (maxBytes !== undefined && found.bytes.length > maxBytes) {
+      this.stoppedAtLimit.push(mediaId);
+      throw new MediaTooLargeError(maxBytes);
+    }
     return found;
   }
 }

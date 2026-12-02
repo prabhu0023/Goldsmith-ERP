@@ -93,6 +93,8 @@ describeDb('EP-12-S8 inbound media', () => {
     const notes = s.intake.handoffs.map((h) => h.notKeptNotes);
     expect(notes[0]).toEqual([`The attachment was not kept: ${typeRefusedMessage('po')}`]);
     expect(notes[1]).toEqual([`The attachment was not kept: ${tooLargeMessage(4096)}`]);
+    // The big file is stopped at EP-09's limit while downloading, not read whole first.
+    expect(s.fake.stoppedAtLimit).toEqual(['media-big']);
   });
   it('AC4: a redelivered message gives one stored file, also when the first run rolled back after storing it', async () => {
     const s = await setup();

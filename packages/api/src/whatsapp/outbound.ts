@@ -12,6 +12,9 @@
  *   2. the claim: a queued row in its own transaction. Its idempotency key is unique among rows
  *      that did not fail, so a repeat of a sent key returns the first result and calls nobody
  *      (S3 AC5), and a retry after a failure adds a new row (S12 AC2);
+ *      A row still queued after STALE_QUEUED_MS (the provider timeout plus a margin) was left by a
+ *      process that died or could not record the outcome; the next claim with its key marks it
+ *      failed and claims a new row, so the key is never blocked for good;
  *   3. the provider call with the plain values (secrets only in memory), then the row sent, or
  *      failed with a redacted reason that names the template; on the caller's last attempt the
  *      failure goes to the alerting hook with message id, template name and error code only
@@ -25,6 +28,7 @@ import { loadShopContext, type ShopContext } from '../db/shop-context.js';
 import { withTransaction } from '../db/transaction.js';
 import type { WhatsAppMessage, WhatsAppSender } from '../notifications/whatsapp-sender.js';
 import type { Clock } from '../pipeline/server-clock.js';
+import { DEFAULT_META_TIMEOUT_MS } from './meta-cloud-provider.js';
 import { type WhatsAppProvider, WhatsAppProviderError } from './provider.js';
 import { resolveSender, type SenderIdentity } from './sender-identities.js';
 import { redactWhatsAppText } from './whatsapp-redact.js';
@@ -103,6 +107,9 @@ export const WINDOW_CLOSED = 'The conversation with this number has closed, so o
 export const SESSION_PRICE = 'WhatsApp messages in v1 carry no price.';
 export const NO_PHONE = 'This person has no WhatsApp number, so nothing was sent.';
 export const SEND_RUNNING = 'A WhatsApp send with this key is still running.';
+/** How long a queued row may wait for its outcome before a later claim with its key gives it up. */
+export const STALE_QUEUED_MS = DEFAULT_META_TIMEOUT_MS + 50_000;
+export const STALE_QUEUED_REASON = 'No outcome was recorded for this send in time, so it was given up and sent again.';
 export const notApprovedSentence = (name: string): string =>
   `The WhatsApp template ${name} is not approved yet, so this message was not sent.`;
 const refuse = (reason: RefusalReason, message: string): SendResult => ({ status: 'refused', reason, message });
@@ -142,6 +149,13 @@ type Claimed = { kind: 'claimed'; id: string; code: string } | { kind: 'done'; r
 async function claim(deps: OutboundDeps, shop: ShopContext, c: Claim): Promise<Claimed> {
   const now = deps.clock.now();
   return withTransaction(deps.pool, async (client) => {
+    if (c.idempotencyKey !== undefined) {
+      await client.query(
+        `update whatsapp_outbound_messages set status = 'failed', failure_reason = $4
+          where shop_id = $1 and idempotency_key = $2 and status = 'queued' and created_at < $3`,
+        [shop.shopId, c.idempotencyKey, new Date(now.getTime() - STALE_QUEUED_MS), STALE_QUEUED_REASON],
+      );
+    }
     const code = await nextCode(client, shop, { table: 'whatsapp_outbound_messages', prefix: `WA-${now.getUTCFullYear()}`, pad: 5 });
     const { rows } = await client.query<{ id: string }>(
       `insert into whatsapp_outbound_messages (shop_id, code, recipient_type, recipient_user_id, recipient_customer_id, recipient_phone,

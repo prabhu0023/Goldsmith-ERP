@@ -113,10 +113,12 @@ export const messagesChange = (...messages: Array<Record<string, unknown>>): Met
     messages,
   },
 });
+/** When the test messages were sent: 11:00 in the shop on 1 Dec 2026, the tests' NOW. */
+export const MESSAGE_AT = '2026-12-01T05:30:00.000Z';
 export const textMessage = (id: string, from: string, body: string, extra: Record<string, unknown> = {}) => ({
   id,
   from,
-  timestamp: '1764567000',
+  timestamp: metaTime(MESSAGE_AT),
   type: 'text',
   text: { body },
   ...extra,
@@ -124,7 +126,7 @@ export const textMessage = (id: string, from: string, body: string, extra: Recor
 export const imageMessage = (id: string, from: string, mediaId: string, extra: Record<string, unknown> = {}) => ({
   id,
   from,
-  timestamp: '1764567000',
+  timestamp: metaTime(MESSAGE_AT),
   type: 'image',
   image: { id: mediaId, mime_type: 'image/jpeg', sha256: 'c2hhMjU2', ...extra },
 });

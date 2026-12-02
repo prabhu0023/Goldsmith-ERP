@@ -33,7 +33,8 @@ export interface WhatsAppProvider {
   sendTemplate(request: SendTemplateRequest): Promise<{ providerMessageId: string }>;
   sendText(request: SendTextRequest): Promise<{ providerMessageId: string }>;
   registerTemplate(request: RegisterTemplateRequest): Promise<{ providerTemplateId: string; status: 'pending' | 'approved' | 'rejected' }>;
-  downloadMedia(mediaId: string): Promise<{ bytes: Buffer; mimeType: string }>;
+  /** Throws MediaTooLargeError, without reading the rest, once the body passes `maxBytes`. */
+  downloadMedia(mediaId: string, maxBytes?: number): Promise<{ bytes: Buffer; mimeType: string }>;
   /** Whether the provider answers; never throws. */
   ping(): Promise<'up' | 'down'>;
 }
@@ -47,5 +48,12 @@ export class WhatsAppProviderError extends Error {
   ) {
     super(message);
     this.name = 'WhatsAppProviderError';
+  }
+}
+/** A media download stopped because the file is larger than the caller's limit (EP-09's). */
+export class MediaTooLargeError extends WhatsAppProviderError {
+  constructor(readonly maxBytes: number) {
+    super('rejected', `The WhatsApp media is larger than ${maxBytes} bytes.`);
+    this.name = 'MediaTooLargeError';
   }
 }

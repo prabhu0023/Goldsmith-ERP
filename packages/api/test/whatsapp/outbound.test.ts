@@ -14,6 +14,8 @@ import {
   type OutboundDeps,
   type OutboundFailure,
   SEND_RUNNING,
+  STALE_QUEUED_MS,
+  STALE_QUEUED_REASON,
   type SendResult,
   sendSessionMessage,
   sendTemplateMessage,
@@ -181,6 +183,23 @@ describeDb('EP-12 outbound sends', () => {
       expect(await sendEditToken(s, { idempotencyKey: 'notify:NT-2026-00042' })).toEqual({ ...sent, repeated: true });
       expect(s.fake.calls).toHaveLength(1);
       expect(await outboundOf(pool, s.shop.ctx)).toHaveLength(1);
+    });
+    it('a row left queued past the provider timeout no longer blocks its key: the next send gives it up and sends', async () => {
+      const s = await setup();
+      // The first send's process never records an outcome (it died, or the update failed).
+      s.fake.holdNext(new Promise<void>(() => {}));
+      void sendEditToken(s, { idempotencyKey: 'notify:NT-2026-00043' });
+      while (s.fake.calls.length === 0) await new Promise((r) => setTimeout(r, 5));
+      s.clock.advance(STALE_QUEUED_MS - 1000);
+      await expect(sendEditToken(s, { idempotencyKey: 'notify:NT-2026-00043' })).rejects.toThrow(SEND_RUNNING);
+      s.clock.advance(2000);
+      const retried = await sendEditToken(s, { idempotencyKey: 'notify:NT-2026-00043' });
+      expect(retried).toEqual({ status: 'sent', messageId: 'WA-2026-00002', providerMessageId: 'wamid.fake.1', repeated: false });
+      expect((await outboundOf(pool, s.shop.ctx)).map((r) => [r.code, r.status, r.failure_reason])).toEqual([
+        ['WA-2026-00001', 'failed', STALE_QUEUED_REASON],
+        ['WA-2026-00002', 'sent', null],
+      ]);
+      expect(await sendEditToken(s, { idempotencyKey: 'notify:NT-2026-00043' })).toEqual({ ...retried, repeated: true });
     });
   });
   describe('S3 AC6, S4 AC4: no browser session can send', () => {

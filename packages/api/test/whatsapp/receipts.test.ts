@@ -24,12 +24,14 @@ import {
   addWaCustomer,
   DEFAULT_SENDER_REF,
   fakeIntake,
+  inboundOf,
   metaBody,
   outboundOf,
   queueWebhook,
   receipt,
   statusesChange,
   templateChange,
+  textMessage,
 } from './whatsapp-test-helpers.js';
 const NOW = '2026-12-01T05:30:00.000Z';
 const DELIVERED_AT = '2026-12-01T05:30:04.000Z';
@@ -152,6 +154,20 @@ describeDb('EP-12-S9 receipts through the webhook job', () => {
     await s.apply(statusesChange(receipt(providerId, 'read', READ_AT)));
     expect(await notice()).toMatchObject({ status: 'read', read_at: new Date(READ_AT) });
     expect((await outboundOf(pool, s.shop.ctx)).map((r) => [r.source_kind, r.status])).toEqual([['notification', 'read']]);
+  });
+  it('a receipt status this code does not apply (e.g. deleted) is ignored; the message in the same body is still stored', async () => {
+    const s = await setup();
+    const sent = await s.toSanjay();
+    await s.apply({
+      field: 'messages',
+      value: {
+        messages: [textMessage('wamid.S9.mixed', '919003744120', 'Is my ring ready?')],
+        statuses: [receipt(sent.providerMessageId, 'deleted', DELIVERED_AT), receipt(sent.providerMessageId, 'delivered', DELIVERED_AT)],
+      },
+    });
+    expect(await s.times(sent.messageId)).toMatchObject({ status: 'delivered', delivered_at: new Date(DELIVERED_AT) });
+    expect((await inboundOf(pool, s.shop.ctx)).map((r) => r.provider_message_id)).toEqual(['wamid.S9.mixed']);
+    expect(s.logs).toContain('[whatsapp] receipt with a status this code does not apply ignored');
   });
   it('AC6: a receipt for an unknown provider id is ignored and logged without phone or text', async () => {
     const s = await setup();

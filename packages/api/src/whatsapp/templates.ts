@@ -40,6 +40,9 @@ export function createWhatsAppTemplate(provider: WhatsAppProvider | undefined): 
   return async (tx, ctx, input) => {
     if (!provider) throw new DomainError(NOT_CONNECTED_TEMPLATE);
     checkTemplateText(input.language, input.body);
+    // Two owners registering one name at once: the second waits here for the first to commit and
+    // then finds the name taken, so Meta never gets a template the database does not keep.
+    await tx.client.query("select pg_advisory_xact_lock(hashtext('whatsapp_template:' || $1 || ':' || $2))", [ctx.shop.shopId, input.name]);
     const taken = await tx.client.query('select 1 from whatsapp_templates where shop_id = $1 and name = $2', [ctx.shop.shopId, input.name]);
     if (taken.rows.length > 0) throw new ValidationError('name', `A WhatsApp template named ${input.name} already exists.`);
     const secrets = secretPositions(input.purpose, input.body, input.secretVariables);

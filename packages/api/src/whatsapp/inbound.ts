@@ -5,14 +5,16 @@
  * Each inbound message:
  *   1. is stored once: `insert … on conflict (shop_id, provider_message_id) do nothing`, so a
  *      redelivery or a second worker at the same moment adds no row (S7 AC2, AC3); received_at is
- *      the server clock (UTC) and the conversation window ends WHATSAPP_WINDOW_HOURS later;
+ *      the server clock (UTC) and the conversation window ends WHATSAPP_WINDOW_HOURS after the
+ *      message's own timestamp (Meta's window), so a delayed or retried job does not lengthen it;
  *   2. is locked, and skipped when it was already processed (no second handoff);
  *   3. an opt-out keyword (the whole text, trimmed, any case) switches off the consent of the
  *      customer with that phone, as System (WhatsApp intake), and is not handed to lead intake
  *      (S10, S7 AC6). A phone no customer has changes nothing (S10 AC4);
  *   4. otherwise each image or document is downloaded with the provider credentials and stored
- *      through EP-09 Create Inbound file, keyed `<wamid>:<media id>` (S8 AC1, AC4); a refused
- *      file is a note in the handoff and the message still goes on (S8 AC3);
+ *      through EP-09 Create Inbound file, keyed `<wamid>:<media id>` (S8 AC1, AC4); the download
+ *      stops at EP-09's size limit; a refused file is a note in the handoff and the message still
+ *      goes on (S8 AC3);
  *   5. is handed to lead intake with the replied-to OutboundMessage when Meta names it (S7 AC4),
  *      and handed_to_lead_code, media_file_ids and processed_at are set in this transaction
  *      (S7 AC5).
@@ -25,15 +27,16 @@ import { SYSTEM_ACTORS } from '../audit/audit-writer.js';
 import { findCustomerByPhone, recordConsentEvent } from '../customers/index.js';
 import { loadCustomerForUpdate } from '../customers/customer-store.js';
 import type { ShopContext } from '../db/shop-context.js';
+import { tooLargeMessage } from '../files/file-limits.js';
 import { type InboundFileDeps, inboundNotKeptNote, storeInboundFile } from '../files/inbound-file.js';
 import type { JobCtx, JobDefinition } from '../jobs/job-definition.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import type { LeadIntake } from './lead-intake.js';
 import type { OutboundFailure } from './outbound.js';
-import { type WhatsAppProvider, WhatsAppProviderError } from './provider.js';
+import { MediaTooLargeError, type WhatsAppProvider, WhatsAppProviderError } from './provider.js';
 import { applyReceipt } from './receipts.js';
 import { applyTemplateStatus } from './templates.js';
-import { type MessagesValue, type TemplateStatusValue, type WebhookMessage, webhookBody } from './webhook-payload.js';
+import { isReceiptStatus, type MessagesValue, type TemplateStatusValue, type WebhookMessage, webhookBody } from './webhook-payload.js';
 import { WHATSAPP_WEBHOOK_JOB, WHATSAPP_WEBHOOK_MAX_ATTEMPTS } from './webhook-router.js';
 import { redactWhatsAppText } from './whatsapp-redact.js';
 export interface WebhookJobDeps {
@@ -70,8 +73,13 @@ async function keepMedia(deps: WebhookJobDeps, ctx: JobCtx, message: WebhookMess
     }
     let media: { bytes: Buffer; mimeType: string };
     try {
-      media = await deps.provider.downloadMedia(item.id);
+      media = await deps.provider.downloadMedia(item.id, deps.files.limits.maxBytes);
     } catch (err) {
+      if (err instanceof MediaTooLargeError) {
+        log(`[whatsapp] media of ${message.id} is over the size limit; not kept`);
+        out.notes.push(inboundNotKeptNote(tooLargeMessage(err.maxBytes)));
+        continue;
+      }
       // An outage is retried by the job; on the last attempt, or when Meta refuses, the message goes on with a note.
       const retry = err instanceof WhatsAppProviderError && err.kind !== 'rejected' && ctx.attempt < WHATSAPP_WEBHOOK_MAX_ATTEMPTS;
       if (retry) throw err;
@@ -102,11 +110,12 @@ async function processMessage(
   const phone = plusDigits(message.from);
   const text = message.text?.body ?? null;
   const receivedAt = ctx.now;
+  const windowEnds = new Date(windowEndsAt(providerTime(message.timestamp, receivedAt).getTime()));
   await tx.client.query(
     `insert into whatsapp_inbound_messages (shop_id, provider_message_id, sender_phone, text, received_at, window_ends_at, dedupe_key)
      values ($1, $2, $3, $4, $5, $6, $7)
      on conflict (shop_id, provider_message_id) do nothing`,
-    [shop.shopId, message.id, phone, text, receivedAt, new Date(windowEndsAt(receivedAt.getTime())), `whatsapp:${message.id}`],
+    [shop.shopId, message.id, phone, text, receivedAt, windowEnds, `whatsapp:${message.id}`],
   );
   const { rows } = await tx.client.query<{ id: string; processed_at: Date | null }>(
     'select id, processed_at from whatsapp_inbound_messages where shop_id = $1 and provider_message_id = $2 for update',
@@ -182,6 +191,10 @@ export function whatsappWebhookJob(deps: WebhookJobDeps): JobDefinition {
             const value = change.value as MessagesValue;
             for (const message of value.messages ?? []) await processMessage(tx, ctx, deps, message, log);
             for (const status of value.statuses ?? []) {
+              if (!isReceiptStatus(status.status)) {
+                log('[whatsapp] receipt with a status this code does not apply ignored');
+                continue;
+              }
               await applyReceipt(
                 tx,
                 ctx.shop,

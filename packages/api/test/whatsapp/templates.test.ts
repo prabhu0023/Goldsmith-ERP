@@ -151,6 +151,14 @@ describeDb('EP-12-S2 WhatsApp templates', () => {
       body: { code: 'validation', message: 'The body has no variable {{2}}.', field: 'secretVariables' },
     });
   });
+  it('two owners registering one name at once: one is stored, the other is refused, and Meta gets it once', async () => {
+    const before = fake.registered.length;
+    const input = { ...WISH, name: 'wish_anniversary', body: 'Happy anniversary {{1}} from all of us at JGD.' };
+    const answers = await Promise.all([h.asOwner('createWhatsAppTemplate', input), h.asOwner('createWhatsAppTemplate', input)]);
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 400]);
+    expect(answers.find((a) => a.status === 400)?.body).toMatchObject({ code: 'validation', field: 'name' });
+    expect(fake.registered.slice(before).map((r) => r.name)).toEqual(['wish_anniversary']);
+  });
   it('a provider refusal answers rule_refused naming the template, with nothing stored', async () => {
     const failing = new FakeWhatsAppProvider();
     failing.registerTemplate = async () => {

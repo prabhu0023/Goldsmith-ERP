@@ -18,9 +18,13 @@ export const webhookMessage = z.looseObject({
   /** Present on a reply: the provider id of the message replied to. */
   context: z.looseObject({ id: z.string().optional() }).optional(),
 });
+/** The receipt statuses the job applies; any other status Meta sends is accepted and ignored. */
+export const RECEIPT_STATUSES = ['sent', 'delivered', 'read', 'failed'] as const;
+export type ReceiptStatus = (typeof RECEIPT_STATUSES)[number];
+export const isReceiptStatus = (status: string): status is ReceiptStatus => (RECEIPT_STATUSES as readonly string[]).includes(status);
 export const webhookStatus = z.looseObject({
   id: z.string().min(1),
-  status: z.enum(['sent', 'delivered', 'read', 'failed']),
+  status: z.string(),
   timestamp: z.string().optional(),
   errors: z
     .array(z.looseObject({ code: z.number().optional(), title: z.string().optional(), message: z.string().optional() }))
