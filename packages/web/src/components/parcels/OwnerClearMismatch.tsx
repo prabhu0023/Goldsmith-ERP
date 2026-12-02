@@ -4,6 +4,7 @@ import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
+import { ProblemBanner } from '../problems/ProblemBanner';
 import { ActionButton, ActionError, Button, Card, Notice, PageHeader, QueryBoundary, SectionLabel, Select, Textarea } from '../ui';
 import {
   ownerAcceptLoss,
@@ -109,7 +110,12 @@ export function ClearView({ parcel, verdict: v, gapsPanel }: { parcel: ParcelDet
           <Notice tone="stop">Only the owner can clear a parcel. This page is for reading.</Notice>
         </div>
       )}
-      {v.openProblem && <p className="mb-5 text-sm text-ink-2">{MATCH_MESSAGES.clearProblemScreen}</p>}
+      {v.openProblem && (
+        <div className="mb-5 space-y-3">
+          <ProblemBanner targetKind="parcel" targetId={parcel.id} />
+          <p className="text-sm text-ink-2">{MATCH_MESSAGES.clearProblemScreen}</p>
+        </div>
+      )}
       {waiting && (
         <>
           <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">

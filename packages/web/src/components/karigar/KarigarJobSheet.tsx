@@ -5,6 +5,7 @@ import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Field, Notice, QueryBoundary, StatusChip, cn } from '../ui';
+import { ProblemBanner } from '../problems/ProblemBanner';
 import { BenchUpdate } from './BenchUpdate';
 import { KarigarRaiseProblem } from './KarigarRaiseProblem';
 import {
@@ -63,9 +64,12 @@ function Sheet({ job }: { job: MyJob }) {
         <StatusChip kind="job" value={job.stopped ? 'stopped' : job.status} size="karigar" />
       </div>
       {job.stopped && (
-        <Notice tone="stop" size="karigar">
-          {JOB_MESSAGES.stopped}
-        </Notice>
+        <>
+          <Notice tone="stop" size="karigar">
+            {JOB_MESSAGES.stopped}
+          </Notice>
+          <ProblemBanner targetKind="job" targetId={job.code} />
+        </>
       )}
       {cancelled && (
         <Notice tone="stop" size="karigar">
