@@ -54,6 +54,7 @@ describeDb('readPiece (EP-08, FU-013)', () => {
         designId: null,
         reorderCount: null,
         soldBy: null,
+        stockOut: null,
         photoFileIds: [],
         edits: [],
         history: [],
@@ -64,6 +65,11 @@ describeDb('readPiece (EP-08, FU-013)', () => {
     expect(await h.call('readPiece', { tagNo: TAG }, sanjay)).toEqual({ status: 200, body: expected });
   });
 
+  it('EP-26-S4: finds the piece when the tag is typed in lower case', async () => {
+    const res = await h.call('readPiece', { tagNo: TAG.toLowerCase() }, rajesh);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, piece: { tagNo: TAG } });
+  });
   it('answers not_found for an unknown tag and for another shop\'s tag', async () => {
     const other = await newShop(h.pool, 'Another shop');
     await addPiece(h.pool, other, 'TAG-OTHER-1');

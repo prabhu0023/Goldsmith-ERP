@@ -326,7 +326,9 @@ export function createFixtureHandlers(options: FixtureOptions = {}): Handlers<Te
       const code = await nextCode(tx.client, ctx.shop, { table: 'stock_outs', prefix: `SO-${ctx.at.getUTCFullYear()}` });
       const stockOut = await insertScoped<{ id: string }>(tx.client, ctx.shop, 'stock_outs', {
         code,
-        seller_name: ctx.by.name,
+        seller_user_id: ctx.by.id,
+        actor_user_id: ctx.by.id,
+        billing_ref: `REF-${code}`,
         invoice_no: `INV-${code}`,
         at: ctx.at,
       });

@@ -39,8 +39,10 @@ export const piece = z.object({
   designId: z.string().nullable(),
   /** Order copies made from its design; null when the piece has no design. */
   reorderCount: z.number().int().nullable(),
-  /** Who billed it (the actor of its move to billed); null unless billed. */
+  /** Who sold it: the seller of its stock-out, else the actor of its move to billed; null unless billed. */
   soldBy: z.string().nullable(),
+  /** The stock-out that billed it, with its tax invoice number (no amount); null unless billed. */
+  stockOut: z.object({ id: z.string(), invoiceNo: z.string() }).nullable(),
   /** Photo file codes in order. */
   photoFileIds: z.array(z.string()),
   /** Applied edits, oldest first. */

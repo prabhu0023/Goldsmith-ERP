@@ -53,6 +53,7 @@ Leads (EP-28, EP-29): manual intake, automatic WhatsApp and email (SES) intake, 
 Scale registry (EP-14): the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
 Parcel intake and tagging (EP-21): arrival, trays, tags, photos, checks, send-back, freeze, live tags and presence, with the acceptance map, are in [docs/setup/parcels.md](docs/setup/parcels.md).
 Stock and piece lifecycle (EP-22): the six states, the one transition function, the stock screen, live stock events and the acceptance map are in [docs/setup/stock.md](docs/setup/stock.md).
+Stock-out (EP-26): the sale operation and its transaction, the seller count, the stock-out screen, the seams and the acceptance map are in [docs/setup/stock-out.md](docs/setup/stock-out.md).
 Exact-match gate and owner clearance (EP-23): the verdict, release, send-back, re-check, accept-loss and the karigar's recent gaps, with the acceptance map, are in [docs/setup/match-gate.md](docs/setup/match-gate.md).
 Stop the line (EP-24): raising and clearing a problem on a parcel, job or piece, the freeze and restore rules, live events, audit and the acceptance map are in [docs/setup/problems.md](docs/setup/problems.md).
 Shop settings (EP-13): the owner's decisions, the settings page and the acceptance map are in [docs/setup/settings.md](docs/setup/settings.md).

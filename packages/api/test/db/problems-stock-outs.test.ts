@@ -45,13 +45,25 @@ describeDb('problems, scrap requests and stock-outs (EP-02-S10)', () => {
       `insert into scrap_requests (shop_id, code, piece_id, reason, status) values ($1, $2, $3, 'Broken', $4)`,
       [shopId, `SR-${randomUUID().slice(0, 8)}`, pieceId, status],
     );
-  const addStockOut = async (shop: TestShop, code: string) =>
+  let sellerCount = 0;
+  const addSeller = async (shop: TestShop): Promise<string> =>
     (
       await pool.query<{ id: string }>(
-        `insert into stock_outs (shop_id, code, invoice_no, at) values ($1, $2, 'INV-2026-0412', now()) returning id`,
-        [shop.shopId, code],
+        `insert into users (shop_id, name, phone, email, role, status)
+         values ($1, 'Rajesh Verma', $2, $3, 'staff', 'active') returning id`,
+        [shop.shopId, `+9199${String(++sellerCount).padStart(8, '0')}`, `${randomUUID()}@example.test`],
       )
     ).rows[0].id;
+  const addStockOut = async (shop: TestShop, code: string) => {
+    const sellerId = await addSeller(shop);
+    return (
+      await pool.query<{ id: string }>(
+        `insert into stock_outs (shop_id, code, seller_user_id, actor_user_id, billing_ref, invoice_no, at)
+         values ($1, $2, $3, $3, 'REF-1', 'INV-2026-0412', now()) returning id`,
+        [shop.shopId, code, sellerId],
+      )
+    ).rows[0].id;
+  };
   const addStockOutPiece = (shop: TestShop, stockOutId: string, pieceId: string, position: number) =>
     pool.query('insert into stock_out_pieces (shop_id, stock_out_id, piece_id, position) values ($1, $2, $3, $4)', [
       shop.shopId,
@@ -118,5 +130,11 @@ describeDb('problems, scrap requests and stock-outs (EP-02-S10)', () => {
     const cols = await columnsOf(pool, 'stock_outs');
     expect(cols.amount_inr).toMatchObject({ type: 'numeric', nullable: true, default: null });
     expect(cols.invoice_no).toMatchObject({ type: 'text', nullable: false });
+    expect(cols.billing_ref).toMatchObject({ type: 'text', nullable: false });
+    expect(cols.seller_user_id).toMatchObject({ type: 'uuid', nullable: false });
+    expect(cols.actor_user_id).toMatchObject({ type: 'uuid', nullable: false });
+    expect(cols.customer_id).toMatchObject({ type: 'uuid', nullable: true, default: null });
+    expect(cols.seller_id).toBeUndefined();
+    expect(cols.seller_name).toBeUndefined();
   });
 });

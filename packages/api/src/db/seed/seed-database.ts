@@ -61,6 +61,7 @@ export const SEEDED_TABLES = [
   'karigar_specialties',
   'staff_members',
   'users',
+  'seller_sales_counts',
   'consent_events',
   'customers',
   'customer_history',
@@ -326,6 +327,11 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
       const row = await ins('users', { ...values, status: 'pending_activation' });
       userByName.set(values.name as string, row.id as string);
     };
+    const userId = (name: string): string => {
+      const id = userByName.get(name);
+      if (id === undefined) throw new Error(`Seed: no user named ${name}`);
+      return id;
+    };
     for (const st of state.staff) {
       await addUser({
         name: st.name,
@@ -334,6 +340,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         role: st.role,
         code: st.id,
       });
+    }
+    // Sale counts live on seller_sales_counts, not on users (their bump_version trigger would fail an owner's open edit).
+    for (const st of state.staff) {
+      await ins('seller_sales_counts', { user_id: userId(st.name), sales_count: st.salesCount });
     }
     for (const k of state.karigars) {
       await addUser({
@@ -383,8 +393,8 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
       await ins('stock_outs', {
         id: ref('stockOut', so.id),
         code: so.id,
-        seller_id: ref('staff', so.sellerId),
-        seller_name: so.sellerName,
+        seller_user_id: userId(so.sellerName),
+        actor_user_id: userId(so.sellerName),
         billing_ref: so.ref,
         invoice_no: so.invoiceNo,
         at: time(so.at),
