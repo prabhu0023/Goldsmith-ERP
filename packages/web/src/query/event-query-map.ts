@@ -17,6 +17,8 @@ export const REAL_READS = [
   'listUsers',
   'readPiece',
   'readMyJob',
+  'listMyJobs',
+  'readMyBench',
   'listKarigars',
   'listKarigarPicker',
   'readKarigarScorecard',
@@ -48,7 +50,6 @@ export const PLANNED_READS = [
   'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
   'listLeads', // EP-28 leads inbox
-  'readKarigarJobs', // EP-20 karigar portal
 ] as const;
 
 export type ReadName = (typeof REAL_READS)[number] | (typeof PLANNED_READS)[number];
@@ -77,7 +78,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readJobTracker,
     R.readOverdueJobs,
     R.readJobSettlement,
-    R.readKarigarJobs,
+    R.readMyBench,
+    R.listMyJobs,
     R.readMyJob,
     R.listDecisions,
     R.listKarigars,

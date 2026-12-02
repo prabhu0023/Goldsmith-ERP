@@ -86,6 +86,11 @@ describe('event to query map (S8 AC2)', () => {
     expect(opsOf('metal_pool.changed')).toEqual(['readPoolBalance', 'listPoolEntries', 'readCustodySummary', 'readGoldWithKarigar', 'listKarigars', 'readKarigarScorecard']);
   });
 
+  it('EP-20-S11 AC1: a job status change refetches the karigar bench and job list, which are real reads', () => {
+    expect(opsOf('karigar_job.status_changed')).toEqual(expect.arrayContaining(['readMyBench', 'listMyJobs', 'readMyJob']));
+    for (const op of ['readMyBench', 'listMyJobs'] as const) expect(REAL_READS).toContain(op);
+    expect(PLANNED_READS as readonly string[]).not.toContain('readKarigarJobs');
+  });
   it('EP-19-S7: the job reads are real contract reads, not planned ones', () => {
     for (const op of ['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement'] as const) {
       expect(REAL_READS).toContain(op);
