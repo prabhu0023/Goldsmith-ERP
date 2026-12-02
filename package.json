@@ -44,7 +44,12 @@
     "restore:files": "npm run restore:files -w @goldsmith/api --",
     "check:files": "npm run check:files -w @goldsmith/api --",
     "drill:run": "npm run drill:run -w @goldsmith/api --",
-    "drill:record": "npm run drill:record -w @goldsmith/api --"
+    "drill:record": "npm run drill:record -w @goldsmith/api --",
+    "secret:record": "npm run secret:record -w @goldsmith/api --",
+    "pentest:scope": "npm run pentest:scope -w @goldsmith/api --",
+    "pentest:finding": "npm run pentest:finding -w @goldsmith/api --",
+    "pentest:decide": "npm run pentest:decide -w @goldsmith/api --",
+    "pentest:check": "npm run pentest:check -w @goldsmith/api --"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

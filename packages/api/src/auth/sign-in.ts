@@ -9,6 +9,7 @@
  * refusal to its error after the commit.
  */
 import type { RoleId } from '@goldsmith/shared';
+import { holdSecrets } from '../audit/audit-writer.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import { writeAuthAudit } from './auth-audit.js';
 import { lockRow, recordFailure, resetFailures } from './lockout.js';
@@ -52,6 +53,8 @@ interface UserRow {
 export async function signIn(tx: Tx, deps: SignInDeps, req: SignInRequest): Promise<SignInOutcome> {
   const { client } = tx;
   const { shopId, at, deviceLabel } = req;
+  // No entry this sign-in writes may hold the submitted password (EP-39-S10).
+  holdSecrets(client, [req.password]);
   const { rows } = await client.query<UserRow>(
     `select id, name, role, status, password_hash from users
       where shop_id = $1 and phone_e164 = $2 and status <> 'deactivated'`,

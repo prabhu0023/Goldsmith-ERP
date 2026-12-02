@@ -10,6 +10,7 @@
  * A reset does not clear an active lockout (open question in the stories).
  */
 import { AUTH_MESSAGES, DomainError, type RoleId } from '@goldsmith/shared';
+import { holdSecrets } from '../audit/audit-writer.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import type { AccountMailer } from './account-mail.js';
@@ -64,6 +65,7 @@ export async function resetPassword(
   { shopId, token, password, at }: { shopId: string; token: string; password: string; at: Date },
 ): Promise<void> {
   assertPasswordPolicy(password);
+  holdSecrets(tx.client, [token, password]);
   const { userId } = await consumeLink(tx.client, { shopId, token, purpose: 'reset', at });
   const { rows } = await tx.client.query<UserRow>(
     'select id, name, role, email, status from users where shop_id = $1 and id = $2 for update',

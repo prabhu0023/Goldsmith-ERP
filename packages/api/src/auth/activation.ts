@@ -7,6 +7,7 @@
  *     active. Audits `password_set` with the user as actor.
  */
 import { AUTH_MESSAGES, DomainError, type RoleId } from '@goldsmith/shared';
+import { holdSecrets } from '../audit/audit-writer.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import type { AccountMailer } from './account-mail.js';
@@ -68,6 +69,7 @@ export async function activateAccount(
   { shopId, token, password, at }: ActivateRequest,
 ): Promise<void> {
   assertPasswordPolicy(password);
+  holdSecrets(tx.client, [token, password]);
   const { userId } = await consumeLink(tx.client, { shopId, token, purpose: 'activation', at });
   const { rows } = await tx.client.query<{ name: string; role: RoleId; status: string }>(
     'select name, role, status from users where shop_id = $1 and id = $2 for update',
