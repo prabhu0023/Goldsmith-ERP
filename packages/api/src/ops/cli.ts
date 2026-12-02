@@ -22,7 +22,7 @@
  *   pentest-decide --file <json> --id <id> (--fixed --fix-ref <ref> | --accepted --reason <text>) --decided-by <name> --date <YYYY-MM-DD>
  *   pentest-check --file <json>              exit 1 with no scope approval, an open finding or an accepted one without reason
  *   The pen-test file must lie outside the repository (docs/setup/pen-test.md).
- * Reads DATABASE_URL, APP_ENV, LANE and the BACKUP_* variables (backup-db, restore-db, backup-files and restore-files also BACKUP_ENCRYPTION_KEY; the file commands read STORAGE_*).
+ * Reads DATABASE_URL, APP_ENV, LANE, the BACKUP_* variables, ALERT_EMAIL, ALERT_GROUP_MINUTES and the email sender settings (backup-db, restore-db, backup-files and restore-files also BACKUP_ENCRYPTION_KEY; the file commands read STORAGE_*).
  * Exit code 0 on success, 1 with a one-line error otherwise.
  */
 import { userInfo } from 'node:os';
@@ -43,7 +43,8 @@ import { recordSecretRotation } from './secret-record.js';
 import { checkFileReferences } from './files-check.js';
 import { backupFiles, openFileStores } from './files-backup.js';
 import { restoreFiles } from './files-restore.js';
-import { createOperatorNotifier, fileSink, logSink, outboxSink } from './notify-operator.js';
+import { readAlertSenderEnv } from '../observability/watch-env.js';
+import { alertRouteSink, createOperatorNotifier, fileSink, logSink, outboxSink } from './notify-operator.js';
 import { readBackupKey, readOpsEnv } from './ops-env.js';
 import { assertRestoreBucket, assertRestoreTarget } from './ops-guards.js';
 import { createPgTools } from './pg-tools.js';
@@ -206,7 +207,17 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   const env = readOpsEnv();
   const store = new LocalFolderStore(env.laneDir);
   const notifier = createOperatorNotifier({
-    sinks: [logSink(), fileSink(store), outboxSink(env.databaseUrl)],
+    sinks: [
+      logSink(),
+      fileSink(store),
+      outboxSink(env.databaseUrl),
+      // The EP-37 alert route: ops_alerts and an email to ALERT_EMAIL (FU-018). Its settings are
+      // read only when an alert is sent, so a bad alert setting never stops a backup.
+      alertRouteSink(env.databaseUrl, () => {
+        const sender = readAlertSenderEnv(env.appEnv);
+        return { email: sender.email, alertEmail: sender.alertEmail, groupMinutes: sender.alertGroupMinutes };
+      }),
+    ],
     store,
     groupMinutes: env.alertGroupMinutes,
   });
@@ -380,7 +391,7 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
     table([
       ['Source', 'Id or code', 'Kind or topic', 'At (UTC)'],
       ...sends.outbox.map((r) => ['outbox', r.id, r.topic, r.createdAt]),
-      ...sends.wishes.map((r) => ['wish', r.code, r.kind, r.at]),
+      ...sends.wishes.map((r) => ['wish', r.code, `${r.kind} (${r.deliveryStatus})`, r.at]),
       ...sends.broadcasts.map((r) => ['broadcast', r.code, `${r.audience} (${r.recipients} recipients)`, r.at]),
       ...sends.audit.map((r) => ['audit', r.id, r.entityId ? `${r.kind} (${r.entityId})` : r.kind, r.at]),
     ]);

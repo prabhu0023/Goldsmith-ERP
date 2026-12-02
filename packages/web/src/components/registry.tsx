@@ -4,6 +4,7 @@ import type { RouteId } from '../nav';
 import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
 import { JobTracker } from './jobs/JobTracker';
+import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
 import { MetalPoolPage } from './pool/MetalPoolPage';
@@ -58,6 +59,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-tag': TagItem,
   'parcel-qc': QcCheck,
   'k-jobs': KarigarPortal,
+  wishes: Wishes,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

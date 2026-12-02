@@ -1,6 +1,6 @@
 -- 20261202T1926 Remove a tray before tagging (EP-21-S3, review finding 7, user decision).
 --
---   * Audit kind parcel_weighing_removed, order-safe as in 20261202T1741.
+--   * Audit kind parcel_weighing_removed, order-safe as in 20261202T1742.
 do $$
 declare
   kinds text;

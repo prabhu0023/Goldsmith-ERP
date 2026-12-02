@@ -138,7 +138,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S6: Staff can record a customer's WhatsApp consent
 
 - **Story ID:** EP-17-S6
-- **Status:** Partial: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
+- **Status:** Done. AC3 is met by the EP-33 wishes send.
 - **Title:** Staff can record a customer's WhatsApp consent
 - **As a:** Staff
 - **I want:** ticking "Send wishes on WhatsApp" when adding a customer, or choosing to record consent on an existing customer, to write an `opt_in` consent event with source, my user and the server time, through Create Consent event
@@ -163,7 +163,7 @@ Role note: stories where the server stores, checks, matches, hides or audits on 
 ## EP-17-S7: Staff can record a customer's opt-out
 
 - **Story ID:** EP-17-S7
-- **Status:** Partial: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34; AC2 (the send-time consent check, EP-12-S5) and AC3 (the STOP keyword handler, EP-12-S10) are met (FU-035).
+- **Status:** Done. AC1 and AC5 are met by the EP-33 9 am run and `wishes` screen.
 - **Title:** Staff can record a customer's opt-out
 - **As a:** Staff
 - **I want:** to record that a customer withdrew consent, through Create Consent event with kind `opt_out`, effective at once, and the WhatsApp opt-out keyword path from EP-12-S10 to write the same event with source `whatsapp_reply` and recorder System

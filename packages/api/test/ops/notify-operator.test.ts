@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool } from '../../src/db/connection.js';
+import { StubEmailSender } from '../../src/notifications/email-sender.js';
+import { silentLogger } from '../../src/observability/logger.js';
 import {
   ALERTS_FILE,
   type AlertSink,
+  alertRouteSink,
   createOperatorNotifier,
   fileSink,
   logSink,
@@ -135,5 +138,49 @@ describeDb('outboxSink', () => {
     } finally {
       folder.cleanup();
     }
+  }, 30000);
+});
+describeDb('alertRouteSink (EP-37, FU-018)', () => {
+  let db: SourceDatabase;
+  beforeAll(async () => {
+    db = await migratedSource();
+  }, 60000);
+  afterAll(async () => {
+    await db.drop();
+  });
+  it('raises one backup_failed alert, emailed to ALERT_EMAIL, with no URL or secret; a repeat in the window is grouped', async () => {
+    const pool = createPool(db.url, 1);
+    try {
+      await pool.query(`insert into shops (name) values ('Backup alert shop')`);
+      const mails = new StubEmailSender(() => {});
+      const sink = alertRouteSink(db.url, { email: mails, alertEmail: 'dev.alerts@example.com', groupMinutes: 60, logger: silentLogger });
+      const failure = 'pg_dump failed (exit 1): connection to postgres://u:hunter2@db.internal/x refused';
+      await sink.deliver(alert('2026-05-18T01:00:00Z', failure));
+      await sink.deliver(alert('2026-05-18T01:20:00Z', failure));
+      const rows = await pool.query<{ kind: string; subject: string; message: string; count: number; first_at: Date; last_sent_at: Date }>(
+        'select kind, subject, message, count, first_at, last_sent_at from ops_alerts',
+      );
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0]).toMatchObject({
+        kind: 'backup_failed',
+        subject: 'daily full backup failed',
+        count: 2,
+        first_at: new Date('2026-05-18T01:00:00Z'),
+        last_sent_at: new Date('2026-05-18T01:00:00Z'),
+      });
+      expect(rows.rows[0].message).toContain('[development] daily full backup problem at 2026-05-18T01:00:00.000Z UTC');
+      expect(mails.sent).toHaveLength(1);
+      expect(mails.sent[0]).toMatchObject({ to: 'dev.alerts@example.com', subject: '[JGD alert] normal backup_failed daily full backup failed' });
+      expect(JSON.stringify([rows.rows, mails.sent])).not.toMatch(/hunter2|postgres:\/\//);
+    } finally {
+      await pool.end();
+    }
+  });
+  it('still emails the alert when the database is unreachable', async () => {
+    const mails = new StubEmailSender(() => {});
+    const sink = alertRouteSink('postgres://postgres:postgres@127.0.0.1:1/none', { email: mails, alertEmail: 'dev.alerts@example.com', groupMinutes: 60, logger: silentLogger });
+    await expect(sink.deliver(alert('2026-05-18T01:00:00Z'))).resolves.toBeUndefined();
+    expect(mails.sent).toHaveLength(1);
+    expect(mails.sent[0].text).toContain('not recorded');
   }, 30000);
 });

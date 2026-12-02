@@ -14,6 +14,7 @@ import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js';
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
+import { wishesJob } from '../../src/jobs/handlers/wishes-9am.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
 import { deletionRunJob } from '../../src/privacy/deletion-run.js';
 import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
@@ -33,6 +34,7 @@ import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
+import { addSenders } from '../whatsapp/whatsapp-test-helpers.js';
 
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
@@ -228,6 +230,36 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { code } = await addCustomer(h, { name: 'Anita Rao', phone: '+919800000703' });
     return () =>
       h.asOwner('eraseCustomer', { customerId: code, version: 1, deletionRequestRef: 'DPDP-2026-0801', reason: 'Asked in writing' });
+  },
+  async sendWishes(h) {
+    // The harness day is 21 November 2026 in the shop.
+    const { id, code } = await addCustomer(h, { name: 'Priya Malhotra', phone: '+919800000706', dob: '1992-11-21', optedIn: true });
+    await h.pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+      [h.shop.shopId, id],
+    );
+    await h.pool.query(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, status, created_at, updated_at)
+       values ($1, 'wish_birthday', 'wish', 'en', 'Happy birthday {{1}}!', 'approved', now(), now())`,
+      [h.shop.shopId],
+    );
+    return () => h.call('sendWishes', { items: [{ customerId: code, occasion: 'birthday' }] }, { session: h.session });
+  },
+  async updateWishSenders(h) {
+    await addSenders(h.pool, h.shop);
+    const setup = await h.asOwner('readWishSetup', {});
+    expect(setup.status, JSON.stringify(setup.body)).toBe(200);
+    const version = (setup.body.senders as { version: number }).version;
+    return () =>
+      h.asOwner('updateWishSenders', {
+        version,
+        slots: [{ slot: 1, identity: 'JGD Main', displayName: 'Sanjay (Owner)', active: true }],
+        defaultSlot: 1,
+      });
+  },
+  async updateWishTemplate(h) {
+    return () =>
+      h.asOwner('updateWishTemplate', { occasion: 'anniversary', text: 'Happy anniversary {name}! From all of us at Jai Gulab Dev.' });
   },
   async createWhatsAppTemplate(h) {
     return () =>
@@ -569,12 +601,13 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'lead-sla-breach': { kinds: ['lead_marked_late'] },
   'karigar-overdue': { kinds: ['job_marked_overdue', 'job_reminder_sent'] },
   'edit-token-expiry': { kinds: ['edit_token_expired'] },
-  'wishes-9am': { exempt: 'emits an outbox event only; no record changes' },
+  'wishes-9am': { kinds: ['wish_sent', 'wish_resent'] },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
   'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
   'access-review-reminder': { exempt: 'schedules the next review row and creates notifications only' },
+  'ops-retention': { exempt: 'deletes operational rows only (timings, request metrics, closed alerts); no business record changes (EP-37-S11)' },
 };
 
 /** The retention job as src/index.ts adds it when object storage is configured. */
@@ -641,6 +674,28 @@ describeDb('production jobs audit their changes (EP-06-S6, EP-10-S12)', () => {
     for (const kind of kinds) expect(declaredKinds('edit-token-expiry')).toContain(kind);
   });
 
+  it('wishes-9am', async () => {
+    const shop = await newJobsShop(pool);
+    await pool.query('update settings set auto_send_wishes = true where shop_id = $1', [shop.shopId]);
+    const { rows } = await pool.query<{ id: string }>(
+      `insert into customers (shop_id, code, name, phone, customer_group, dob, opted_in)
+       values ($1, 'CU-604', 'Priya Malhotra', '+91 98100 00604', 'Regular', '1992-11-01', true) returning id`,
+      [shop.shopId],
+    );
+    await pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+      [shop.shopId, rows[0].id],
+    );
+    await pool.query(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, status, created_at, updated_at)
+       values ($1, 'wish_birthday', 'wish', 'en', 'Happy birthday {{1}}!', 'approved', now(), now())`,
+      [shop.shopId],
+    );
+    await makeScheduler(pool, manualClock('2026-11-01T03:30:00Z'), shop, [wishesJob]).tick();
+    const kinds = await kindsIn(shop.shopId);
+    expect(kinds).toEqual(['wish_sent']);
+    for (const kind of kinds) expect(declaredKinds('wishes-9am')).toContain(kind);
+  });
   it('file-retention', async () => {
     const shop = await newJobsShop(pool);
     const leadId = await addLead(pool, shop, { code: 'LD-2026-603', arrivedAt: '2026-11-01T09:00:00Z' });
