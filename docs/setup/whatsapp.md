@@ -151,7 +151,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S4 | 2 window closed | window check | `outbound.test.ts` "AC2: after the window ended…" |
 | S4 | 3 consent off | consent check | `outbound.test.ts` "AC3: a customer with optedIn false…" |
 | S5 | 1, 2, 4 consent at send time | consent check | `outbound.test.ts` "S5 consent at send time" "AC1", "AC2", "AC4" |
-| S5 | 3 85 of 86 sent | consent read per send | `outbound.test.ts` "AC3: of 86 VIP Bridal customers queued…" (the broadcast queue is EP-34, the wishes run EP-33: FU-035) |
+| S5 | 3 85 of 86 sent | consent read per send | `outbound.test.ts` "AC3: of 86 VIP Bridal customers queued…" (the wishes send is EP-33, [wishes.md](wishes.md); the broadcast queue is EP-34: FU-035) |
 | S6 | 1 accepted and handed to the job | `webhook-router.ts` | `webhook.test.ts` "AC1: a signed call is accepted and handed to the webhook job" |
 | S6 | 2, 3 wrong or no signature | signature check before parsing | `webhook.test.ts` "AC2", "AC3" |
 | S6 | 4 subscription check | GET handler | `webhook.test.ts` "AC4: the subscription check" |
@@ -174,7 +174,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S9 | 5 Read Message status | `read-message-status.ts` | `receipts.test.ts` "EP-12-S9 AC5 Read Message status after signed receipts", `message-status.test.ts` |
 | S9 | 6 unknown id | `UNKNOWN_RECEIPT` | `receipts.test.ts` "AC6" |
 | S10 | 1 STOP switches consent off, audited | `recordConsentEvent` from the job | `inbound.test.ts` "AC1, S7 AC6" |
-| S10 | 2 wish refused after STOP | consent check | `inbound.test.ts` "AC2" (at the send function; the 9 am wishes run is EP-33: FU-035) |
+| S10 | 2 wish refused after STOP | consent check | `inbound.test.ts` "AC2" (at the send function); the 9 am run: `wishes/wishes-auto-send.test.ts` "EP-12-S10 AC2" |
 | S10 | 3, 4, 5 keyword match, unknown phone, second STOP | `isOptOutKeyword` | `inbound.test.ts` "AC3", "AC4", "AC5", "the keyword list comes from configuration" |
 | S11 | 1 reference stored | secret positions | `outbound.test.ts` "AC1, AC2, S11 AC1", `templates.test.ts` "secret positions (EP-12-S11)" |
 | S11 | 2 no digits in logs | `redactWhatsAppText` | `outbound.test.ts` "S11" "AC2" |
@@ -187,4 +187,4 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 
 ## Open items
 
-Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-EP12-01), EP-25's edit-token send and its audit entry (FU-EP12-02), EP-29's lead intake and media attachment (FU-EP12-03), the owner's open questions (FU-EP12-04), and the EP-37 failure and health alerts (FU-EP12-05). The wishes run and the broadcast queue that call the send are FU-035.
+Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-EP12-01), EP-25's edit-token send and its audit entry (FU-EP12-02), EP-29's lead intake and media attachment (FU-EP12-03), the owner's open questions (FU-EP12-04), and the EP-37 failure and health alerts (FU-EP12-05). The wishes send is EP-33 ([wishes.md](wishes.md)); a receipt for a message with source `wish` also updates the wish (`applyWishReceipt`). The broadcast queue that calls the send is EP-34 (FU-035).
