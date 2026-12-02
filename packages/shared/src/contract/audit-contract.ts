@@ -189,13 +189,17 @@ export const OPERATION_AUDIT_KINDS = {
   readParcel: null,
   // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or
   // tag_rechecked for the owner's re-check on a stopped parcel, plus its photo changes. A check
-  // already stored answers success with no entry (S8 AC5).
-  saveTag: ['tag_saved', 'file_attached'],
-  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached'],
+  // already stored answers success with no entry (S8 AC5). A save that leaves the parcel
+  // mismatched stops it (EP-23-S7: parcel_stopped and one piece_state_changed per piece moved);
+  // a re-check that now matches reopens it (piece_state_changed only).
+  saveTag: ['tag_saved', 'file_attached', 'parcel_stopped', 'piece_state_changed'],
+  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached', 'parcel_stopped', 'piece_state_changed'],
   qcTick: ['qc_checked'],
   sendTagBack: ['tag_sent_back'],
   updateJobNote: ['job_note_updated'],
   raiseProblem: ['problem_raised'],
+  // Exact-match gate (EP-23).
+  readParcelVerdict: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**

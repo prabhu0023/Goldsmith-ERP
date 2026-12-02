@@ -243,6 +243,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readReorderDraft', () => ({ designId: B_DESIGN }), () => owner],
     ['listParcels', () => ({}), () => owner],
     ['readParcel', () => ({ parcelId: B_PARCEL }), () => owner],
+    ['readParcelVerdict', () => ({ parcelId: B_PARCEL }), () => owner],
     ['listConsentHistory', () => ({ customerId: B_CUSTOMER }), () => owner],
     ['listDeletionRequests', () => ({}), () => owner],
     ['listDeletionRequests', () => ({ customerId: B_CUSTOMER }), () => owner],

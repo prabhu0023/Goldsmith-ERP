@@ -111,6 +111,8 @@ export const OPERATION_RULES = {
   updateTag: shopFloor,
   qcTick: shopFloor,
   sendTagBack: shopFloor,
+  // Exact-match gate (EP-23).
+  readParcelVerdict: shopFloor,
   releaseParcel: shopFloor,
   proposeEdit: shopFloor,
   stockOut: shopFloor,

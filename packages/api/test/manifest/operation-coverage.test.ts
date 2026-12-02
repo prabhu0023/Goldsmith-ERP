@@ -111,6 +111,8 @@ const MANIFEST: Record<string, Row> = {
   updateTag: row('parcels/send-back.test.ts', MATRIX_VALIDATION, 'parcels/freeze.test.ts'),
   qcTick: row('parcels/qc-checks.test.ts', MATRIX_VALIDATION, 'parcels/qc-checks.test.ts', 'parcels/qc-checks.test.ts'),
   sendTagBack: row('parcels/send-back.test.ts', 'parcels/send-back.test.ts', 'parcels/send-back.test.ts'),
+  // Exact-match gate (EP-23)
+  readParcelVerdict: row('match-gate/verdict.test.ts', MATRIX_VALIDATION, 'match-gate/verdict.test.ts', 'match-gate/verdict.test.ts'),
   updateJobNote: row('karigar-portal/job-note.test.ts', MATRIX_VALIDATION, 'karigar-portal/job-note.test.ts'),
   raiseProblem: row('karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts', 'karigar-portal/raise-problem.test.ts'),
   // Files

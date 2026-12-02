@@ -60,7 +60,7 @@ async function seedSendBack(
     tags.push(tag);
   }
   for (const [i, pieceId] of pieceIds.slice(0, 3).entries()) {
-    await pool.query('insert into parcel_qc_ticks (shop_id, parcel_id, piece_id, position) values ($1, $2, $3, $4)', [
+    await pool.query('insert into parcel_qc_ticks (shop_id, parcel_id, piece_id, position, scale_agrees, hallmark, deductions) values ($1, $2, $3, $4, true, true, true)', [
       shop.shopId,
       parcelId,
       pieceId,

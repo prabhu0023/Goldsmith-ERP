@@ -37,6 +37,7 @@ export const REAL_READS = [
   'listSettingChanges',
   'listParcels',
   'readParcel',
+  'readParcelVerdict',
   'listLeads',
   'readLead',
   'readLateLeads',
@@ -72,7 +73,7 @@ export interface EventMe {
 
 export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => QueryRef[]> = {
   'piece.billed': () => [R.listInStockPieces, R.readStockTotals, R.readTodayCards, R.listSales, R.listSuggestions, R.readRailBadges],
-  'parcel.stopped': () => [R.readParcel, R.listParcels, R.listDecisions, R.readTodayCards, R.readRailBadges],
+  'parcel.stopped': () => [R.readParcel, R.readParcelVerdict, R.listParcels, R.listDecisions, R.readTodayCards, R.readRailBadges],
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listInStockPieces, R.readStockTotals, R.readRailBadges],
   'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
@@ -91,7 +92,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readKarigarScorecard,
   ],
   'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
-  'tag.saved': () => [R.readParcel],
+  'tag.saved': () => [R.readParcel, R.readParcelVerdict],
   'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],
   // The signed-in user's own access ended: nothing to refetch, the bridge ends the session. For
   // another user (not sent today: the audience is that user) the owner's list is stale.
