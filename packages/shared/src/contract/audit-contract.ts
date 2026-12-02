@@ -108,6 +108,8 @@ export const OPERATION_AUDIT_KINDS = {
   listMyJobs: null,
   readMyJob: null,
   readPiece: null,
+  listPieces: null,
+  readStockTotals: null,
   readPoolBalance: null,
   listPoolEntries: null,
   createOpeningEntry: ['pool_opening_recorded'],
@@ -144,6 +146,7 @@ export const OPERATION_AUDIT_KINDS = {
   readDesign: null,
   listDesigns: null,
   countSoldOutDesigns: null,
+  listSoldOutDesigns: null,
   // Notifications (EP-11): not audited (epic section 13); marking read is exempt with a reason.
   listMyNotifications: null,
   markNotificationRead: null,

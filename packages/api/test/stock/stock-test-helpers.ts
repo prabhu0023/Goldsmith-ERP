@@ -4,7 +4,8 @@
  * fixture operations sellPiece and movePieceState, which call the transition module.
  */
 import type { PieceState } from '@goldsmith/shared';
-import { addKarigar, addPiece } from '../db/db-test-helpers.js';
+import { insertScoped } from '../../src/db/shop-context.js';
+import { addKarigar, addPiece, type TestShop } from '../db/db-test-helpers.js';
 import { addParcel } from '../live/live-test-helpers.js';
 import { type Harness, type HarnessOptions, newSession, newUser, startHarness } from '../support/api-harness.js';
 
@@ -57,6 +58,47 @@ export async function seedDraftParcel(h: Harness, code: string, count: number, f
   return { parcelId, tags };
 }
 
+export interface StockPiece {
+  tagNo: string;
+  name?: string;
+  status?: PieceState;
+  purity?: string | null;
+  style?: string | null;
+  collection?: string | null;
+  huid?: string | null;
+  grossUnits?: number;
+  stoneUnits?: number;
+  /** Defaults to 2026-11-01T05:00Z for an in-stock piece, else null. */
+  inStockAt?: Date | null;
+  soldAt?: Date | null;
+  taggedAt?: Date | null;
+  designId?: string | null;
+  madeById?: string | null;
+  parcelId?: string | null;
+}
+/** Insert a piece with the stock screen's fields (48.65 g gross, 7.06 g stones); returns its uuid. */
+export async function addStockPiece(pool: Harness['pool'], shop: TestShop, piece: StockPiece): Promise<string> {
+  const status = piece.status ?? 'in_stock';
+  const row = await insertScoped<{ id: string }>(pool, shop, 'pieces', {
+    tag_no: piece.tagNo,
+    name: piece.name ?? 'Test piece',
+    status,
+    prev_status: status === 'stopped' ? 'in_stock' : null,
+    purity: piece.purity ?? null,
+    style: piece.style ?? null,
+    collection: piece.collection ?? null,
+    huid: piece.huid ?? null,
+    gross_units: piece.grossUnits ?? 486_500,
+    stone_units: piece.stoneUnits ?? 70_600,
+    in_stock_at: piece.inStockAt !== undefined ? piece.inStockAt : status === 'in_stock' ? new Date('2026-11-01T05:00:00Z') : null,
+    sold_at: piece.soldAt ?? null,
+    tagged_at: piece.taggedAt ?? null,
+    design_id: piece.designId ?? null,
+    made_by_id: piece.madeById ?? null,
+    parcel_id: piece.parcelId ?? null,
+  });
+  return row.id;
+}
 export interface PieceRow {
   status: PieceState;
   prev_status: PieceState | null;

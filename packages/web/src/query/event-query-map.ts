@@ -34,6 +34,7 @@ export const REAL_READS = [
   'listSettingChanges',
   'listParcels',
   'readParcel',
+  'readStockTotals',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -42,7 +43,6 @@ export const REAL_READS = [
  */
 export const PLANNED_READS = [
   'listInStockPieces', // EP-22 stock and piece lifecycle
-  'readStockTotals', // EP-22
   'readTodayCards', // EP-31 staff Today home
   'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31

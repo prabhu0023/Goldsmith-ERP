@@ -31,6 +31,20 @@ export const designItem = z.object({
   /** No piece in stock, and at least one piece has been in stock. */
   soldOut: z.boolean(),
 });
+/** A card under "Sold out" on stock (EP-22-S9): the design and its most recent piece. */
+export const soldOutDesign = z.object({
+  designId: z.string(),
+  name: z.string(),
+  /** Tag, purity and style of the design's most recent piece. */
+  lastTagNo: z.string(),
+  purity: z.string().nullable(),
+  style: z.string().nullable(),
+  askedCount: z.number().int(),
+  firstAskedAt: z.iso.datetime().nullable(),
+  /** The maker of that piece, by karigar code; null when there is none or they are no longer active. */
+  reorderFrom: entryRef.nullable(),
+  version: z.number().int(),
+});
 export const designOperations = {
   createDesign: defineOperation({
     name: 'createDesign',
@@ -96,6 +110,14 @@ export const designOperations = {
     kind: 'read',
     input: z.object({}),
     result: z.object({ ok: z.literal(true), count: z.number().int() }),
+    errors: ERROR_CODES,
+  }),
+  /** Active sold-out designs, most recent piece first ("Sold out" chip, EP-22-S9). */
+  listSoldOutDesigns: defineOperation({
+    name: 'listSoldOutDesigns',
+    kind: 'list',
+    input: z.object({ ...pageInput }),
+    result: pageResult(soldOutDesign),
     errors: ERROR_CODES,
   }),
 } as const;

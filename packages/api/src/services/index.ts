@@ -31,6 +31,7 @@ import { scaleHandlers } from '../scales/index.js';
 import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
+import { stockHandlers } from '../stock/index.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { listJobRuns } from './list-job-runs.js';
 import { listMyJobs } from './list-my-jobs.js';
@@ -80,6 +81,7 @@ export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof co
     ...createJobHandlers(deps),
     ...karigarPortalHandlers,
     ...parcelHandlers,
+    ...stockHandlers,
     ...customerHandlers,
     ...scaleHandlers,
     ...liveHandlers,
