@@ -91,6 +91,8 @@ describe('event to query map (S8 AC2)', () => {
   it('EP-23-S3, S7, S13 AC5: tag.saved and parcel.stopped refetch the verdict; a job status change refetches the recent gaps', () => {
     expect(opsOf('tag.saved')).toContain('readParcelVerdict');
     expect(opsOf('parcel.stopped')).toContain('readParcelVerdict');
+    // EP-20-S7's reset after a send-back clears the verdict an open match screen shows.
+    expect(opsOf('parcel.handed_over')).toEqual(expect.arrayContaining(['readParcel', 'readParcelVerdict']));
     expect(opsOf('karigar_job.status_changed')).toContain('readKarigarRecentGaps');
     for (const op of ['readParcelVerdict', 'readKarigarRecentGaps'] as const) expect(REAL_READS).toContain(op);
   });
