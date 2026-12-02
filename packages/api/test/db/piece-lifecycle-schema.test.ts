@@ -20,9 +20,12 @@ describeDb('piece lifecycle schema (EP-22-S1)', () => {
   it('S1 AC1: status accepts only the six states; held is rejected by the check constraint', async () => {
     const shop = await newShop(pool);
     const id = await addPiece(pool, shop, 'TAG-8841');
-    for (const status of ['draft', 'with_owner', 'in_stock', 'billed', 'scrapped']) {
+    for (const status of ['draft', 'with_owner', 'in_stock', 'scrapped']) {
       await pool.query('update pieces set status = $2 where id = $1', [id, status]);
     }
+    // Billed is accepted too; the database freezes it afterwards (EP-26-S10), so it gets a piece of its own.
+    const sold = await addPiece(pool, shop, 'TAG-8842');
+    await pool.query(`update pieces set status = 'billed' where id = $1`, [sold]);
     await pool.query(`update pieces set status = 'stopped', prev_status = 'in_stock' where id = $1`, [id]);
     await expectPgError(pool.query(`update pieces set status = 'held', prev_status = null where id = $1`, [id]), '23514');
     await expectPgError(

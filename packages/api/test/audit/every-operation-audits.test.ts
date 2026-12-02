@@ -197,6 +197,11 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addKarigar(h.pool, h.shop, 'KG-62');
     return () => h.asOwner('linkKarigar', { userId: id, version, karigarId: 'KG-62' });
   },
+  async stockOut(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9201');
+    return () =>
+      h.call('stockOut', { tagNos: ['TAG-9201'], reference: 'REF-1', invoiceNo: 'INV-2026-0901' }, { session: h.session });
+  },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
   },

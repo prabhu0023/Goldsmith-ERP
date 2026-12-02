@@ -126,6 +126,9 @@ const MANIFEST: Record<string, Row> = {
   // Stock (EP-22)
   listPieces: row('stock/list-pieces.test.ts', 'stock/list-pieces.test.ts', { na: 'no business rule; a search that matches nothing answers an empty page with the chip counts (stock/list-pieces.test.ts)' }, 'stock/list-pieces.test.ts'),
   readStockTotals: row('stock/stock-totals.test.ts', { na: ok }, { na: 'no business rule; an empty floor answers 0 pieces and 0.0000 g (stock/stock-totals.test.ts)' }, 'stock/stock-totals.test.ts'),
+  // Stock-out (EP-26)
+  stockOut: row('stock/stock-out.test.ts', 'stock/stock-out.test.ts', 'stock/stock-out.test.ts', 'stock/stock-out.test.ts'),
+  listSellers: row('stock/list-sellers.test.ts', MATRIX_VALIDATION, { na: 'no business rule; an empty shop answers an empty page (stock/list-sellers.test.ts)' }, 'stock/list-sellers.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),

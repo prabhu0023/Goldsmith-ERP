@@ -1,10 +1,12 @@
 import { type AppState, DEMO_BASE, gramsToUnits, unitsToGrams } from '@goldsmith/shared';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { nextCode } from '../../src/db/codes.js';
 import { createPool } from '../../src/db/connection.js';
 import { migrate } from '../../src/db/migrator.js';
 import { loadPrototypeState } from '../../src/db/seed/prototype-loader.js';
 import { countRows, SeedRefusedError, seedPrototype } from '../../src/db/seed/seed-database.js';
+import { loadShopContext } from '../../src/db/shop-context.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { createTempDatabase, describeDb } from './db-test-helpers.js';
 
@@ -97,6 +99,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
       specialties: 7,
       staff_members: 3,
       users: 6,
+      seller_sales_counts: 3,
       customers: 8,
       consent_events: state.customers.filter((c) => c.optedIn).length,
       customer_history: childCount(state.customers, (c) => c.history),
@@ -132,6 +135,35 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(counts.karigar_jobs).toBe(state.jobs.length);
   });
 
+  it('EP-26-S1 AC5: joins every billed seed piece to its SO- row, with the seller as a user, and continues at SO-109', async () => {
+    const billed = await codes(
+      `select p.tag_no, s.code, u.name as seller, a.name as actor from pieces p
+         join stock_outs s on s.id = p.stock_out_id
+         join users u on u.id = s.seller_user_id
+         join users a on a.id = s.actor_user_id
+        where p.status = 'billed' order by p.tag_no`,
+    );
+    expect(billed.length).toBe(state.pieces.filter((p) => p.status === 'billed').length);
+    for (const row of billed) expect(row.code).toMatch(/^SO-1\d\d$/);
+    for (const so of state.stockOuts) {
+      const stored = await codes(`select u.name as seller from stock_outs s join users u on u.id = s.seller_user_id where s.code = '${so.id}'`);
+      expect(stored).toEqual([{ seller: so.sellerName }]);
+    }
+    const counted = await codes(
+      `select u.name, c.sales_count from seller_sales_counts c join users u on u.id = c.user_id`,
+    );
+    const byName = (a: [string, unknown], b: [string, unknown]) => (a[0] < b[0] ? -1 : 1);
+    expect(counted.map((r): [string, unknown] => [r.name, r.sales_count]).sort(byName)).toEqual(
+      state.staff.map((st): [string, unknown] => [st.name, st.salesCount]).sort(byName),
+    );
+    const client = await pool.connect();
+    try {
+      const ctx = await loadShopContext(client, (await codes('select id from shops'))[0].id);
+      expect(await nextCode(client, ctx, { table: 'stock_outs', prefix: 'SO', pad: 3 })).toBe('SO-109');
+    } finally {
+      client.release();
+    }
+  });
   const names = async (table: string) =>
     (await codes(`select code, name, status from ${table} order by sort_order`)).map((r) => {
       expect(r.status).toBe('active');
