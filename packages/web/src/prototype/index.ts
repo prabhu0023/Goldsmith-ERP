@@ -11,8 +11,6 @@ import { StaffToday } from '../components/home/StaffToday';
 import { ConvertLead } from '../components/leads/ConvertLead';
 import { LeadReview } from '../components/leads/LeadReview';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
-import { OwnerClearMismatch } from '../components/parcels/OwnerClearMismatch';
-import { ParcelMatch } from '../components/parcels/ParcelMatch';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -35,8 +33,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   'edit-propose': EditPropose,
   'edit-apply': EditApply,
   'scrap-decision': ScrapDecision,
-  'parcel-match': ParcelMatch,
-  'parcel-clear': OwnerClearMismatch,
   scales: ScalesRules,
   wishes: Wishes,
   broadcast: Broadcast,
