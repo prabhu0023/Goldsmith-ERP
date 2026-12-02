@@ -86,7 +86,7 @@ describeDb('starting work on a lead (EP-28-S10)', () => {
     });
     const alerts = await leadAlerts(h, 'LD-2026-803');
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]).toMatchObject({ entity_type: 'lead', entity_version: stored?.version, payload: {} });
+    expect(alerts[0]).toMatchObject({ entity_type: 'lead', entity_version: stored?.version, payload: { state: 'being_worked', source: stored?.source, slaPhase: 'met' } });
     // The other inbox shows who took it.
     expect((await inboxRow('LD-2026-803'))?.ageLabel).toBe(`taken just now by ${takers[0].split(' ')[0]}`);
   });

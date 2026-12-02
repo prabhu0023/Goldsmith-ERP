@@ -79,7 +79,7 @@ describeDb('EP-29-S11 broadcast reply', () => {
     const s = await setup('Reply AC5');
     await s.deliver(s.reply('wamid.R5', REPLY));
     const [lead] = await leadsOf(pool, s.shop);
-    expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: lead.code, entity_version: 1, payload: { phase: 'arrived' } }]);
+    expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: lead.code, entity_version: 1, payload: { phase: 'arrived', state: 'needs_glance', source: 'whatsapp', slaPhase: 'running' } }]);
     const [inbound] = await inboundOf(pool, s.shop.ctx);
     expect(lead.arrived_at).toEqual(inbound.received_at);
   });

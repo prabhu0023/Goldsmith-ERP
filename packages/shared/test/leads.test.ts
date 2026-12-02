@@ -12,6 +12,7 @@ import {
   LEAD_DUPLICATE_WINDOW_MINUTES,
   LEAD_MESSAGES,
   LEAD_TABS,
+  leadAlertPayload,
   type LeadState,
   leadCodeYear,
   leadSla,
@@ -88,6 +89,22 @@ describe('lead drafts (EP-28-S2, S3)', () => {
       ]),
     ).toBe('Mrs Nair · 2 × Temple Haram, 1 × Kundan Choker');
     expect(leadTitle('Mrs Nair', [{ name: 'Polki Choker', qty: 1 }])).toBe('Mrs Nair · 1 × Polki Choker');
+  });
+});
+describe('lead.alert payload (EP-28-S13)', () => {
+  it('carries state, source and SLA phase, and phase arrived only for a new lead', () => {
+    expect(leadAlertPayload({ state: 'opened', source: 'counter', arrived: true })).toEqual({
+      phase: 'arrived',
+      state: 'opened',
+      source: 'counter',
+      slaPhase: 'running',
+    });
+    expect(leadAlertPayload({ state: 'being_worked', source: 'whatsapp' })).toEqual({ state: 'being_worked', source: 'whatsapp', slaPhase: 'met' });
+    expect(leadAlertPayload({ state: 'needs_glance', source: 'email', slaPhase: 'late' })).toEqual({
+      state: 'needs_glance',
+      source: 'email',
+      slaPhase: 'late',
+    });
   });
 });
 describe('lead states', () => {

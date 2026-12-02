@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(87);
+    expect(AUDIT_ACTIONS).toHaveLength(90);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -107,10 +107,14 @@ describe('audit groups', () => {
       'job_handed_over',
       'job_cancelled',
       'job_settled',
+      'parcel_created',
+      'parcel_reset_after_send_back',
+      'job_note_updated',
       'job_marked_overdue',
       'job_reminder_sent',
     ]);
-    for (const kind of kindsOfGroup('jobs')) expect(AUDIT_ACTION_ENTITY[kind], kind).toBe('job');
+    const parcelKinds = ['parcel_created', 'parcel_reset_after_send_back'];
+    for (const kind of kindsOfGroup('jobs')) expect(AUDIT_ACTION_ENTITY[kind], kind).toBe(parcelKinds.includes(kind) ? 'parcel' : 'job');
     expect(AUDIT_ACTION_LABELS.job_cancelled).toBe('Job cancelled');
     expect(AUDIT_ACTION_LABELS.job_settled).toBe('Job settled');
   });

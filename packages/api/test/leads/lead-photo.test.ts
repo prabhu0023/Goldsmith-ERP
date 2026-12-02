@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { addPiece, describeDb } from '../db/db-test-helpers.js';
 import { jpeg } from '../files/test-images.js';
 import { sessionCookie } from '../support/api-harness.js';
+import { expectExactlyOne, releaseTogether } from '../support/concurrency.js';
 import { type LeadsHarness, leadAudit, leadCount, startLeadsHarness } from './lead-test-helpers.js';
 describeDb('a photo on a manual lead (EP-28-S4)', () => {
   let h: LeadsHarness;
@@ -84,5 +85,19 @@ describeDb('a photo on a manual lead (EP-28-S4)', () => {
       expect(res.body).toEqual({ code: 'validation', field: 'attachmentFileIds', message: 'Attach only a photo you uploaded for this lead.' });
       expect(await leadCount(h)).toBe(before);
     }
+  });
+  it('S4 AC5: two creates sending the same photo at once: one lead gets it, the other is refused', async () => {
+    const photo = await upload(h.session, 'race.jpg');
+    const before = await leadCount(h);
+    const results = await releaseTogether([() => create([photo]), () => create([photo])]);
+    const { losers } = expectExactlyOne(results);
+    expect(losers[0]?.body).toEqual({ code: 'validation', field: 'attachmentFileIds', message: 'Attach only a photo you uploaded for this lead.' });
+    expect(await leadCount(h)).toBe(before + 1);
+    const attached = await h.pool.query(
+      `select 1 from attachments a join stored_files f on f.shop_id = a.shop_id and f.id = a.file_id
+        where f.shop_id = $1 and f.code = $2`,
+      [h.shop.shopId, photo],
+    );
+    expect(attached.rowCount).toBe(1);
   });
 });

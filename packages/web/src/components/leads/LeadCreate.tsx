@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, ImagePlus, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { uploadFile } from '../../api/file-upload';
+import { createUploader } from '../../api/file-upload';
 import { defineAction } from '../../query/action-controller';
 import { defineQuery } from '../../query/query-client';
 import { useAction } from '../../query/use-action';
@@ -42,6 +42,7 @@ function CreateLeadForm() {
   const [rowKeys, setRowKeys] = useState<string[]>([]);
   // One key across "Try again" after a lost answer, so the lead is stored once (EP-28-S2 AC5).
   const create = useAction(createLead);
+  const uploader = useRef(createUploader()).current;
   const settings = useQuery(defineQuery({ op: 'readSettings', input: {} }));
   const change = (patch: Partial<LeadForm>) => setForm((f) => ({ ...f, ...patch }));
   const done = (answer: { ok: boolean }) => {
@@ -55,7 +56,7 @@ function CreateLeadForm() {
   };
   const pick = async (file: File) => {
     setPhoto({ status: 'uploading' });
-    const answer = await uploadFile(file, { purpose: 'image' });
+    const answer = await uploader.upload(file, { name: file.name || 'photo', purpose: 'image' });
     setPhoto(answer.ok ? { status: 'uploaded', fileId: answer.data.id } : { status: 'refused', message: answer.message });
   };
   return (

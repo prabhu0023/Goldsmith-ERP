@@ -71,7 +71,7 @@ describeDb('EP-29 email lead intake', () => {
       expect(await auditsOf(pool, s.shop, ['lead_created'])).toEqual([
         expect.objectContaining({ actor_id: null, actor_name: 'System (email intake)', actor_role: 'system', entity_id: lead.code }),
       ]);
-      expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: lead.code, entity_version: 1, payload: { phase: 'arrived' } }]);
+      expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: lead.code, entity_version: 1, payload: { phase: 'arrived', state: 'needs_glance', source: 'email', slaPhase: 'running' } }]);
       expect(s.lines).toEqual([`[email] message ses-s2-1 handed to lead intake as ${lead.code}`]);
       const logged = s.lines.join('\n');
       for (const secret of ['bangles', SENDER, 'Murugan', 'PO 4471']) expect(logged).not.toContain(secret);

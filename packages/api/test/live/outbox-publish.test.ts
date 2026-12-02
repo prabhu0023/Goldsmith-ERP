@@ -133,7 +133,7 @@ describeDb('EP-07 publish path', () => {
     let staffSession: string;
     let karigarSession: string;
     /** Set by the version-conflict case: run once right after markLeadLost reads the lead. */
-    let afterLeadRead: (() => Promise<void>) | null = null;
+    let afterLeadRead: ((query: (sql: string, params?: unknown[]) => Promise<unknown>) => Promise<void>) | null = null;
 
     beforeAll(async () => {
       shop = await newLiveShop(pool, 'Live refusal shop');
@@ -153,7 +153,7 @@ describeDb('EP-07 publish path', () => {
             if (afterLeadRead && /from leads where shop_id/.test(sql)) {
               const concurrent = afterLeadRead;
               afterLeadRead = null;
-              await concurrent();
+              await concurrent(query);
             }
             return result;
           },
@@ -203,11 +203,10 @@ describeDb('EP-07 publish path', () => {
       expect(await call(staffSession, 'LD-2026-303')).toMatchObject({ status: 422, body: { code: 'rule_refused' } });
       // The permission check: a karigar may not mark a lead lost.
       expect(await call(karigarSession, 'LD-2026-304')).toMatchObject({ status: 403, body: { code: 'forbidden' } });
-      // A version conflict (EP-02-S14): someone else saves the lead between the read and the write.
-      afterLeadRead = async () => {
-        await pool.query(`update leads set note = 'changed elsewhere' where shop_id = $1 and code = 'LD-2026-305'`, [
-          shop.shopId,
-        ]);
+      // A version conflict (EP-02-S14): the lead's version moves between the read and the write. The
+      // row is locked from the read (EP-28-S11), so the change is made in the same transaction.
+      afterLeadRead = async (query) => {
+        await query(`update leads set note = 'changed elsewhere' where shop_id = $1 and code = 'LD-2026-305'`, [shop.shopId]);
       };
       expect(await call(staffSession, 'LD-2026-305')).toMatchObject({ status: 409, body: { code: 'conflict' } });
       expect(afterLeadRead).toBeNull();

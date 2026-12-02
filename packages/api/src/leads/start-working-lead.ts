@@ -8,7 +8,7 @@
  * no event. The SLA timer is cancelled in the same transaction (EP-10-S6); `sla_breached_at`
  * stays as recorded.
  */
-import { assertCanStartWorking, type contract } from '@goldsmith/shared';
+import { assertCanStartWorking, type contract, leadAlertPayload } from '@goldsmith/shared';
 import { auditNoChange } from '../audit/audited-operation.js';
 import { auditChange } from '../audit/audit-writer.js';
 import { updateVersioned } from '../db/versioned.js';
@@ -51,7 +51,12 @@ export const startWorkingLead: Handler<typeof contract.startWorkingLead> = async
     after: { state: 'being_worked', takenBy: takenByName },
   });
   // The new state rides on "Lead arrived / passed its SLA" (G26), so other inboxes move the row.
-  await emitLiveEvent(tx, ctx.shop, 'lead.alert', { entityId: lead.code, entityVersion: updated.version, at: ctx.at });
+  await emitLiveEvent(tx, ctx.shop, 'lead.alert', {
+    entityId: lead.code,
+    entityVersion: updated.version,
+    at: ctx.at,
+    payload: leadAlertPayload({ state: 'being_worked', source: lead.source }),
+  });
   return {
     ok: true,
     lead: { leadId: lead.code, state: 'being_worked', takenByName, takenAt: ctx.at.toISOString(), version: updated.version },

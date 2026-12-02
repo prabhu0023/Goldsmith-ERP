@@ -9,7 +9,7 @@
  * entry holds each changed field's read and kept value (weights in units, the date as YYYY-MM-DD,
  * a name or phone only as "changed"). The SLA timer keeps running: `opened` still counts.
  */
-import { type contract, DomainError, LEAD_MESSAGES, shopDate, shopDateTime } from '@goldsmith/shared';
+import { type contract, DomainError, LEAD_MESSAGES, leadAlertPayload, shopDate, shopDateTime } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { insertScoped } from '../db/shop-context.js';
 import { updateVersioned } from '../db/versioned.js';
@@ -159,6 +159,11 @@ export const confirmLead: Handler<typeof contract.confirmLead> = async (tx, ctx,
   });
   await leadSlaTimerAfterTransition(tx.client, ctx.shop, { leadId: lead.id, state: 'opened' });
   // The new state rides on "Lead arrived / passed its SLA", so the row leaves Needs a glance everywhere.
-  await emitLiveEvent(tx, ctx.shop, 'lead.alert', { entityId: lead.code, entityVersion: updated.version, at: ctx.at });
+  await emitLiveEvent(tx, ctx.shop, 'lead.alert', {
+    entityId: lead.code,
+    entityVersion: updated.version,
+    at: ctx.at,
+    payload: leadAlertPayload({ state: 'opened', source: lead.source }),
+  });
   return { ok: true, lead: { leadId: lead.code, state: 'opened', confidence: 'clean', version: updated.version } };
 };

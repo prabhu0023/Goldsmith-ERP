@@ -161,6 +161,20 @@ export function leadSla(lead: Pick<Lead, 'arrivedAt' | 'state'>, now: number, se
   const leftH = Math.max(1, Math.ceil((dueAt - now) / HOUR));
   return { phase: 'running', elapsedH, leftH, dueAt, label: `within time · ${leftH} h left` };
 }
+/**
+ * The internal payload of "Lead arrived / passed its SLA" (EP-28-S13): the lead's state, source and
+ * SLA phase, never a phone number or name. `phase: 'arrived'` marks a new lead for EP-11 (lead_new).
+ * Screens get only the entity id and version from EP-07 and refetch the lead.
+ */
+export function leadAlertPayload(lead: {
+  state: LeadState;
+  source: Lead['source'];
+  slaPhase?: SlaPhase;
+  arrived?: boolean;
+}): { phase?: 'arrived'; state: LeadState; source: Lead['source']; slaPhase: SlaPhase } {
+  const slaPhase = lead.slaPhase ?? (slaRunning(lead) ? 'running' : 'met');
+  return { ...(lead.arrived ? { phase: 'arrived' as const } : {}), state: lead.state, source: lead.source, slaPhase };
+}
 /** The inbox tabs (EP-28-S7). */
 export const LEAD_TABS = ['glance', 'worked', 'all'] as const;
 export type LeadTab = (typeof LEAD_TABS)[number];

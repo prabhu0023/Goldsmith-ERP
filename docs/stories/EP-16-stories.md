@@ -290,7 +290,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S12: Karigar can see their own profile
 
 - **Story ID:** EP-16-S12
-- **Status:** Partial: the karigar "Me" tab that shows the profile is EP-20 (FU-031, EP-20). AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
+- **Status:** Partial: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - **Title:** Karigar can see their own profile
 - **As a:** Karigar
 - **I want:** the "Me" tab on my phone to show my own name, code, phone, workshop location, specialties, wastage allowed and finished jobs, read through Read My karigar profile

@@ -24,6 +24,7 @@ import {
   intakePhoneLabel,
   intakeTitle,
   LEAD_DUPLICATE_WINDOW_MINUTES,
+  leadAlertPayload,
   normaliseCustomerPhone,
 } from '@goldsmith/shared';
 import { appendAudit, SYSTEM_ACTORS } from '../audit/audit-writer.js';
@@ -292,7 +293,7 @@ export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date,
     entityId: lead.code,
     entityVersion: lead.version,
     at: now,
-    payload: { phase: 'arrived' },
+    payload: leadAlertPayload({ state: 'needs_glance', source: input.channel, arrived: true }),
   });
   return { leadCode: lead.code, duplicate: false };
 }

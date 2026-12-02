@@ -223,6 +223,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listSettingChanges', () => ({}), () => owner],
     ['listMyJobs', () => ({}), () => karigar],
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
+    ['readMyBench', () => ({}), () => karigar],
     ['listWhatsAppTemplates', () => ({}), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],

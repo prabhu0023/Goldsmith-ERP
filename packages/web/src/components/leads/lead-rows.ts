@@ -20,6 +20,12 @@ export function tabLabel(tab: LeadTab, counts: LeadCounts | undefined): string {
   const label = LEAD_TAB_LABELS.find((t) => t.id === tab)?.label ?? tab;
   return counts ? `${label} · ${counts[tab]}` : label;
 }
+/**
+ * What an empty tab says: "Needs a glance" has the story's sentence (EP-28-S7 AC5); the other tabs
+ * hold leads that were looked at, so they say only that the list is empty.
+ */
+export const emptyTabSentence = (tab: LeadTab): string =>
+  tab === 'glance' ? 'Nothing here. Every lead has been looked at.' : 'No leads in this list.';
 /** The SLA label to show: only while the clock runs or has passed (EP-28-S6 AC1, S10 AC5). Text comes from the server. */
 export function slaLine(row: Pick<LeadRow, 'sla'>): { label: string; late: boolean } | null {
   if (!row.sla || (row.sla.phase !== 'running' && row.sla.phase !== 'late')) return null;

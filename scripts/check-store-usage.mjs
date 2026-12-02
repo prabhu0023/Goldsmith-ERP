@@ -28,7 +28,6 @@ const ALLOWED = [
   'components/home/OwnerDecisions.tsx',
   'components/home/StaffToday.tsx',
   'components/home/util.ts',
-  'components/karigar/KarigarPhone.tsx',
   'components/leads/ConvertLead.tsx',
   'components/leads/OrderCopyBuilder.tsx',
   'components/marketing/Broadcast.tsx',

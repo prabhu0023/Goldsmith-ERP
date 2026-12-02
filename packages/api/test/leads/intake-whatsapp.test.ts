@@ -102,7 +102,7 @@ describeDb('EP-29 WhatsApp lead intake', () => {
       ]);
       const audited = JSON.stringify(audits);
       for (const secret of ['temple haram', '98401', 'Ramesh']) expect(audited).not.toContain(secret);
-      expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: 'LD-2026-001', entity_version: 1, payload: { phase: 'arrived' } }]);
+      expect(await leadAlertsOf(pool, s.shop)).toEqual([{ entity_id: 'LD-2026-001', entity_version: 1, payload: { phase: 'arrived', state: 'needs_glance', source: 'whatsapp', slaPhase: 'running' } }]);
       expect(await slaTimerCount(pool, s.shop)).toBe(1);
       expect(s.lines.join('\n')).not.toContain('temple haram');
     });

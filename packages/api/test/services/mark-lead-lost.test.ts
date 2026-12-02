@@ -213,7 +213,7 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
     expect(res).toEqual({ status: 200, body: { ok: true } });
   });
 
-  it('NFR: two parallel calls on the same lead give 200 or 409 conflict, never 500, and leave it lost', async () => {
+  it('NFR, S11 AC5: two parallel calls on the same lead give one change and one unchanged result, one audit entry', async () => {
     const target = (
       await pool.query<{ code: string }>(
         `select code from leads where shop_id = $1 and state not in ('converted', 'lost') order by code limit 1`,
@@ -225,12 +225,9 @@ describeDb('markLeadLost reference service (EP-03-S12)', () => {
       call({ leadId: target.code, reason: 'First.' }),
       call({ leadId: target.code, reason: 'Second.' }),
     ]);
-    for (const r of results) {
-      expect([200, 409]).toContain(r.status);
-      if (r.status === 409) expect(r.body.code).toBe('conflict');
-    }
-    expect(results.some((r) => r.status === 200)).toBe(true);
+    for (const r of results) expect(r).toEqual({ status: 200, body: { ok: true } });
     expect((await lead(target.code))?.state).toBe('lost');
+    expect(await lostEntries(target.code)).toHaveLength(1);
     expect(logged).toEqual([]);
   });
 });

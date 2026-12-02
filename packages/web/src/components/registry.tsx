@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
 import { JobTracker } from './jobs/JobTracker';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
+import { KarigarPortal } from './karigar/KarigarPortal';
 import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
 import { LeadReview } from './leads/LeadReview';
@@ -50,6 +51,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'lead-review': LeadReview,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
+  'k-jobs': KarigarPortal,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);

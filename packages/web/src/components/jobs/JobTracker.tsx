@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import type { ActionDef } from '../../query/action-controller';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { KarigarPicker } from '../people/KarigarPicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, PageHeader, QueryBoundary, SectionLabel } from '../ui';
-import { acceptJob, cancelJob, days, jobTrackerQuery, markJobReady, shopDateLabel, startJob } from './job-queries';
+import { acceptJob, cancelJob, days, handOverJob, jobTrackerQuery, markJobReady, shopDateLabel, startJob } from './job-queries';
 import type { TrackerCard } from './job-queries';
 type LaneId = 'sent' | 'accepted' | 'on_bench' | 'ready';
 
@@ -106,9 +107,9 @@ function JobCard({ card, withActions }: { card: TrackerCard; withActions: boolea
 }
 function CardActions({ card }: { card: TrackerCard }) {
   if (card.status === 'sent') return <SentActions card={card} />;
-  if (card.status === 'accepted') return <MoveAction card={card} to="start" />;
-  if (card.status === 'on_bench') return <MoveAction card={card} to="ready" />;
-  return <p className="text-sm text-ink-3">Waits for the karigar to hand it over as a parcel.</p>;
+  if (card.status === 'accepted') return <MoveAction card={card} action={startJob} label="On the bench" />;
+  if (card.status === 'on_bench') return <MoveAction card={card} action={markJobReady} label="Ready" />;
+  return <MoveAction card={card} action={handOverJob} label="Handed over" />;
 }
 /** Sent: record the karigar's acceptance with the date they confirm, or cancel (decision 2a). */
 function SentActions({ card }: { card: TrackerCard }) {
@@ -165,9 +166,12 @@ function SentActions({ card }: { card: TrackerCard }) {
     </div>
   );
 }
-/** Accepted -> On the bench, On the bench -> Ready, recorded by whoever presses (decision 3b). */
-function MoveAction({ card, to }: { card: TrackerCard; to: 'start' | 'ready' }) {
-  const move = useAction(to === 'start' ? startJob : markJobReady);
+/**
+ * Accepted -> On the bench, On the bench -> Ready, Ready -> Handed over (the parcel is made),
+ * recorded by whoever presses (decision 3b, EP-20 user answer 3).
+ */
+function MoveAction<R>({ card, action, label }: { card: TrackerCard; action: ActionDef<{ jobId: string; version: number }, R>; label: string }) {
+  const move = useAction(action);
   return (
     <div className="space-y-2 border-t border-line pt-2">
       <ActionError refusal={move.refusal} maybeNotSaved={move.maybeNotSaved} onRetry={() => void move.retry()} busy={move.busy} />
@@ -177,7 +181,7 @@ function MoveAction({ card, to }: { card: TrackerCard; to: 'start' | 'ready' }) 
         disabledReason={card.stopped ? STOPPED_REASON : undefined}
         onClick={() => void move.run({ jobId: card.id, version: card.version })}
       >
-        {to === 'start' ? 'On the bench' : 'Ready'}
+        {label}
       </ActionButton>
     </div>
   );

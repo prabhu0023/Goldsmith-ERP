@@ -1,4 +1,5 @@
 import { cn } from './cn';
+import type { StateSize } from './textSize';
 
 export type Tone = 'live' | 'wait' | 'stop' | 'closed' | 'draft';
 
@@ -72,8 +73,8 @@ type Vocab = typeof vocab;
 export type ChipKind = keyof Vocab;
 
 type Props =
-  | { [K in ChipKind]: { kind: K; value: keyof Vocab[K]; label?: string; tone?: undefined; className?: string } }[ChipKind]
-  | { kind?: undefined; value?: undefined; tone: Tone; label: string; className?: string };
+  | { [K in ChipKind]: { kind: K; value: keyof Vocab[K]; label?: string; tone?: undefined; className?: string; size?: StateSize } }[ChipKind]
+  | { kind?: undefined; value?: undefined; tone: Tone; label: string; className?: string; size?: StateSize };
 
 export function StatusChip(props: Props) {
   let entry: Entry;
@@ -86,7 +87,7 @@ export function StatusChip(props: Props) {
   }
   const c = toneCls[entry.tone];
   return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[13px] font-semibold', c.chip, props.className)}>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-semibold', props.size === 'karigar' ? 'text-[15px]' : 'text-[13px]', c.chip, props.className)}>
       <span aria-hidden className={cn('h-2 w-2 rounded-full', c.dot)} />
       {entry.label}
     </span>

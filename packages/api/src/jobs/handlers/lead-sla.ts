@@ -7,7 +7,7 @@
  * setting (S5 AC3) and a lost cancel are all picked up within a minute. The breach job re-reads
  * the lead under a row lock and acts only while its clock still runs (S6 AC2, S11 AC5).
  */
-import { type LeadState, leadSlaDueAt, slaRunning } from '@goldsmith/shared';
+import { leadAlertPayload, type LeadSource, type LeadState, leadSlaDueAt, slaRunning } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { ShopContext } from '../../db/shop-context.js';
 import { emitLiveEvent } from '../../live/emit-live-event.js';
@@ -146,6 +146,7 @@ interface BreachLeadRow {
   id: string;
   code: string;
   state: LeadState;
+  source: LeadSource;
   arrived_at: Date | null;
   sla_breached_at: Date | null;
 }
@@ -159,7 +160,7 @@ export const leadSlaBreachJob: JobDefinition = {
     const leadId = ctx.payload.leadId;
     if (typeof leadId !== 'string') return;
     const { rows } = await tx.client.query<BreachLeadRow>(
-      'select id, code, state, arrived_at, sla_breached_at from leads where shop_id = $1 and id = $2 for update',
+      'select id, code, state, source, arrived_at, sla_breached_at from leads where shop_id = $1 and id = $2 for update',
       [ctx.shop.shopId, leadId],
     );
     const lead = rows[0];
@@ -188,6 +189,7 @@ export const leadSlaBreachJob: JobDefinition = {
       entityId: lead.code,
       entityVersion: updated.rows[0].version,
       at: ctx.now,
+      payload: leadAlertPayload({ state: lead.state, source: lead.source, slaPhase: 'late' }),
     });
   },
 };

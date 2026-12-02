@@ -6,7 +6,7 @@
  * The lead, its lines, the SLA timer, the photo attachments, the audit entry and the live event
  * share one transaction. The audit entry holds the customer code, never the name or phone.
  */
-import { assertLeadDraft, type contract, LEAD_MESSAGES, leadTitle, shopDateTime } from '@goldsmith/shared';
+import { assertLeadDraft, type contract, LEAD_MESSAGES, leadAlertPayload, leadTitle, shopDateTime } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { findCustomerByPhone } from '../customers/index.js';
 import { attach } from '../files/attachments.js';
@@ -37,12 +37,17 @@ interface FreeFile {
 async function freeFilesOf(tx: Tx, ctx: OperationCtx, codes: readonly string[]): Promise<FreeFile[]> {
   if (codes.length === 0) return [];
   const unique = [...new Set(codes)];
+  // Lock the files first, then check them in a new statement: a create that attached one of them
+  // while this one waited on the lock has committed by now, and the fresh read sees its attachment.
+  await tx.client.query('select 1 from stored_files where shop_id = $1 and code = any($2::text[]) order by id for update', [
+    ctx.shop.shopId,
+    unique,
+  ]);
   const { rows } = await tx.client.query<FreeFile>(
     `select f.id, f.code from stored_files f
       where f.shop_id = $1 and f.code = any($2::text[]) and f.uploaded_by = $3 and f.removed_at is null
         and f.content_type like 'image/%'
-        and not exists (select 1 from attachments a where a.shop_id = f.shop_id and a.file_id = f.id)
-      for update of f`,
+        and not exists (select 1 from attachments a where a.shop_id = f.shop_id and a.file_id = f.id)`,
     [ctx.shop.shopId, unique, ctx.by.id],
   );
   if (unique.length !== codes.length || rows.length !== unique.length) {
@@ -121,7 +126,7 @@ export const createLead: Handler<typeof contract.createLead> = async (tx, ctx, i
     entityId: lead.code,
     entityVersion: lead.version,
     at: ctx.at,
-    payload: { phase: 'arrived' },
+    payload: leadAlertPayload({ state: 'opened', source: 'counter', arrived: true }),
   });
   return { ok: true, id: lead.code };
 };
