@@ -216,12 +216,13 @@ export function tagAuditValues(tag: { kind: string | null; name: string; purity:
     photoFileIds: values.photoFileIds,
   };
 }
-/** The piece's photos: file and attachment codes, in position order. */
+/** The piece's photos still in the store (as `readParcel` lists them): file and attachment codes, in position order. */
 export async function piecePhotos(tx: Tx, ctx: OperationCtx, pieceId: string): Promise<Array<{ file: string; attachment: string }>> {
   const { rows } = await tx.client.query<{ file: string; attachment: string }>(
     `select f.code as file, a.code as attachment
        from attachments a join stored_files f on f.shop_id = a.shop_id and f.id = a.file_id
       where a.shop_id = $1 and a.piece_id = $2 and a.owner_type = 'piece' and a.role = 'photo'
+        and f.removed_at is null
       order by a.position`,
     [ctx.shop.shopId, pieceId],
   );
@@ -229,12 +230,15 @@ export async function piecePhotos(tx: Tx, ctx: OperationCtx, pieceId: string): P
 }
 /**
  * The files of `codes` to attach as new photos: each must be an image the caller uploaded that is
- * on no record yet; otherwise "Pick a photo you uploaded that is not on another record.".
+ * on no record yet; otherwise "Pick a photo you uploaded that is not on another record.". The file
+ * row is locked first, so two saves of one file on two parcels at once give one attachment: the
+ * second reads "on no record" after the first commits (a fresh statement, so a fresh snapshot).
  */
 export async function checkNewPhotos(tx: Tx, ctx: OperationCtx, codes: readonly string[]): Promise<Array<{ id: string; code: string }>> {
   if (new Set(codes).size !== codes.length) throw new ValidationError('photoFileIds', PARCEL_MESSAGES.photoNotYours);
   const files = [];
   for (const code of codes) {
+    await tx.client.query('select 1 from stored_files where shop_id = $1 and code = $2 for update', [ctx.shop.shopId, code]);
     const { rows } = await tx.client.query<{ id: string; ok: boolean }>(
       `select f.id,
               (f.uploaded_by = $3 and f.removed_at is null and f.content_type like 'image/%'

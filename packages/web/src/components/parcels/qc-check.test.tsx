@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { EVENT_QUERIES } from '../../query/event-query-map';
 import { createActionController } from '../../query/action-controller';
 import { flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { qcTick, sendTagBack } from './parcel-queries';
 import { KIND, parcel044, parcelCache, piece } from './parcel-test-support';
 import { CheckPiece, checkedLabel, checksFrozen, photoAtTaggingQuery, pieceIndex, reweighLine } from './QcCheck';
+import { followParcelChannel } from './use-parcel-live';
 /** BATCH-2026-043: nine pieces, three checked; TAG-9104 is the Jadau ring tagged by Deepak Rao at 14.8500 g. */
 const ring = piece(4, KIND.choker, 'Jadau Uncut Emerald Cocktail Ring', { grossG: '14.8500', stoneG: '2.1000', netG: '12.7500', huid: '9X82K1' });
 const NINE = [
@@ -90,6 +92,16 @@ describe('check this piece (EP-21-S8, S9, S7 AC3, AC4, S13 AC2)', () => {
     expect(html).toContain('<fieldset disabled=""');
     expect(checksFrozen({ status: 'open' })).toBeNull();
     expect(checksFrozen({ status: 'released' })).toBe('This parcel has been released.');
+  });
+  it('S13 AC2 live: the check screen follows parcel:<code>, where parcel.stopped and tag.saved (saves and send-backs) read the parcel again', () => {
+    const calls: string[] = [];
+    const leave = followParcelChannel({ subscribe: (c) => calls.push(`+${c}`), unsubscribe: (c) => calls.push(`-${c}`) }, 'BATCH-2026-043');
+    expect(calls).toEqual(['+parcel:BATCH-2026-043']);
+    leave();
+    expect(calls).toEqual(['+parcel:BATCH-2026-043', '-parcel:BATCH-2026-043']);
+    const reads = (topic: 'parcel.stopped' | 'tag.saved') => EVENT_QUERIES[topic]({} as never, { userId: 'USR-1' }).map((r) => r.op);
+    expect(reads('parcel.stopped')).toContain('readParcel');
+    expect(reads('tag.saved')).toContain('readParcel');
   });
   it('a checked piece says so and offers no Checked button', async () => {
     const { html } = await render(parcel043(), 0);

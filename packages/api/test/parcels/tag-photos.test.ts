@@ -8,12 +8,13 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
 import { jpeg, pdf } from '../files/test-images.js';
 import { type Harness, SERVER_NOW, sessionCookie, startHarness } from '../support/api-harness.js';
+import { expectExactlyOne, releaseTogether } from '../support/concurrency.js';
 import { addStaff, auditOf, newParcelShop, pieceVersion, saveTag, TAG_9108, weighedParcel } from './parcel-test-helpers.js';
 const MB = 1024 * 1024;
 describeDb('EP-21-S7 photos on a tag', () => {
   let h: Harness;
   beforeAll(async () => {
-    h = await startHarness({ production: true });
+    h = await startHarness({ production: true, poolSize: 8 });
   });
   afterAll(async () => {
     await h?.close();
@@ -56,6 +57,22 @@ describeDb('EP-21-S7 photos on a tag', () => {
     expect(await saveTag(h, s, { tagNo: 'TAG-9109', photoFileIds: ['FILE-2026-99999'] })).toEqual(notYours);
     const { rows } = await h.pool.query('select tag_no from pieces where shop_id = $1', [s.shop.shopId]);
     expect(rows).toEqual([{ tag_no: 'TAG-9108' }]);
+  });
+  it('S7 concurrency: one photo saved on two parcels at once is attached to one piece; the other save gets the photo sentence', async () => {
+    const s = await newParcelShop(h);
+    await weighedParcel(h, s);
+    await weighedParcel(h, s, 'BATCH-2026-046');
+    const mine = await photo(s.staff, 'twice.jpg');
+    const results = await releaseTogether([
+      () => saveTag(h, s, { photoFileIds: [mine] }),
+      () => saveTag(h, s, { tagNo: 'TAG-9109', parcelId: 'BATCH-2026-046', photoFileIds: [mine] }),
+    ]);
+    expect(expectExactlyOne(results).losers).toEqual([notYours]);
+    const { rows } = await h.pool.query<{ n: number }>(
+      `select count(*)::int as n from attachments a join stored_files f on f.id = a.file_id where a.shop_id = $1 and f.code = $2`,
+      [s.shop.shopId, mine],
+    );
+    expect(rows[0].n).toBe(1);
   });
   it('S7 AC2: a 25 MB file or a PDF is refused with the EP-09-S3 sentence, and the tag still saves with its typed values', async () => {
     const s = await newParcelShop(h);

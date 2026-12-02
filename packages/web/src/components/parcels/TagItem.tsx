@@ -12,7 +12,6 @@ import {
 } from '@goldsmith/shared';
 import { uploadImage, type UploadAnswer } from '../../api/files-client';
 import { useAction } from '../../query/use-action';
-import { useConnection } from '../../query/use-connection';
 import { useQuery } from '../../query/use-query';
 import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
@@ -34,6 +33,7 @@ import {
 } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
 import { useScaleChoice } from './scale-queries';
+import { useRefetchWhenBack } from './use-parcel-live';
 /** A photo added on the form: the uploaded file id and the name it was picked under. */
 export interface TagPhoto {
   id: string;
@@ -76,22 +76,6 @@ export function frozenReason(parcel: Pick<ParcelDetail, 'status' | 'resolution' 
   if (parcel.status !== 'stopped') return null;
   const recheck = parcel.resolution === 'rechecking' && editing !== undefined && parcel.recheckTagNo === editing.tagNo;
   return recheck ? null : PARCEL_MESSAGES.stopped;
-}
-/**
- * Reads again once the connection is back after a cut. Events on an entity channel (tag.saved on
- * `parcel:<code>`) sent while the stream was cut are not replayed, so the tag screen refetches
- * itself (EP-21-S11 AC4).
- */
-function useRefetchWhenBack(refetch: () => Promise<boolean>) {
-  const { state } = useConnection();
-  const dropped = useRef(false);
-  useEffect(() => {
-    if (state === 'reconnecting' || state === 'offline') dropped.current = true;
-    else if (state === 'connected' && dropped.current) {
-      dropped.current = false;
-      void refetch();
-    }
-  }, [state, refetch]);
 }
 /**
  * Step 2 (EP-21-S5, S6, S7, S11, S12, S13): tag one item. Every weight is typed off the scale and

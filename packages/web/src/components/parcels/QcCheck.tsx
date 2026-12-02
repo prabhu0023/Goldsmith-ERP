@@ -10,6 +10,7 @@ import { entryLabel, referenceQuery } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Notice, PageHeader, QueryBoundary, QueueReview, SectionLabel, Textarea, cn } from '../ui';
 import { type ParcelDetail, type ParcelPiece, parcelQuery, qcTick, sendTagBack, typedUnits } from './parcel-queries';
 import { WeightField } from './ScaleAndWeights';
+import { useParcelChannel, useRefetchWhenBack } from './use-parcel-live';
 /** The first photo of a piece as a signed, expiring link (EP-09-S5, EP-21-S7 AC3). */
 export const photoAtTaggingQuery = (fileId: string) => defineQuery({ op: 'readFileLinks', input: { files: [{ fileId, size: 'display' }] } });
 /** The frozen notice of the check screen (S13 AC2), else null. */
@@ -36,6 +37,10 @@ export function QcCheck() {
   const { route, go } = useNavigation();
   const parcelId = route.params?.parcelId ?? '';
   const query = useQuery(parcelQuery(parcelId));
+  // A stop, a tag or a send-back by someone else reaches this screen through the parcel channel
+  // (S8, S9, S13 AC2); events sent while the stream was cut are not replayed, so read it again.
+  useParcelChannel(parcelId);
+  useRefetchWhenBack(query.refetch);
   if (!parcelId) {
     return (
       <div>
