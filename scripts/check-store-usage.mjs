@@ -33,7 +33,6 @@ const ALLOWED = [
   'components/leads/OrderCopyBuilder.tsx',
   'components/marketing/Broadcast.tsx',
   'components/marketing/CatalogueShare.tsx',
-  'components/marketing/Wishes.tsx',
   'components/parcels/OwnerClearMismatch.tsx',
   'components/parcels/ParcelArrival.tsx',
   'components/parcels/ParcelMatch.tsx',

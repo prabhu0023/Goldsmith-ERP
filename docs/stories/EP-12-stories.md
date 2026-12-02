@@ -109,7 +109,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S5: System can refuse a customer message when consent is off
 
 - **Story ID:** EP-12-S5
-- **Status:** Partial: the wishes run (EP-33) and the broadcast queue (EP-34) that call the send are not built; the send-time consent check is built and tested at the send function, including the 86-customer broadcast case (FU-035).
+- **Status:** Partial: the broadcast queue (EP-34) that calls the send is not built; the wishes send (EP-33) calls it (FU-035).
 - **Title:** System can refuse a customer message when consent is off
 - **As a:** System
 - **I want:** every template or session send to a recipient of type customer to read that customer's `optedIn` at the moment of sending and refuse the send when it is false
@@ -235,7 +235,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S10: System can switch off a customer's consent on an opt-out keyword
 
 - **Story ID:** EP-12-S10
-- **Status:** Partial: AC2 waits for the 9 am wishes run of EP-33; the refusal after STOP is tested at the send function (FU-035).
+- **Status:** Done. AC2 is met by the EP-33 9 am run.
 - **Title:** System can switch off a customer's consent on an opt-out keyword
 - **As a:** System
 - **I want:** an inbound message whose whole text, trimmed and in any letter case, is a configured opt-out keyword to set the matching customer's `optedIn` to false with changed at and changed by System, and to write an audit entry

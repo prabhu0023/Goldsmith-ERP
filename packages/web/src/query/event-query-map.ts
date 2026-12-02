@@ -35,6 +35,7 @@ export const REAL_READS = [
   'readJobSettlement',
   'readSettings',
   'listSettingChanges',
+  'listWishesQueue',
   'listLeads',
   'readLead',
   'readLateLeads',
@@ -98,8 +99,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'user.access_changed': (e, me) => (e.entityId === me.userId ? [] : [R.listUsers]),
   'user.list_changed': () => [R.listUsers],
   'notification.changed': () => [R.listMyNotifications],
-  // Lead lateness depends on the lead timer (EP-13-S14 AC1).
-  'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads],
+  // Lead lateness depends on the lead timer (EP-13-S14 AC1); the wishes consent line on the auto-send switch (EP-33-S3).
+  'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads, R.listWishesQueue],
 };
 
 const TOPIC_BY_NAME: ReadonlyMap<string, LiveTopic> = new Map(
