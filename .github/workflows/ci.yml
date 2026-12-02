@@ -188,5 +188,8 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
           tar -xzf gitleaks.tar.gz gitleaks
           rm gitleaks.tar.gz
+      # --log-opts=HEAD: scan the history of the commit under test only. fetch-depth 0 also fetches every
+      # other branch, and without it gitleaks scans them all (git log --all), so a finding on one branch
+      # failed this required check on every pull request. Each branch is scanned on its own runs.
       - name: Scan every commit (values redacted)
-        run: ./gitleaks git --config .gitleaks.toml --redact --verbose --no-banner .
+        run: ./gitleaks git --config .gitleaks.toml --redact --verbose --no-banner --log-opts=HEAD .
