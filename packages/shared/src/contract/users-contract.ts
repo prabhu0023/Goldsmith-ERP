@@ -34,7 +34,7 @@ const karigarId = z.string().trim().min(1);
  * One karigar job as its karigar sees it: the bench fields and the targets the piece must meet
  * (EP-19-S5), no customer, lead, price or gold-issued figure.
  */
-const myJob = z.object({
+export const myJob = z.object({
   code: z.string(),
   title: z.string().nullable(),
   style: z.string().nullable(),
@@ -57,6 +57,8 @@ const myJob = z.object({
   /** The confirmed date, else the due date, as a shop date (YYYY-MM-DD). */
   agreedDate: z.string().nullable(),
   overdueDays: z.number().int(),
+  /** The karigar's latest note to the desk, else null. */
+  benchNote: z.string().nullable(),
   version: z.number().int(),
 });
 

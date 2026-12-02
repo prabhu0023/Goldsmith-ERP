@@ -9,6 +9,7 @@ import { readAuditEntry } from '../audit/read-audit-entry.js';
 import { createDesignHandlers } from '../designs/index.js';
 import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
+import { karigarPortalHandlers } from '../karigar-portal/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
 import { listMyNotifications } from '../notifications/list-my-notifications.js';
@@ -83,6 +84,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...createKarigarHandlers(deps),
     ...createDesignHandlers(deps),
     ...createJobHandlers(deps),
+    ...karigarPortalHandlers,
     ...customerHandlers,
     ...privacyHandlers,
     ...scaleHandlers,

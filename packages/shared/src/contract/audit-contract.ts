@@ -170,6 +170,12 @@ export const OPERATION_AUDIT_KINDS = {
   cancelJob: ['job_cancelled'],
   readJobSettlement: null,
   readReorderDraft: null,
+  // Karigar portal (EP-20). A hand-over writes job_handed_over and parcel_created, or after a
+  // send-back (S7) parcel_reset_after_send_back.
+  handOver: ['job_handed_over', 'parcel_created', 'parcel_reset_after_send_back'],
+  readMyBench: null,
+  updateJobNote: ['job_note_updated'],
+  raiseProblem: ['problem_raised'],
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
