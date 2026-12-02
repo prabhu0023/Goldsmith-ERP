@@ -16,7 +16,7 @@
  *   * parcel: re-evaluated (EP-23). A mismatch, or a parcel sent back, stays stopped; otherwise it
  *     reopens, as the owner's re-check reopens it. `parcel.problem_cleared` carries the status.
  */
-import { type contract, type ParcelStatus, type PieceState, type ProblemTargetKind } from '@goldsmith/shared';
+import type { contract, ParcelStatus, PieceState, ProblemTargetKind } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { auditNoChange } from '../audit/audited-operation.js';
 import { updateVersioned } from '../db/versioned.js';
