@@ -20,12 +20,3 @@ export function parcelTarget(s: AppState, p: Parcel, role: RoleId): Target {
   if (ev.tagged < ev.expected) return { id: 'parcel-tag', params };
   return { id: 'parcel-match', params };
 }
-
-
-
-/** "gap" in milligrams with a sign: "0", "−138 mg", "+0.3 mg". */
-export function gapText(gapG: number): string {
-  if (gapG === 0) return '0';
-  const mg = Math.round(Math.abs(gapG) * 1000 * 100) / 100;
-  return `${gapG < 0 ? '−' : '+'}${mg.toLocaleString('en-US', { maximumFractionDigits: 2 })} mg`;
-}

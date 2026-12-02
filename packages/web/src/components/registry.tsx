@@ -8,7 +8,9 @@ import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
 import { MetalPoolPage } from './pool/MetalPoolPage';
+import { OwnerClearMismatch } from './parcels/OwnerClearMismatch';
 import { ParcelArrival } from './parcels/ParcelArrival';
+import { ParcelMatch } from './parcels/ParcelMatch';
 import { ParcelsList } from './parcels/ParcelsList';
 import { QcCheck } from './parcels/QcCheck';
 import { TagItem } from './parcels/TagItem';
@@ -61,6 +63,8 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-tag': TagItem,
   'parcel-qc': QcCheck,
   'k-jobs': KarigarPortal,
+  'parcel-match': ParcelMatch,
+  'parcel-clear': OwnerClearMismatch,
   wishes: Wishes,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */

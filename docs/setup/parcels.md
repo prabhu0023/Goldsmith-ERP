@@ -36,7 +36,7 @@ Audit kinds: `parcel_arrival_recorded`, `parcel_created_without_job`, `parcel_we
 | `parcel-tag` | `TagItem.tsx` | "Tag item 8 of 12" with the reserved tag number (`reserveTagNumber`), the kind picker limited to the manifest kinds with room, HUID checked on blur, purity, style, tray, empty weights, photos uploaded through `uploadImage` (`packages/web/src/api/files-client.ts`), presence, the frozen state, and a re-tag with `pieceId`. |
 | `parcel-qc` | `QcCheck.tsx` | "You re-weigh" with "Matches" or the differs sentence, the three questions, "Checked — on to piece 5", "Send this tag back to Deepak" with an optional reason, "Photo at tagging" through `readFileLinks`, "No photo", and "This parcel is stopped, so checks are paused.". |
 
-`parcel-match` and `parcel-clear` are still the prototype (FU-EP21-07). Every way into the check screen (`parcel-qc`) except a re-tag save goes through `parcel-match`, so a parcel created on the server (hand-over or no-job arrival) can be weighed and tagged but its checks can't be reached yet. The user chose to leave this to EP-23, which replaces `parcel-match` (FU-EP21-07). The read and the actions are declared in `packages/web/src/components/parcels/parcel-queries.ts`; every write refreshes `readParcel`, `listParcels` and `readRailBadges`.
+`parcel-match` and `parcel-clear` are wired by EP-23 ([match-gate.md](match-gate.md)). The match screen's check panel leads to `parcel-qc`, so the checks of a parcel created on the server can be reached (closes FU-EP21-07). The read and the actions are declared in `packages/web/src/components/parcels/parcel-queries.ts`; every write refreshes `readParcel`, `listParcels` and `readRailBadges`.
 
 ## Decisions
 
@@ -54,9 +54,11 @@ Audit kinds: `parcel_arrival_recorded`, `parcel_created_without_job`, `parcel_we
 
 ## EP-23 hooks
 
-- `assertEveryPieceChecked(tx, ctx, parcelUuid)` is exported from `packages/api/src/parcels/index.ts`; `releaseParcel` must call it ("Check every piece before releasing the parcel.", BR-21-8, FU-EP21-04).
-- The verdict stays `incomplete` here. An accepted re-check save clears `resolution` and `recheck_piece_id` and leaves the status as it is; reopening by verdict is EP-23.
-- `stage` is 1 with no weighings, 2 while tagged < expected, 3 when all are tagged (`parcelStage`).
+Built by EP-23 ([match-gate.md](match-gate.md)):
+
+- `releaseParcel` calls `assertEveryPieceChecked(tx, ctx, parcelUuid)` last in its check order ("Check every piece before releasing the parcel.", BR-21-8, FU-EP21-04).
+- `saveTag` and `updateTag` call `syncParcelVerdict` after `recomputeStage`. It stores the verdict, stops a mismatch, and reopens a stopped parcel when a re-check save matches.
+- `stage` is 1 with no weighings, 2 while tagged < expected, 3 when all are tagged (`parcelStage`); a release sets 3.
 
 ## `parcel.stopped` reaches staff
 

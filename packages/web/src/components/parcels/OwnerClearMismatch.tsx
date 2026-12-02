@@ -1,64 +1,77 @@
-import { useState } from 'react';
-import { fmtG, fmtMg, fromU } from '@goldsmith/shared';
-import { evaluate, parcelPieces } from '../../store/selectors';
-import { useStore } from '../../store/StoreProvider';
-import { ProblemBanner } from '../problems/ProblemBanner';
-import { Button, Card, Notice, PageHeader, SectionLabel, Select, Textarea } from '../ui';
-import { gapText } from './util';
-
-/** Screen 22: a parcel that will not add up. Three ways out, and only the owner can take them. */
+import { type ReactNode, useState } from 'react';
+import { halfStepsMgText, MATCH_MESSAGES, mgText } from '@goldsmith/shared';
+import { useAction } from '../../query/use-action';
+import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { ActionButton, ActionError, Button, Card, Notice, PageHeader, QueryBoundary, SectionLabel, Select, Textarea } from '../ui';
+import {
+  ownerAcceptLoss,
+  ownerRecheckTag,
+  ownerSendBack,
+  type ParcelVerdict,
+  type RecentGaps,
+  recentGapsQuery,
+  signedMg,
+  timesCeiling,
+  verdictQuery,
+} from './match-queries';
+import { type ParcelDetail, parcelQuery } from './parcel-queries';
+import { useParcelChannel, useRefetchWhenBack } from './use-parcel-live';
+/** The accept-loss button opens at 3 trimmed characters, as the server rules (S11 AC2). */
+export const reasonReady = (reason: string): boolean => reason.trim().length >= 3;
+/** Screen 22 (EP-23-S9 to S11, S13): a parcel that will not add up. Three ways out, owner only. */
 export function OwnerClearMismatch() {
-  const { state, route, go, actions, role } = useStore();
-  const parcel = state.parcels.find((p) => p.id === route.params?.parcelId);
-  const [recheckId, setRecheckId] = useState('');
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  if (!parcel) {
-    const waiting = state.parcels.filter((p) => p.status === 'stopped');
+  const { route, go } = useNavigation();
+  const { can } = useSession();
+  const parcelId = route.params?.parcelId ?? '';
+  const parcel = useQuery(parcelQuery(parcelId));
+  const verdict = useQuery(verdictQuery(parcelId));
+  const gaps = useQuery(recentGapsQuery(parcelId, can('readKarigarRecentGaps')));
+  useParcelChannel(parcelId);
+  useRefetchWhenBack(parcel.refetch);
+  useRefetchWhenBack(verdict.refetch);
+  if (!parcelId) {
     return (
       <div>
-        <PageHeader title="A parcel that will not add up" subtitle="Choose a stopped parcel." />
-        <Card>
-          {waiting.length === 0 ? (
-            <p className="text-[15px] text-ink-2">No parcel is stopped.</p>
-          ) : (
-            <ul className="space-y-2">
-              {waiting.map((p) => (
-                <li key={p.id}>
-                  <Button onClick={() => go('parcel-clear', { parcelId: p.id })}>{p.id}</Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <PageHeader title="A parcel that will not add up" subtitle="Choose a stopped parcel from the parcels list." />
+        <Button onClick={() => go('parcels')}>Back to parcels</Button>
       </div>
     );
   }
-
-  const ev = evaluate(state, parcel);
-  const pieces = parcelPieces(state, parcel.id).sort((a, b) => a.taggedAt - b.taggedAt);
-  const karigar = state.karigars.find((k) => k.id === parcel.karigarId);
-  const first = karigar?.name.split(' ')[0] ?? 'the karigar';
+  return (
+    <QueryBoundary label="parcel" query={parcel}>
+      <QueryBoundary label="verdict" query={verdict}>
+        {parcel.data && verdict.data && (
+          <ClearView
+            parcel={parcel.data.parcel}
+            verdict={verdict.data.verdict}
+            gapsPanel={
+              can('readKarigarRecentGaps') ? (
+                <QueryBoundary label="karigar's recent gaps" query={gaps}>
+                  {gaps.data && <GapsPanel gaps={gaps.data} />}
+                </QueryBoundary>
+              ) : null
+            }
+          />
+        )}
+      </QueryBoundary>
+    </QueryBoundary>
+  );
+}
+export function ClearView({ parcel, verdict: v, gapsPanel }: { parcel: ParcelDetail; verdict: ParcelVerdict; gapsPanel: ReactNode }) {
+  const { go } = useNavigation();
+  const { role } = useSession();
   const owner = role === 'owner';
-  const netGapG = fromU(ev.gap.netU);
-  const gapMg = Math.round(Math.abs(netGapG) * 1000);
-  const times = ev.ceiling.ceilingU > 0 ? Math.round(ev.worstU / ev.ceiling.ceilingU) : 0;
-  const hist = karigar?.gapsMg ?? [];
-  const usual = hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : 0;
-  const ratio = usual > 0 ? gapMg / usual : 0;
-  const stonesAgree = ev.gap.stoneU === 0;
-  const problemOpen = state.problems.some((p) => p.status === 'open' && p.target.kind === 'parcel' && p.target.id === parcel.id);
-  const stillWaiting = parcel.status === 'stopped' && ev.verdict === 'mismatch';
-
-  const run = (fn: () => { ok: boolean; error?: string }, after: () => void) => {
-    setError(null);
-    const r = fn();
-    if (!r.ok) return setError(r.error ?? 'That did not work.');
-    after();
-  };
-
-  if (!stillWaiting && !problemOpen) {
+  const [tagNo, setTagNo] = useState('');
+  const [reason, setReason] = useState('');
+  const sendBack = useAction(ownerSendBack);
+  const recheck = useAction(ownerRecheckTag);
+  const acceptLoss = useAction(ownerAcceptLoss);
+  const first = v.karigar.name.split(' ')[0] || 'the karigar';
+  const waiting = v.status === 'stopped' && v.verdict === 'mismatch';
+  const locked = !owner || v.openProblem;
+  if (!waiting && !v.openProblem) {
     return (
       <div>
         <PageHeader title={`${parcel.id} is not waiting for you`} subtitle="It does not have a gap that needs the owner." />
@@ -68,20 +81,25 @@ export function OwnerClearMismatch() {
       </div>
     );
   }
-
+  const gap = v.gapUnits ?? { gross: 0, stone: 0, net: 0 };
+  const worst = Math.max(Math.abs(gap.gross), Math.abs(gap.stone), Math.abs(gap.net));
+  const times = timesCeiling(worst, v.ceiling.halfSteps);
+  const missing = mgText(Math.abs(gap.net));
   const rows = [
-    { label: 'On the scale', said: fromU(ev.said.grossU), tags: fromU(ev.tags.grossU), gap: fromU(ev.gap.grossU) },
-    { label: 'Stones and other', said: fromU(ev.said.stoneU), tags: fromU(ev.tags.stoneU), gap: fromU(ev.gap.stoneU) },
-    { label: 'Pure gold', said: fromU(ev.said.netU), tags: fromU(ev.tags.netU), gap: netGapG, bold: true },
+    { label: 'On the scale', said: v.said.grossG, tags: v.tags.grossG, gap: gap.gross },
+    { label: 'Stones and other', said: v.said.stoneG, tags: v.tags.stoneG, gap: gap.stone },
+    { label: 'Pure gold', said: v.said.netG, tags: v.tags.netG, gap: gap.net, bold: true },
   ];
-
+  const at = { parcelId: parcel.id, version: v.version };
+  const refusal = sendBack.refusal ?? recheck.refusal ?? acceptLoss.refusal;
+  const maybeNotSaved = sendBack.maybeNotSaved || recheck.maybeNotSaved || acceptLoss.maybeNotSaved;
   return (
     <div>
       <PageHeader
-        title={stillWaiting ? `${parcel.id} will not add up` : `${parcel.id} is stopped`}
+        title={waiting ? `${parcel.id} will not add up` : `${parcel.id} is stopped`}
         subtitle={
-          stillWaiting
-            ? `${karigar?.name ?? 'The karigar'} · all ${ev.expected} items tagged, but the gold is ${fmtMg(netGapG)} ${netGapG < 0 ? 'short of' : 'over'} the parcel. Staff cannot release it. This is yours.`
+          waiting
+            ? `${v.karigar.name} · all ${v.expected} items tagged, but the gold is ${missing} ${gap.net < 0 ? 'short of' : 'over'} the parcel. Staff cannot release it. This is yours.`
             : 'A problem was raised on this parcel. Read it and clear it when it is dealt with.'
         }
         actions={<Button onClick={() => go('parcels')}>Back to parcels</Button>}
@@ -91,12 +109,8 @@ export function OwnerClearMismatch() {
           <Notice tone="stop">Only the owner can clear a parcel. This page is for reading.</Notice>
         </div>
       )}
-      <div className="mb-5">
-        <ProblemBanner target={{ kind: 'parcel', id: parcel.id }} />
-      </div>
-      {problemOpen && stillWaiting && <p className="mb-5 text-sm text-ink-2">Clear the raised problem first. The three ways out open once it is cleared.</p>}
-
-      {stillWaiting && (
+      {v.openProblem && <p className="mb-5 text-sm text-ink-2">{MATCH_MESSAGES.clearProblemScreen}</p>}
+      {waiting && (
         <>
           <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
             <Card>
@@ -107,7 +121,7 @@ export function OwnerClearMismatch() {
                     <tr className="border-b border-line text-xs font-bold uppercase tracking-[0.1em] text-ink-4">
                       <th className="py-2 pr-3" />
                       <th className="py-2 pr-3 text-right font-bold">Parcel said</th>
-                      <th className="py-2 pr-3 text-right font-bold">{ev.expected} tags say</th>
+                      <th className="py-2 pr-3 text-right font-bold">{v.expected} tags say</th>
                       <th className="py-2 text-right font-bold">Gap</th>
                     </tr>
                   </thead>
@@ -115,115 +129,118 @@ export function OwnerClearMismatch() {
                     {rows.map((r) => (
                       <tr key={r.label} className="border-b border-line last:border-0">
                         <td className={`py-3 pr-3 text-[15px] text-ink ${r.bold ? 'font-semibold' : ''}`}>{r.label}</td>
-                        <td className="py-3 pr-3 text-right font-mono text-lg tabular">{fmtG(r.said)}</td>
-                        <td className="py-3 pr-3 text-right font-mono text-lg tabular">{fmtG(r.tags)}</td>
-                        <td className={`py-3 text-right font-mono text-lg tabular ${r.gap === 0 ? 'text-live' : 'font-semibold text-stop'}`}>{gapText(r.gap)}</td>
+                        <td className="py-3 pr-3 text-right font-mono text-lg tabular">{r.said}</td>
+                        <td className="py-3 pr-3 text-right font-mono text-lg tabular">{r.tags}</td>
+                        <td className={`py-3 text-right font-mono text-lg tabular ${r.gap === 0 ? 'text-live' : 'font-semibold text-stop'}`}>{signedMg(r.gap)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <p className="mt-3 text-[15px] text-ink-2">
-                {stonesAgree ? 'The stones match. All the gap is in the gold.' : 'The stones do not match either.'} The scales could only explain {fmtMg(ev.ceiling.ceilingG)}.{' '}
-                {times > 1 ? `This is ${times} times that. ` : ''}Real gold, not rounding.
+                {gap.stone === 0 ? 'The stones match. All the gap is in the gold.' : 'The stones do not match either.'} The scales could only explain{' '}
+                {halfStepsMgText(v.ceiling.halfSteps)}. {times > 1 ? `This is ${times} times that. ` : ''}Real gold, not rounding.
               </p>
             </Card>
-
-            <Card>
-              <SectionLabel className="mb-3">Is this like him?</SectionLabel>
-              <p className="text-[15px] font-semibold text-ink">
-                {karigar?.name} · {karigar?.id}
-              </p>
-              <p className="mb-3 text-sm text-ink-3">
-                {karigar?.specialty} · gold issued this job {fmtG(state.jobs.find((j) => j.id === parcel.jobId)?.goldIssuedG ?? fromU(ev.said.netU))} g
-              </p>
-              {hist.length > 0 ? (
-                <>
-                  <p className="mb-2 text-sm font-semibold text-ink-2">His last {hist.length} parcels, gold gap</p>
-                  <ul className="mb-3 flex flex-wrap gap-2">
-                    {hist.map((h, i) => (
-                      <li key={i} className="rounded-lg border border-line bg-paper px-3 py-1.5 font-mono text-sm tabular text-ink-2">
-                        {h} mg
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-[15px] font-semibold text-ink">
-                    Today: {gapMg} mg{ratio >= 2 ? `. Over ${Math.floor(ratio)} times his usual.` : '. Close to his usual.'}
-                  </p>
-                  {ratio >= 2 && <p className="text-sm text-ink-2">This is not his normal polishing loss.</p>}
-                </>
-              ) : (
-                <p className="text-sm text-ink-2">No earlier parcels to compare with.</p>
-              )}
-            </Card>
+            {gapsPanel}
           </div>
-
           <SectionLabel className="mb-3 mt-8">Your three ways out</SectionLabel>
-          {error && (
-            <div className="mb-3">
-              <Notice tone="stop">{error}</Notice>
-            </div>
-          )}
+          <div className="mb-3">
+            <ActionError refusal={refusal} maybeNotSaved={maybeNotSaved} />
+          </div>
           <div className="grid gap-5 lg:grid-cols-3">
             <Card className="flex flex-col">
               <h3 className="text-[15px] font-semibold text-ink">Send the parcel back to {first}</h3>
               <p className="mt-1 text-sm text-ink-2">
-                He finds the missing {fmtMg(netGapG)} and returns the parcel. All {ev.expected} pieces stay off the floor until he does. The expected answer when the gold is genuinely missing.
+                He finds the missing {missing} and returns the parcel. All {v.expected} pieces stay off the floor until he does. The expected answer when the gold is genuinely missing.
               </p>
-              <Button
+              <ActionButton
                 className="mt-auto self-start"
                 variant="primary"
-                disabled={!owner || problemOpen}
-                onClick={() => run(() => actions.ownerSendBack({ parcelId: parcel.id }), () => go('parcels'))}
+                busy={sendBack.busy}
+                disabled={locked}
+                onClick={() => void sendBack.run(at).then((r) => r.ok && go('parcels'))}
               >
                 Send it back
-              </Button>
+              </ActionButton>
             </Card>
-
             <Card className="flex flex-col">
               <h3 className="text-[15px] font-semibold text-ink">Have staff re-check a tag</h3>
               <p className="mt-1 text-sm text-ink-2">
                 If one piece looks mis-weighed, send it back to tagging. Often a single figure typed wrong closes the whole gap. The parcel stays stopped; only that tag reopens.
               </p>
-              <Select className="my-3" aria-label="Tag to redo" value={recheckId} onChange={(e) => setRecheckId(e.target.value)} disabled={!owner || problemOpen}>
+              <Select className="my-3" aria-label="Tag to redo" value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={locked}>
                 <option value="">Point to a tag to redo</option>
-                {pieces.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id} · {p.name} · {fmtG(p.grossG)} g
+                {parcel.pieces.map((p) => (
+                  <option key={p.tagNo} value={p.tagNo}>
+                    {p.tagNo} · {p.name} · {p.grossG} g
                   </option>
                 ))}
               </Select>
-              <Button
+              <ActionButton
                 className="mt-auto self-start"
-                disabled={!owner || problemOpen || !recheckId}
-                onClick={() => run(() => actions.ownerRecheckTag({ parcelId: parcel.id, pieceId: recheckId }), () => go('parcels'))}
+                busy={recheck.busy}
+                disabled={locked || !tagNo}
+                onClick={() => void recheck.run({ ...at, tagNo }).then((r) => r.ok && go('parcels'))}
               >
                 Send this tag back
-              </Button>
+              </ActionButton>
             </Card>
-
             <Card className="flex flex-col">
               <h3 className="text-[15px] font-semibold text-ink">Accept the loss and release anyway</h3>
               <p className="mt-1 text-sm text-ink-2">
-                You judge the {gapMg} mg is genuine wastage, not an error. The parcel goes live and the loss is booked against {first}. Needs a reason, kept against your name. This is the only way a mismatched parcel ever reaches stock.
+                You judge the {missing} is genuine wastage, not an error. The parcel goes live and the loss is booked against {first}. Needs a reason, kept against your name. This is the
+                only way a mismatched parcel ever reaches stock.
               </p>
               <label className="mt-3 block text-sm font-semibold text-ink-2" htmlFor="loss-reason">
-                Reason: why this loss is acceptable
+                Reason — why this loss is acceptable
               </label>
-              <Textarea id="loss-reason" className="mt-1" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!owner || problemOpen} />
-              <Button
+              <Textarea id="loss-reason" className="mt-1" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} disabled={locked} />
+              <ActionButton
                 className="mt-3 self-start"
                 variant="danger"
-                disabled={!owner || problemOpen || reason.trim().length < 3}
-                onClick={() => run(() => actions.ownerAcceptLoss({ parcelId: parcel.id, reason }), () => go('stock'))}
+                busy={acceptLoss.busy}
+                disabled={locked || !reasonReady(reason)}
+                onClick={() => void acceptLoss.run({ ...at, reason }).then((r) => r.ok && go('parcel-match', { parcelId: parcel.id }))}
               >
                 Release with the loss booked
-              </Button>
+              </ActionButton>
             </Card>
           </div>
           <p className="mt-4 text-sm text-ink-3">Releasing a parcel that does not add up is logged against you, with your reason. Nothing here can be done by staff.</p>
         </>
       )}
     </div>
+  );
+}
+/** "IS THIS LIKE HIM?" (S13): his last six gaps, newest first, and today's against his usual. */
+export function GapsPanel({ gaps }: { gaps: RecentGaps }) {
+  const most = Math.max(1, ...gaps.gaps.map((g) => Math.abs(g.gapUnits)));
+  const issued = gaps.goldIssuedG ? `gold issued this job ${gaps.goldIssuedG} g` : null;
+  return (
+    <Card>
+      <SectionLabel className="mb-3">Is this like him?</SectionLabel>
+      <p className="text-[15px] font-semibold text-ink">
+        {gaps.karigar.name} · {gaps.karigar.id}
+      </p>
+      {(gaps.karigar.specialty || issued) && <p className="mb-3 text-sm text-ink-3">{[gaps.karigar.specialty, issued].filter(Boolean).join(' · ')}</p>}
+      {gaps.gaps.length > 0 ? (
+        <>
+          <p className="mb-2 text-sm font-semibold text-ink-2">{gaps.gaps.length === 1 ? 'His last parcel, gold gap' : `His last ${gaps.gaps.length} parcels, gold gap`}</p>
+          <ul className="mb-3 flex items-end gap-2" aria-label="His last parcels, gold gap">
+            {gaps.gaps.map((g) => (
+              <li key={g.parcelId} className="flex flex-col items-center gap-1" title={g.parcelId}>
+                <span className="w-8 rounded-t bg-gold/60" style={{ height: `${Math.max(4, Math.round((Math.abs(g.gapUnits) / most) * 48))}px` }} />
+                <span className="font-mono text-xs tabular text-ink-2">{g.gapMg}</span>
+              </li>
+            ))}
+          </ul>
+          {gaps.usual && <p className="text-[15px] font-semibold text-ink">{gaps.usual.line}</p>}
+          {gaps.usual?.notHisNormal && <p className="text-sm text-ink-2">{MATCH_MESSAGES.notHisNormal}</p>}
+        </>
+      ) : (
+        <p className="text-sm text-ink-2">{MATCH_MESSAGES.noEarlierParcels}</p>
+      )}
+    </Card>
   );
 }
