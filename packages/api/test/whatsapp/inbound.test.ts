@@ -94,6 +94,7 @@ describeDb('EP-12-S7, S10 inbound messages', () => {
           mediaFileIds: [],
           notKeptNotes: [],
           repliedToOutboundCode: null,
+          receivedAt: new Date(NOW),
         },
       ]);
       expect(s.logs.join('\n')).not.toContain('9003744120');

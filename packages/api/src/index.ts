@@ -16,7 +16,8 @@ import { installationShop } from './auth/installation-shop.js';
 import { loadShopContext } from './db/shop-context.js';
 import { syncSenderIdentities } from './whatsapp/sender-identities.js';
 import { whatsappWebhookJob } from './whatsapp/inbound.js';
-import { recordingLeadIntake } from './whatsapp/lead-intake.js';
+import { scheduleWhatsAppLeadBackfill } from './whatsapp/lead-backfill.js';
+import { whatsappLeadIntake } from './whatsapp/lead-intake.js';
 import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { deletionRunJob } from './privacy/deletion-run.js';
@@ -111,6 +112,15 @@ async function start(): Promise<void> {
     }
   }
   console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
+  if (pool) {
+    // Messages stored before EP-29 made leads get theirs once (FU-EP12-03); the run is idempotent.
+    try {
+      const shopId = await installationShop(pool);
+      if (shopId !== null) await scheduleWhatsAppLeadBackfill(pool, await loadShopContext(pool, shopId), systemClock.now());
+    } catch (err) {
+      console.error(`[whatsapp] could not schedule the lead backfill: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   const notifyJobs = pool
     ? [
         ...productionJobs,
@@ -130,7 +140,7 @@ async function start(): Promise<void> {
           whatsappWebhookJob({
             pool,
             provider: whatsapp.provider,
-            intake: recordingLeadIntake(),
+            intake: whatsappLeadIntake(),
             files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
             optOutKeywords: whatsapp.webhook.optOutKeywords,
           }),
