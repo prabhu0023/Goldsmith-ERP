@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { blankRow } from './ItemsEditor';
-import { canMarkLost, leadFormInput, leadRefusal, nameAfterMatch, phoneReadyForMatch, slaLine, tabLabel, weightLabel } from './lead-rows';
+import { canMarkLost, emptyTabSentence, leadFormInput, leadRefusal, nameAfterMatch, phoneReadyForMatch, slaLine, tabLabel, weightLabel } from './lead-rows';
 describe('lead rows', () => {
   it('tab labels carry the count once it is known', () => {
     expect(tabLabel('glance', { glance: 3, worked: 4, all: 11 })).toBe('Needs a glance · 3');
     expect(tabLabel('worked', { glance: 3, worked: 4, all: 11 })).toBe('Being worked · 4');
     expect(tabLabel('all', undefined)).toBe('All');
+  });
+  it('S7 AC5: only an empty "Needs a glance" says every lead has been looked at', () => {
+    expect(emptyTabSentence('glance')).toBe('Nothing here. Every lead has been looked at.');
+    expect(emptyTabSentence('worked')).toBe('No leads in this list.');
+    expect(emptyTabSentence('all')).toBe('No leads in this list.');
   });
   it('the SLA label shows only while running or late', () => {
     const sla = (phase: 'running' | 'late' | 'met') => ({ sla: { phase, leftH: 1, dueAt: 'x', label: `L-${phase}` } });

@@ -30,7 +30,7 @@ describeDb('live lead events (EP-28-S13)', () => {
     expect(alerts).toEqual([
       {
         topic: 'lead.alert',
-        payload: { phase: 'arrived' },
+        payload: { phase: 'arrived', state: 'opened', source: 'counter', slaPhase: 'running' },
         entity_type: 'lead',
         entity_id: code,
         entity_version: (await leadRow(h, code))?.version,
@@ -47,9 +47,9 @@ describeDb('live lead events (EP-28-S13)', () => {
     await h.asStaff('markLeadLost', { leadId: code, reason: 'bought elsewhere' });
     const alerts = await leadAlerts(h, code);
     expect(alerts.map((a) => [a.entity_version, a.payload])).toEqual([
-      [1, { phase: 'arrived' }],
-      [2, {}],
-      [3, {}],
+      [1, { phase: 'arrived', state: 'opened', source: 'counter', slaPhase: 'running' }],
+      [2, { state: 'being_worked', source: 'counter', slaPhase: 'met' }],
+      [3, { state: 'lost', source: 'counter', slaPhase: 'met' }],
     ]);
   });
   it('S13 AC5: a karigar receiver gets no lead event, even on a staff channel; staff and owner do', async () => {

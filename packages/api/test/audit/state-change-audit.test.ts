@@ -140,7 +140,8 @@ describeDb('state changes are audited in their transaction (EP-06-S2)', () => {
     expect(await lead('LD-2026-216')).toMatchObject({ state: 'opened', version: 1 });
     expect(await entriesOf('LD-2026-216')).toEqual([]);
 
-    // Someone else saves the lead while markLeadLost waits on its row: the versioned write conflicts.
+    // Someone else saves the lead while markLeadLost waits on its row lock (EP-28-S11): it reads the
+    // saved row once the lock is free, so the change lands on top and is audited once.
     await addLead('LD-2026-217');
     const other = await h.pool.connect();
     try {
@@ -152,14 +153,20 @@ describeDb('state changes are audited in their transaction (EP-06-S2)', () => {
       const pending = markLost('LD-2026-217');
       await waitForWaiterOn(h, xid);
       await other.query('commit');
-      const res = await pending;
-      expect(res.status).toBe(409);
-      expect(res.body.code).toBe('conflict');
+      expect((await pending).status).toBe(200);
     } finally {
       other.release();
     }
-    expect(await lead('LD-2026-217')).toMatchObject({ state: 'opened', note: 'Called back' });
-    expect(await entriesOf('LD-2026-217')).toEqual([]);
+    expect(await lead('LD-2026-217')).toMatchObject({ state: 'lost', note: 'Called back' });
+    expect((await entriesOf('LD-2026-217')).map((e) => e.kind)).toEqual(['lead_lost']);
+
+    // A stale version (EP-02-S14) is a conflict and writes no entry.
+    const fields = { name: 'Asha Pillai', phone: '98000 07701', group: 'Regular' };
+    const customer = (await h.call('createCustomer', fields, { session: h.session })).body.id as string;
+    expect((await h.call('updateCustomer', { customerId: customer, version: 1, ...fields, city: 'Kochi' }, { session: h.session })).status).toBe(200);
+    const stale = await h.call('updateCustomer', { customerId: customer, version: 1, ...fields, city: 'Madurai' }, { session: h.session });
+    expect(stale).toMatchObject({ status: 409, body: { code: 'conflict' } });
+    expect((await entriesOf(customer)).map((e) => e.kind).sort()).toEqual(['customer_added', 'customer_edited']);
   });
 
   it('S2 AC5: two changes read back newest first, in the order they committed', async () => {

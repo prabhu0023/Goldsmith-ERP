@@ -8,7 +8,7 @@ import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { Button, Card, PageHeader, Pill, QueryBoundary, ReadError, SectionLabel, StatusChip, cn } from '../ui';
 import { LeadDrawer } from './LeadDrawer';
-import { LEAD_TAB_LABELS, slaLine, tabLabel } from './lead-rows';
+import { LEAD_TAB_LABELS, emptyTabSentence, slaLine, tabLabel } from './lead-rows';
 import type { LeadRow, LeadTab } from './lead-rows';
 import { sourceLabel } from './util';
 const sourceIcon: Record<LeadSource, typeof Mail> = { whatsapp: MessageCircle, email: Mail, counter: Store };
@@ -70,7 +70,7 @@ function Inbox() {
       <QueryBoundary label="leads" query={pagedBoundaryQuery(list)}>
         {list.items.length === 0 ? (
           <Card>
-            <p className="text-[15px] text-ink-2">Nothing here. Every lead has been looked at.</p>
+            <p className="text-[15px] text-ink-2">{emptyTabSentence(tab)}</p>
           </Card>
         ) : (
           <ul className="space-y-3">

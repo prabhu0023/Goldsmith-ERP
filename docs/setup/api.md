@@ -15,7 +15,7 @@ The api (`packages/api`) serves every operation of the shared contract (`package
 | `GET /api/live` | needed (cookie) | The live channel's Server-Sent Events stream (EP-07); 401 `unauthenticated` without a live session, 403 for a foreign `Origin`. See [live.md](live.md). |
 | `POST /api/dev/live/emit` | needed | The live channel's test-event stub `{ event, entityId }` (EP-07-S12); development and staging only, karigar refused. |
 
-Production registers one operation today: `markLeadLost` (`{ leadId, reason? }`).
+Production registers one operation today: `markLeadLost` (`{ leadId, reason }`; an empty reason is refused, EP-28).
 
 With file storage configured (EP-09) the api also registers `readFileLinks`, `createAttachment`, `deleteAttachment` and `listAttachments`; without it they answer `not_found`. Inputs, answers and refusal codes: [files.md](files.md).
 

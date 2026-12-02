@@ -7,11 +7,11 @@ All six use the rule `shopFloor`: staff and owner may call them; a karigar is re
 
 | Operation | Kind | Input → answer |
 | --- | --- | --- |
-| `createLead` | command | name, phone, optional customer match, neededBy (YYYY-MM-DD), note, items (at most 50: style, qty, approxWeightG), attachmentFileIds (at most 5; the form sends one). Stores the lead (`LD-<IST year>-NNN`), its lines and photos (EP-09 attachments, owner `lead`, role `reference`), sets the SLA timer, writes `lead_created` (and `file_attached` per photo) and emits `lead.alert` `{ phase: 'arrived' }`. |
+| `createLead` | command | name, phone (the server links the customer from its own phone match; a sent `customerId` is ignored), neededBy (YYYY-MM-DD), note, items (at most 50: style, qty, approxWeightG), attachmentFileIds (at most 5; the form sends one). Stores the lead (`LD-<IST year>-NNN`), its lines and photos (EP-09 attachments, owner `lead`, role `reference`), sets the SLA timer, writes `lead_created` (and `file_attached` per photo) and emits `lead.alert` `{ phase: 'arrived' }`. |
 | `listLeads` | read, paged | tab `glance` / `worked` / `all` → rows `{ leadId, title, source, state, confidence, arrivedAt, takenByName, takenAt, ageLabel, sla, version }` and counts `{ glance, worked, all }`. Age and SLA labels come from the server. |
 | `readLead` | read | `{ leadId }` → row plus customerName, phone, customerId, neededBy, note, lostReason, slaBreachedAt, items (weight as a four-decimal string), attachmentFileIds. |
-| `startWorkingLead` | command | `{ leadId, version }` → state `being_worked`, takenBy = caller, takenAt; stops the SLA clock; `lead_work_started`. The first taker keeps the lead. |
-| `markLeadLost` | command | `{ leadId, reason }` → state `lost`, `lost_reason`; `lead_lost`. Empty reason: `rule_refused` "Say why the lead was lost."; converted lead: `rule_refused`; already lost: no-op. |
+| `startWorkingLead` | command | `{ leadId }` → state `being_worked`, takenAt now; takenBy stays the taker already recorded (the creator of a counter lead), else the caller. Stops the SLA clock; `lead_work_started`. The row is locked: of two callers at once, one takes it and the other gets the lead back showing who did. Not `opened`: `needs_glance` is refused, any other state is returned unchanged. |
+| `markLeadLost` | command | `{ leadId, reason }` → state `lost`, `lost_reason`; `lead_lost`. Empty reason: `rule_refused` "Say why the lead was lost."; converted lead: `rule_refused`; already lost: returned unchanged with no second entry. The row is locked, so two parallel calls give one change and one unchanged result. |
 | `readLateLeads` | read | `{}` → count, sentence (null when none is late) and items, for the EP-32 Decisions card. |
 
 Refusals of `createLead`: `rule_refused` for the name, items and item-name sentences; `validation` on `neededBy`, `items.N.qty`, `items.N.approxWeightG`, `attachmentFileIds`.
@@ -34,7 +34,7 @@ Refusals of `createLead`: `rule_refused` for the name, items and item-name sente
 Existing kinds, no kind migration: `lead_created`, `lead_work_started` (the story's `lead_started`), `lead_lost`, `lead_marked_late` (the story's `lead_late`, written by the SLA job with `limitHours` and `audience`). The security log has a "Leads" group.
 
 ## Live events
-`lead.alert` (entity `lead`, read `readLead`) is emitted on create (`phase: 'arrived'`), start working, mark lost and by the SLA job when a lead goes late. The web refetches `listLeads`, `readLead` and `readLateLeads` on it. A karigar gets no lead event. Reconnect and catch-up are EP-07/EP-08.
+`lead.alert` (entity `lead`, read `readLead`) is emitted on create (`phase: 'arrived'`), start working, mark lost and by the SLA job when a lead goes late. Its outbox payload is `{ state, source, slaPhase }` (plus `phase: 'arrived'` on create), from `leadAlertPayload` in `packages/shared/src/domain/leads.ts`; never a phone or name. Screens get the entity id and version only (EP-07) and refetch. The web refetches `listLeads`, `readLead` and `readLateLeads` on it. A karigar gets no lead event. Reconnect and catch-up are EP-07/EP-08.
 
 ## Intake seam
 `insertLead(tx, shop, draft)` and the `LeadDraft` type are exported from `packages/api/src/leads/index.ts`. It stores the lead and its lines and sets the SLA timer; the caller writes the audit entry and emits `lead.alert`. EP-12 (WhatsApp) and EP-29 (email PO) use it with `state: 'needs_glance'`.

@@ -12,8 +12,11 @@ export const readLateLeads: Handler<typeof contract.readLateLeads> = async (tx, 
     `select ${LEAD_COLUMNS} from leads l
        left join users u on u.shop_id = l.shop_id and u.id = l.taken_by
       where l.shop_id = $1 and l.state in ('needs_glance', 'opened') and l.arrived_at is not null
+        and l.arrived_at <= $2::timestamptz - make_interval(hours => $3::int)
       order by l.arrived_at, l.id`,
-    [ctx.shop.shopId],
+    // Only leads at least the limit old in clock hours can be late; leadSla below decides (FU-EP28-02:
+    // shop hours only make the due time later, so this stays a safe first cut).
+    [ctx.shop.shopId, ctx.at, settings.leadSlaHours],
   );
   const now = ctx.at.getTime();
   const late = rows.filter(
