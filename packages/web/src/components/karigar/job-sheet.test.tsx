@@ -20,6 +20,8 @@ import {
   startMyJob,
   toleranceLabel,
 } from './karigar-queries';
+import { problemsOnQuery } from '../problems/problem-queries';
+import { problem, problemsOn } from '../problems/problem-test-support';
 import { myJob, offline, seeded } from './test-support';
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replaceAll('&#x27;', "'");
 /** The opening tag of the button whose label is `label`. */
@@ -148,5 +150,20 @@ describe('karigar job sheet (EP-20-S3 to S6)', () => {
     const sent = await sheet(myJob('MO-2026-120', { status: 'sent' }), { connection });
     expect(enabled(sent.html, 'Accept this job')).toBe(false);
     expect(sent.fake.callsOf('acceptJob')).toHaveLength(0);
+  });
+  it('EP-24-S5, S9: a stopped job shows the problem under the stopped sentence, with no button to clear it', async () => {
+    const job = myJob('MO-2026-118', { status: 'on_bench', stopped: true });
+    const raised = problem({
+      id: 'PR-101',
+      targetKind: 'job',
+      targetId: 'MO-2026-118',
+      raisedByName: 'Vijay Kumar',
+      raisedByRole: 'karigar',
+      title: 'Vijay Kumar stopped his own job MO-2026-118',
+    });
+    const { html } = await sheet(job, {}, [[problemsOnQuery('job', 'MO-2026-118'), problemsOn(raised)]]);
+    expect(text(html)).toContain('Stopped: Two kemp stones are loose.');
+    expect(text(html).indexOf(JOB_MESSAGES.stopped)).toBeLessThan(text(html).indexOf('Stopped: Two kemp'));
+    expect(html).not.toContain('Clear it and start again');
   });
 });

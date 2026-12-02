@@ -21,6 +21,7 @@ import {
   notInParcelMessage,
   type OperationArgs,
   PARCEL_MESSAGES,
+  PROBLEM_MESSAGES,
 } from '@goldsmith/shared';
 import { StaleWriteError } from '../db/versioned.js';
 import { attach, detach } from '../files/attachments.js';
@@ -77,6 +78,10 @@ export function assertDraftOfParcel(piece: PieceRow | null, parcel: LockedParcel
   if (piece === null || piece.parcel_id !== parcel.id || piece.status !== 'draft') {
     throw new DomainError(notInParcelMessage(normaliseTagNumber(tagNo)));
   }
+}
+/** Refuse a stopped piece (EP-24-S2 AC3): "This piece is stopped. Only the owner can start it again.". */
+export function assertPieceNotStopped(piece: PieceRow | null): void {
+  if (piece?.status === 'stopped') throw new DomainError(PROBLEM_MESSAGES.stopped.piece);
 }
 export function assertPieceVersion(piece: PieceRow, expectedVersion: number): void {
   if (piece.version !== expectedVersion) throw new StaleWriteError('Piece', piece.tag_no, expectedVersion);

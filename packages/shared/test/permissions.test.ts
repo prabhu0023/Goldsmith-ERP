@@ -101,6 +101,9 @@ describe('permission list (EP-05-S1)', () => {
         ...KARIGAR_OWN_JOB_FILE_OPS,
         ...KARIGAR_OWN_GOLD_OPS,
         'raiseProblem',
+        // The open problems on their own jobs (EP-24-S8); the handler scopes them.
+        'listOpenProblems',
+        'readProblemsOn',
         'readMyKarigarProfile',
         'listReference',
         // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
@@ -116,12 +119,14 @@ describe('permission list (EP-05-S1)', () => {
       'listAttachments',
       'listMyJobs',
       'listMyNotifications',
+      'listOpenProblems',
       'listReference',
       'readFileLinks',
       'readGoldWithKarigar',
       'readMyBench',
       'readMyJob',
       'readMyKarigarProfile',
+      'readProblemsOn',
     ]);
   });
 
@@ -191,6 +196,24 @@ describe('permission list (EP-05-S1)', () => {
       expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
     }
   });
+  it('EP-23: the shop floor releases and reads the verdict; only the owner clears a stop or reads the recent gaps', () => {
+    for (const op of ['releaseParcel', 'readParcelVerdict']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    for (const op of ['ownerSendBack', 'ownerRecheckTag', 'ownerAcceptLoss', 'readKarigarRecentGaps']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    for (const op of ['releaseParcel', 'ownerSendBack', 'ownerRecheckTag', 'ownerAcceptLoss']) {
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+      expect(Object.hasOwn(contract, op), op).toBe(true);
+    }
+    expect(refusalFor('ownerSendBack')).toBe('Only the owner can send a parcel back.');
+    expect(refusalFor('readKarigarRecentGaps')).toBe("Only the owner can see a karigar's recent gaps.");
+  });
   it('AC5: every contract operation has a rule', () => {
     for (const op of Object.keys(contract)) expect(Object.hasOwn(OPERATION_RULES, op), `${op} has no rule`).toBe(true);
   });
@@ -214,6 +237,14 @@ describe('permission list (EP-05-S1)', () => {
     }
   });
 
+  it('EP-24-S8: every role may call the two problem reads (the handler scopes them); clearProblem is a contract operation now', () => {
+    for (const role of ROLE_IDS) {
+      expect(roleMay(role, 'listOpenProblems'), role).toBe(true);
+      expect(roleMay(role, 'readProblemsOn'), role).toBe(true);
+    }
+    expect(Object.hasOwn(contract, 'clearProblem')).toBe(true);
+    expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('clearProblem');
+  });
   it('lets only the owner clear a problem', () => {
     expect(roleMay('owner', 'clearProblem')).toBe(true);
     expect(roleMay('staff', 'clearProblem')).toBe(false);

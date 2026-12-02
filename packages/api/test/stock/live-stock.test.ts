@@ -279,6 +279,8 @@ describeDb('EP-22 live stock: two browsers on stock', () => {
     await move(sanjay, 'TAG-9001', 'in_stock');
     await move(sanjay, 'TAG-9002', 'in_stock');
     await until(() => screen.canSell.includes('TAG-9001') && screen.canSell.includes('TAG-9002') && !screen.soldOut.includes('DS-001'), 1_000, 'the parcel arriving in Can sell');
+    // The first event's refetch can already show both pieces; wait for the second event too.
+    await until(() => namesFor(rajesh, from, 'BATCH-2026-050').length >= 2, 1_000, 'both release events reaching Rajesh');
     expect(namesFor(rajesh, from, 'BATCH-2026-050')).toEqual(['Parcel released into stock', 'Parcel released into stock']);
     expect(screen.counts).toMatchObject({ canSell: before.canSell + 2, withQc: before.withQc - 2, soldOut: before.soldOut - 1 });
   });

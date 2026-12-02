@@ -9,7 +9,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S1: System can compute the scale ceiling from the registry on the server
 
 - **Story ID:** EP-23-S1
-- **Status:** Not started
+- **Status:** Partial: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - **Title:** System can compute the scale ceiling from the registry on the server
 - **As a:** System
 - **I want:** to collect every weighing of a parcel (each parcel or tray weighing from EP-21 and each piece weighing on a tag), take the readability of the scale recorded on each one, pass them to the EP-14-S10 ceiling function, and keep the exact ceiling and its plain line on the parcel's verdict snapshot
@@ -34,7 +34,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S2: System can compute gaps and a verdict for a parcel
 
 - **Story ID:** EP-23-S2
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can compute gaps and a verdict for a parcel
 - **As a:** System
 - **I want:** one shared function, Evaluate Parcel, that the server runs as the authority after every weighing or tag change, which returns `incomplete` until the parcel is weighed and every listed item is tagged, and otherwise the signed gaps on gross, stones and pure gold (tags minus parcel), the worst gap, the ceiling from EP-23-S1, and the verdict `exact`, `last_digit` or `mismatch`
@@ -59,7 +59,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S3: Staff can see the live verdict while tagging
 
 - **Story ID:** EP-23-S3
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Staff can see the live verdict while tagging
 - **As a:** Staff
 - **I want:** the "Match and release" step (`parcel-match`) to show "EVERY ITEM ON THE LIST MUST BE TAGGED" with "12 of 12 tagged", the table "THE PARCEL SAID", "THE 12 TAGS SAY" and "GAP" for "On the scale", "Stones, pearls, lac" and "Pure gold", and the gauge "THE GAP ON PURE GOLD, EITHER WAY", all read from the server and updated within about a second whenever anyone saves a tag
@@ -84,7 +84,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S4: Staff can release an exact match into stock
 
 - **Story ID:** EP-23-S4
-- **Status:** Not started
+- **Status:** Partial: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - **Title:** Staff can release an exact match into stock
 - **As a:** Staff
 - **I want:** to press "Release 12 pieces into stock" on `parcel-match` when the verdict is `exact` and every piece has passed its three quality checks, with the note "Releasing also closes Mahesh Soni's job and settles the gold issued against it."
@@ -109,7 +109,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S5: Staff can release a last-digit match with an audit entry
 
 - **Story ID:** EP-23-S5
-- **Status:** Not started
+- **Status:** Partial: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
 - **Title:** Staff can release a last-digit match with an audit entry
 - **As a:** Staff
 - **I want:** to release a parcel whose verdict is `last_digit` the same way as an exact match, with the screen telling me the gap is within what the scales could cause, and the server writing an audit entry with the gap
@@ -134,7 +134,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S6: System can refuse a staff release of a mismatch
 
 - **Story ID:** EP-23-S6
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can refuse a staff release of a mismatch
 - **As a:** System
 - **I want:** Create Parcel release to refuse any parcel whose server verdict is `mismatch` or `incomplete`, whatever the caller sends, with the prototype sentences
@@ -159,7 +159,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S7: System can stop a mismatched parcel and notify the owner
 
 - **Story ID:** EP-23-S7
-- **Status:** Not started
+- **Status:** Partial: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - **Title:** System can stop a mismatched parcel and notify the owner
 - **As a:** System
 - **I want:** when an evaluation inside a tag save or weighing change gives `mismatch`, to set the parcel `status` to `stopped` with `stoppedAt` from the server clock, move its draft pieces to `with_owner`, and publish "Parcel stopped (mismatch or raised problem)" so the owner is notified and parcel screens freeze
@@ -184,7 +184,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S8: System can settle the job and record the gap on release
 
 - **Story ID:** EP-23-S8
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can settle the job and record the gap on release
 - **As a:** System
 - **I want:** every release (staff release or owner accept-loss) to move all pieces to `in_stock`, call Settle Job for the parcel's job, and write one karigar gap row with the pure gold gap, all in the release transaction
@@ -209,7 +209,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S9: Owner can send a stopped parcel back to the karigar
 
 - **Story ID:** EP-23-S9
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can send a stopped parcel back to the karigar
 - **As a:** Owner
 - **I want:** on "Your three ways out" (`parcel-clear`), to press "Send it back" so the parcel is marked sent back, the karigar's job reopens to `on_bench`, and the pieces stay off the floor until he hands it over again
@@ -220,7 +220,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
   3. Given Rajesh Verma (Staff) sends the same request, when the server checks the role, then it refuses with `forbidden` and nothing changes.
   4. Given the parcel is open or released, when Sanjay sends it back, then the server refuses with "Only a stopped parcel can be sent back."
   5. Given a raised problem is open on the parcel, when Sanjay presses "Send it back", then the server refuses with "Clear the raised problem first." and the screen shows "Clear the raised problem first. The three ways out open once it is cleared."
-- **Rules enforced on the server:** Create Send-back is Owner only (EP-05-S2). The parcel must be `stopped` with no open raised problem (FR-23-14, BR-23-7; seeded in tests until EP-24). The job moves to `on_bench` through the EP-19-S6 job state rules. Parcel and job change in one transaction.
+- **Rules enforced on the server:** Create Send-back is Owner only (EP-05-S2). The parcel must be `stopped` with no open raised problem (FR-23-14, BR-23-7; seeded in tests until EP-24). The job moves to `on_bench` through the EP-19-S6 job state rules: a stopped job is refused with "This job is stopped. Only the owner can start it again." and a cancelled one with "This job was cancelled.". Once sent back, send-back, re-check and accept-loss are refused with "This parcel was sent back; it is with the karigar." until the karigar's next hand-over resets the parcel, and `parcel-clear` disables them with that line (user decision in the EP-23 review). Parcel and job change in one transaction.
 - **Live events emitted / consumed:** Emitted after commit: "Karigar job status changed" (the karigar sees a job to hand over again, never the gaps). Consumed: none.
 - **Audit entry written:** Yes: actor (Sanjay Seth), time, entity (parcel id), action `parcel_sent_back`, before (`resolution` empty, job status), after (`resolution` `sent_back`, job `on_bench`), with the gap and ceiling at the time.
 - **Data changes:** Updates `parcels` (`resolution`, `recheckPieceId`) and `karigar_jobs.status`. Migration adds `resolution` (check constraint: `sent_back`, `rechecking`, `loss_accepted`) to `parcels` if EP-21-S1 did not. Adds Create Send-back to the shared contract. Ports `ownerSendBack`.
@@ -234,7 +234,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S10: Owner can point to one tag to re-check
 
 - **Story ID:** EP-23-S10
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can point to one tag to re-check
 - **As a:** Owner
 - **I want:** on `parcel-clear`, to pick one tag in "Tag to redo" and press "Point to a tag to redo", so only that tag reopens for staff while the parcel stays stopped, and the parcel is judged again when the tag is saved
@@ -259,7 +259,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S11: Owner can accept the loss with a reason
 
 - **Story ID:** EP-23-S11
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can accept the loss with a reason
 - **As a:** Owner
 - **I want:** on `parcel-clear`, to type a reason in "Reason — why this loss is acceptable" and press "Release with the loss booked", so the parcel is released with the loss and my reason kept against my name
@@ -284,7 +284,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S12: System can serialise release against late tag saves
 
 - **Story ID:** EP-23-S12
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can serialise release against late tag saves
 - **As a:** System
 - **I want:** release, tag save, re-check, send-back and accept-loss to take the same row lock on the parcel and carry the parcel version, so they run one at a time and each sees the state the previous one left
@@ -309,7 +309,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S13: Owner can see the karigar's last six gaps (G4)
 
 - **Story ID:** EP-23-S13
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can see the karigar's last six gaps (G4)
 - **As a:** Owner
 - **I want:** the "IS THIS LIKE HIM?" panel on `parcel-clear` to show the karigar's name and code, the gold issued on this job, his last six parcel gold gaps, today's gap against his usual, and a plain line
@@ -317,7 +317,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 - **Acceptance criteria (Given / When / Then):**
   1. Given Mahesh Soni (KG-02) has released parcels with gold gaps of 0.0280 g, 0.0330 g, 0.0300 g, 0.0290 g, 0.0350 g and 0.0310 g, when Sanjay Seth opens BATCH-2026-044 on `parcel-clear`, then the panel shows those six newest first with "28 mg … 31 mg" labels and "Kundan and Polki · gold issued this job 447.3000 g".
   2. Given today's gap is 0.1380 g and the six average 0.0310 g, when the panel shows it, then it reads "Today: 138 mg — over four times his usual." and "This is not his normal polishing loss."
-  3. Given a karigar with no released parcel, when the panel shows, then it reads "No earlier parcels to compare with."
+  3. Given a karigar with no released parcel, when the panel shows, then it reads "No earlier parcels to compare with." Given every earlier gap was 0 mg and today's is 0.1380 g, it reads "Today: 138 mg — his earlier parcels all weighed up." and "This is not his normal polishing loss." (user decision in the EP-23 review).
   4. Given Rajesh Verma (Staff) calls Read Karigar recent gaps, when the server checks, then it refuses with `forbidden`.
   5. Given a parcel of KG-02 is released while Sanjay has the panel open, when the release commits, then the panel refetches and the new gap is first.
 - **Rules enforced on the server:** Read Karigar recent gaps is Owner only (EP-05-S2). It returns at most six gaps, newest first, from the EP-16-S10 computation. The "times his usual" figure is computed on the server from integers and rounded down to a whole number for the sentence.
@@ -334,7 +334,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S14: Staff can see a tray stop while the rest release (G15)
 
 - **Story ID:** EP-23-S14
-- **Status:** Not started
+- **Status:** Not started. G15 answered no: per-tray stop and partial release are not built (FU-EP23-01).
 - **Title:** Staff can see a tray stop while the rest release (G15)
 - **As a:** Staff
 - **I want:** for a parcel weighed in trays, the server to judge each tray on its own (tray weighing against the tags linked to that tray, with the tray's own ceiling), stop only a tray that does not match, and let me release the pieces of every matching tray

@@ -376,6 +376,24 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(pieceColumns.filter((c) => /lead|held|hold/.test(c))).toEqual([]);
   });
 
+  it('EP-24-S1 AC4: PR-101 is open on MO-2026-118 with no user ids, and the next problem code is PR-102', async () => {
+    expect(
+      await codes(
+        `select p.code, p.target_kind, j.code as job_code, p.status, p.raised_by, p.cleared_by
+           from problems p join karigar_jobs j on j.id = p.job_id order by p.code`,
+      ),
+    ).toEqual([{ code: 'PR-101', target_kind: 'job', job_code: 'MO-2026-118', status: 'open', raised_by: null, cleared_by: null }]);
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const { rows } = await client.query<{ id: string }>('select id from shops');
+      const shop = await loadShopContext(client, rows[0].id);
+      expect(await nextCode(client, shop, { table: 'problems', prefix: 'PR' })).toBe('PR-102');
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
   it('refuses a second run and changes nothing (EP-09-S13 AC3: still 4 stored files; EP-14-S2 AC2: still 2 scales)', async () => {
     const scalesBefore = await codes('select code, version from scales order by code');
     await expect(seedPrototype(pool, { appEnv: 'development', storage })).rejects.toBeInstanceOf(SeedRefusedError);

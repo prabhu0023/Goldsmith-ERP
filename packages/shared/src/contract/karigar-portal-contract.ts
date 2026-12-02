@@ -1,6 +1,7 @@
 /**
  * The karigar portal operations (EP-20). `jobId` is the job code (MO-2026-119); a karigar reaches
- * only their own jobs, another karigar's job answers not_found (EP-20-S1). No price, margin,
+ * only their own jobs, another karigar's job answers not_found (EP-20-S1). Raise a Problem moved
+ * to problems-contract.ts (EP-24). No price, margin,
  * invoice, customer, lead or stock field is in any result.
  */
 import { z } from 'zod';
@@ -43,18 +44,6 @@ export const karigarPortalOperations = {
     kind: 'command',
     input: z.object({ jobId: jobCode, version, benchNote: z.string().trim().max(500) }),
     result: okResult,
-    errors: ERROR_CODES,
-  }),
-  /**
-   * Raise a problem on a job (EP-20-S8): the problem (PR-NNN) is stored open and the job stops
-   * until the owner starts it again. `id` is the problem code. A karigar raises only on their own
-   * job that is not handed over; EP-24 widens `targetKind` to parcels and pieces.
-   */
-  raiseProblem: defineOperation({
-    name: 'raiseProblem',
-    kind: 'create',
-    input: z.object({ targetKind: z.literal('job'), targetId: jobCode, text: z.string().max(1000) }),
-    result: createdResult,
     errors: ERROR_CODES,
   }),
 } as const;

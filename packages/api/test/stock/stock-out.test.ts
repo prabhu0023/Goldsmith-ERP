@@ -121,7 +121,7 @@ describeDb('Create Stock-out (EP-26)', () => {
     await seedPiece(h, 'TAG-5302', { status: 'stopped' });
     const before = (await stockOutRows(h)).length;
     const count = await salesCount(h, h.userId);
-    expect(await sell(['TAG-5301', 'TAG-5302'])).toEqual(refused(PIECE_MESSAGES.stopped('TAG-5302')));
+    expect(await sell(['TAG-5301', 'TAG-5302'])).toEqual(refused(PIECE_MESSAGES.stopped));
     await nothingStored(before, 'TAG-5301', 'TAG-5302');
     expect((await pieceRow(h, 'TAG-5301')).status).toBe('in_stock');
     expect(await salesCount(h, h.userId)).toBe(count);

@@ -37,6 +37,8 @@ export const REAL_READS = [
   'listSettingChanges',
   'listParcels',
   'readParcel',
+  'readParcelVerdict',
+  'readKarigarRecentGaps',
   'listPieces',
   'readStockTotals',
   'listSoldOutDesigns',
@@ -47,6 +49,8 @@ export const REAL_READS = [
   'listStockOuts',
   'readStockOut',
   'readStockOutToday',
+  'listOpenProblems',
+  'readProblemsOn',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -87,8 +91,19 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listSuggestions,
     R.readRailBadges,
   ],
-  // A stopped parcel's pieces count under With QC (EP-22-S8 AC5).
-  'parcel.stopped': () => [R.readParcel, R.listParcels, R.listPieces, R.listDecisions, R.readTodayCards, R.readRailBadges],
+  // A stopped parcel's pieces count under With QC (EP-22-S8 AC5). A raised stop (EP-24-S11) adds
+  // a problem to the parcel's banner and the owner's cards.
+  'parcel.stopped': () => [
+    R.readParcel,
+    R.readParcelVerdict,
+    R.listParcels,
+    R.listPieces,
+    R.readProblemsOn,
+    R.listOpenProblems,
+    R.listDecisions,
+    R.readTodayCards,
+    R.readRailBadges,
+  ],
   'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.readRailBadges],
   'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
@@ -105,9 +120,13 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listDecisions,
     R.listKarigars,
     R.readKarigarScorecard,
+    R.readKarigarRecentGaps,
+    // EP-24-S11, S12: a job stopped or started again by a problem.
+    R.readProblemsOn,
+    R.listOpenProblems,
   ],
-  'parcel.handed_over': () => [R.listParcels, R.readTodayCards, R.readRailBadges],
-  'tag.saved': () => [R.readParcel],
+  'parcel.handed_over': () => [R.listParcels, R.readParcel, R.readParcelVerdict, R.readTodayCards, R.readRailBadges],
+  'tag.saved': () => [R.readParcel, R.readParcelVerdict],
   'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],
   // The signed-in user's own access ended: nothing to refetch, the bridge ends the session. For
   // another user (not sent today: the audience is that user) the owner's list is stale.
@@ -133,6 +152,21 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
+    R.readProblemsOn,
+    R.listOpenProblems,
+    R.listDecisions,
+    R.readTodayCards,
+    R.readRailBadges,
+  ],
+  // EP-24-S12: a parcel's problem cleared. The parcel reopens (its pieces leave With QC) or stays
+  // stopped; either way its banner and the owner's cards change.
+  'parcel.problem_cleared': () => [
+    R.readParcel,
+    R.readParcelVerdict,
+    R.listParcels,
+    R.listPieces,
+    R.listOpenProblems,
+    R.readProblemsOn,
     R.listDecisions,
     R.readTodayCards,
     R.readRailBadges,
@@ -142,6 +176,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
+    R.readProblemsOn,
+    R.listOpenProblems,
     R.listDecisions,
     R.readTodayCards,
     R.readRailBadges,

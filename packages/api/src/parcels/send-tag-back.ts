@@ -10,12 +10,13 @@ import { auditChange } from '../audit/audit-writer.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { Handler } from '../pipeline/registry.js';
 import { assertParcelOpen, lockParcel } from './parcel-store.js';
-import { assertDraftOfParcel, assertPieceVersion, lockPiece } from './tag-write.js';
+import { assertDraftOfParcel, assertPieceNotStopped, assertPieceVersion, lockPiece } from './tag-write.js';
 export const sendTagBack: Handler<typeof contract.sendTagBack> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const parcel = await lockParcel(tx, ctx, input.parcelId);
   assertParcelOpen(parcel);
   const piece = await lockPiece(tx, ctx, input.tagNo);
+  assertPieceNotStopped(piece);
   assertDraftOfParcel(piece, parcel, input.tagNo);
   assertPieceVersion(piece, input.version);
   const reason = input.reason ? input.reason : null;

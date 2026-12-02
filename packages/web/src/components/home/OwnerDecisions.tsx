@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import { ago, fmtLongDate, fmtTime, sameDay } from '@goldsmith/shared';
+import { fmtLongDate, fmtTime, sameDay } from '@goldsmith/shared';
 import { fmtG, fromU, netOf, sumG } from '@goldsmith/shared';
 import {
-  agreedDate,
   evaluate,
   goldWithKarigar,
   inStockPieces,
@@ -12,7 +11,8 @@ import {
   pureGoldOnFloor,
 } from '../../store/selectors';
 import { useStore } from '../../store/StoreProvider';
-import type { Karigar, Problem } from '@goldsmith/shared';
+import type { Karigar } from '@goldsmith/shared';
+import { OpenProblemCards } from '../problems/OpenProblemCards';
 import { ShopRules } from '../settings/ShopRules';
 import { useQuery } from '../../query/use-query';
 import { overdueJobsQuery } from '../jobs/job-queries';
@@ -54,30 +54,6 @@ function RulesPanel() {
       </ShopRules>
     </Card>
   );
-}
-
-function ProblemCard({ p }: { p: Problem }) {
-  const { state, actions, go, now } = useStore();
-  const t = p.target;
-  const job = t.kind === 'job' ? state.jobs.find((j) => j.id === t.id) : undefined;
-  const what = t.kind === 'job' ? `${p.raisedByRole === 'karigar' ? 'his own ' : ''}job ${t.id}` : t.kind === 'piece' ? `piece ${t.id}` : `parcel ${t.id}`;
-  const detail = (
-    <>
-      <span className="block italic">“{p.text}”</span>
-      <span className="block">
-        Raised {ago(p.raisedAt, now)} at {fmtTime(p.raisedAt)}
-        {job && <> · due {fmtLongDate(agreedDate(job))}</>}
-        {p.raisedByRole === 'karigar' && ' · a karigar can stop the line too'}
-      </span>
-    </>
-  );
-  const action =
-    t.kind === 'parcel'
-      ? { label: 'Open it', onClick: () => go('parcel-clear', { parcelId: t.id }) }
-      : t.kind === 'piece'
-        ? { label: 'Open it', onClick: () => go('stock', { pieceId: t.id }) }
-        : { label: 'Clear it and start again', onClick: () => void actions.clearProblem({ problemId: p.id }) };
-  return <AttentionCard tone="stop" title={`${p.raisedBy} stopped ${what}`} detail={detail} action={action} />;
 }
 
 function KarigarRow({ k }: { k: Karigar }) {
@@ -191,9 +167,8 @@ export function OwnerDecisions() {
                 />
               );
             })}
-            {q.raisedProblems.map((p) => (
-              <ProblemCard key={p.id} p={p} />
-            ))}
+            {/* Raised problems come from the server (EP-24-S8); the route is wired by EP-32. */}
+            <OpenProblemCards />
             {edits.length > 0 && (
               <AttentionCard
                 tone="wait"

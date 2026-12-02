@@ -22,12 +22,7 @@ export const PLANNED_OPERATIONS = [
   'releaseHold',
   'confirmDueDate',
   'addBenchPhoto',
-  'releaseParcel',
   'clearMismatch',
-  'ownerSendBack',
-  'ownerRecheckTag',
-  'ownerAcceptLoss',
-  'clearProblem',
   'proposeEdit',
   'ownerAgreeEdit',
   'applyEdit',
@@ -109,6 +104,8 @@ export const OPERATION_RULES = {
   updateTag: shopFloor,
   qcTick: shopFloor,
   sendTagBack: shopFloor,
+  // Exact-match gate (EP-23).
+  readParcelVerdict: shopFloor,
   releaseParcel: shopFloor,
   proposeEdit: shopFloor,
   stockOut: shopFloor,
@@ -179,6 +176,10 @@ export const OPERATION_RULES = {
   listSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
+  // Everyone; the handler scopes them (EP-24-S8): the owner sees every problem, staff those on
+  // parcels and pieces, a karigar those on his own jobs.
+  listOpenProblems: everyone,
+  readProblemsOn: everyone,
   // Decision 3b (EP-19-S6): staff or the owner may record these steps for the karigar; the
   // handler gives a karigar only their own job (another karigar's answers not_found).
   acceptJob: everyone,
@@ -214,6 +215,7 @@ export const OPERATION_RULES = {
   ownerSendBack: ownerOnly('Only the owner can send a parcel back.'),
   ownerRecheckTag: ownerOnly('Only the owner can send a tag back for re-checking.'),
   ownerAcceptLoss: ownerOnly('Only the owner can accept a loss.'),
+  readKarigarRecentGaps: ownerOnly("Only the owner can see a karigar's recent gaps."),
   clearProblem: ownerOnly('Only the owner can clear a problem.'),
   ownerAgreeEdit: ownerOnly('Only the owner can agree to an edit.'),
   applyEdit: ownerOnly('Only the owner can apply an edit.'),

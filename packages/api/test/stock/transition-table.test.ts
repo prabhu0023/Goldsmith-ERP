@@ -27,6 +27,7 @@ const ALLOWED = new Set([
   'with_owner>in_stock',
   'with_owner>draft',
   'with_owner>scrapped',
+  'with_owner>stopped',
   'in_stock>billed',
   'in_stock>scrapped',
   'in_stock>stopped',
@@ -63,7 +64,7 @@ describeDb('the piece transition table (EP-22-S2)', () => {
     }
     // A stopped piece that came from draft goes back to draft, not to stock.
     await seedPiece(h, 'TAG-T-SD', { status: 'stopped', prevStatus: 'draft' });
-    expect(await move(['TAG-T-SD'], 'in_stock')).toEqual(refused('TAG-T-SD cannot go from Stopped to In stock.'));
+    expect(await move(['TAG-T-SD'], 'in_stock')).toEqual(refused('This piece is stopped. Only the owner can start it again.'));
     expect((await move(['TAG-T-SD'], 'draft')).status).toBe(200);
     expect(await pieceRow(h, 'TAG-T-SD')).toMatchObject({ status: 'draft', prev_status: null, in_stock_at: null });
   });

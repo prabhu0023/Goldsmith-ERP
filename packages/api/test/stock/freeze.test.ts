@@ -27,8 +27,12 @@ describeDb('frozen pieces (EP-22-S8)', () => {
     await seedPiece(h, 'TAG-8802', { status: 'stopped', prevStatus: 'in_stock' });
     const before = await pieceRow(h, 'TAG-8802');
     expect(await h.call('sellPiece', { pieceId: 'TAG-8802' }, { session: h.session })).toEqual(
-      refused('TAG-8802 is stopped. Only the owner can clear it.'),
+      refused('This piece is stopped. Only the owner can start it again.'),
     );
+    // EP-24-S2 AC3: a scrap or any move other than back to in stock gets the same sentence.
+    for (const to of ['scrapped', 'billed', 'draft'] as const) {
+      expect(await move(owner, 'TAG-8802', to)).toEqual(refused('This piece is stopped. Only the owner can start it again.'));
+    }
     expect(await pieceRow(h, 'TAG-8802')).toEqual(before);
     const { rows } = await h.pool.query('select count(*)::int as n from stock_outs where shop_id = $1', [h.shop.shopId]);
     expect(rows[0].n).toBe(0);
@@ -37,7 +41,7 @@ describeDb('frozen pieces (EP-22-S8)', () => {
   it('S8 rule: a stopped piece\'s weights cannot be written', async () => {
     await seedPiece(h, 'TAG-8803', { status: 'stopped', prevStatus: 'in_stock' });
     expect(await h.call('writePieceWeights', { pieceId: 'TAG-8803', grossG: '48.6100' }, { session: owner })).toEqual(
-      refused('TAG-8803 is stopped. Only the owner can clear it.'),
+      refused('This piece is stopped. Only the owner can start it again.'),
     );
     expect((await pieceRow(h, 'TAG-8803')).gross_units).toBe(486500);
   });

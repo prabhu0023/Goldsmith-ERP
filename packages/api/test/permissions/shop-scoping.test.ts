@@ -34,6 +34,8 @@ const B_EVIDENCE = 'wamid.shop-b-7731';
 const B_DELETION = 'DR-001';
 const B_DELETION_REASON = 'Shop B deletion reason 4410';
 const B_REVIEW = 'AR-001';
+const B_PROBLEM = 'PR-0B01';
+const B_PROBLEM_TEXT = 'Shop B problem text 7731';
 const B_TABLES = [
   'users',
   'pieces',
@@ -52,6 +54,7 @@ const B_TABLES = [
   'whatsapp_templates',
   'whatsapp_outbound_messages',
   'parcels',
+  'problems',
 ];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
@@ -125,6 +128,12 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     await h.pool.query(
       `insert into parcels (shop_id, location_id, code, karigar_id, po_ref, arrived_at) values ($1, $2, $3, $4, $5, now())`,
       [shopB.shopId, shopB.locationId, B_PARCEL, karigarB, B_PARCEL_PO],
+    );
+    // Shop B's open problem on its parcel (EP-24).
+    await h.pool.query(
+      `insert into problems (shop_id, code, target_kind, parcel_id, text, raised_by_name, raised_by_role, raised_at, status)
+       select $1, $2, 'parcel', id, $3, $4, 'owner', now(), 'open' from parcels where shop_id = $1 and code = $5`,
+      [shopB.shopId, B_PROBLEM, B_PROBLEM_TEXT, B_USER, B_PARCEL],
     );
     // Shop B's WhatsApp: a template and a message sent to its owner (EP-12).
     const senderB = await h.pool.query<{ id: string }>(
@@ -201,6 +210,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       B_DESIGN_NAME,
       B_PARCEL,
       B_PARCEL_PO,
+      B_PROBLEM,
+      B_PROBLEM_TEXT,
       '555.1234',
       bAuditId,
       'Shop B run failure',
@@ -255,6 +266,22 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readReorderDraft', () => ({ designId: B_DESIGN }), () => owner],
     ['listParcels', () => ({}), () => owner],
     ['readParcel', () => ({ parcelId: B_PARCEL }), () => owner],
+    ['readParcelVerdict', () => ({ parcelId: B_PARCEL }), () => owner],
+    ['readKarigarRecentGaps', () => ({ parcelId: B_PARCEL }), () => owner],
+    ['releaseParcel', () => ({ parcelId: B_PARCEL, version: 1 }), () => owner],
+    ['ownerSendBack', () => ({ parcelId: B_PARCEL, version: 1 }), () => owner],
+    ['ownerRecheckTag', () => ({ parcelId: B_PARCEL, version: 1, tagNo: 'TAG-8841' }), () => owner],
+    ['ownerAcceptLoss', () => ({ parcelId: B_PARCEL, version: 1, reason: 'Forged loss' }), () => owner],
+    ['raiseProblem', () => ({ targetKind: 'parcel', targetId: B_PARCEL, text: 'Forged stop' }), () => owner],
+    ['raiseProblem', () => ({ targetKind: 'job', targetId: B_POOL_JOB, text: 'Forged stop' }), () => owner],
+    ['raiseProblem', () => ({ targetKind: 'job', targetId: B_JOB, text: 'Forged stop' }), () => karigar],
+    ['raiseProblem', () => ({ targetKind: 'piece', targetId: 'TAG-0901', text: 'Forged stop' }), () => owner],
+    ['clearProblem', () => ({ problemId: B_PROBLEM }), () => owner],
+    ['listOpenProblems', () => ({}), () => owner],
+    ['listOpenProblems', () => ({}), () => karigar],
+    ['readProblemsOn', () => ({ targetKind: 'parcel', targetId: B_PARCEL }), () => owner],
+    ['readProblemsOn', () => ({ targetKind: 'job', targetId: B_POOL_JOB }), () => owner],
+    ['readProblemsOn', () => ({ targetKind: 'job', targetId: B_JOB }), () => karigar],
     ['listConsentHistory', () => ({ customerId: B_CUSTOMER }), () => owner],
     ['listDeletionRequests', () => ({}), () => owner],
     ['listDeletionRequests', () => ({ customerId: B_CUSTOMER }), () => owner],

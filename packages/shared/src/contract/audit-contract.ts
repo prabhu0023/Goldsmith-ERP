@@ -211,13 +211,31 @@ export const OPERATION_AUDIT_KINDS = {
   readParcel: null,
   // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or
   // tag_rechecked for the owner's re-check on a stopped parcel, plus its photo changes. A check
-  // already stored answers success with no entry (S8 AC5).
-  saveTag: ['tag_saved', 'file_attached'],
-  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached'],
+  // already stored answers success with no entry (S8 AC5). A save that leaves the parcel
+  // mismatched stops it (EP-23-S7: parcel_stopped and one piece_state_changed per piece moved);
+  // a re-check that now matches reopens it (piece_state_changed only).
+  saveTag: ['tag_saved', 'file_attached', 'parcel_stopped', 'piece_state_changed'],
+  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached', 'parcel_stopped', 'piece_state_changed'],
   qcTick: ['qc_checked'],
   sendTagBack: ['tag_sent_back'],
   updateJobNote: ['job_note_updated'],
-  raiseProblem: ['problem_raised'],
+  raiseProblem: ['problem_raised', 'piece_state_changed'],
+  // A clear writes problem_cleared, plus piece_state_changed when the last problem on a piece goes
+  // (or a parcel reopens with pieces back from the owner). A cleared problem cleared again: none.
+  clearProblem: ['problem_cleared', 'piece_state_changed'],
+  listOpenProblems: null,
+  readProblemsOn: null,
+  // Exact-match gate (EP-23).
+  readParcelVerdict: null,
+  // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and
+  // job_settled when the parcel has a job (S4, S5, S8; an exact release has no parcel-level entry,
+  // user answer A). The owner's three ways out: send-back (pieces back to draft), re-check (the
+  // one tag back to draft, entity the tag) and accept-loss (the release effects as well).
+  releaseParcel: ['piece_state_changed', 'parcel_last_digit', 'job_settled'],
+  ownerSendBack: ['parcel_sent_back', 'piece_state_changed'],
+  ownerRecheckTag: ['tag_recheck_requested', 'piece_state_changed'],
+  ownerAcceptLoss: ['loss_accepted', 'piece_state_changed', 'job_settled'],
+  readKarigarRecentGaps: null,
   // Client telemetry (EP-37): exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
   createClientErrorReport: null,
   createClientTiming: null,
