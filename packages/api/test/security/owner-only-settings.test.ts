@@ -13,10 +13,11 @@ import { describeDb } from '../db/db-test-helpers.js';
 import { newSession, newUser } from '../support/api-harness.js';
 import { startUsersHarness, type UsersHarness } from '../users/user-test-helpers.js';
 
-const FORBIDDEN = { status: 403, body: { code: 'forbidden', message: 'Only the owner can change the rules.' } };
+const FORBIDDEN = { status: 403, body: { code: 'forbidden', message: 'Only the owner can change the shop rules.' } };
 
 /** A valid value for `schema`, unlike the shop defaults where it can be. */
 function sampleValue(schema: z.ZodType): unknown {
+  if (schema instanceof z.ZodNullable) return sampleValue(schema.unwrap() as z.ZodType);
   if (schema instanceof z.ZodBoolean) return true;
   if (schema instanceof z.ZodNumber) return 6;
   if (schema instanceof z.ZodEnum) return schema.options.at(-1);
@@ -41,6 +42,7 @@ describeDb('owner-only settings on the server (EP-39-S11)', () => {
 
   const settingsRow = async () =>
     (await h.pool.query('select * from settings where shop_id = $1', [h.shop.shopId])).rows[0] as Record<string, unknown>;
+  const settingsVersion = async () => Number((await settingsRow()).version);
   const settingEntries = async () =>
     (
       await h.pool.query<{ entity_id: string; actor_role: string; before_value: unknown; after_value: unknown }>(
@@ -61,7 +63,7 @@ describeDb('owner-only settings on the server (EP-39-S11)', () => {
     async (key, role) => {
       const before = await settingsRow();
       const value = sampleValue(SETTING_VALUE_SCHEMAS[key]);
-      expect(await h.call('setSetting', { key, value }, { session: sessions[role] })).toEqual(FORBIDDEN);
+      expect(await h.call('setSetting', { key, value, version: await settingsVersion() }, { session: sessions[role] })).toEqual(FORBIDDEN);
       expect(await settingsRow()).toEqual(before);
       expect(await settingEntries()).toEqual([]);
     },
@@ -69,7 +71,7 @@ describeDb('owner-only settings on the server (EP-39-S11)', () => {
 
   it('AC4: the owner turning pricing on writes one entry with before and after', async () => {
     await h.pool.query('update settings set pricing_enabled = false where shop_id = $1', [h.shop.shopId]);
-    expect(await h.asOwner('setSetting', { key: 'pricingEnabled', value: true })).toEqual({ status: 200, body: { ok: true } });
+    expect(await h.asOwner('setSetting', { key: 'pricingEnabled', value: true, version: await settingsVersion() })).toEqual({ status: 200, body: { ok: true } });
     expect(await settingEntries()).toEqual([
       {
         entity_id: 'pricingEnabled',
