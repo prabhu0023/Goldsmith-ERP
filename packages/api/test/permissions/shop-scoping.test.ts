@@ -22,7 +22,9 @@ const B_POOL_KARIGAR = 'KG-B-POOL';
 const B_POOL_JOB = 'MO-B-POOL-1';
 const B_DESIGN = 'DS-0901';
 const B_DESIGN_NAME = 'Shop B Peacock 7731';
-const B_TABLES = ['users', 'pieces', 'stored_files', 'attachments', 'karigar_jobs', 'leads', 'job_runs', 'audit_entries', 'metal_pools', 'pool_entries'];
+const B_PARCEL = 'BATCH-2026-0B1';
+const B_PARCEL_PO = 'PO-B-7731';
+const B_TABLES = ['users', 'pieces', 'stored_files', 'attachments', 'karigar_jobs', 'leads', 'job_runs', 'audit_entries', 'metal_pools', 'pool_entries', 'parcels'];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
   typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(stringsIn) : [];
@@ -90,6 +92,11 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
        values ($1, $2, $3, 'on_bench', 100000, 90000, 500, 5551234)`,
       [shopB.shopId, B_POOL_JOB, karigarB],
     );
+    // Shop B's open parcel (EP-21).
+    await h.pool.query(
+      `insert into parcels (shop_id, location_id, code, karigar_id, po_ref, arrived_at) values ($1, $2, $3, $4, $5, now())`,
+      [shopB.shopId, shopB.locationId, B_PARCEL, karigarB, B_PARCEL_PO],
+    );
     // Shop B's sold-out design: its only piece was billed, made by shop B's karigar.
     const categoryB = await addEntry(h.pool, shopB, 'categories', { code: 'CAT-0901', name: 'Shop B category' });
     const styleB = await addEntry(h.pool, shopB, 'styles', { code: 'STY-0901', name: 'Shop B style' });
@@ -123,6 +130,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       B_POOL_NOTE,
       B_POOL_JOB,
       B_DESIGN_NAME,
+      B_PARCEL,
+      B_PARCEL_PO,
       '555.1234',
       bAuditId,
       'Shop B run failure',
@@ -156,6 +165,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readOverdueJobs', () => ({}), () => owner],
     ['readJobSettlement', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readReorderDraft', () => ({ designId: B_DESIGN }), () => owner],
+    ['listParcels', () => ({}), () => owner],
+    ['readParcel', () => ({ parcelId: B_PARCEL }), () => owner],
   ];
   it.each(CALLS)('%s shows nothing of shop B, with and without a forged shopId', async (op, input, session) => {
     for (const forged of [undefined, 'shopId', 'shop_id']) {

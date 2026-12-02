@@ -12,6 +12,7 @@ import { createKarigarHandlers } from '../karigars/index.js';
 import { karigarPortalHandlers } from '../karigar-portal/index.js';
 import { liveHandlers } from '../live/live-operations.js';
 import { readRailBadges } from '../live/read-rail-badges.js';
+import { parcelHandlers } from '../parcels/index.js';
 import { listMyNotifications } from '../notifications/list-my-notifications.js';
 import { markNotificationRead } from '../notifications/mark-notification-read.js';
 import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
@@ -78,6 +79,7 @@ export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof co
     ...createDesignHandlers(deps),
     ...createJobHandlers(deps),
     ...karigarPortalHandlers,
+    ...parcelHandlers,
     ...customerHandlers,
     ...scaleHandlers,
     ...liveHandlers,

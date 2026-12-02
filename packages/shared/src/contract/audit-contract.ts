@@ -164,6 +164,12 @@ export const OPERATION_AUDIT_KINDS = {
   // send-back (S7) parcel_reset_after_send_back.
   handOver: ['job_handed_over', 'parcel_created', 'parcel_reset_after_send_back'],
   readMyBench: null,
+  // Parcel intake (EP-21-S14). An arrival on a handed-over parcel writes parcel_arrival_recorded,
+  // one with no job parcel_created_without_job.
+  recordParcelArrival: ['parcel_arrival_recorded', 'parcel_created_without_job'],
+  addParcelWeighings: ['parcel_weighing_added'],
+  listParcels: null,
+  readParcel: null,
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**

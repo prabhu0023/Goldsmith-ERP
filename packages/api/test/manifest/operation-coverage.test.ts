@@ -87,6 +87,11 @@ const MANIFEST: Record<string, Row> = {
   // Karigar portal (EP-20)
   handOver: row('karigar-portal/hand-over.test.ts', MATRIX_VALIDATION, 'karigar-portal/hand-over.test.ts'),
   readMyBench: row('karigar-portal/my-bench.test.ts', { na: ok }, { na: 'no business rule; the bench is filtered to the caller, not refused (karigar-portal/karigar-allow-list.test.ts)' }, 'karigar-portal/karigar-allow-list.test.ts'),
+  // Parcel intake (EP-21)
+  recordParcelArrival: row('parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/no-job.test.ts'),
+  addParcelWeighings: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
+  listParcels: row('parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts', { na: 'no business rule; a karigar refusal is the permission column (parcels/list-parcels.test.ts)' }, 'parcels/list-parcels.test.ts'),
+  readParcel: row('parcels/arrival.test.ts', MATRIX_VALIDATION, 'parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

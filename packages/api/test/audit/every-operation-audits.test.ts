@@ -8,6 +8,7 @@
  */
 import { AUTH_OPERATION_AUDIT_KINDS, MIN, OPERATION_AUDIT_KINDS, type StateChangingOperation } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { insertScoped } from '../../src/db/shop-context.js';
 import { fileRetentionJob } from '../../src/files/file-retention.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js';
@@ -86,6 +87,25 @@ const sentJob = async (h: Ctx, session: string, karigarCode: string): Promise<st
   const res = await h.call('createOrderCopyAndJob', jobSend(karigarCode), { session });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return res.body.id as string;
+};
+/**
+ * A shop of its own for one parcel case (EP-21): a karigar, the Bench balance, one category and
+ * the handed-over BATCH-2026-044 at version 1, with a staff session.
+ */
+const parcelShop = async (h: Ctx, name: string): Promise<string> => {
+  const shop = await newShop(h.pool, name);
+  h.shops.push(shop.shopId);
+  const karigarId = await addKarigar(h.pool, shop, 'KG-02');
+  await insertScoped(h.pool, shop, 'scales', { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6_000_000, status: 'active' });
+  await addEntry(h.pool, shop, 'categories', { code: 'CAT-001', name: 'Temple Haram' });
+  await insertScoped(h.pool, shop, 'parcels', { code: 'BATCH-2026-044', karigar_id: karigarId, arrived_at: new Date() });
+  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+};
+const arrival = {
+  parcelId: 'BATCH-2026-044',
+  version: 1,
+  weighings: [{ scaleId: 'SC-BENCH', grossG: '485.5000', stoneG: '38.2000' }],
+  manifest: [{ kindId: 'CAT-001', count: 12 }],
 };
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
@@ -289,6 +309,16 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
     expect((await h.call('markJobReady', { jobId: id, version: 3 }, { session })).status).toBe(200);
     return () => h.call('handOver', { jobId: id, version: 4 }, { session });
+  },
+  async recordParcelArrival(h) {
+    const session = await parcelShop(h, 'Parcel audit shop A');
+    return () => h.call('recordParcelArrival', arrival, { session });
+  },
+  async addParcelWeighings(h) {
+    const session = await parcelShop(h, 'Parcel audit shop B');
+    expect((await h.call('recordParcelArrival', arrival, { session })).status).toBe(200);
+    return () =>
+      h.call('addParcelWeighings', { parcelId: 'BATCH-2026-044', version: 2, weighings: [{ scaleId: 'SC-BENCH', grossG: '12.0000', stoneG: '0' }] }, { session });
   },
   async cancelJob(h) {
     const session = await jobShop(h, 'KG-95');

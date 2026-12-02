@@ -32,6 +32,8 @@ export const REAL_READS = [
   'readJobSettlement',
   'readSettings',
   'listSettingChanges',
+  'listParcels',
+  'readParcel',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -44,8 +46,6 @@ export const PLANNED_READS = [
   'readTodayCards', // EP-31 staff Today home
   'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31
-  'readParcel', // EP-21 parcel intake and tagging
-  'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
   'listLeads', // EP-28 leads inbox
   'readKarigarJobs', // EP-20 karigar portal

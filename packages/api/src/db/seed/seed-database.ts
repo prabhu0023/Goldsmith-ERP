@@ -486,7 +486,14 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         });
       }
       for (const [position, pieceTag] of pc.qcDone.entries()) {
-        await ins('parcel_qc_ticks', { parcel_id: parcelId, piece_id: ref('piece', pieceTag), position });
+        await ins('parcel_qc_ticks', {
+          parcel_id: parcelId,
+          piece_id: ref('piece', pieceTag),
+          position,
+          scale_agrees: true,
+          hallmark: true,
+          deductions: true,
+        });
       }
     }
 
