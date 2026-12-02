@@ -27,10 +27,12 @@ import {
   gramsToUnits,
   normaliseCustomerPhone,
   normaliseIndianMobile,
+  occasionYear,
   PROTOTYPE_INCLUSION_TYPES,
   PROTOTYPE_PURITIES,
   PROTOTYPE_STYLES,
   REFERENCE_CODE_PREFIX,
+  shopDate,
 } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { AppEnv } from '../../config.js';
@@ -737,6 +739,10 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         customer_id: ref('customer', w.customerId),
         kind: w.kind,
         sender_name: w.sender,
+        occasion_year: occasionYear(shopDate(w.at + offset)),
+        queued_at: time(w.at),
+        sent_at: time(w.at),
+        delivery_status: 'sent',
       });
     }
 

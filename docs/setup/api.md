@@ -145,6 +145,16 @@ The browser's side of the live channel is ordinary operations, all with the rule
 - **`readWhatsAppMessageStatus`** (read, owner and staff): `{ id }` (`WA-2026-00042`) → `{ ok, message: { id, templateName, session, recipientType, status, sentAt, deliveredAt, readAt, failureReason } }`, no phone or values. Staff see only a broadcast message they requested, else `forbidden` "Only the owner can see this message's status."; an unknown code is `not_found`.
 - Sending is internal (`sendTemplateMessage`, `sendSessionMessage` in `src/whatsapp/outbound.ts`): `sendWhatsAppTemplate` and `sendWhatsAppSession` are not operations and answer `not_found`. Details: [whatsapp.md](whatsapp.md).
 
+## Wishes (EP-33)
+
+- **`listWishesQueue`** (read, owner and staff): `{}` → today's and tomorrow's birthdays and anniversaries with `groupLine`, `consentLine`, `action` and `phone` (only on "Call instead" rows).
+- **`sendWishes`** (command, owner and staff): `{ items: [{ customerId, occasion }], senderSlot? }` → one outcome per item (`queued`, `already_wished`, `skipped_not_opted_in`, `refused`). The send runs in the `wish-send` job; audit `wish_sent` (`wish_resent` when a failed wish is queued again).
+- **`readWishSetup`** (read, owner and staff): the sender slots with their version and each occasion's message with its approval state.
+- **`updateWishSenders`** (command, owner only): `{ version, slots, defaultSlot }` → `{ ok, version }`; a stale version is 409 `conflict`; audit `wish_sender_changed`.
+- **`updateWishTemplate`** (command, owner only): `{ occasion, text }` → `{ ok, version }`; registers the new version with Meta through `createWhatsAppTemplate`; audit `wish_template_changed` and `whatsapp_template_registered`.
+- **`readWishPreview`** (read, owner and staff): `{ customerId, occasion, senderSlot? }` → the text that would be sent, the sender and the version.
+- **`listSentWishes`** (read, owner and staff): today's wishes with status, time and failure reason, and `todayCount`. Details: [wishes.md](wishes.md).
+
 ## Sign-in (EP-04)
 
 Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth/auth-router.ts`), because these calls may run without a session and set or clear the session cookie. The operations are declared in `packages/shared/src/contract/auth-contract.ts` (`authContract`); errors use the same `{ code, message, field? }` body. The shop of a public call is the installation's only shop, never the client's.

@@ -391,7 +391,7 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
     table([
       ['Source', 'Id or code', 'Kind or topic', 'At (UTC)'],
       ...sends.outbox.map((r) => ['outbox', r.id, r.topic, r.createdAt]),
-      ...sends.wishes.map((r) => ['wish', r.code, r.kind, r.at]),
+      ...sends.wishes.map((r) => ['wish', r.code, `${r.kind} (${r.deliveryStatus})`, r.at]),
       ...sends.broadcasts.map((r) => ['broadcast', r.code, `${r.audience} (${r.recipients} recipients)`, r.at]),
       ...sends.audit.map((r) => ['audit', r.id, r.entityId ? `${r.kind} (${r.entityId})` : r.kind, r.at]),
     ]);

@@ -39,7 +39,6 @@ export const PLANNED_OPERATIONS = [
   'ownerDeclineScrap',
   'onboardCustomer',
   'onboardStaff',
-  'sendWishes',
   'sendBroadcast',
   'upsertScale',
   'setLeadTimer',
@@ -141,7 +140,15 @@ export const OPERATION_RULES = {
   createDeletionRequest: shopFloor,
   listDeletionRequests: shopFloor,
   onboardCustomer: shopFloor,
+  // Wishes (EP-33): the queue and Send now are for the shop floor; a karigar never sees a customer.
+  listWishesQueue: shopFloor,
   sendWishes: shopFloor,
+  readWishSetup: shopFloor,
+  readWishPreview: shopFloor,
+  listSentWishes: shopFloor,
+  // The wish message and the wish senders are shop rules (EP-33-S7 AC3, S8 AC5).
+  updateWishTemplate: ownerOnly(RULES_REFUSED),
+  updateWishSenders: ownerOnly(RULES_REFUSED),
   sendBroadcast: shopFloor,
   // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
   readWhatsAppMessageStatus: shopFloor,

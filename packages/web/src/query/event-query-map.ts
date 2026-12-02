@@ -40,6 +40,7 @@ export const REAL_READS = [
   'listPieces',
   'readStockTotals',
   'listSoldOutDesigns',
+  'listWishesQueue',
   'listLeads',
   'readLead',
   'readLateLeads',
@@ -109,8 +110,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'user.access_changed': (e, me) => (e.entityId === me.userId ? [] : [R.listUsers]),
   'user.list_changed': () => [R.listUsers],
   'notification.changed': () => [R.listMyNotifications],
-  // Lead lateness depends on the lead timer (EP-13-S14 AC1).
-  'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads],
+  // Lead lateness depends on the lead timer (EP-13-S14 AC1); the wishes consent line on the auto-send switch (EP-33-S3).
+  'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads, R.listWishesQueue],
   // EP-22 G26 events (Q2): a release adds pieces and can take a design off Sold out; a scrap, a
   // stop and a clear move a piece between the chips and change the pure gold on the floor.
   'parcel.released': () => [

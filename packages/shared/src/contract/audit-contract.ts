@@ -167,6 +167,16 @@ export const OPERATION_AUDIT_KINDS = {
   createWhatsAppTemplate: ['whatsapp_template_registered'],
   listWhatsAppTemplates: null,
   readWhatsAppMessageStatus: null,
+  // Wishes (EP-33-S13): each queued wish writes wish_sent, a failed wish queued again wish_resent;
+  // a send that queues nothing writes nothing.
+  listWishesQueue: null,
+  sendWishes: ['wish_sent', 'wish_resent'],
+  readWishSetup: null,
+  readWishPreview: null,
+  listSentWishes: null,
+  // The owner's wish senders and messages (EP-33-S13 AC3); a new message version is registered with EP-12.
+  updateWishSenders: ['wish_sender_changed'],
+  updateWishTemplate: ['wish_template_changed', 'whatsapp_template_registered'],
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
   readJob: null,
