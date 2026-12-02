@@ -70,6 +70,7 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 | `piece.scrapped` | Piece scrapped (G26, EP-22) | piece | `role:staff` + `role:owner` | yes |
 | `problem.raised` | Problem raised on a job or piece (G26, EP-22; a piece entering `stopped`) | piece | `role:staff` + `role:owner` | yes |
 | `problem.cleared` | Problem cleared (G26, EP-22; a stopped piece back to its previous state) | piece | `role:staff` + `role:owner` | yes |
+| `parcel.problem_cleared` | Problem cleared on a parcel (G26, EP-24-S12; payload `{ problemId, openProblems, status }`, status `open` or still `stopped`) | parcel (id = the parcel code, parcel version) | `role:staff` + `role:owner` | yes |
 
 `parcel.stopped` for a mismatch is produced by EP-23's `syncParcelVerdict` (`packages/api/src/parcels/parcel-verdict.ts`) when a tag save completes a parcel that does not add up, and again when a re-check save still mismatches; the owner's re-check emits `tag.saved` for the re-checked piece, and a release or a send-back emits `karigar_job.status_changed` ([match-gate.md](match-gate.md)).
 

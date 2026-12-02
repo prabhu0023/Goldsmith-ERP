@@ -101,6 +101,9 @@ describe('permission list (EP-05-S1)', () => {
         ...KARIGAR_OWN_JOB_FILE_OPS,
         ...KARIGAR_OWN_GOLD_OPS,
         'raiseProblem',
+        // The open problems on their own jobs (EP-24-S8); the handler scopes them.
+        'listOpenProblems',
+        'readProblemsOn',
         'readMyKarigarProfile',
         'listReference',
         // Their own notices only (EP-11-S10); the handler scopes them to the session's user.
@@ -116,12 +119,14 @@ describe('permission list (EP-05-S1)', () => {
       'listAttachments',
       'listMyJobs',
       'listMyNotifications',
+      'listOpenProblems',
       'listReference',
       'readFileLinks',
       'readGoldWithKarigar',
       'readMyBench',
       'readMyJob',
       'readMyKarigarProfile',
+      'readProblemsOn',
     ]);
   });
 
@@ -232,6 +237,14 @@ describe('permission list (EP-05-S1)', () => {
     }
   });
 
+  it('EP-24-S8: every role may call the two problem reads (the handler scopes them); clearProblem is a contract operation now', () => {
+    for (const role of ROLE_IDS) {
+      expect(roleMay(role, 'listOpenProblems'), role).toBe(true);
+      expect(roleMay(role, 'readProblemsOn'), role).toBe(true);
+    }
+    expect(Object.hasOwn(contract, 'clearProblem')).toBe(true);
+    expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('clearProblem');
+  });
   it('lets only the owner clear a problem', () => {
     expect(roleMay('owner', 'clearProblem')).toBe(true);
     expect(roleMay('staff', 'clearProblem')).toBe(false);

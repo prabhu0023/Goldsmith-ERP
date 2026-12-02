@@ -103,6 +103,7 @@ const GUARDED: Record<string, Guarded[]> = {
 /** Operations that name a target but are not refused by a stop, and why. */
 const EXEMPT: Record<string, string> = {
   raiseProblem: 'a second problem on a stopped target is allowed (S3 AC4, S4 AC3, S10)',
+  clearProblem: 'the only way to start the line again; it names a problem, not the target (S2 AC5, S9)',
   ownerSendBack: 'the owner exit refuses with its own "Clear the raised problem first." (EP-23-S9)',
   ownerAcceptLoss: 'the owner exit refuses with its own "Clear the raised problem first." (EP-23-S11)',
   ownerRecheckTag: 'on the parcel it refuses with its own "Clear the raised problem first." (EP-23-S10); a stopped piece is GUARDED',

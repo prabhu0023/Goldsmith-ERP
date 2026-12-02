@@ -2,9 +2,9 @@
  * EP-21-S13 on the server: a stopped parcel refuses new tags, re-tags, checks and send-backs, and
  * a released one refuses them with its own sentence, all checked against the locked parcel row.
  * The one exception is the owner's re-check: while `resolution` is `rechecking`, only an Update
- * Tag of the piece named in `recheck_piece_id` goes through, and it clears both. Stops and
- * re-checks are seeded by SQL until EP-23 and EP-24 exist. The live freeze (S13 AC2) is in
- * live-tagging.test.ts.
+ * Tag of the piece named in `recheck_piece_id` goes through, and it clears both. The stop is a
+ * raised problem (EP-24's raiseProblem); the re-checks and the released state are seeded by SQL.
+ * The live freeze (S13 AC2) is in live-tagging.test.ts.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
@@ -55,8 +55,10 @@ describeDb('EP-21-S13 freeze tagging when a parcel stops', () => {
   it('S13 AC3: on a stopped parcel a tag, re-tag, check and send-back are each refused with the stopped sentence; on a released one with the released sentence', async () => {
     const s = await newParcelShop(h);
     await tagged(s);
+    // Stopped by a raised problem (EP-24's raiseProblem).
+    const raised = await h.call('raiseProblem', { targetKind: 'parcel', targetId: 'BATCH-2026-044', text: 'Two kemp stones are loose.' }, { session: s.staff });
+    expect(raised.status, JSON.stringify(raised.body)).toBe(200);
     const before = await changes(s);
-    await setParcelStatus(h, s, 'BATCH-2026-044', 'stopped');
     expect(await allFour(s)).toEqual([refused(STOPPED), refused(STOPPED), refused(STOPPED), refused(STOPPED)]);
     await setParcelStatus(h, s, 'BATCH-2026-044', 'released');
     expect(await allFour(s)).toEqual([refused(RELEASED), refused(RELEASED), refused(RELEASED), refused(RELEASED)]);

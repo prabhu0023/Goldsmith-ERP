@@ -46,6 +46,8 @@ export const REAL_READS = [
   'listLeads',
   'readLead',
   'readLateLeads',
+  'listOpenProblems',
+  'readProblemsOn',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -132,6 +134,18 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
+    R.listDecisions,
+    R.readTodayCards,
+    R.readRailBadges,
+  ],
+  // EP-24-S12: a parcel's problem cleared (it reopens or stays stopped). Finalised with the screens (FEAT-004).
+  'parcel.problem_cleared': () => [
+    R.readParcel,
+    R.readParcelVerdict,
+    R.listParcels,
+    R.listPieces,
+    R.listOpenProblems,
+    R.readProblemsOn,
     R.listDecisions,
     R.readTodayCards,
     R.readRailBadges,

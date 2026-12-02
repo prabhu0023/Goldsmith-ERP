@@ -121,6 +121,9 @@ const MANIFEST: Record<string, Row> = {
   updateJobNote: row('karigar-portal/job-note.test.ts', MATRIX_VALIDATION, 'karigar-portal/job-note.test.ts'),
   // Stop the line (EP-24)
   raiseProblem: row('problems/raise-parcel.test.ts', 'problems/raise-piece.test.ts', 'problems/raise-job.test.ts', 'problems/raise-job.test.ts'),
+  clearProblem: row('problems/clear.test.ts', MATRIX_VALIDATION, 'problems/clear.test.ts', 'problems/clear.test.ts'),
+  listOpenProblems: row('problems/reads.test.ts', 'problems/reads.test.ts', { na: 'no business rule: no open problem answers items: [] (problems/reads.test.ts)' }, 'problems/reads.test.ts'),
+  readProblemsOn: row('problems/reads.test.ts', MATRIX_VALIDATION, 'problems/reads.test.ts', 'problems/reads.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

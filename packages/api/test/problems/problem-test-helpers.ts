@@ -157,3 +157,21 @@ export async function inLockOrder(pool: pg.Pool, hold: (client: pg.PoolClient) =
   }
   return Promise.all(running);
 }
+/** clearProblem as `session`. */
+export function clear(h: Caller, session: string, problemId: string): Promise<Answer> {
+  return h.call('clearProblem', { problemId }, { session });
+}
+/** The user id of the shop's user with this name. */
+export async function userIdOf(h: { pool: pg.Pool }, shop: TestShop, name: string): Promise<string> {
+  const { rows } = await h.pool.query<{ id: string }>('select id from users where shop_id = $1 and name = $2', [shop.shopId, name]);
+  return rows[0].id;
+}
+/** How many audit entries and outbox rows the shop has (a no-op clear adds neither). */
+export async function writesOf(h: { pool: pg.Pool }, shop: TestShop): Promise<{ audits: number; outbox: number }> {
+  const { rows } = await h.pool.query<{ audits: number; outbox: number }>(
+    `select (select count(*)::int from audit_entries where shop_id = $1) as audits,
+            (select count(*)::int from outbox_events where shop_id = $1) as outbox`,
+    [shop.shopId],
+  );
+  return rows[0];
+}

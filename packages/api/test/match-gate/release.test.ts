@@ -153,8 +153,7 @@ describeDb('EP-23-S4, S5, S6 release a parcel into stock', () => {
   });
   it('a stopped parcel that weighs up (stopped on a raised problem) is refused with "This parcel is stopped. Only the owner can start it again."', async () => {
     const { s, parcelId } = await checked();
-    await setParcelStatus(h, s, PARCEL, 'stopped');
-    await openProblem(h, s, parcelId);
+    await openProblem(h, s);
     expect(await release(s)).toEqual(refused(MATCH_MESSAGES.stopped));
     expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('draft'));
   });

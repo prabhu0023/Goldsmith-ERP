@@ -33,7 +33,7 @@ const envelope = {
 };
 
 describe('live-event catalogue (EP-07-S11)', () => {
-  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26) and the four EP-22 G26 events', () => {
+  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26), the four EP-22 G26 events and parcel.problem_cleared (EP-24)', () => {
     const audiences = Object.values(LIVE_CATALOGUE).map((e) => [
       e.name,
       e.audience({
@@ -63,6 +63,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
       ['Piece scrapped', { channels: [STAFF, OWNER] }],
       ['Problem raised on a job or piece', { channels: [STAFF, OWNER] }],
       ['Problem cleared', { channels: [STAFF, OWNER] }],
+      ['Problem cleared on a parcel', { channels: [STAFF, OWNER] }],
     ]);
     // Each entry is keyed by its own topic.
     for (const [topic, e] of Object.entries(LIVE_CATALOGUE)) expect(e.topic).toBe(topic);
@@ -140,6 +141,9 @@ describe('live-event catalogue (EP-07-S11)', () => {
     }
     expect(LIVE_CATALOGUE['parcel.released'].entityType).toBe('parcel');
     expect(topics.slice(1).map((t) => LIVE_CATALOGUE[t].entityType)).toEqual(['piece', 'piece', 'piece']);
+    // EP-24-S12: the parcel half of "Problem cleared", to staff and the owner, refreshing badges.
+    expect(LIVE_CATALOGUE['parcel.problem_cleared']).toMatchObject({ name: 'Problem cleared on a parcel', entityType: 'parcel', refreshesBadges: true });
+    expect(liveAudienceFor('parcel.problem_cleared', {})).toEqual({ channels: [STAFF, OWNER] });
     // EP-22-S7, S10 AC2: a billing reaches staff and the owner, except the seller.
     expect(liveAudienceFor('piece.billed', { actorUserId: 'u-deepak' })).toEqual({ channels: [STAFF, OWNER], exceptUserId: 'u-deepak' });
   });

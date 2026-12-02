@@ -68,11 +68,11 @@ describeDb('EP-23-S11 the owner accepts the loss with a reason', () => {
   });
   it('S11 AC4: Rajesh (staff) is refused with forbidden; an open raised problem is refused with "Clear the raised problem first."', async () => {
     const s = await newParcelShop(h);
-    const parcelId = await stoppedParcel(h, s);
+    await stoppedParcel(h, s);
     const staff = await acceptLoss(s, REASON, s.staff);
     expect(staff.status).toBe(403);
     expect(staff.body).toMatchObject({ code: 'forbidden', message: 'Only the owner can accept a loss.' });
-    await openProblem(h, s, parcelId);
+    await openProblem(h, s);
     expect(await acceptLoss(s)).toEqual(refused(MATCH_MESSAGES.clearProblemFirst));
     expect(await releaseRow(h, s)).toMatchObject({ status: 'stopped', resolution: null });
   });
