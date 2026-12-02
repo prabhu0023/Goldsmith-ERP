@@ -21,6 +21,7 @@ export * from './contract/reference-contract.js';
 export * from './contract/designs-contract.js';
 export * from './contract/notifications-contract.js';
 export * from './contract/jobs-contract.js';
+export * from './contract/karigar-portal-contract.js';
 export * from './domain/audit-log.js';
 export * from './domain/clock.js';
 export * from './domain/customer-rules.js';

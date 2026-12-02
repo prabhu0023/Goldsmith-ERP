@@ -84,6 +84,9 @@ const MANIFEST: Record<string, Row> = {
   cancelJob: row('karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts', 'karigar-jobs/cancel.test.ts'),
   readJobSettlement: row('karigar-jobs/settle.test.ts', MATRIX_VALIDATION, 'karigar-jobs/settle.test.ts', 'karigar-jobs/settle.test.ts'),
   readReorderDraft: row('karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts', 'karigar-jobs/reorder.test.ts'),
+  // Karigar portal (EP-20)
+  handOver: row('karigar-portal/hand-over.test.ts', MATRIX_VALIDATION, 'karigar-portal/hand-over.test.ts'),
+  readMyBench: row('karigar-portal/my-bench.test.ts', { na: ok }, { na: 'no business rule; the bench is filtered to the caller, not refused (karigar-portal/karigar-allow-list.test.ts)' }, 'karigar-portal/karigar-allow-list.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

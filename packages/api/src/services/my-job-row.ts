@@ -14,7 +14,7 @@ export type MyJob = OperationResult<'readMyJob'>['job'];
 
 /** The karigar_jobs columns a karigar may see. */
 export const MY_JOB_COLUMNS = `id, code, title, style, qty, purity, status, due_date, confirmed_date, stopped,
-  target_gross_units, target_net_units, tolerance_units, cancelled_at, version,
+  target_gross_units, target_net_units, tolerance_units, bench_note, cancelled_at, version,
   (select oc.brief from order_copies oc
     where oc.shop_id = karigar_jobs.shop_id and oc.id = karigar_jobs.order_copy_id) as brief,
   (select f.code from attachments a
@@ -37,6 +37,7 @@ export interface MyJobRow {
   target_gross_units: number;
   target_net_units: number;
   tolerance_units: number;
+  bench_note: string | null;
   cancelled_at: Date | null;
   version: number;
   brief: string | null;
@@ -63,6 +64,7 @@ export function toMyJob(row: MyJobRow, now: Date): MyJob {
     toleranceG: unitsToGrams(row.tolerance_units),
     agreedDate,
     overdueDays,
+    benchNote: row.bench_note,
     version: row.version,
   };
 }

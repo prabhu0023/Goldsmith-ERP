@@ -38,6 +38,7 @@ it('lists the operations with no required input, so a new required field joins t
     'readCustodySummary',
     'readGoldWithKarigar',
     'readJobTracker',
+    'readMyBench',
     'readMyKarigarProfile',
     'readMyLastScale',
     'readOverdueJobs',

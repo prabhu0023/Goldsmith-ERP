@@ -5,6 +5,7 @@
  */
 import type { JobStatus } from '../types/jewellery.js';
 import { DomainError } from './domain-error.js';
+import { shopDateTime, shopDaysBetween } from './shop-time.js';
 
 /** The five job states, in order. A cancelled job keeps its state and has `cancelledAt` set. */
 export const JOB_STATUSES = ['sent', 'accepted', 'on_bench', 'ready', 'handed_over'] as const satisfies readonly JobStatus[];
@@ -34,6 +35,9 @@ export const JOB_MESSAGES = {
   cancelHandedOver: 'A job that has been handed over cannot be cancelled.',
   cancelAccepted: 'A job the karigar has accepted cannot be cancelled.',
   alreadySettled: 'This job is already settled.',
+  // Karigar portal (EP-20).
+  handedOver: 'This job has already been handed over.',
+  parcelHasTaggedPieces: 'This parcel has pieces past tagging, so it cannot be weighed again.',
 } as const;
 
 /** "<design> still has pieces in stock." for a reorder of a design that is not sold out. */
@@ -122,4 +126,36 @@ export function assertTransition(job: TransitionJob, to: JobStatus): void {
   if (job.cancelledAt !== null && job.cancelledAt !== undefined) throw new DomainError(JOB_MESSAGES.cancelled);
   if (job.stopped) throw new DomainError(JOB_MESSAGES.stopped);
   if (nextJobStatus(job.status) !== to) throw new DomainError(ORDER_REFUSALS[to]);
+}
+/** Which hand-over a job takes: a new parcel, or the reset of the parcel the owner sent back (S7). */
+export type HandOverPath = 'new_parcel' | 'reset';
+/**
+ * Refuse a hand-over the state order does not allow (EP-20-S6, S7): a cancelled or stopped job
+ * cannot be handed over; a `ready` job makes a new parcel; an `on_bench` job whose parcel the owner
+ * sent back (`parcelResolution` 'sent_back') goes back in the same parcel; anything else is told to
+ * mark the job ready first.
+ */
+export function assertHandOver(job: TransitionJob, parcelResolution: string | null): HandOverPath {
+  if (job.cancelledAt !== null && job.cancelledAt !== undefined) throw new DomainError(JOB_MESSAGES.cancelled);
+  if (job.stopped) throw new DomainError(JOB_MESSAGES.stopped);
+  if (job.status === 'ready') return 'new_parcel';
+  if (job.status === 'on_bench' && parcelResolution === 'sent_back') return 'reset';
+  throw new DomainError(JOB_MESSAGES.readyFirst);
+}
+export interface DueLabel {
+  text: string;
+  late: boolean;
+  /** Shop days from today to the agreed date; negative when late. */
+  days: number;
+}
+/**
+ * The due line on a karigar's job card (EP-20-S3, S11): "Due today", "Due in 9 days", or
+ * "3 days late". Both dates are shop dates (YYYY-MM-DD); null when the job has no agreed date.
+ */
+export function karigarDueLabel(agreedDate: string | null, today: string): DueLabel | null {
+  if (agreedDate === null) return null;
+  const days = shopDaysBetween(shopDateTime(agreedDate, 12, 0), shopDateTime(today, 12, 0));
+  if (days === 0) return { text: 'Due today', late: false, days };
+  if (days > 0) return { text: `Due in ${days} day${days === 1 ? '' : 's'}`, late: false, days };
+  return { text: `${-days} day${days === -1 ? '' : 's'} late`, late: true, days };
 }

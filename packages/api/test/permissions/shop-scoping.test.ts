@@ -148,6 +148,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listSettingChanges', () => ({}), () => owner],
     ['listMyJobs', () => ({}), () => karigar],
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
+    ['readMyBench', () => ({}), () => karigar],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
     ['readJobTracker', () => ({}), () => owner],

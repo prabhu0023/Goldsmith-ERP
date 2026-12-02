@@ -282,6 +282,14 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
     return () => h.call('markJobReady', { jobId: id, version: 3 }, { session });
   },
+  async handOver(h) {
+    const session = await jobShop(h, 'KG-96');
+    const id = await sentJob(h, session, 'KG-96');
+    expect((await h.call('acceptJob', { jobId: id, version: 1, confirmedDate: '2026-11-26' }, { session })).status).toBe(200);
+    expect((await h.call('startJob', { jobId: id, version: 2 }, { session })).status).toBe(200);
+    expect((await h.call('markJobReady', { jobId: id, version: 3 }, { session })).status).toBe(200);
+    return () => h.call('handOver', { jobId: id, version: 4 }, { session });
+  },
   async cancelJob(h) {
     const session = await jobShop(h, 'KG-95');
     const id = await sentJob(h, session, 'KG-95');

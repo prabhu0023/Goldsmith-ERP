@@ -26,6 +26,7 @@ const JOB_KEYS = [
   'toleranceG',
   'agreedDate',
   'overdueDays',
+  'benchNote',
   'version',
 ].sort();
 
@@ -138,6 +139,7 @@ describeDb('karigar scope (EP-05-S3)', () => {
         toleranceG: '0.0500',
         agreedDate: '2026-11-28',
         overdueDays: 0,
+        benchNote: null,
         version: 1,
       },
     });

@@ -51,6 +51,8 @@ export const deskJob = z.object({
   allowanceBp: z.number().int().nullable(),
   brief: z.string().nullable(),
   referenceImageFileIds: z.array(z.string()),
+  /** The karigar's latest note to the desk, else null. */
+  benchNote: z.string().nullable(),
   designId: z.string().nullable(),
   cancelledAt: z.string().nullable(),
   settledAt: z.string().nullable(),
