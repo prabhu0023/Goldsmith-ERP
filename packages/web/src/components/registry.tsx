@@ -1,12 +1,13 @@
 import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
-import { LeadCreate } from './leads/LeadCreate';
-import { LeadInbox } from './leads/LeadInbox';
 import { JobTracker } from './jobs/JobTracker';
 import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
+import { LeadCreate } from './leads/LeadCreate';
+import { LeadInbox } from './leads/LeadInbox';
+import { LeadReview } from './leads/LeadReview';
 import { MetalPoolPage } from './pool/MetalPoolPage';
 import { ParcelArrival } from './parcels/ParcelArrival';
 import { ParcelsList } from './parcels/ParcelsList';
@@ -53,6 +54,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'metal-pool': MetalPoolPage,
   leads: LeadInbox,
   'lead-create': LeadCreate,
+  'lead-review': LeadReview,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
   stock: ShowroomStock,

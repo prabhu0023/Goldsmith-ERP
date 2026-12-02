@@ -24,6 +24,7 @@ import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { createLogger, type Logger } from '../../src/observability/logger.js';
 import type { RequestMetrics } from '../../src/observability/request-metrics.js';
 import type { WhatsAppAppDeps } from '../../src/whatsapp/index.js';
+import type { EmailIntakeAppDeps } from '../../src/email-intake/email-webhook-router.js';
 import { addKarigar, appRolePool, newShop, type TestShop, testPool } from '../db/db-test-helpers.js';
 import { createFixtureHandlers, testContract } from './fixture-operations.js';
 
@@ -62,6 +63,8 @@ export interface HarnessOptions {
   handlers?: HandlerMap;
   /** WhatsApp (EP-12) for the app, e.g. a FakeWhatsAppProvider; unset = WhatsApp off. */
   whatsapp?: WhatsAppAppDeps;
+  /** The SES email webhook (EP-29) with a fake certificate fetcher; unset = email intake off. */
+  emailIntake?: EmailIntakeAppDeps;
 }
 
 /** The fast hasher every harness uses (the S2 tests use the production parameters). */
@@ -240,6 +243,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     rateLimiter: options.rateLimiter,
     auditKinds: options.auditKinds,
     whatsapp: options.whatsapp,
+    emailIntake: options.emailIntake,
     ...(options.production
       ? {
           files: {

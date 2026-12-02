@@ -61,6 +61,7 @@ export const AUDIT_ACTIONS = [
   'lead_confirmed',
   'lead_work_started',
   'lead_lost',
+  'lead_not_an_order',
   'lead_item_routed_to_stock',
   'order_copy_job_created',
   'job_accepted',
@@ -185,6 +186,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   lead_confirmed: 'Lead confirmed',
   lead_work_started: 'Lead being worked',
   lead_lost: 'Lead lost',
+  lead_not_an_order: 'Lead closed: not an order',
   lead_item_routed_to_stock: 'Lead item sent to stock',
   order_copy_job_created: 'Order copy and job created',
   job_accepted: 'Job accepted',
@@ -322,6 +324,7 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   lead_confirmed: 'lead',
   lead_work_started: 'lead',
   lead_lost: 'lead',
+  lead_not_an_order: 'lead',
   lead_item_routed_to_stock: 'lead',
   order_copy_job_created: 'job',
   job_accepted: 'job',
@@ -443,7 +446,7 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
     ],
   },
   { id: 'pieces', label: 'Piece states', kinds: ['piece_state_changed'] },
-  { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late'] },
+  { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late'] },
 ];
 
 /** The kinds a group shows; Everything shows every kind. */
