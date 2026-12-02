@@ -135,7 +135,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S6: System can check consent at send time for wishes and broadcasts
 
 - **Story ID:** EP-39-S6
-- **Status:** Partial: `consentAtSend` is built but not called by the EP-12-S5, EP-33 and EP-34 send paths, which also record `skipped` or `opted_out` recipients (FU-102).
+- **Status:** Partial: `consentAtSend` is called by the EP-33 wishes send; the EP-12-S5 send path and the EP-34 broadcasts do not call it yet (FU-102).
 - **Title:** System can check consent at send time for wishes and broadcasts
 - **As a:** System
 - **I want:** every outbound customer message (a wish, a broadcast message or a one-person showcase) to read the customer's current consent from the ledger just before it is handed to the WhatsApp provider, and to skip the send if consent is withdrawn

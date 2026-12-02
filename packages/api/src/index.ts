@@ -13,6 +13,7 @@ import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSende
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
 import { NOTIFY_DELIVER_JOB } from './notifications/notification-store.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
+import { wishSendJob } from './wishes/wish-send-job.js';
 import { installationShop } from './auth/installation-shop.js';
 import { loadShopContext } from './db/shop-context.js';
 import { syncSenderIdentities } from './whatsapp/sender-identities.js';
@@ -139,6 +140,8 @@ async function start(): Promise<void> {
     ? [
         ...configuredJobs,
         notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender, logger, reportDeliveryFailure }),
+        // A wish's provider call (EP-33); without WhatsApp mode a queued wish is marked not sent.
+        wishSendJob({ outbound: whatsapp.outbound }),
         rateCounterCleanupJob,
         // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
         deletionRunJob({ storage, log: console.log }),

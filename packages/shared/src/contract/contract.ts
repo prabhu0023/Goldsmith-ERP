@@ -17,6 +17,7 @@ import { liveOperations } from './live-contract.js';
 import { notificationOperations } from './notifications-contract.js';
 import { observabilityOperations } from './observability-contract.js';
 import { whatsappOperations } from './whatsapp-contract.js';
+import { wishOperations } from './wishes-contract.js';
 import { pieceOperations } from './pieces-contract.js';
 import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
@@ -94,6 +95,7 @@ export const contract = {
   ...designOperations,
   ...notificationOperations,
   ...whatsappOperations,
+  ...wishOperations,
   ...jobOperations,
   ...karigarPortalOperations,
   ...parcelOperations,

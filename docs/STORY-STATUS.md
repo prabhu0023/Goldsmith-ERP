@@ -17,12 +17,12 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
-| [EP-12](stories/EP-12-stories.md) | 12 | 7 | 5 | 0 | 0 | 0 |
-| [EP-13](stories/EP-13-stories.md) | 14 | 5 | 7 | 0 | 2 | 0 |
+| [EP-12](stories/EP-12-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
+| [EP-13](stories/EP-13-stories.md) | 14 | 6 | 6 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
-| [EP-17](stories/EP-17-stories.md) | 14 | 10 | 4 | 0 | 0 | 0 |
+| [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 5 | 6 | 2 | 2 | 0 |
@@ -38,7 +38,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-30](stories/EP-30-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
 | [EP-31](stories/EP-31-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
-| [EP-33](stories/EP-33-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
+| [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
 | [EP-35](stories/EP-35-stories.md) | 13 | 0 | 0 | 12 | 1 | 0 |
 | [EP-36](stories/EP-36-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 220 | 91 | 230 | 6 | 39 |
+| Total | 586 | 236 | 88 | 217 | 6 | 39 |
 
 ## Partial stories
 
@@ -70,14 +70,12 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and read error on the screen) waits for the notification centre screen and route (G21, FU-051); the operations are built.
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the grouped list is built; the screen that shows it waits for G21 (FU-051), and the scrap request producer is EP-27 (FU-050).
 - EP-12-S3 System can send an approved template message with variables: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is built and tested at the send function with the `edit_token` template and a token reference (FU-EP12-02).
-- EP-12-S5 System can refuse a customer message when consent is off: the wishes run (EP-33) and the broadcast queue (EP-34) that call the send are not built; the send-time consent check is built and tested at the send function, including the 86-customer broadcast case (FU-035).
+- EP-12-S5 System can refuse a customer message when consent is off: the broadcast queue (EP-34) that calls the send is not built; the wishes send (EP-33) calls it (FU-035).
 - EP-12-S8 System can store inbound media through file storage: AC2 (opening the original image from `leads`) needs the leads screen and EP-29 to create the lead and attach the stored file; the file is stored and its id handed to lead intake (FU-EP12-03).
-- EP-12-S10 System can switch off a customer's consent on an opt-out keyword: AC2 waits for the 9 am wishes run of EP-33; the refusal after STOP is tested at the send function (FU-035).
 - EP-12-S11 System can keep owner edit codes and other secret values out of logs and stored messages: AC4 (the edit-token send audit entry holds the token reference only) is written by EP-25; stored messages, logs and provider errors are covered (FU-EP12-02).
 - EP-13-S1 System can store shop settings with seed defaults: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
-- EP-13-S7 Owner can switch auto-send wishes and set the send time: AC1 (the wishes run sends Priya Malhotra's wish) waits for the wishes send of EP-33; the switch, the staff refusal, the audit and the run-time read (AC5) are built. AC3 and AC4 are dropped: the send time is fixed at 9 am (owner decision 2026-11-28) (FU-059).
 - EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert counts pieces past the threshold, or shows none when it is empty) wait for EP-32; Read Settings returns the number or null (FU-057).
 - EP-13-S10 Owner can set the edit-token rule (after G18 is answered): AC5 (edit-apply reads `requireEditToken` from the server) waits for EP-25. G18 is answered "the owner may switch it off", so AC3 does not apply (FU-058).
 - EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
@@ -96,8 +94,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
 - EP-16-S12 Karigar can see their own profile: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
-- EP-17-S6 Staff can record a customer's WhatsApp consent: AC3 (the next birthday is eligible for the 9 am auto-send) waits for the wishes send of EP-33 (FU-035).
-- EP-17-S7 Staff can record a customer's opt-out: AC1 and AC5 (the 9 am wishes run and the `wishes` screen) wait for EP-33 and EP-34; AC2 (the send-time consent check, EP-12-S5) and AC3 (the STOP keyword handler, EP-12-S10) are met (FU-035).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
 - EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
 - EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-073). The lead path (`leadId`) stays the prototype builder until EP-30.
@@ -120,6 +116,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
+- EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions` and dropping wished customers from "SAY HAPPY BIRTHDAY" on `today`) waits for the EP-32-S7 and EP-31-S9 home cards; `listSentWishes.todayCount` and the per-row wish state are built (FU-EP33-01).
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).
@@ -141,7 +138,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-39-S2 System can rate-limit sign-in, reset-link and edit-token requests and entries: the edit-token entry limit (AC4, EP-25-S9) is not built, the D4 review (AC6) ran locally and waits for staging, and `trust proxy` is not set (FU-100, FU-006).
 - EP-39-S3 System can apply a general request limit per user and address: the public showcase read (AC5) waits for EP-34-S14b, and the provisional limit values are tuned in staging (FU-108).
 - EP-39-S5 System can withdraw consent from a WhatsApp opt-out reply: `recordOptOutReply` is built but not wired to the EP-12 webhook, the inbound message is not stored and only `STOP` is matched (FU-101).
-- EP-39-S6 System can check consent at send time for wishes and broadcasts: `consentAtSend` is built but not called by the EP-12-S5, EP-33 and EP-34 send paths, which also record `skipped` or `opted_out` recipients (FU-102).
+- EP-39-S6 System can check consent at send time for wishes and broadcasts: `consentAtSend` is called by the EP-33 wishes send; the EP-12-S5 send path and the EP-34 broadcasts do not call it yet (FU-102).
 - EP-39-S9 System can erase a customer's personal data across records and files: G22, D10 outside tools, re-applying after a restore (EP-38), `leads.customer_id` (EP-28), the deadline and who may request, and staff and karigar phones are open (FU-107).
 - EP-39-S10 System can write token references instead of token values in audit: the edit-apply flow (EP-25), stored WhatsApp messages (EP-12-S11) and log redaction (EP-37-S2) are not covered yet (FU-103).
 - EP-39-S13 Operator can rotate secrets by a written procedure: the staging rotations (AC2, AC3) and the cloud provider's console steps are cloud work (D1a, FU-104).
