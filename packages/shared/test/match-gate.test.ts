@@ -134,5 +134,9 @@ describe('match gate sentences (EP-23)', () => {
     expect(usualLine(-1380, [-100])).toEqual({ line: 'Today: 138 mg — over 13 times his usual.', notHisNormal: true });
     expect(usualLine(-600, [-300])).toEqual({ line: 'Today: 60 mg — over two times his usual.', notHisNormal: true });
     expect(usualLine(-1380, [])).toEqual({ line: MATCH_MESSAGES.noEarlierParcels, notHisNormal: false });
+    // Every earlier parcel exact: any gap today is not his normal; none today is.
+    expect(usualLine(-1380, [0, 0, 0, 0, 0, 0])).toEqual({ line: 'Today: 138 mg — his earlier parcels all weighed up.', notHisNormal: true });
+    expect(usualLine(10, [0, 0])).toEqual({ line: 'Today: 1 mg — his earlier parcels all weighed up.', notHisNormal: true });
+    expect(usualLine(0, [0, 0])).toEqual({ line: 'Today: 0 mg — close to his usual.', notHisNormal: false });
   });
 });

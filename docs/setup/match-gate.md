@@ -42,9 +42,11 @@ A release moves every piece `draft → in_stock`, sets `released_at`, `released_
 In this order:
 
 1. Not stopped: "Only a stopped parcel can be sent back.", "Only a stopped parcel can have a tag re-checked." or "Only a stopped parcel needs this.".
-2. An open raised problem: "Clear the raised problem first."
-3. Old version: 409.
-4. Re-check of a tag from another parcel: "TAG-8841 is not in this parcel.". An accept-loss with a short reason: "Say why this loss is acceptable. It is kept against your name."; one that no longer mismatches: "This parcel does not have a loss to accept.".
+2. Already sent back (`resolution` `sent_back`): "This parcel was sent back; it is with the karigar." for all three; `parcel-clear` disables the three ways out and shows the same line. The karigar's next hand-over resets the parcel.
+3. An open raised problem: "Clear the raised problem first."
+4. Old version: 409.
+5. Send-back only, the job's state (EP-19-S6): a stopped job "This job is stopped. Only the owner can start it again.", a cancelled one "This job was cancelled.".
+6. Re-check of a tag from another parcel: "TAG-8841 is not in this parcel.". An accept-loss with a short reason: "Say why this loss is acceptable. It is kept against your name."; one that no longer mismatches: "This parcel does not have a loss to accept.".
 
 Staff get 403 `forbidden` with the sentence from `permissions.ts`.
 
@@ -126,4 +128,4 @@ Set up with `npm run db:reset && npm run db:seed` on `goldsmith_dev_f`, password
 
 The seed has no parcel at 11 of 12 on the match screen, so step 4 replaces the plan's "12th tag" run with a re-check save; both arrive as `tag.saved`, which refetches `readParcelVerdict`. The 12th-tag case is covered by `live-verdict.test.ts` "S3 AC1".
 
-Found in the run: with an earlier gap history of only 0 mg, `usualLine` says "close to his usual" for a 138 mg gap, because the ratio is taken as 0 when the history sums to 0. This is noted for review; it is not changed here.
+Found in the run: with an earlier gap history of only 0 mg, `usualLine` said "close to his usual" for a 138 mg gap. Fixed after review: a gap above 0 against an all-zero history reads "Today: 138 mg — his earlier parcels all weighed up." with "This is not his normal polishing loss.".

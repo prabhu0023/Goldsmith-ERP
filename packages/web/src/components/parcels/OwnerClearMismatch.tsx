@@ -70,7 +70,8 @@ export function ClearView({ parcel, verdict: v, gapsPanel }: { parcel: ParcelDet
   const acceptLoss = useAction(ownerAcceptLoss);
   const first = v.karigar.name.split(' ')[0] || 'the karigar';
   const waiting = v.status === 'stopped' && v.verdict === 'mismatch';
-  const locked = !owner || v.openProblem;
+  const sentBack = v.resolution === 'sent_back';
+  const locked = !owner || v.openProblem || sentBack;
   if (!waiting && !v.openProblem) {
     return (
       <div>
@@ -110,6 +111,7 @@ export function ClearView({ parcel, verdict: v, gapsPanel }: { parcel: ParcelDet
         </div>
       )}
       {v.openProblem && <p className="mb-5 text-sm text-ink-2">{MATCH_MESSAGES.clearProblemScreen}</p>}
+      {sentBack && <p className="mb-5 text-sm text-ink-2">{MATCH_MESSAGES.sentBack}</p>}
       {waiting && (
         <>
           <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">

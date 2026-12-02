@@ -4,7 +4,7 @@
  * is on the bench again and "Karigar job status changed" tells its screens, the karigar's with no
  * gap. Epic AC4: the karigar's next hand-over resets the same parcel through EP-20-S7.
  */
-import { MATCH_MESSAGES } from '@goldsmith/shared';
+import { JOB_MESSAGES, MATCH_MESSAGES } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { insertScoped } from '../../src/db/shop-context.js';
 import { describeDb } from '../db/db-test-helpers.js';
@@ -156,6 +156,36 @@ describeDb('EP-23-S9 the owner sends a stopped parcel back', () => {
     await openProblem(h, s, parcelId);
     expect(await sendBack(s)).toEqual(refused(MATCH_MESSAGES.clearProblemFirst));
     expect(await jobStatus(s)).toBe('handed_over');
+  });
+  it('after a send-back the owner\'s three ways out are refused with "This parcel was sent back; it is with the karigar."', async () => {
+    const { s, parcelId } = await stoppedJobParcel();
+    expect((await sendBack(s)).status).toBe(200);
+    const before = await storedParcel(h, s);
+    const sentBack = refused(MATCH_MESSAGES.sentBack);
+    expect(await sendBack(s)).toEqual(sentBack);
+    expect(await atVersion(h, s, 'ownerRecheckTag', { tagNo: 'TAG-9112' }, s.owner)).toEqual(sentBack);
+    expect(await atVersion(h, s, 'ownerAcceptLoss', { reason: 'kemp stones lost in setting' }, s.owner)).toEqual(sentBack);
+    expect(await storedParcel(h, s)).toEqual(before);
+    expect(await releaseRow(h, s)).toMatchObject({ status: 'stopped', resolution: 'sent_back', released_at: null });
+    expect(await jobStatus(s)).toBe('on_bench');
+    expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('draft'));
+    expect(await entriesOf(h, s, 'parcel_sent_back')).toHaveLength(1);
+    expect(await entriesOf(h, s, 'loss_accepted')).toEqual([]);
+  });
+  it('S9 rule (EP-19-S6): a stopped or cancelled job is refused and nothing changes', async () => {
+    for (const [set, message] of [
+      ['stopped = true', JOB_MESSAGES.stopped],
+      ['cancelled_at = now()', JOB_MESSAGES.cancelled],
+    ] as const) {
+      const { s, parcelId } = await stoppedJobParcel();
+      await h.pool.query(`update karigar_jobs set ${set} where shop_id = $1 and code = 'MO-2026-118'`, [s.shop.shopId]);
+      const before = await storedParcel(h, s);
+      expect(await sendBack(s)).toEqual(refused(message));
+      expect(await storedParcel(h, s)).toEqual(before);
+      expect(await releaseRow(h, s)).toMatchObject({ resolution: null });
+      expect(await jobStatus(s)).toBe('handed_over');
+      expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('with_owner'));
+    }
   });
   it('a send-back at an old version is refused with conflict', async () => {
     const { s } = await stoppedJobParcel();

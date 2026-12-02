@@ -66,6 +66,13 @@ describe('owner clears a mismatch (EP-23-S9, S10, S11, S13)', () => {
     expect(html).toMatch(disabled('Send this tag back'));
     expect(html).toMatch(disabled('Release with the loss booked'));
   });
+  it('after a send-back the three ways out are disabled with "This parcel was sent back; it is with the karigar."', async () => {
+    const { html } = await render(mismatch044({ resolution: 'sent_back' }));
+    expect(html).toContain(MATCH_MESSAGES.sentBack);
+    expect(html).toMatch(disabled('Send it back'));
+    expect(html).toMatch(disabled('Send this tag back'));
+    expect(html).toMatch(disabled('Release with the loss booked'));
+  });
   it('S9 AC3 screen: staff see the page read-only', async () => {
     const { html } = await render(mismatch044(), 'staff');
     expect(html).toContain('Only the owner can clear a parcel. This page is for reading.');
