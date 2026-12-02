@@ -8,12 +8,16 @@
  * - createClientTiming stores one client_timings row. A live event's delivery time is measured
  *   against the server's publish time (outbox_events.published_at), with the client's clock
  *   corrected by the report's own offset (server now minus sentAt), so a skewed device clock does
- *   not move the figure (S7 AC1). An event whose seq is not a published one is answered ok and
- *   not stored. No event content is stored (S7 AC5).
+ *   not move the figure (S7 AC1). An event whose seq is not a published one, or whose delivery
+ *   is longer than the live replay window (no real delivery can be: the event is no longer sent
+ *   after it), is answered ok and not stored. No event content is stored (S7 AC5).
+ *   Trust: both client times come from the signed-in session, so a crafted report can still move
+ *   the live figures within that bound; see docs/setup/observability.md.
  *
  * Neither is audited (AUDIT_EXEMPT_OPERATIONS) or extends the session.
  */
 import type { contract, RoleId } from '@goldsmith/shared';
+import { LIVE_REPLAY_WINDOW_MS } from '../live/live-channel.js';
 import type { Handler, Handlers } from '../pipeline/registry.js';
 import { ERROR_REPORT_KIND } from './error-reporter.js';
 import type { Logger } from './logger.js';
@@ -22,8 +26,6 @@ export interface ClientReportDeps {
   /** The deployed release (RELEASE_VERSION). */
   release: string;
 }
-/** The largest value the integer value_ms column holds. */
-const MAX_VALUE_MS = 2_147_483_647;
 export const clientService = (role: RoleId): 'web' | 'portal' => (role === 'karigar' ? 'portal' : 'web');
 export function createClientReportHandlers({ logger, release }: ClientReportDeps): Handlers<typeof contract> {
   const createClientErrorReport: Handler<typeof contract.createClientErrorReport> = async (_tx, ctx, input) => {
@@ -54,7 +56,8 @@ export function createClientReportHandlers({ logger, release }: ClientReportDeps
       if (!published) return { ok: true };
       const offsetMs = ctx.at.getTime() - Date.parse(timing.sentAt);
       const arrivalMs = Date.parse(timing.receivedAt) + offsetMs;
-      const valueMs = Math.min(MAX_VALUE_MS, Math.max(0, Math.round(arrivalMs - published.getTime())));
+      const valueMs = Math.max(0, Math.round(arrivalMs - published.getTime()));
+      if (!(valueMs <= LIVE_REPLAY_WINDOW_MS)) return { ok: true };
       await tx.client.query(
         `insert into client_timings (shop_id, at, type, service, role, event_name, seq, value_ms, catch_up)
          values ($1, $2, 'live_event', $3, $4, $5, $6, $7, $8)`,

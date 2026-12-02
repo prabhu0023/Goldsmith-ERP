@@ -92,11 +92,16 @@ export interface AlertRouteSinkOptions {
   logger?: Logger;
 }
 
-/** A backup_failed alert through the EP-37 alert route, for the (single) shop of `databaseUrl`. */
-export function alertRouteSink(databaseUrl: string, options: AlertRouteSinkOptions): AlertSink {
+/**
+ * A backup_failed alert through the EP-37 alert route, for the (single) shop of `databaseUrl`.
+ * `options` may be a function, read only when an alert is delivered: a bad alert setting then
+ * fails this sink alone (the notifier warns and the other sinks still record), never the backup.
+ */
+export function alertRouteSink(databaseUrl: string, optionsOf: AlertRouteSinkOptions | (() => AlertRouteSinkOptions)): AlertSink {
   return {
     name: 'alert route',
     async deliver(a) {
+      const options = typeof optionsOf === 'function' ? optionsOf() : optionsOf;
       const pool = createPool(databaseUrl, 1, { connectTimeoutMs: 5000, queryTimeoutMs: 15000 });
       pool.on('error', () => {});
       try {

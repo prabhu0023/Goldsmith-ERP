@@ -3,9 +3,10 @@
  * alert route and the outside-app CLI (alerts:list, alerts:ack). No contract operation reaches
  * them, so a shop session cannot list or acknowledge an alert (S10 AC5).
  *
- *   - recordAlert groups: an open alert with the same group key whose group window is still ahead
- *     gets count + 1 and a new last time, and is not sent again (S5 AC3, S6 AC4); otherwise a new
- *     alert is inserted. An advisory lock per group key keeps two raisers from both inserting.
+ *   - recordAlert groups: an open or acknowledged alert with the same group key whose group window
+ *     is still ahead gets count + 1 and a new last time, and is not sent again (S5 AC3, S6 AC4);
+ *     otherwise a new alert is inserted. Grouping with an acknowledged alert keeps the
+ *     acknowledgement (S10): a condition ops:watch still sees is not raised again until its window ends. An advisory lock per group key keeps two raisers from both inserting.
  *   - acknowledgeAlert is one-way, open to acknowledged; a second acknowledge is refused and the
  *     first kept (S10 AC2, AC3).
  *   - alertsDueForResend: open high-severity alerts last sent more than N minutes ago (S10 AC4).
@@ -123,7 +124,7 @@ export async function recordAlert(
   const grouped = await client.query<AlertRow>(
     `update ops_alerts set count = count + 1, last_at = greatest(last_at, $3)
       where id = (select id from ops_alerts
-                   where shop_id = $1 and group_key = $2 and status = 'open' and group_until > $3
+                   where shop_id = $1 and group_key = $2 and status in ('open', 'acknowledged') and group_until > $3
                    order by last_at desc limit 1)
       returning ${COLUMNS}`,
     [shop.shopId, input.groupKey, now],

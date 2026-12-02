@@ -97,6 +97,28 @@ describeDb('EP-37-S10 acknowledge alerts', () => {
     expect(mails.sent).toHaveLength(4);
   });
 
+  it('AC4: with ALERT_EMAIL unset an open high alert is not resent or retried each pass', async () => {
+    const shop: TestShop = await newShop(pool, 'No alert email shop');
+    const clock = manualClock('2026-11-21T06:00:00.000Z');
+    const { route, mails, capture } = testRoute(pool, clock, { alertEmail: null });
+    await route.raise({ ...input('edit token send failed', 'high'), shopId: shop.shopId });
+    const before = capture.lines().length;
+    clock.set('2026-11-21T08:00:00.000Z');
+    expect(await resendDueAlerts(pool, route, clock.now(), 60, [shop.shopId])).toEqual([]);
+    expect(capture.lines()).toHaveLength(before);
+    expect(mails.sent).toHaveLength(0);
+  });
+  it('an acknowledged alert stays acknowledged: the same condition raised again inside its window is grouped, not re-sent', async () => {
+    const { shop, codes, clock, route, mails } = await shopWithThreeAlerts();
+    await acknowledgeAlert(pool, shop, codes[0], 'Asha', clock.now());
+    clock.advance(60_000);
+    const again = await route.raise({ ...input('wish send failed'), shopId: shop.shopId });
+    expect(again).toMatchObject({ code: codes[0], created: false, emailed: false });
+    expect(mails.sent).toHaveLength(3);
+    expect((await listAlerts(pool, shop)).map((a) => a.code)).not.toContain(codes[0]);
+    const all = await listAlerts(pool, shop, { all: true });
+    expect(all.find((a) => a.code === codes[0])).toMatchObject({ status: 'acknowledged', acknowledgedBy: 'Asha', count: 2 });
+  });
   describe('AC5: no shop session reaches alerts', () => {
     let h: UsersHarness;
     beforeAll(async () => {

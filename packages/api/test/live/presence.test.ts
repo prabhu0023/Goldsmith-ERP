@@ -16,6 +16,7 @@ describeDb('EP-07-S8 parcel presence', () => {
   let deepak: Person;
   let r: LiveTestClient;
   let rajeshBeat: ReturnType<typeof setInterval>;
+  let closing = false;
   beforeAll(async () => {
     h = await startLiveHarness();
     const kg = await addKarigar(h.pool, h.shop, 'KG-PR');
@@ -27,9 +28,17 @@ describeDb('EP-07-S8 parcel presence', () => {
     expect((await join(rajesh, r, P44)).body).toEqual({ ok: true, others: [] });
     // Rajesh keeps his own entry alive throughout, as his open screen would.
     // A beat still in flight when afterAll closes the server fails; that is teardown, not a result.
-    rajeshBeat = setInterval(() => void join(rajesh, r, P44).catch(() => {}), 100);
+    // Before teardown a failed beat still fails the run.
+    rajeshBeat = setInterval(
+      () =>
+        void join(rajesh, r, P44).catch((err: unknown) => {
+          if (!closing) throw err;
+        }),
+      100,
+    );
   });
   afterAll(async () => {
+    closing = true;
     clearInterval(rajeshBeat);
     await h?.close();
   });

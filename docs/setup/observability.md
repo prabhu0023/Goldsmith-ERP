@@ -77,12 +77,13 @@ One JSON object per line on stdout (`src/observability/logger.ts`), after redact
 
 Two contract operations, both `command`, open to every signed-in role, no audit entry (operational telemetry, epic section 9). Without a session they answer 401.
 
-- `createClientErrorReport { routeId, message, stack?, source: 'error' | 'unhandledrejection' }`.
-- `createClientTiming { timing }`, where `timing` is `{ type: 'live_event', eventName, seq, receivedAt, sentAt, catchUp }` or `{ type: 'screen_load', routeId, loadMs, deviceType }`. A live event's delivery time is computed on the server against `outbox_events.published_at`, correcting the client clock by `server now − sentAt`. Rows go to `client_timings` with no content, entity id or user id.
+- `createClientErrorReport { routeId, message, stack?, source: 'error' | 'unhandledrejection' }`. The browser sends a repeated error (same source, route and message) once per minute and at most 10 reports a minute.
+- `createClientTiming { timing }`, where `timing` is `{ type: 'live_event', eventName, seq, receivedAt, sentAt, catchUp }` or `{ type: 'screen_load', routeId, loadMs, deviceType }`. A live event's delivery time is computed on the server against `outbox_events.published_at`, correcting the client clock by `server now − sentAt`. Rows go to `client_timings` with no content, entity id or user id. A delivery longer than the live replay window (5 minutes) is answered ok and not stored. A screen load counts from the page load only for the first screen of a session restored on page load; after a sign-in or link screen it counts from the route change.
+- Trust: `receivedAt`, `sentAt` and `loadMs` come from the signed-in browser, so any signed-in staff or karigar session can send crafted figures within those bounds and move the live-delivery and screen-load panels, or raise `live_latency`. For a single-shop install with known users that is accepted. Neither operation has a server-side rate limit yet (FU-EP37-07).
 
 ## Alert route
 
-`createAlertRoute` (`src/observability/alerts/alert-route.ts`) records each alert in `ops_alerts` (code `AL-<year>-NNNNN`) and, for a new alert, emails `ALERT_EMAIL` with subject `[JGD alert] <severity> <kind> <subject>` and the time in UTC and Asia/Kolkata. A repeat inside its group window adds to the count and is not re-sent. Every text is redacted. Producers:
+`createAlertRoute` (`src/observability/alerts/alert-route.ts`) records each alert in `ops_alerts` (code `AL-<year>-NNNNN`) and, for a new alert, emails `ALERT_EMAIL` with subject `[JGD alert] <severity> <kind> <subject>` and the time in UTC and Asia/Kolkata. A repeat inside its group window adds to the count and is not re-sent, also after the alert was acknowledged: an acknowledgement holds until the group window ends (for `job_missed`, the end of the IST day). With `ALERT_EMAIL` unset nothing is emailed and nothing is resent. A bad alert setting (`ALERT_EMAIL`, `ALERT_GROUP_MINUTES`, the email sender) does not stop the EP-38 backup commands: only the alert-route sink fails, with a warning line, and `alerts.jsonl` and the outbox still record the backup failure. Every text is redacted. Producers:
 
 | Kind | Raised by | Severity |
 | --- | --- | --- |

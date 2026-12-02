@@ -129,14 +129,17 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   }
   const env = readOpsEnv();
   const store = new LocalFolderStore(env.laneDir);
-  const sender = readAlertSenderEnv(env.appEnv);
   const notifier = createOperatorNotifier({
     sinks: [
       logSink(),
       fileSink(store),
       outboxSink(env.databaseUrl),
-      // The EP-37 alert route: ops_alerts and an email to ALERT_EMAIL (FU-018).
-      alertRouteSink(env.databaseUrl, { email: sender.email, alertEmail: sender.alertEmail, groupMinutes: sender.alertGroupMinutes }),
+      // The EP-37 alert route: ops_alerts and an email to ALERT_EMAIL (FU-018). Its settings are
+      // read only when an alert is sent, so a bad alert setting never stops a backup.
+      alertRouteSink(env.databaseUrl, () => {
+        const sender = readAlertSenderEnv(env.appEnv);
+        return { email: sender.email, alertEmail: sender.alertEmail, groupMinutes: sender.alertGroupMinutes };
+      }),
     ],
     store,
     groupMinutes: env.alertGroupMinutes,

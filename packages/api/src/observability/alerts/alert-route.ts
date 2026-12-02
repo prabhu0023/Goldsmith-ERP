@@ -12,7 +12,8 @@
  *      last_sent_at and send_count are set. A grouped repeat is not emailed.
  *   When the database cannot be reached the alert is still emailed, without a code (S4 AC5).
  *   With ALERT_EMAIL unset one warning line is logged and nothing is emailed.
- * resend(alert): the reminder email of an unacknowledged high alert (S10 AC4).
+ * resend(alert): the reminder email of an unacknowledged high alert (S10 AC4); with ALERT_EMAIL
+ *   unset resendDueAlerts skips it, so an alert that was never emailed is not retried every pass.
  * recover(...): resolves an alert and emails the recovery notice (S4 AC4).
  *
  * Every text is redacted (redactErrorText, then the shared log redaction): no phone, address,
@@ -66,6 +67,8 @@ export interface RecoveryInput {
 }
 
 export interface AlertRoute {
+  /** False when ALERT_EMAIL is unset: nothing can be emailed, so nothing is resent. */
+  readonly emails: boolean;
   raise(input: AlertInput): Promise<RaiseResult>;
   resend(shopId: string, alert: Alert): Promise<boolean>;
   recover(input: RecoveryInput): Promise<{ resolved: boolean; emailed: boolean }>;
@@ -148,6 +151,7 @@ export function createAlertRoute(options: AlertRouteOptions): AlertRoute {
   }
 
   return {
+    emails: Boolean(alertEmail),
     async raise(raw) {
       const input = cleanInput(raw);
       const now = clock.now();
@@ -261,6 +265,7 @@ export async function resendDueAlerts(
   minutes: number,
   shopIds?: readonly string[],
 ): Promise<string[]> {
+  if (!route.emails) return [];
   const ids = shopIds ?? (await pool.query<{ id: string }>('select id from shops order by created_at, id')).rows.map((r) => r.id);
   const sent: string[] = [];
   for (const shopId of ids) {

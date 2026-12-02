@@ -84,10 +84,15 @@ describeDb('EP-37-S7, S8 client timings', () => {
     const result = await checkLiveLatency(h.pool, h.shop.shopId, SERVER_NOW, { route, windowMinutes: 15, minSamples: 1 });
     expect(result).toMatchObject({ samples: 1, medianMs: 350, alerted: false });
   });
-  it('S7 AC5: no event content is stored, and an unpublished seq is answered ok and not stored', async () => {
+  it('S7 AC5: no event content is stored; an unpublished seq or a delivery past the replay window is answered ok and not stored', async () => {
     const res = await h.call('createClientTiming', liveEvent(999, 0, 100, -1000), { session: h.session });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
+    expect((await rows('live_event')).map((r) => r.seq)).toEqual([41, 42]);
+    // A delivery longer than the 5-minute replay window cannot be real: answered ok, not stored.
+    const crafted = await h.call('createClientTiming', liveEvent(41, 0, 6 * MIN, -1000), { session: h.session });
+    expect(crafted.status).toBe(200);
+    expect(crafted.body).toEqual({ ok: true });
     expect((await rows('live_event')).map((r) => r.seq)).toEqual([41, 42]);
     const all = await h.pool.query('select row_to_json(t)::text as json from client_timings t where shop_id = $1', [h.shop.shopId]);
     for (const { json } of all.rows) expect(json).not.toMatch(/TAG-8841|role:staff|audience|entity|user_id|Rajesh/);

@@ -62,7 +62,7 @@ export function createTimingReporter(options: TimingReporterOptions): TimingRepo
 }
 export interface ScreenTimingOptions {
   routeId: ClientRouteId;
-  /** performance.now() when the route changed (0 for the first screen: the page load). */
+  /** performance.now() when the route changed (0 for a first screen restored on page load, see screen-start). */
   start: number;
   /** The query cache's whenIdle: the screen's data has come in. */
   whenIdle: () => Promise<void>;

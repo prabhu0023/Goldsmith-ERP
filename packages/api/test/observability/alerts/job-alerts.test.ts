@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { JobDefinition } from '../../../src/jobs/job-definition.js';
 import { scheduleJob } from '../../../src/jobs/job-store.js';
 import { jobFailedAlert } from '../../../src/observability/alerts/alert-route.js';
+import { acknowledgeAlert } from '../../../src/observability/alerts/alert-store.js';
 import { checkMissedRuns, EXPECTED_SCHEDULES, type ExpectedSchedule } from '../../../src/observability/missed-runs.js';
 import { describeDb, testPool } from '../../db/db-test-helpers.js';
 import { makeScheduler, manualClock, testJob } from '../../jobs/job-test-helpers.js';
@@ -97,6 +98,23 @@ describeDb('EP-37-S6 job alerts', () => {
     expect(notices[0].variables).toMatchObject({ subject: 'wishes-9am did not run' });
   });
 
+  it('S10: after the missed wishes alert is acknowledged, the next checks that day raise no new alert, email or owner notice', async () => {
+    const s = await shop();
+    const clock = manualClock('2026-11-21T04:00:00.000Z'); // 09:30 IST
+    const { route, mails } = testRoute(pool, clock);
+    const schedules = [scheduleOf('wishes-9am')];
+    await checkMissedRuns({ pool, route, now: clock.now(), graceMinutes: 30, shopIds: [s.shopId], schedules });
+    const [first] = await alertsOf(pool, s, 'job_missed');
+    expect((await acknowledgeAlert(pool, s.ctx, first.code, 'Asha', clock.now())).result).toBe('acknowledged');
+    for (const at of ['2026-11-21T04:01:00.000Z', '2026-11-21T04:02:00.000Z']) {
+      clock.set(at);
+      await checkMissedRuns({ pool, route, now: clock.now(), graceMinutes: 30, shopIds: [s.shopId], schedules });
+    }
+    const alerts = await alertsOf(pool, s, 'job_missed');
+    expect(alerts.map((a) => [a.code, a.status, a.count])).toEqual([[first.code, 'acknowledged', 3]]);
+    expect(mails.sent).toHaveLength(1);
+    expect(await notificationsOf(pool, s, 'ops_alert')).toHaveLength(1);
+  });
   it('AC3: a token expiry run late but inside the grace period, or a late wishes run, raises nothing; past the grace it does', async () => {
     const s = await shop();
     const clock = manualClock('2026-11-21T04:01:00.000Z'); // 09:31 IST

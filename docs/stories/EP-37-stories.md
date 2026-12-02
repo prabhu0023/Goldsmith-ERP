@@ -59,7 +59,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S3: System can report web, portal and API errors to error tracking
 
 - **Story ID:** EP-37-S3
-- **Status:** Partial: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02).
+- **Status:** Partial: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).
 - **Title:** System can report web, portal and API errors to error tracking
 - **As a:** System
 - **I want:** every unhandled error in the web app, the karigar portal and the API to be reported to error tracking with time, service, release version, request id, message, stack and user role

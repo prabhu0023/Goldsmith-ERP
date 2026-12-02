@@ -25,6 +25,8 @@ import { endedSessionIds } from './session-sweep.js';
 import { sseTransport } from './sse-transport.js';
 import type { LiveTransport } from './transport.js';
 
+/** How long sent events stay replayable by default (EP-07-S7; 5 minutes until decided). */
+export const LIVE_REPLAY_WINDOW_MS = 300_000;
 export interface LiveChannelOptions {
   pool: pg.Pool;
   sessions: SessionResolver;
@@ -81,7 +83,7 @@ export function createLiveChannel({
   sweepMs = 1_000,
   heartbeatMs = LIVE_PING_MS,
   presenceTimeoutMs = 30_000,
-  replayWindowMs = 300_000,
+  replayWindowMs = LIVE_REPLAY_WINDOW_MS,
   pruneEveryMs = 60_000,
   catalogue = LIVE_CATALOGUE,
   shopIds,

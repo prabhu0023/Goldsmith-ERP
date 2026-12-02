@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeApi, flush, ok } from '../query/test-support';
-import { type ErrorTarget, installErrorReporter } from './error-reporter';
+import { ERROR_REPEAT_MS, type ErrorTarget, installErrorReporter, MAX_ERROR_REPORTS } from './error-reporter';
 function fakeTarget() {
   const listeners = new Map<string, Set<(event: Event) => void>>();
   const target: ErrorTarget = {
@@ -46,6 +46,27 @@ describe('error reporter (EP-37-S3)', () => {
     expect(first.message).toHaveLength(1000);
     expect(first.stack).toHaveLength(8000);
     expect(second.message).toBe('Script error');
+  });
+  it('sends a repeated error once per minute and at most 10 reports a minute', async () => {
+    const fake = fakeApi();
+    fake.on('createClientErrorReport', () => ok({ ok: true }));
+    const t = fakeTarget();
+    let at = 1_000_000;
+    let route: 'today' | 'k-jobs' = 'today';
+    installErrorReporter({ api: fake.api, currentRoute: () => route, target: t.target, now: () => at });
+    const boom = (message = 'Boom') => t.fire('error', { message, error: new Error(message) });
+    for (let i = 0; i < 50; i += 1) boom();
+    route = 'k-jobs';
+    boom();
+    await flush();
+    expect(fake.callsOf('createClientErrorReport').map((c) => (c.input as { routeId: string }).routeId)).toEqual(['today', 'k-jobs']);
+    for (let i = 0; i < 20; i += 1) boom(`Error ${i}`);
+    await flush();
+    expect(fake.callsOf('createClientErrorReport')).toHaveLength(MAX_ERROR_REPORTS);
+    at += ERROR_REPEAT_MS;
+    boom();
+    await flush();
+    expect(fake.callsOf('createClientErrorReport')).toHaveLength(MAX_ERROR_REPORTS + 1);
   });
   it('stops listening when removed, and a failed report raises nothing', async () => {
     const fake = fakeApi();
