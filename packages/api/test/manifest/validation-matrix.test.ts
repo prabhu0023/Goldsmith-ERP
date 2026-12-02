@@ -36,6 +36,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listSettingChanges',
     'listUsers',
     'listWhatsAppTemplates',
+    'listWishesQueue',
     'readAccessReview',
     'readCurrentSession',
     'readCustodySummary',

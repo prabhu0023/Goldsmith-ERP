@@ -142,6 +142,9 @@ const MANIFEST: Record<string, Row> = {
   createWhatsAppTemplate: row('whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts', 'whatsapp/templates.test.ts'),
   listWhatsAppTemplates: row('whatsapp/templates.test.ts', MATRIX_VALIDATION, { na: 'no business rule: the list is the shop\'s own templates (whatsapp/templates.test.ts)' }, 'whatsapp/templates.test.ts'),
   readWhatsAppMessageStatus: row('whatsapp/message-status.test.ts', MATRIX_VALIDATION, 'whatsapp/message-status.test.ts', 'whatsapp/message-status.test.ts'),
+  // Wishes (EP-33)
+  listWishesQueue: row('wishes/wishes-queue.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: an empty day answers count 0 (wishes/wishes-queue.test.ts)' }, 'wishes/wishes-queue.test.ts'),
+  sendWishes: row('wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

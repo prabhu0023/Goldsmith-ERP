@@ -33,6 +33,7 @@ import { setSetting } from '../settings/set-setting.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { createWhatsAppHandlers } from '../whatsapp/index.js';
 import type { WhatsAppProvider } from '../whatsapp/provider.js';
+import { createWishHandlers } from '../wishes/index.js';
 import { listJobRuns } from './list-job-runs.js';
 import { listMyJobs } from './list-my-jobs.js';
 import { markLeadLost } from './mark-lead-lost.js';
@@ -88,5 +89,6 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...scaleHandlers,
     ...liveHandlers,
     ...createWhatsAppHandlers({ provider: deps.whatsappProvider }),
+    ...createWishHandlers(),
   };
 }

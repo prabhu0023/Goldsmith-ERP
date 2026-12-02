@@ -158,6 +158,9 @@ export const OPERATION_AUDIT_KINDS = {
   createWhatsAppTemplate: ['whatsapp_template_registered'],
   listWhatsAppTemplates: null,
   readWhatsAppMessageStatus: null,
+  // Wishes (EP-33-S13): each queued wish writes wish_sent; a send that queues nothing writes nothing.
+  listWishesQueue: null,
+  sendWishes: ['wish_sent'],
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
   readJob: null,
