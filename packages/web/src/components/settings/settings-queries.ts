@@ -10,10 +10,10 @@ export type SettingChange = OperationResult<'listSettingChanges'>['items'][numbe
 /** The shop rules, read once per cache and refetched on "Setting changed" (EP-13-S14). */
 export const settingsQuery = defineQuery({ op: 'readSettings', input: {} });
 
-/** One rule changed by the owner. A refusal or a stale version refetches nothing but the rules. */
+/** One rule changed by the owner (the wishes queue's consent line follows auto-send). A refusal or a stale version refetches nothing but the rules. */
 export const setSettingAction = defineAction({
   op: 'setSetting',
-  affects: () => [{ op: 'readSettings' }, { op: 'listSettingChanges' }],
+  affects: () => [{ op: 'readSettings' }, { op: 'listSettingChanges' }, { op: 'listWishesQueue' }],
 });
 
 /** The text in a field after its save: kept only when the save may not have reached the server, else back to the stored value. */

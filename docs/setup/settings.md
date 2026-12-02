@@ -52,7 +52,7 @@ Test files: api `packages/api/test/...`, shared `packages/shared/test/...`, web 
 | S4 | AC2 to AC4 | api `set-setting.test.ts` "EP-13-S4 AC2", "AC3"; `jobs/lead-sla.test.ts` "EP-13-S4 AC4"; web `shop-settings.test.tsx` "EP-13-S13 AC3, EP-13-S4 AC2". AC1 (inbox) and AC5 wait for EP-28 (FU-056) |
 | S5 | AC1 to AC4 | api `set-setting.test.ts` "EP-13-S5 AC1", "AC4"; AC2, AC3 by EP-11: `notifications/event-rules.test.ts` "AC3: with owner_only only Sanjay hears", `notifications/lead-escalation.test.ts` |
 | S6 | AC1, AC2, AC4 | api `set-setting.test.ts` "EP-13-S6 AC1", "AC4"; AC2 by EP-11: `notifications/notification-store.test.ts` "AC2: once he switches email on"; web `shop-settings.test.tsx` "EP-13-S6 AC4". AC3 waits for EP-25 (FU-050) |
-| S7 | AC2, AC5; AC3, AC4 dropped | api `set-setting.test.ts` "EP-13-S7 AC1", "AC2", "AC3/AC4 n/a"; `jobs/wishes.test.ts` "EP-13-S7 AC5"; web `shop-settings.test.tsx` "EP-13-S7 AC2". AC1 (the send) waits for EP-33 (FU-059) |
+| S7 | AC1, AC2, AC5; AC3, AC4 dropped | api `set-setting.test.ts` "EP-13-S7 AC1", "AC2", "AC3/AC4 n/a"; `jobs/wishes.test.ts` "EP-13-S7 AC5"; `wishes/wishes-auto-send.test.ts` "EP-13-S7 AC1" (the send, EP-33; FU-059 closed); web `shop-settings.test.tsx` "EP-13-S7 AC2" |
 | S8 | AC1, AC4 | api `set-setting.test.ts` "EP-13-S8 AC1", "AC4"; web `shop-settings.test.tsx` "EP-13-S8 AC1, AC3". AC2, AC3 (the alert) wait for EP-32 (FU-057) |
 | S9 | AC1, AC2 | api `set-setting.test.ts` "EP-13-S9 AC1", "AC2"; web `shop-settings.test.tsx` "EP-13-S9 AC1", "EP-13-S9" (sockets dark) |
 | S9 | AC3 | web `components/shell/AppShell.test.tsx` "S14 AC3" and `scripts/check-production-bundle.mjs` (no "Dev · pricing") |

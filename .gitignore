@@ -10,6 +10,7 @@ coverage/
 # Local working folders
 docs.backup-*/
 .backups/
+.observability/
 .agents/
 .worktrees/
 docs/ux/stitch_ux_design_system_builder/

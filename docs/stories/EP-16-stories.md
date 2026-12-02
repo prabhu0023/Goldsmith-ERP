@@ -188,7 +188,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S8: Staff can pick only active karigars on the order copy and parcel forms
 
 - **Story ID:** EP-16-S8
-- **Status:** Partial: the picker and the active check are used on `order-copy` (EP-19); `parcel-arrival` does not use them yet (FU-030, EP-21).
+- **Status:** Done. The picker and the active check are used on `order-copy` (EP-19) and `parcel-arrival` (EP-21, branch `ep21-parcel-tagging`; FU-030 closed).
 - **Title:** Staff can pick only active karigars on the order copy and parcel forms
 - **As a:** Staff
 - **I want:** a karigar picker on `order-copy` and `parcel-arrival` that lists only active karigars with name, code, specialties and allowance, and no phone, location or scorecard, plus a shared server check that refuses an inactive or unknown karigar on those forms

@@ -121,7 +121,7 @@ describe('event to query map (S8 AC2)', () => {
     expect(opsOf('notification.changed', { entityId: 'NT-2026-00001' })).toEqual(['listMyNotifications']);
   });
 
-  it('EP-13-S14 AC1/AC5: setting changed refetches the shop rules, their history and the lead inbox', () => {
-    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual(['readSettings', 'listSettingChanges', 'listLeads']);
+  it('EP-13-S14 AC1/AC5, EP-33-S3: setting changed refetches the shop rules, their history, the lead inbox and the wishes queue', () => {
+    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual(['readSettings', 'listSettingChanges', 'listLeads', 'listWishesQueue']);
   });
 });

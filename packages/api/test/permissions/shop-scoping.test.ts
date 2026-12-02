@@ -157,7 +157,13 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       karigarB,
     ]);
     // Shop B's customer with a consent entry, an open deletion request and a done access review.
-    const customerB = await addCustomer(h.pool, shopB, { code: B_CUSTOMER, name: B_CUSTOMER_NAME, phone: B_CUSTOMER_PHONE });
+    // Her birthday is the harness day (21 November), so shop B's wishes queue would list her (EP-33).
+    const customerB = await addCustomer(h.pool, shopB, {
+      code: B_CUSTOMER,
+      name: B_CUSTOMER_NAME,
+      phone: B_CUSTOMER_PHONE,
+      dob: '1990-11-21',
+    });
     await h.pool.query(
       `insert into consent_events (shop_id, customer_id, kind, source, recorded_by, at, evidence_ref)
        values ($1, $2, 'opt_in', 'whatsapp_reply', null, now(), $3)`,
@@ -233,6 +239,10 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readMyJob', () => ({ jobId: B_JOB }), () => karigar],
     ['readMyBench', () => ({}), () => karigar],
     ['listWhatsAppTemplates', () => ({}), () => owner],
+    ['listWishesQueue', () => ({}), () => owner],
+    ['readWishSetup', () => ({}), () => owner],
+    ['listSentWishes', () => ({}), () => owner],
+    ['readWishPreview', () => ({ customerId: B_CUSTOMER, occasion: 'birthday' }), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],

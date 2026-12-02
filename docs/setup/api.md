@@ -147,6 +147,16 @@ The browser's side of the live channel is ordinary operations, all with the rule
 - **`readWhatsAppMessageStatus`** (read, owner and staff): `{ id }` (`WA-2026-00042`) → `{ ok, message: { id, templateName, session, recipientType, status, sentAt, deliveredAt, readAt, failureReason } }`, no phone or values. Staff see only a broadcast message they requested, else `forbidden` "Only the owner can see this message's status."; an unknown code is `not_found`.
 - Sending is internal (`sendTemplateMessage`, `sendSessionMessage` in `src/whatsapp/outbound.ts`): `sendWhatsAppTemplate` and `sendWhatsAppSession` are not operations and answer `not_found`. Details: [whatsapp.md](whatsapp.md).
 
+## Wishes (EP-33)
+
+- **`listWishesQueue`** (read, owner and staff): `{}` → today's and tomorrow's birthdays and anniversaries with `groupLine`, `consentLine`, `action` and `phone` (only on "Call instead" rows).
+- **`sendWishes`** (command, owner and staff): `{ items: [{ customerId, occasion }], senderSlot? }` → one outcome per item (`queued`, `already_wished`, `skipped_not_opted_in`, `refused`). The send runs in the `wish-send` job; audit `wish_sent` (`wish_resent` when a failed wish is queued again).
+- **`readWishSetup`** (read, owner and staff): the sender slots with their version and each occasion's message with its approval state.
+- **`updateWishSenders`** (command, owner only): `{ version, slots, defaultSlot }` → `{ ok, version }`; a stale version is 409 `conflict`; audit `wish_sender_changed`.
+- **`updateWishTemplate`** (command, owner only): `{ occasion, text }` → `{ ok, version }`; registers the new version with Meta through `createWhatsAppTemplate`; audit `wish_template_changed` and `whatsapp_template_registered`.
+- **`readWishPreview`** (read, owner and staff): `{ customerId, occasion, senderSlot? }` → the text that would be sent, the sender and the version.
+- **`listSentWishes`** (read, owner and staff): today's wishes with status, time and failure reason, and `todayCount`. Details: [wishes.md](wishes.md).
+
 ## Sign-in (EP-04)
 
 Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth/auth-router.ts`), because these calls may run without a session and set or clear the session cookie. The operations are declared in `packages/shared/src/contract/auth-contract.ts` (`authContract`); errors use the same `{ code, message, field? }` body. The shop of a public call is the installation's only shop, never the client's.
@@ -200,6 +210,11 @@ The `rate-counter-cleanup` job deletes expired counters every 60 minutes.
 - **`readAccessReview`** (read, owner only) and **`recordAccessReview`** (command, owner only, `{ reviewedUserIds }`): the access review list and "Mark review done"; the `access-review-reminder` job tells the owners when a review is due (`ACCESS_REVIEW_INTERVAL_DAYS`, default 90).
 - Rules, the audit secret guard, the functions other epics call and the acceptance map: [security.md](security.md).
 
+## Observability (EP-37)
+Every response carries the header `X-Request-Id`, the id the api made for the request; a browser's own `X-Request-Id` is ignored. The same id is on the request's JSON log line and on every notification, job, send and live publish line it causes ([observability.md](observability.md)).
+Two operations in `packages/shared/src/contract/observability-contract.ts`, handlers in `packages/api/src/observability/client-reports.ts`, both `command`, every role, no audit entry (operational telemetry), 401 without a session:
+- **`createClientErrorReport`**: `{ routeId, message (1 to 1000), stack? (at most 8000), source: 'error' | 'unhandledrejection' }` → `{ ok }`. Writes one `error_report` log line with service `web` (`portal` for a karigar), the session's role and the server's release; a role or release sent by the client is ignored.
+- **`createClientTiming`**: `{ timing }`, where `timing` is `{ type: 'live_event', eventName, seq, receivedAt, sentAt, catchUp }` or `{ type: 'screen_load', routeId, loadMs (0 to 600000), deviceType: 'mobile' | 'tablet' | 'desktop' }` → `{ ok }`. Stores one `client_timings` row; a live event's delivery time is computed against its `published_at`, and an unknown sequence number stores nothing.
 ## Calling the api locally
 
 Every operation needs the `gs_session` cookie. Seeded users are `pending_activation` with no password, so give one a password first. Both commands below run in development only (`APP_ENV=development`). A lane uses its own api port (4001 for lane a, see `docs/setup/parallel-lanes.md`).

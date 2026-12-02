@@ -57,8 +57,8 @@ All three read through `usePagedQuery` or `useQuery` and write through `defineAc
 | S3 | 1 to 6 | `create-customer.ts`, `OnboardCustomer.tsx` | `packages/api/test/customers/add-customer.test.ts`; `packages/web/src/components/people/customers-screens.test.tsx`, `customer-rows.test.ts` |
 | S4 | 1 to 5 (no `duplicate_phone` code; 6 does not apply) | unique key, `findCustomerByPhone` | `add-customer.test.ts`, `edit-customer.test.ts`; `customers-screens.test.tsx` |
 | S5 | 1 to 6 | `update-customer.ts`, `CustomerDrawer.tsx` | `packages/api/test/customers/edit-customer.test.ts` |
-| S6 | 1, 2, 4, 5 (3 waits for the 9 am send) | `record-consent.ts` | `add-customer.test.ts`, `consent.test.ts` |
-| S7 | 4 and the recording part of 1 and 3 | `record-consent.ts` | `consent.test.ts` |
+| S6 | 1 to 5 | `record-consent.ts`; AC3 `wishes/queue-wish.ts` | `add-customer.test.ts`, `consent.test.ts`; AC3 `wishes/wishes-auto-send.test.ts` "EP-17-S6 AC3" |
+| S7 | 1 to 5 | `record-consent.ts`; AC1, AC5 `wishes/` | `consent.test.ts`; AC1 `wishes/wishes-auto-send.test.ts` "EP-17-S7 AC1"; AC5 `wishes/wishes-queue.test.ts` "EP-17-S7 AC5" |
 | S8 | 1 to 5 | `list-customers.ts`, `Customers.tsx` | `packages/api/test/customers/directory.test.ts`; `customers-screens.test.tsx` |
 | S9 | 1 to 5 | `read-customer.ts`, `CustomerDrawer.tsx` | `directory.test.ts`; `customers-screens.test.tsx` |
 | S10 | 1 to 5 | `find-customer-by-phone.ts` | `packages/api/test/customers/phone-match.test.ts` |

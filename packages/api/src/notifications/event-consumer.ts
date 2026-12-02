@@ -12,12 +12,18 @@
  * start() drains after every commit that recorded a live event in this process (onLiveCommit),
  * and every `pollMs` (default 500 ms) for rows other processes and jobs wrote, which keeps an
  * in-app notice within about 1 second of its event (S4 AC4).
+ *
+ * Each row's rule runs in the request context of the request that wrote it (outbox_events
+ * .request_id, or a new id), service notifications, so the notices and sends it schedules carry
+ * the same id; one log line per row names the topic and the outcome (EP-37-S1 AC2).
  */
 import type pg from 'pg';
 import { loadShopContext, type ShopContext } from '../db/shop-context.js';
 import { withTransaction } from '../db/transaction.js';
 import { onLiveCommit } from '../live/live-wakeup.js';
-import { runInTransaction } from '../pipeline/operation-transaction.js';
+import { defaultLogger, type Logger } from '../observability/logger.js';
+import { newRequestId, type RequestContext, runWithContext } from '../observability/request-context.js';
+import { runInTransaction, type Tx } from '../pipeline/operation-transaction.js';
 import type { Clock } from '../pipeline/server-clock.js';
 import { type ConsumedEvent, EVENT_RULES, type EventRule, NOT_NOTIFIED_TOPICS } from './event-rules.js';
 
@@ -31,6 +37,8 @@ export interface NotificationConsumerOptions {
   clock: Clock;
   rules?: Readonly<Record<string, EventRule>>;
   log?: ConsumerLog;
+  /** One structured line per handled row (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
   /** Only these shops' rows (tests share one database); every shop when unset. */
   shopIds?: readonly string[];
   pollMs?: number;
@@ -50,11 +58,13 @@ interface OutboxRow {
   payload: Record<string, unknown> | null;
   entity_id: string | null;
   notify_attempts: number;
+  request_id: string | null;
 }
 
 export function createNotificationConsumer(options: NotificationConsumerOptions): NotificationConsumer {
   const { pool, clock, rules = EVENT_RULES, shopIds, pollMs = DEFAULT_NOTIFY_POLL_MS } = options;
   const log: ConsumerLog = options.log ?? ((message, detail) => console.error(message, detail ?? ''));
+  const logger = options.logger ?? defaultLogger;
   const shops = new Map<string, ShopContext>();
 
   async function shopOf(client: pg.PoolClient, shopId: string): Promise<ShopContext> {
@@ -69,12 +79,25 @@ export function createNotificationConsumer(options: NotificationConsumerOptions)
   /** Handle one row; 'none' when nothing is left, 'failed' when its rule threw. */
   async function handleOne(skip: readonly string[]): Promise<{ outcome: 'none' } | { outcome: 'done' | 'failed'; id: string }> {
     let claimed: OutboxRow | undefined;
+    let context: RequestContext | undefined;
+    const started = performance.now();
+    const line = (outcome: 'ok' | 'error'): void => {
+      if (!claimed || !context) return;
+      logger.line({
+        requestId: context.requestId,
+        service: context.service,
+        operation: claimed.topic,
+        outcome,
+        durationMs: Math.round(performance.now() - started),
+        detail: { eventId: claimed.id },
+      });
+    };
     try {
       await runInTransaction(
         pool,
         async (tx) => {
           const { rows } = await tx.client.query<OutboxRow>(
-            `select id, shop_id, topic, payload, entity_id, notify_attempts from outbox_events
+            `select id, shop_id, topic, payload, entity_id, notify_attempts, request_id from outbox_events
               where notified_at is null
                 and ($1::uuid[] is null or shop_id = any($1::uuid[]))
                 and not (id = any($2::uuid[]))
@@ -85,29 +108,37 @@ export function createNotificationConsumer(options: NotificationConsumerOptions)
           );
           claimed = rows[0];
           if (!claimed) return;
-          const rule = Object.hasOwn(rules, claimed.topic) ? rules[claimed.topic] : undefined;
-          const now = clock.now();
-          if (rule) {
-            const event: ConsumedEvent = {
-              id: claimed.id,
-              topic: claimed.topic,
-              payload: claimed.payload ?? {},
-              entityId: claimed.entity_id,
-            };
-            await rule(tx, event, { shop: await shopOf(tx.client, claimed.shop_id), now, log });
-          } else if (!NOT_NOTIFIED_TOPICS.has(claimed.topic)) {
-            log(`[notify] no rule for ${claimed.topic}; ignored`, { id: claimed.id });
-          }
-          await tx.client.query('update outbox_events set notified_at = $2 where id = $1', [claimed.id, now]);
+          const row = claimed;
+          context = { requestId: row.request_id ?? newRequestId(), service: 'notifications', operation: row.topic };
+          await runWithContext(context, () => handleRow(tx, row));
         },
         (message, err) => log(message, err),
       );
     } catch (err) {
       if (!claimed) throw err;
+      line('error');
       await recordFailure(claimed, err);
       return { outcome: 'failed', id: claimed.id };
     }
+    line('ok');
     return claimed ? { outcome: 'done', id: claimed.id } : { outcome: 'none' };
+  }
+  /** Run the row's rule and stamp it, in the claim's transaction. */
+  async function handleRow(tx: Tx, claimed: OutboxRow): Promise<void> {
+    const rule = Object.hasOwn(rules, claimed.topic) ? rules[claimed.topic] : undefined;
+    const now = clock.now();
+    if (rule) {
+      const event: ConsumedEvent = {
+        id: claimed.id,
+        topic: claimed.topic,
+        payload: claimed.payload ?? {},
+        entityId: claimed.entity_id,
+      };
+      await rule(tx, event, { shop: await shopOf(tx.client, claimed.shop_id), now, log });
+    } else if (!NOT_NOTIFIED_TOPICS.has(claimed.topic)) {
+      log(`[notify] no rule for ${claimed.topic}; ignored`, { id: claimed.id });
+    }
+    await tx.client.query('update outbox_events set notified_at = $2 where id = $1', [claimed.id, now]);
   }
 
   async function recordFailure(row: OutboxRow, err: unknown): Promise<void> {

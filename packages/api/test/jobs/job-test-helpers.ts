@@ -5,6 +5,7 @@
 import type pg from 'pg';
 import type { JobDefinition } from '../../src/jobs/job-definition.js';
 import { createScheduler, type Scheduler, type SchedulerOptions } from '../../src/jobs/scheduler.js';
+import { silentLogger } from '../../src/observability/logger.js';
 import type { Clock } from '../../src/pipeline/server-clock.js';
 import { addKarigar, addPiece, newShop, type TestShop } from '../db/db-test-helpers.js';
 
@@ -40,7 +41,7 @@ export function makeScheduler(
   jobs: readonly JobDefinition[],
   opts: Partial<Omit<SchedulerOptions, 'pool' | 'clock' | 'jobs'>> = {},
 ): Scheduler {
-  return createScheduler({ pool, clock, jobs, shopIds: [shop.shopId], log: () => {}, ...opts });
+  return createScheduler({ pool, clock, jobs, shopIds: [shop.shopId], log: () => {}, logger: silentLogger, ...opts });
 }
 
 /** Insert a lead; returns its id. */

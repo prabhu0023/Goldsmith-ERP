@@ -352,7 +352,15 @@ describeDb('EP-11-S12, S13, S14 delivery', () => {
       const wa = await row('whatsapp');
       expect(wa).toMatchObject({ status: 'failed', attempts: 5 });
       expect(failures).toHaveLength(1);
-      expect(failures[0]).toEqual({ shopId: shop.shopId, notificationId: wa.code, channel: 'whatsapp', error: expect.any(String) });
+      expect(failures[0]).toEqual({
+        shopId: shop.shopId,
+        notificationId: wa.code,
+        kind: 'parcel_mismatch',
+        templateRef: 'jgd_parcel_mismatch',
+        channel: 'whatsapp',
+        error: expect.any(String),
+        errorCode: 'send_error',
+      });
       expect(JSON.stringify(failures)).not.toMatch(/98410|33333|will not weigh up/);
       expect((await row('app')).status).toBe('queued');
       clock.advance(3600_000);
