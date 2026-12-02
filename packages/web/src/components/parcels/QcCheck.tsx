@@ -82,7 +82,9 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
   const purity = purities.data?.entries.find((e) => e.id === piece.purityId);
   const line = done ? PARCEL_MESSAGES.reweighMatches : reweighLine(piece, reweigh);
   const agrees = line === PARCEL_MESSAGES.reweighMatches;
-  const ready = agrees && hallmark && deductions;
+  // A sent-back piece is checked only after its re-tag (user decision on review finding 3).
+  const sentBack = piece.retag !== null;
+  const ready = agrees && hallmark && deductions && !sentBack;
   const grossU = typedUnits(piece.grossG) ?? 0;
   const stoneU = typedUnits(piece.stoneG) ?? 0;
   const share = grossU > 0 ? ((stoneU * 100) / grossU).toFixed(1) : '0.0';
@@ -183,6 +185,7 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
                 I looked at the stones and lac, and they look right
               </label>
             </Card>
+            {sentBack && !done && <Notice tone="wait">{PARCEL_MESSAGES.sentBackRetagFirst}</Notice>}
             <ActionError refusal={tick.refusal ?? back.refusal} maybeNotSaved={tick.maybeNotSaved || back.maybeNotSaved} />
             <div className="flex flex-wrap gap-3">
               {done ? (

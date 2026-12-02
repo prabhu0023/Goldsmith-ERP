@@ -90,6 +90,7 @@ const MANIFEST: Record<string, Row> = {
   // Parcel intake (EP-21)
   recordParcelArrival: row('parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/no-job.test.ts'),
   addParcelWeighings: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
+  removeParcelWeighing: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
   listParcels: row('parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts', { na: 'no business rule; a karigar refusal is the permission column (parcels/list-parcels.test.ts)' }, 'parcels/list-parcels.test.ts'),
   readParcel: row('parcels/arrival.test.ts', MATRIX_VALIDATION, 'parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts'),
   saveTag: row('parcels/save-tag.test.ts', 'parcels/save-tag.test.ts', 'parcels/tag-rules.test.ts', 'parcels/tag-rules.test.ts'),

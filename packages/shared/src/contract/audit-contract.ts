@@ -168,6 +168,7 @@ export const OPERATION_AUDIT_KINDS = {
   // one with no job parcel_created_without_job.
   recordParcelArrival: ['parcel_arrival_recorded', 'parcel_created_without_job'],
   addParcelWeighings: ['parcel_weighing_added'],
+  removeParcelWeighing: ['parcel_weighing_removed'],
   listParcels: null,
   readParcel: null,
   // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or

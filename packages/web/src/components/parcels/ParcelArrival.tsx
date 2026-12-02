@@ -7,7 +7,7 @@ import { useNavigation } from '../../shell/navigation';
 import { KarigarPicker } from '../people/KarigarPicker';
 import { CategoryPicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, QueryBoundary, SectionLabel, StepFrame } from '../ui';
-import { addParcelWeighings, grossToSend, type ParcelDetail, parcelQuery, pureGold, recordParcelArrival } from './parcel-queries';
+import { addParcelWeighings, grossToSend, type ParcelDetail, parcelQuery, pureGold, recordParcelArrival, removeParcelWeighing } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
 import { pinDefaultScale, useScaleChoice } from './scale-queries';
 export interface WeighingRow {
@@ -69,10 +69,13 @@ function HandedOverArrival({ parcelId }: { parcelId: string }) {
     </QueryBoundary>
   );
 }
-/** S2 AC5: a weighed parcel shows its saved figures and carries on; trays can still be added before tagging (S3 AC4). */
+/** S2 AC5: a weighed parcel shows its saved figures and carries on; trays can still be added or removed before tagging (S3). */
 export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
   const { go } = useNavigation();
   const next = parcel.stage === 3 || parcel.status === 'stopped' ? 'parcel-match' : 'parcel-tag';
+  const remove = useAction(removeParcelWeighing);
+  // A mistyped tray comes off before the first tag; the last weighing stays (S3).
+  const removable = parcel.pieces.length === 0 && parcel.status === 'open' && parcel.weighings.length > 1;
   return (
     <StepFrame step={1} title={alreadyWeighedNotice(parcel.id)} subtitle="Its weights and list are saved. Carry on from where it got to.">
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
@@ -87,6 +90,7 @@ export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
                   <th className="py-1 text-right font-semibold">Everything</th>
                   <th className="py-1 text-right font-semibold">Stones</th>
                   <th className="py-1 text-right font-semibold">Pure gold</th>
+                  {removable && <th className="py-1" />}
                 </tr>
               </thead>
               <tbody className="font-mono tabular">
@@ -97,10 +101,25 @@ export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
                     <td className="py-1 text-right">{w.grossG} g</td>
                     <td className="py-1 text-right">{w.stoneG} g</td>
                     <td className="py-1 text-right">{w.netG} g</td>
+                    {removable && (
+                      <td className="py-1 text-right font-sans">
+                        <ActionButton
+                          variant="ghost"
+                          size="sm"
+                          busy={remove.busy}
+                          icon={<Trash2 size={14} />}
+                          aria-label={`Remove ${w.label}`}
+                          onClick={() => void remove.run({ parcelId: parcel.id, version: parcel.version, trayNo: w.trayNo })}
+                        >
+                          Remove this tray
+                        </ActionButton>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
+            <ActionError refusal={remove.refusal} maybeNotSaved={remove.maybeNotSaved} />
             <p className="mt-3 font-mono text-[15px] font-semibold text-ink tabular">
               Pure gold {parcel.totals.netG} g · {parcel.totals.grossG} − {parcel.totals.stoneG}
             </p>

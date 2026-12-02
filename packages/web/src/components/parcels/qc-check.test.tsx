@@ -85,6 +85,9 @@ describe('check this piece (EP-21-S8, S9, S7 AC3, AC4, S13 AC2)', () => {
     const sent = { ...ring, retag: { byName: 'Rajesh Verma', at: '2026-10-01T12:00:00.000Z', reason: 'Re-weigh, scale differs by 20 mg' } };
     const marked = await render(parcel043({ pieces: [...NINE.slice(0, 3), sent, ...NINE.slice(4)] }));
     expect(marked.html).toContain('Sent back by Rajesh Verma · Re-weigh, scale differs by 20 mg');
+    // A sent-back piece can't be checked until it is re-tagged (user decision).
+    expect(marked.html).toContain('This piece was sent back. Re-tag it before checking.');
+    expect(marked.html).toMatch(/<button(?=[^>]*disabled="")[^>]*>Checked — on to piece 5</);
   });
   it('S13 AC2: on a stopped parcel the checks are paused and every control is disabled', async () => {
     const { html } = await render(parcel043({ status: 'stopped' }));

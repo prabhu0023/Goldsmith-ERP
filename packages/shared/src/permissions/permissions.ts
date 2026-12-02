@@ -98,10 +98,11 @@ export const OPERATION_RULES = {
   readOverdueJobs: shopFloor,
   cancelJob: shopFloor,
   readReorderDraft: shopFloor,
-  // Parcel intake (EP-21): arrival, added trays, the parcels-in list, one parcel, tags, re-tags,
+  // Parcel intake (EP-21): arrival, added or removed trays, the parcels-in list, one parcel, tags, re-tags,
   // the three checks and the send-back.
   recordParcelArrival: shopFloor,
   addParcelWeighings: shopFloor,
+  removeParcelWeighing: shopFloor,
   listParcels: shopFloor,
   readParcel: shopFloor,
   saveTag: shopFloor,

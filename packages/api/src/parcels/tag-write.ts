@@ -56,6 +56,7 @@ export interface PieceRow {
   tagged_by_name: string | null;
   note: string | null;
   version: number;
+  retag_requested_at: Date | null;
 }
 /**
  * The piece with this tag number on the parcel, locked `for update`, or null when no piece of the
@@ -64,7 +65,8 @@ export interface PieceRow {
 export async function lockPiece(tx: Tx, ctx: OperationCtx, tagNo: string): Promise<PieceRow | null> {
   const { rows } = await tx.client.query<PieceRow>(
     `select id, tag_no, parcel_id, status, name, kind, category_id, purity, purity_id, style, style_id, collection, size, huid,
-            stone_count, gross_units, stone_units, scale_id, tray_weighing_id, tagged_by_name, note, version
+            stone_count, gross_units, stone_units, scale_id, tray_weighing_id, tagged_by_name, note, version,
+            retag_requested_at
        from pieces where shop_id = $1 and tag_no = $2 for update`,
     [ctx.shop.shopId, normaliseTagNumber(tagNo)],
   );

@@ -336,6 +336,12 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     return () =>
       h.call('addParcelWeighings', { parcelId: 'BATCH-2026-044', version: 2, weighings: [{ scaleId: 'SC-BENCH', grossG: '12.0000', stoneG: '0' }] }, { session });
   },
+  async removeParcelWeighing(h) {
+    const session = await parcelShop(h, 'Parcel audit shop G');
+    const twoTrays = { ...arrival, weighings: [...arrival.weighings, { scaleId: 'SC-BENCH', grossG: '12.0000', stoneG: '0' }] };
+    expect((await h.call('recordParcelArrival', twoTrays, { session })).status).toBe(200);
+    return () => h.call('removeParcelWeighing', { parcelId: 'BATCH-2026-044', version: 2, trayNo: 2 }, { session });
+  },
   async saveTag(h) {
     const session = await taggingShop(h, 'Parcel audit shop C', false);
     return () => h.call('saveTag', tag, { session });

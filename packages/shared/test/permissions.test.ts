@@ -167,7 +167,7 @@ describe('permission list (EP-05-S1)', () => {
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('handOver');
   });
   it('EP-21: the shop floor records arrivals and reads parcels; a karigar is refused', () => {
-    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'listParcels', 'readParcel']) {
+    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'listParcels', 'readParcel']) {
       expect(roleMay('owner', op), op).toBe(true);
       expect(roleMay('staff', op), op).toBe(true);
       expect(roleMay('karigar', op), op).toBe(false);

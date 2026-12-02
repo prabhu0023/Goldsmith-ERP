@@ -4,7 +4,7 @@ import { createActionController } from '../../query/action-controller';
 import { fail, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { AlreadyWeighed, ArrivalForm, arrivalInput, itemsToTag, itemsToTagLine, kindRowsRefusal, ParcelArrival } from './ParcelArrival';
-import { pureGold, recordParcelArrival } from './parcel-queries';
+import { pureGold, recordParcelArrival, removeParcelWeighing } from './parcel-queries';
 import { inputValue, KIND, parcel044, parcelCache, SCALES } from './parcel-test-support';
 import { WeightField } from './ScaleAndWeights';
 const unweighed = parcel044({ stage: 1, weighings: [], pieces: [], manifest: [], version: 2 });
@@ -95,6 +95,20 @@ describe('parcel arrival (EP-21-S2, S3, S4)', () => {
     expect(arrive.getSnapshot().refusal?.message).toBe('This parcel has already been weighed.');
     // Once a tag exists no tray can be added.
     expect(renderAs('Rajesh Verma', 'staff', <AlreadyWeighed parcel={parcel044()} />, { queries })).not.toContain('Add Tray');
+  });
+  it('S3 remove: before tagging each of two or more trays has "Remove this tray", which sends its tray number; never with one weighing or after a tag', async () => {
+    const one = parcel044({ pieces: [] });
+    const two = parcel044({ pieces: [], weighings: [{ ...one.weighings[0], trayNo: 1, label: 'Tray 1' }, { ...one.weighings[0], trayNo: 2, label: 'Tray 2' }] });
+    const { queries, fake } = await parcelCache({ parcel: two });
+    const html = renderAs('Rajesh Verma', 'staff', <AlreadyWeighed parcel={two} />, { queries });
+    expect(html.match(/Remove this tray/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Remove Tray 2"');
+    expect(renderAs('Rajesh Verma', 'staff', <AlreadyWeighed parcel={one} />, { queries })).not.toContain('Remove this tray');
+    expect(renderAs('Rajesh Verma', 'staff', <AlreadyWeighed parcel={{ ...two, pieces: parcel044().pieces }} />, { queries })).not.toContain('Remove this tray');
+    fake.on('removeParcelWeighing', () => ok({ ok: true }));
+    const remove = createActionController({ def: removeParcelWeighing, api: fake.api, queries, newKey: () => 'k1' });
+    expect((await remove.run({ parcelId: two.id, version: two.version, trayNo: 2 })).ok).toBe(true);
+    expect(fake.callsOf('removeParcelWeighing')[0].input).toEqual({ parcelId: two.id, version: two.version, trayNo: 2 });
   });
   it('S3 AC1, AC2: trays go in order, each on its own scale, and the pure gold line sums them', () => {
     const rows = [

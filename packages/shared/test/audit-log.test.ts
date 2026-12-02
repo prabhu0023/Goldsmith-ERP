@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(88);
+    expect(AUDIT_ACTIONS).toHaveLength(89);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -121,6 +121,7 @@ describe('audit groups', () => {
     expect(kindsOfGroup('parcels')).toEqual([
       'parcel_arrival_recorded',
       'parcel_weighing_added',
+      'parcel_weighing_removed',
       'parcel_created_without_job',
       'tag_saved',
       'tag_rechecked',

@@ -76,6 +76,7 @@ export const AUDIT_ACTIONS = [
   // EP-21 parcel intake and tagging.
   'parcel_arrival_recorded',
   'parcel_weighing_added',
+  'parcel_weighing_removed',
   'parcel_created_without_job',
   'tag_rechecked',
   'tag_sent_back',
@@ -180,6 +181,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   job_note_updated: 'Bench note updated',
   parcel_arrival_recorded: 'Parcel weighed in',
   parcel_weighing_added: 'Parcel tray added',
+  parcel_weighing_removed: 'Parcel tray removed',
   parcel_created_without_job: 'Parcel received with no job',
   tag_rechecked: 'Tag re-checked',
   tag_sent_back: 'Tag sent back',
@@ -299,6 +301,7 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   job_note_updated: 'job',
   parcel_arrival_recorded: 'parcel',
   parcel_weighing_added: 'parcel',
+  parcel_weighing_removed: 'parcel',
   parcel_created_without_job: 'parcel',
   tag_rechecked: 'piece',
   tag_sent_back: 'piece',
@@ -385,6 +388,7 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
     kinds: [
       'parcel_arrival_recorded',
       'parcel_weighing_added',
+      'parcel_weighing_removed',
       'parcel_created_without_job',
       'tag_saved',
       'tag_rechecked',
