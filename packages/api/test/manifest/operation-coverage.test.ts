@@ -145,6 +145,11 @@ const MANIFEST: Record<string, Row> = {
   // Wishes (EP-33)
   listWishesQueue: row('wishes/wishes-queue.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: an empty day answers count 0 (wishes/wishes-queue.test.ts)' }, 'wishes/wishes-queue.test.ts'),
   sendWishes: row('wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts', 'wishes/send-wishes.test.ts'),
+  readWishSetup: row('wishes/wish-senders.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: a shop with no sender numbers answers an empty list (wishes/wish-senders.test.ts)' }, 'wishes/wish-senders.test.ts'),
+  updateWishSenders: row('wishes/wish-senders.test.ts', 'wishes/wish-senders.test.ts', 'wishes/wish-senders.test.ts', 'wishes/wish-senders.test.ts'),
+  updateWishTemplate: row('wishes/wish-templates.test.ts', MATRIX_VALIDATION, 'wishes/wish-templates.test.ts', 'wishes/wish-templates.test.ts'),
+  readWishPreview: row('wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts'),
+  listSentWishes: row('wishes/sent-wishes.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: a day with no wishes answers todayCount 0 (wishes/sent-wishes.test.ts)' }, 'wishes/sent-wishes.test.ts'),
   // Sign-in
   signIn: row('auth/sign-in.test.ts', 'auth/sign-in.test.ts', 'auth/lockout.test.ts', AUTH_PERMISSION),
   readCurrentSession: row('auth/current-session.test.ts', { na: ok }, 'auth/current-session.test.ts', AUTH_PERMISSION),

@@ -89,6 +89,6 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...scaleHandlers,
     ...liveHandlers,
     ...createWhatsAppHandlers({ provider: deps.whatsappProvider }),
-    ...createWishHandlers(),
+    ...createWishHandlers({ provider: deps.whatsappProvider }),
   };
 }

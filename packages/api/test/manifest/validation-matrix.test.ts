@@ -33,6 +33,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listMyNotifications',
     'listPoolEntries',
     'listScales',
+    'listSentWishes',
     'listSettingChanges',
     'listUsers',
     'listWhatsAppTemplates',
@@ -48,6 +49,7 @@ it('lists the operations with no required input, so a new required field joins t
     'readPoolBalance',
     'readRailBadges',
     'readSettings',
+    'readWishSetup',
     'reserveTagNumber',
     'signOut',
   ]);

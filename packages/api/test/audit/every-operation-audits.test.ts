@@ -33,6 +33,7 @@ import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
+import { addSenders } from '../whatsapp/whatsapp-test-helpers.js';
 
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
@@ -177,6 +178,22 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       [h.shop.shopId],
     );
     return () => h.call('sendWishes', { items: [{ customerId: code, occasion: 'birthday' }] }, { session: h.session });
+  },
+  async updateWishSenders(h) {
+    await addSenders(h.pool, h.shop);
+    const setup = await h.asOwner('readWishSetup', {});
+    expect(setup.status, JSON.stringify(setup.body)).toBe(200);
+    const version = (setup.body.senders as { version: number }).version;
+    return () =>
+      h.asOwner('updateWishSenders', {
+        version,
+        slots: [{ slot: 1, identity: 'JGD Main', displayName: 'Sanjay (Owner)', active: true }],
+        defaultSlot: 1,
+      });
+  },
+  async updateWishTemplate(h) {
+    return () =>
+      h.asOwner('updateWishTemplate', { occasion: 'anniversary', text: 'Happy anniversary {name}! From all of us at Jai Gulab Dev.' });
   },
   async createWhatsAppTemplate(h) {
     return () =>
