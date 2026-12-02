@@ -25,6 +25,8 @@ const B_WA_TEMPLATE = 'shop_b_private_offer';
 const B_WA_MESSAGE = 'WA-2026-0B001';
 const B_DESIGN = 'DS-0901';
 const B_DESIGN_NAME = 'Shop B Peacock 7731';
+const B_PARCEL = 'BATCH-2026-0B1';
+const B_PARCEL_PO = 'PO-B-7731';
 const B_CUSTOMER = 'CU-B-0001';
 const B_CUSTOMER_NAME = 'Bhavna Customer Zephyr';
 const B_CUSTOMER_PHONE = '+91 98765 11122';
@@ -49,6 +51,7 @@ const B_TABLES = [
   'access_reviews',
   'whatsapp_templates',
   'whatsapp_outbound_messages',
+  'parcels',
 ];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
@@ -117,6 +120,11 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       `insert into karigar_jobs (shop_id, code, karigar_id, status, target_gross_units, target_net_units, tolerance_units, gold_issued_units)
        values ($1, $2, $3, 'on_bench', 100000, 90000, 500, 5551234)`,
       [shopB.shopId, B_POOL_JOB, karigarB],
+    );
+    // Shop B's open parcel (EP-21).
+    await h.pool.query(
+      `insert into parcels (shop_id, location_id, code, karigar_id, po_ref, arrived_at) values ($1, $2, $3, $4, $5, now())`,
+      [shopB.shopId, shopB.locationId, B_PARCEL, karigarB, B_PARCEL_PO],
     );
     // Shop B's WhatsApp: a template and a message sent to its owner (EP-12).
     const senderB = await h.pool.query<{ id: string }>(
@@ -191,6 +199,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       B_POOL_NOTE,
       B_POOL_JOB,
       B_DESIGN_NAME,
+      B_PARCEL,
+      B_PARCEL_PO,
       '555.1234',
       bAuditId,
       'Shop B run failure',
@@ -241,6 +251,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readOverdueJobs', () => ({}), () => owner],
     ['readJobSettlement', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readReorderDraft', () => ({ designId: B_DESIGN }), () => owner],
+    ['listParcels', () => ({}), () => owner],
+    ['readParcel', () => ({ parcelId: B_PARCEL }), () => owner],
     ['listConsentHistory', () => ({ customerId: B_CUSTOMER }), () => owner],
     ['listDeletionRequests', () => ({}), () => owner],
     ['listDeletionRequests', () => ({ customerId: B_CUSTOMER }), () => owner],

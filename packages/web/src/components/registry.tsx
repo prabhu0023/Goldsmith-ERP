@@ -8,6 +8,10 @@ import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
 import { MetalPoolPage } from './pool/MetalPoolPage';
+import { ParcelArrival } from './parcels/ParcelArrival';
+import { ParcelsList } from './parcels/ParcelsList';
+import { QcCheck } from './parcels/QcCheck';
+import { TagItem } from './parcels/TagItem';
 import { Customers } from './people/Customers';
 import { OnboardCustomer } from './people/OnboardCustomer';
 import { Karigars } from './people/Karigars';
@@ -50,6 +54,10 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'lead-create': LeadCreate,
   'order-copy': OrderCopyRoute,
   'job-tracker': JobTracker,
+  parcels: ParcelsList,
+  'parcel-arrival': ParcelArrival,
+  'parcel-tag': TagItem,
+  'parcel-qc': QcCheck,
   wishes: Wishes,
   'k-jobs': KarigarPortal,
 };

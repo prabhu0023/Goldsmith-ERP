@@ -47,7 +47,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
   it('S11 AC2: each of the 12 events, published once, reaches exactly its audience once', async () => {
     const { deepak, lakshmi, mahesh } = people;
     await h.emit('piece.billed', { entityId: 'TAG-8841', entityVersion: 8, actorUserId: deepak.id });
-    await h.emit('parcel.stopped', { entityId: PARCEL, entityVersion: 3 });
+    await h.emit('parcel.stopped', { entityId: PARCEL, parcelId: PARCEL, entityVersion: 3 });
     await h.emit('edit.proposed', { entityId: 'ED-0001', entityVersion: 1 });
     await h.emit('edit.applied', { entityId: 'TAG-8841', entityVersion: 9, proposerUserId: deepak.id });
     await h.emit('lead.alert', { entityId: 'LD-2026-213', entityVersion: 2 });
@@ -65,6 +65,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     const got = (who: string) => streams[who].events().map((e) => e.name);
     expect(got('rajesh')).toEqual([
       'Piece billed by one staff member',
+      'Parcel stopped (mismatch or raised problem)',
       'Edit applied',
       'Lead arrived / passed its SLA',
       'Karigar job status changed',
@@ -75,6 +76,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Setting changed',
     ]);
     expect(got('deepak')).toEqual([
+      'Parcel stopped (mismatch or raised problem)',
       'Edit applied',
       'Lead arrived / passed its SLA',
       'Karigar job status changed',

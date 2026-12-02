@@ -190,6 +190,20 @@ export const OPERATION_AUDIT_KINDS = {
   // send-back (S7) parcel_reset_after_send_back.
   handOver: ['job_handed_over', 'parcel_created', 'parcel_reset_after_send_back'],
   readMyBench: null,
+  // Parcel intake (EP-21-S14). An arrival on a handed-over parcel writes parcel_arrival_recorded,
+  // one with no job parcel_created_without_job.
+  recordParcelArrival: ['parcel_arrival_recorded', 'parcel_created_without_job'],
+  addParcelWeighings: ['parcel_weighing_added'],
+  removeParcelWeighing: ['parcel_weighing_removed'],
+  listParcels: null,
+  readParcel: null,
+  // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or
+  // tag_rechecked for the owner's re-check on a stopped parcel, plus its photo changes. A check
+  // already stored answers success with no entry (S8 AC5).
+  saveTag: ['tag_saved', 'file_attached'],
+  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached'],
+  qcTick: ['qc_checked'],
+  sendTagBack: ['tag_sent_back'],
   updateJobNote: ['job_note_updated'],
   raiseProblem: ['problem_raised'],
   // Client telemetry (EP-37): exempt with a reason in AUDIT_EXEMPT_OPERATIONS.

@@ -35,6 +35,8 @@ export const REAL_READS = [
   'readJobSettlement',
   'readSettings',
   'listSettingChanges',
+  'listParcels',
+  'readParcel',
   'listWishesQueue',
   'listLeads',
   'readLead',
@@ -51,8 +53,6 @@ export const PLANNED_READS = [
   'readTodayCards', // EP-31 staff Today home
   'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31
-  'readParcel', // EP-21 parcel intake and tagging
-  'listParcels', // EP-21
   'listDecisions', // EP-32 owner Decisions home
 ] as const;
 

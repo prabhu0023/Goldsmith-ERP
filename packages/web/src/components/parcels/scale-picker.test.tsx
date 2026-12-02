@@ -1,5 +1,4 @@
 import { capacityWarning } from '@goldsmith/shared';
-import { PrototypeStoreProvider } from '@prototype';
 import { describe, expect, it } from 'vitest';
 import { createActionController } from '../../query/action-controller';
 import { createQueryClient } from '../../query/query-client';
@@ -125,14 +124,7 @@ describe('scale picker from the registry (EP-14-S2, S9)', () => {
 
   it('the parcel arrival screen uses the server picker', async () => {
     const { queries } = await cacheWith({ last: ok({ ok: true, scaleId: 'SC-PLAT' }) });
-    const html = renderAs(
-      'Rajesh Verma',
-      'staff',
-      <PrototypeStoreProvider>
-        <ParcelArrival />
-      </PrototypeStoreProvider>,
-      { queries },
-    );
+    const html = renderAs('Rajesh Verma', 'staff', <ParcelArrival />, { queries });
     expect(html).toContain('Platform scale · 0.01 g');
     expect(selected(html)).toBe('SC-PLAT');
   });

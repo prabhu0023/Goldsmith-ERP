@@ -84,7 +84,10 @@ async function emitDev(tx: Tx, shop: ShopContext, actorUserId: string, event: De
       if (p.extra === null) throw new ApiError('not_found', `Piece ${id} is not on a parcel.`);
       return emitLiveEvent(tx, shop, event, { entityId: id, entityVersion: p.version, at, actorUserId, parcelId: p.extra });
     }
-    case 'parcel.stopped':
+    case 'parcel.stopped': {
+      const p = await versionOf(tx, 'select version from parcels where shop_id = $1 and code = $2', [s, id], 'Parcel', id);
+      return emitLiveEvent(tx, shop, event, { entityId: id, entityVersion: p.version, at, parcelId: id });
+    }
     case 'parcel.handed_over': {
       const p = await versionOf(tx, 'select version from parcels where shop_id = $1 and code = $2', [s, id], 'Parcel', id);
       return emitLiveEvent(tx, shop, event, { entityId: id, entityVersion: p.version, at });

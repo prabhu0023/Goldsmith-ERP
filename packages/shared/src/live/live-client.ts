@@ -12,7 +12,9 @@
  *   maximum, for as long as the client runs (S7 AC4).
  * - A refused open, or `closed` with session_ended / access_changed, asks checkSession(); when the
  *   session is gone the status becomes signed_out and the client stops (S7 AC5).
- * - While a parcel is joined, joinParcelPresence repeats every presenceHeartbeatMs (S8).
+ * - While a parcel is joined, joinParcelPresence repeats every presenceHeartbeatMs (S8), with the
+ *   item open on the form (`pieceId`, EP-21-S12) when one was given, so heartbeats and re-joins
+ *   keep it.
  * - A join (not a heartbeat) reports the answer's `others` through onPresence, so a user's second
  *   tab, whose join changes nobody's list and so is not broadcast, still shows who is there. A
  *   presence message that arrived while the join was on its way is newer and wins.
@@ -42,7 +44,7 @@ export type LiveClientOperation = 'subscribeLiveChannel' | 'unsubscribeLiveChann
 export interface LiveOpsCaller {
   call(
     op: LiveClientOperation,
-    input: { connectionId: string; channel: string } | { connectionId: string; parcelId: string },
+    input: { connectionId: string; channel: string } | { connectionId: string; parcelId: string; pieceId?: string },
   ): Promise<{ ok: boolean; others?: LivePresenceOther[] }>;
 }
 
@@ -91,8 +93,11 @@ export interface LiveClient {
   /** Join an entity channel (`parcel:<code>`, `karigar_job:<code>`), kept across reconnects. */
   subscribe(channel: string): void;
   unsubscribe(channel: string): void;
-  /** Show this user on a parcel's presence list until leavePresence (S8). */
-  joinPresence(parcelId: string): void;
+  /**
+   * Show this user on a parcel's presence list until leavePresence (S8), on the item `pieceId` when
+   * given (EP-21-S12). Joining again with another item moves the entry.
+   */
+  joinPresence(parcelId: string, pieceId?: string): void;
   leavePresence(parcelId: string): void;
 }
 
@@ -121,7 +126,8 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
   const presences = listeners<[string, LivePresenceOther[]]>();
   const statuses = listeners<[LiveStatus]>();
   const channels = new Set<string>();
-  const parcels = new Set<string>();
+  /** Joined parcels and the item open on each, if any. */
+  const parcels = new Map<string, string | undefined>();
 
   let state: LiveStatus = 'idle';
   let seq: number | null = null;
@@ -147,10 +153,15 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
   /** Presence messages received per parcel, so a join answer older than one of them is dropped. */
   const presenceSeen = new Map<string, number>();
   /** Join a parcel's presence and show the answer's list, unless something newer came meanwhile. */
+  /** The join (and heartbeat) input for a joined parcel, with its item when there is one. */
+  const joinInput = (connectionId: string, parcelId: string) => {
+    const pieceId = parcels.get(parcelId);
+    return pieceId === undefined ? { connectionId, parcelId } : { connectionId, parcelId, pieceId };
+  };
   const join = (connectionId: string, parcelId: string) => {
     const seen = presenceSeen.get(parcelId) ?? 0;
     void ops
-      .call('joinParcelPresence', { connectionId, parcelId })
+      .call('joinParcelPresence', joinInput(connectionId, parcelId))
       .then((answer) => {
         if (!answer.ok || !answer.others || connId !== connectionId || !parcels.has(parcelId)) return;
         if ((presenceSeen.get(parcelId) ?? 0) !== seen) return;
@@ -224,7 +235,7 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
         attempt = 0;
         setStatus('open');
         for (const channel of channels) call('subscribeLiveChannel', { connectionId: msg.connectionId, channel });
-        for (const parcelId of parcels) join(msg.connectionId, parcelId);
+        for (const parcelId of parcels.keys()) join(msg.connectionId, parcelId);
         return;
       }
       case 'event': {
@@ -258,7 +269,7 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
     if (parcels.size > 0 && heartbeat === null && running()) {
       heartbeat = timers.setInterval(() => {
         if (connId === null) return;
-        for (const parcelId of parcels) call('joinParcelPresence', { connectionId: connId, parcelId });
+        for (const parcelId of parcels.keys()) call('joinParcelPresence', joinInput(connId, parcelId));
       }, heartbeatMs);
     } else if ((parcels.size === 0 || !running()) && heartbeat !== null) {
       timers.clearInterval(heartbeat);
@@ -302,9 +313,9 @@ export function createLiveClient(opts: LiveClientOptions): LiveClient {
       if (!channels.delete(channel)) return;
       if (connId !== null) call('unsubscribeLiveChannel', { connectionId: connId, channel });
     },
-    joinPresence(parcelId) {
-      if (parcels.has(parcelId)) return;
-      parcels.add(parcelId);
+    joinPresence(parcelId, pieceId) {
+      if (parcels.has(parcelId) && parcels.get(parcelId) === pieceId) return;
+      parcels.set(parcelId, pieceId);
       if (connId !== null) join(connId, parcelId);
       syncHeartbeat();
     },

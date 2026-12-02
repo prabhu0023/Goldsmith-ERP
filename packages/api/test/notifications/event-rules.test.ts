@@ -107,7 +107,7 @@ describeDb('EP-11 event consumer and recipient rules', () => {
     it('AC1: a mismatch stop gives Sanjay one signature notice per enabled channel, as on mockup 13', async () => {
       const { shop, consumer, lastSource } = await setup();
       await addMismatchParcel(pool, shop, 'BATCH-2026-044', shop.mahesh.karigarId);
-      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
+      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', parcelId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
       await consumer.drain();
       const rows = await lastSource();
       expect(whoGot(rows, shop)).toEqual(['Sanjay Seth app', 'Sanjay Seth whatsapp']);
@@ -134,6 +134,7 @@ describeDb('EP-11 event consumer and recipient rules', () => {
       );
       await emitLive(pool, shop, 'parcel.stopped', {
         entityId: 'BATCH-2026-044',
+        parcelId: 'BATCH-2026-044',
         entityVersion: 4,
         at: new Date(NOW),
         payload: { problemId: 'PR-2026-001' },
@@ -153,12 +154,12 @@ describeDb('EP-11 event consumer and recipient rules', () => {
         );
         await emitLive(pool, shop, 'parcel.handed_over', { entityId: code, entityVersion: 2, at: new Date(NOW) });
         // Even a stray stop event on a matched parcel tells nobody.
-        await emitLive(pool, shop, 'parcel.stopped', { entityId: code, entityVersion: 3, at: new Date(NOW) });
+        await emitLive(pool, shop, 'parcel.stopped', { entityId: code, parcelId: code, entityVersion: 3, at: new Date(NOW) });
       }
       await consumer.drain();
       expect(await notificationsOf(pool, shop)).toEqual([]);
       await addMismatchParcel(pool, shop, 'BATCH-2026-044', shop.mahesh.karigarId);
-      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
+      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', parcelId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
       await consumer.drain();
       expect(whoGot(await notificationsOf(pool, shop), shop).every((g) => g.startsWith('Sanjay Seth'))).toBe(true);
     });
@@ -166,7 +167,7 @@ describeDb('EP-11 event consumer and recipient rules', () => {
     it('a redelivered event, and two consumers draining at once, give one row per recipient per channel', async () => {
       const { shop, clock, consumer } = await setup();
       await addMismatchParcel(pool, shop, 'BATCH-2026-044', shop.mahesh.karigarId);
-      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
+      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', parcelId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
       const second = notifyConsumer(pool, clock, shop);
       await Promise.all([consumer.drain(), second.drain()]);
       // Redelivery: the row is offered again.
@@ -192,7 +193,7 @@ describeDb('EP-11 event consumer and recipient rules', () => {
         const staff = await h.connect(rajesh.token);
         consumer.start();
         const started = Date.now();
-        await h.emit('parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: 3 });
+        await h.emit('parcel.stopped', { entityId: 'BATCH-2026-044', parcelId: 'BATCH-2026-044', entityVersion: 3 });
         const got = await owner.waitFor((m) => m.type === 'event' && m.event.name === 'Notification changed', 1_500);
         expect(Date.now() - started).toBeLessThan(1_000);
         expect(got).toMatchObject({ event: { entityType: 'notification' } });

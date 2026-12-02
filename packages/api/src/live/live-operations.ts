@@ -78,7 +78,7 @@ export const joinParcelPresence: Handler<typeof contract.joinParcelPresence> = a
   const conn = ownConnection(input.connectionId, ctx);
   const channel = await checkedEntityChannel(tx, ctx, entityChannel('parcel', input.parcelId));
   assertRoom(conn, channel);
-  tx.afterCommit(() => conn.joinPresence(input.parcelId));
+  tx.afterCommit(() => conn.joinPresence(input.parcelId, input.pieceId));
   return { ok: true, others: conn.presenceOthers(input.parcelId) };
 };
 

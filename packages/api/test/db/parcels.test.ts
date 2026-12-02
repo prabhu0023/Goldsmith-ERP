@@ -91,7 +91,8 @@ describeDb('parcels, weighings, manifest and QC ticks (EP-02-S6)', () => {
     const parcelId = await addParcel(shop);
     const pieceId = await addPiece(pool, shop, 'TAG-8841');
     const tick = (position: number) =>
-      pool.query('insert into parcel_qc_ticks (shop_id, parcel_id, piece_id, position) values ($1, $2, $3, $4)', [
+      pool.query(`insert into parcel_qc_ticks (shop_id, parcel_id, piece_id, position, scale_agrees, hallmark, deductions)
+        values ($1, $2, $3, $4, true, true, true)`, [
         shop.shopId,
         parcelId,
         pieceId,

@@ -65,8 +65,11 @@ describeDb('request validation at the trust boundary (EP-03-S2, S5 AC3)', () => 
   it('AC2: grossG "0" is accepted as zero units', async () => {
     await addPiece(h.pool, h.shop, 'TAG-V-ZERO');
     const res = await h.call('setPieceGross', { pieceId: 'TAG-V-ZERO', grossG: '0', version: 1 }, { session: h.session });
-    expect(res).toEqual({ status: 200, body: { ok: true } });
-    expect(await grossOf('TAG-V-ZERO')).toEqual({ gross_units: 0, version: 2 });
+    // The field passes zero to the handler as 0 units. Since EP-21-S1 the pieces table itself
+    // refuses a gross of 0 (pieces_weights_check), so the fixture's write fails and nothing changes.
+    expect(h.captured.map((c) => c.input)).toEqual([{ pieceId: 'TAG-V-ZERO', grossG: 0, version: 1 }]);
+    expect(res.body).toMatchObject({ code: 'internal' });
+    expect(await grossOf('TAG-V-ZERO')).toEqual({ gross_units: 486500, version: 1 });
   });
   it('AC2: grossG sent as a JSON number is refused', async () => {
     await addPiece(h.pool, h.shop, 'TAG-V-NUM');

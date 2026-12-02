@@ -25,7 +25,6 @@ const IMAGES_MODULE = join(src, 'data/images');
 const ALLOWED = new Set([
   'packages/web/src/data/seed.ts', // prototype, deleted with the last unwired screen (FU-020)
   'packages/web/src/data/images.ts', // prototype, deleted with the last unwired screen (FU-020)
-  'packages/web/src/components/parcels/TagItem.tsx', // prototype, deleted with the last unwired screen (FU-020)
   'packages/web/src/components/leads/OrderCopyBuilder.tsx', // prototype, deleted with the last unwired screen (FU-020)
 ]);
 

@@ -68,7 +68,8 @@ export type LiveCloseReason = (typeof LIVE_CLOSE_REASONS)[number];
 const role = z.enum(['owner', 'staff', 'karigar']);
 const seq = z.number().int().min(0);
 
-export const livePresenceOtherSchema = z.object({ userId: z.string(), name: z.string() }).strict();
+/** One other person on a parcel; `pieceId` is the tag number of the item they have open, when any (EP-21-S12). */
+export const livePresenceOtherSchema = z.object({ userId: z.string(), name: z.string(), pieceId: z.string().optional() }).strict();
 export type LivePresenceOther = z.infer<typeof livePresenceOtherSchema>;
 
 export const liveServerMessageSchema = z.discriminatedUnion('type', [

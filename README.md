@@ -51,6 +51,7 @@ Karigar portal (EP-20): the `k-jobs` phone screen, its operations, sentences and
 Customers (EP-17): operations, consent, phone matching, erase and the acceptance map are in [docs/setup/customers.md](docs/setup/customers.md).
 Leads (EP-28): manual intake, inbox, SLA, decisions and the acceptance map are in [docs/setup/leads.md](docs/setup/leads.md).
 Scale registry (EP-14): the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
+Parcel intake and tagging (EP-21): arrival, trays, tags, photos, checks, send-back, freeze, live tags and presence, with the acceptance map, are in [docs/setup/parcels.md](docs/setup/parcels.md).
 Shop settings (EP-13): the owner's decisions, the settings page and the acceptance map are in [docs/setup/settings.md](docs/setup/settings.md).
 Background jobs (scheduler, job list, configuration, open items) are described in [docs/setup/jobs.md](docs/setup/jobs.md).
 

@@ -1,66 +1,190 @@
-import { Check } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { imageList } from '../../data/images';
-import { capacityWarning, fmtG, fromU, parseWeight, toU } from '@goldsmith/shared';
-import { evaluate, parcelPieces } from '../../store/selectors';
-import { useStore } from '../../store/StoreProvider';
-import type { Parcel, Piece } from '@goldsmith/shared';
-import { Button, Card, Field, Input, Notice, SectionLabel, Select, StepFrame, cn } from '../ui';
+import { Check, ImagePlus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  alsoOnItemLabel,
+  capacityWarning,
+  checkHuidFormat,
+  kindFilledNotice,
+  type LivePresenceOther,
+  notInParcelMessage,
+  PARCEL_MESSAGES,
+  sentBackByLabel,
+} from '@goldsmith/shared';
+import { uploadImage, type UploadAnswer } from '../../api/files-client';
+import { useAction } from '../../query/use-action';
+import { useQuery } from '../../query/use-query';
+import { useParcelPresence } from '../../live/use-live';
+import { useNavigation } from '../../shell/navigation';
+import { CategoryPicker, PurityPicker, StylePicker } from '../reference/ReferencePicker';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, cn } from '../ui';
+import {
+  grossToSend,
+  type KindLeft,
+  kindsLeft,
+  type ParcelDetail,
+  type ParcelPiece,
+  parcelQuery,
+  pureGold,
+  reserveTag,
+  reservedTagTaken,
+  saveTag,
+  stillToTag,
+  updateTag,
+} from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
 import { useScaleChoice } from './scale-queries';
-import { PURITIES, nextTagNumber } from './util';
-
-/** Step 2: tag one item. Every weight is typed off the scale; nothing is pre-filled. */
+import { useRefetchWhenBack } from './use-parcel-live';
+/** A photo added on the form: the uploaded file id and the name it was picked under. */
+export interface TagPhoto {
+  id: string;
+  name: string;
+}
+/**
+ * Uploads the picked files one by one, in the order picked (S7 AC1). The first refusal stops the
+ * rest and is returned as the server's sentence; the photos uploaded before it are kept (S7 AC2).
+ */
+export async function uploadInOrder(
+  files: readonly { file: Blob; name: string }[],
+  upload: (file: Blob, name: string) => Promise<UploadAnswer> = uploadImage,
+): Promise<{ added: TagPhoto[]; error: string | null }> {
+  const added: TagPhoto[] = [];
+  for (const f of files) {
+    const r = await upload(f.file, f.name);
+    if (!r.ok) return { added, error: r.message };
+    added.push({ id: r.id, name: f.name });
+  }
+  return { added, error: null };
+}
+/** The notice for a picked kind that another person's save filled (S11 AC2), else null. */
+export function kindNotice(kinds: readonly KindLeft[], kindId: string): string | null {
+  const picked = kinds.find((k) => k.kindId === kindId);
+  return picked && picked.left <= 0 ? kindFilledNotice(picked.count, picked.kind) : null;
+}
+/** Who else is on this item ("Deepak Rao is also on item 8") and everyone else tagging the parcel (S12). */
+export function presenceLines(others: readonly LivePresenceOther[], pieceId: string | null, itemNo: number) {
+  return {
+    onItem: others.filter((o) => pieceId !== null && o.pieceId === pieceId).map((o) => alsoOnItemLabel(o.name, itemNo)),
+    onParcel: [...new Set(others.map((o) => o.name))],
+  };
+}
+/**
+ * Whether the form is frozen (S13 AC1, AC4): a released parcel always; a stopped one unless this is
+ * the piece the owner asked to re-check.
+ */
+export function frozenReason(parcel: Pick<ParcelDetail, 'status' | 'resolution' | 'recheckTagNo'>, editing?: Pick<ParcelPiece, 'tagNo'>): string | null {
+  if (parcel.status === 'released') return PARCEL_MESSAGES.released;
+  if (parcel.status !== 'stopped') return null;
+  const recheck = parcel.resolution === 'rechecking' && editing !== undefined && parcel.recheckTagNo === editing.tagNo;
+  return recheck ? null : PARCEL_MESSAGES.stopped;
+}
+/**
+ * Step 2 (EP-21-S5, S6, S7, S11, S12, S13): tag one item. Every weight is typed off the scale and
+ * nothing is pre-filled. A `pieceId` param (the tag number) opens a saved piece for a re-tag.
+ */
 export function TagItem() {
-  const { state, route, go } = useStore();
-  const parcel = state.parcels.find((p) => p.id === route.params?.parcelId);
-  if (!parcel) {
+  const { route, go } = useNavigation();
+  const parcelId = route.params?.parcelId ?? '';
+  const pieceTagNo = route.params?.pieceId ?? '';
+  if (!parcelId) {
     return (
       <StepFrame step={2} title="Tag one item" subtitle="Choose a parcel first.">
         <Button onClick={() => go('parcels')}>Back to parcels</Button>
       </StepFrame>
     );
   }
-  if (parcel.weighings.length === 0) {
-    return (
-      <StepFrame step={1} title="Weigh the parcel first" subtitle="Tags are drawn against the parcel's weights, so it has to be weighed before anything is tagged.">
-        <Button variant="primary" onClick={() => go('parcel-arrival', { parcelId: parcel.id })}>
-          Weigh the parcel
-        </Button>
-      </StepFrame>
-    );
-  }
-  const pieceId = route.params?.pieceId ?? '';
-  const taggedCount = parcelPieces(state, parcel.id).length;
-  return <TagForm key={`${parcel.id}:${pieceId}:${taggedCount}`} parcel={parcel} editing={parcelPieces(state, parcel.id).find((p) => p.id === pieceId)} />;
+  return <TagScreen key={`${parcelId}:${pieceTagNo}`} parcelId={parcelId} pieceTagNo={pieceTagNo} />;
 }
-
-function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
-  const { state, actions, go } = useStore();
-  const ev = evaluate(state, parcel);
-  const pieces = parcelPieces(state, parcel.id).sort((a, b) => a.taggedAt - b.taggedAt);
-  const karigar = state.karigars.find((k) => k.id === parcel.karigarId);
-  const isRecheck = parcel.status === 'stopped' && parcel.resolution === 'rechecking' && parcel.recheckPieceId === editing?.id;
-  const locked = parcel.status === 'released' || (parcel.status === 'stopped' && !isRecheck);
-
-  // what is still to tag, by kind from the list
-  const left = parcel.manifest.map((m) => ({
-    ...m,
-    left: m.count - pieces.filter((p) => p.kind === m.kind && p.id !== editing?.id).length,
-  }));
-  const choices = left.filter((m) => m.left > 0);
-  const stillTo = left.filter((m) => m.left > 0);
-
-  const [kind, setKind] = useState(editing?.kind ?? choices[0]?.kind ?? '');
-  const [tagNo, setTagNo] = useState(editing?.id ?? nextTagNumber(state));
+function TagScreen({ parcelId, pieceTagNo }: { parcelId: string; pieceTagNo: string }) {
+  const { go } = useNavigation();
+  const query = useQuery(parcelQuery(parcelId));
+  // Events on the parcel channel sent while the stream was cut are not replayed, so read it again (S11 AC4).
+  useRefetchWhenBack(query.refetch);
+  const parcel = query.data?.parcel;
+  const editing = pieceTagNo ? parcel?.pieces.find((p) => p.tagNo === pieceTagNo) : undefined;
+  const reserve = useAction(reserveTag);
+  const [reserved, setReserved] = useState<string | null>(null);
+  // Bumped by this person's own save: the form opens fresh for the next item, with empty weights.
+  // Another person's save does not remount it, so what is typed here stays (S11 AC2, S13 AC2).
+  const [saves, setSaves] = useState(0);
+  const wantsNumber = parcel !== undefined && !pieceTagNo && (reserved === null || reservedTagTaken(parcel, reserved));
+  const run = reserve.run;
+  useEffect(() => {
+    if (!wantsNumber) return;
+    void run({}).then((r) => {
+      if (r.ok) setReserved(r.data.tagNo);
+    });
+  }, [wantsNumber, run]);
+  const others = useParcelPresence(parcelId, pieceTagNo || reserved);
+  return (
+    <QueryBoundary label="parcel" query={query}>
+      {parcel &&
+        (parcel.weighings.length === 0 ? (
+          <StepFrame step={1} title="Weigh the parcel first" subtitle="Tags are drawn against the parcel's weights, so it has to be weighed before anything is tagged.">
+            <Button variant="primary" onClick={() => go('parcel-arrival', { parcelId })}>
+              Weigh the parcel
+            </Button>
+          </StepFrame>
+        ) : pieceTagNo && !editing ? (
+          <StepFrame step={2} title={`Re-tag ${pieceTagNo}`}>
+            <Notice tone="stop">{notInParcelMessage(pieceTagNo)}</Notice>
+          </StepFrame>
+        ) : (
+          <TagForm
+            key={saves}
+            parcel={parcel}
+            editing={editing}
+            reservedTagNo={reserved}
+            others={others}
+            onSaved={() => {
+              setSaves((n) => n + 1);
+              setReserved(null);
+            }}
+          />
+        ))}
+    </QueryBoundary>
+  );
+}
+export interface TagFormProps {
+  parcel: ParcelDetail;
+  editing?: ParcelPiece;
+  /** The tag number reserved for a new piece; null while it is on its way. */
+  reservedTagNo: string | null;
+  others: readonly LivePresenceOther[];
+  onSaved: () => void;
+}
+export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: TagFormProps) {
+  const { go } = useNavigation();
+  const kinds = kindsLeft(parcel, editing);
+  const tagged = parcel.progress.tagged;
+  const expected = parcel.progress.expected;
+  const itemNo = editing ? editing.itemNo : tagged + 1;
+  const frozen = frozenReason(parcel, editing);
+  const recheck = parcel.status === 'stopped' && frozen === null;
+  const [kindId, setKindId] = useState(editing?.kindId ?? kinds.find((k) => k.left > 0)?.kindId ?? '');
+  const [tagNo, setTagNo] = useState(editing?.tagNo ?? reservedTagNo ?? '');
+  // A number reserved after the form opened (or again, because another save took it, S11 AC3)
+  // replaces the shown one unless the person typed their own.
+  const shownReserved = useRef(reservedTagNo);
+  useEffect(() => {
+    if (editing || reservedTagNo === null) return;
+    const before = shownReserved.current;
+    shownReserved.current = reservedTagNo;
+    setTagNo((t) => (t === '' || t === before ? reservedTagNo : t));
+  }, [editing, reservedTagNo]);
   const [huid, setHuid] = useState(editing?.huid ?? '');
+  const [huidError, setHuidError] = useState<string | null>(null);
   const [name, setName] = useState(editing?.name ?? '');
-  const [purity, setPurity] = useState(editing?.purity ?? '22K');
+  const [purityId, setPurityId] = useState(editing?.purityId ?? '');
+  const [styleId, setStyleId] = useState(editing?.styleId ?? '');
+  const [collection, setCollection] = useState(editing?.collection ?? '');
   const [size, setSize] = useState(editing?.size ?? '');
-  const [stoneCount, setStoneCount] = useState(editing ? String(editing.stoneCount) : '');
-  const [photos, setPhotos] = useState<string[]>(editing?.photos ?? []);
-  // The scale comes from the server's registry (EP-14); the rest of this screen stays on the prototype store until EP-21.
-  // The scale is pinned to the default once that is known, so a late read of the remembered scale cannot move it.
+  const [stoneCount, setStoneCount] = useState(editing?.stoneCount === null || editing?.stoneCount === undefined ? '' : String(editing.stoneCount));
+  const [trayNo, setTrayNo] = useState(editing?.trayNo ? String(editing.trayNo) : '');
+  const [photos, setPhotos] = useState<TagPhoto[]>(editing?.photoFileIds.map((id) => ({ id, name: id })) ?? []);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  // The scale comes from the registry and is pinned to the default once known (EP-14-S9). The
+  // weights always start empty, also on a re-tag (BR-21-1, S9 AC4).
   const choice = useScaleChoice();
   const { defaultId } = choice;
   const [scaleId, setScaleId] = useState(defaultId ?? '');
@@ -68,51 +192,60 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
   const scale = choice.scaleOf(scaleId);
   const [gross, setGross] = useState('');
   const [stone, setStone] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const g = parseWeight(gross);
-  const s = parseWeight(stone);
-  const netG = g !== null && s !== null && toU(s) <= toU(g) ? fromU(toU(g) - toU(s)) : null;
-  const n = editing ? pieces.findIndex((p) => p.id === editing.id) + 1 : ev.tagged + 1;
-  const pureSoFar = fromU(pieces.reduce((a, p) => a + toU(p.grossG) - toU(p.stoneG), 0));
-
-  const save = (stop: boolean) => {
-    setError(null);
-    if (!kind) return setError('Pick the kind of item from the list.');
-    if (g === null || g <= 0) return setError('Type what the piece weighs on the scale, in grams.');
-    if (s === null) return setError('Type the stones, kemp and lac on this piece. Type 0 if there are none.');
-    const count = stoneCount === '' ? undefined : Number(stoneCount);
-    const r = actions.saveTag({
-      parcelId: parcel.id,
-      tag: {
-        id: tagNo.trim(),
-        kind,
-        name: name.trim() || kind,
-        huid,
-        purity,
-        size,
-        stoneCount: count,
-        photos,
-        grossG: g,
-        stoneG: s,
-        scaleId: choice.resolve(scaleId) ?? '',
-      },
-    });
-    if (!r.ok) return setError(r.error ?? 'Could not save the tag.');
-    const done = ev.tagged + (editing ? 0 : 1) >= ev.expected;
-    if (stop) return go('parcels');
-    if (done || isRecheck || editing) return go('parcel-match', { parcelId: parcel.id });
-    go('parcel-tag', { parcelId: parcel.id });
+  const [formError, setFormError] = useState<string | null>(null);
+  const save = useAction(saveTag);
+  const update = useAction(updateTag);
+  const action = editing ? update : save;
+  const gold = pureGold([{ gross, stone }]);
+  const filled = kindNotice(kinds, kindId);
+  const limitTo = kinds.filter((k) => k.left > 0 || k.kindId === kindId).map((k) => ({ id: k.kindId, remaining: Math.max(0, k.left) }));
+  const pieceId = editing ? editing.tagNo : reservedTagNo;
+  const presence = presenceLines(others, pieceId, itemNo);
+  const trays = parcel.weighings.length > 1 ? parcel.weighings : [];
+  const lastItem = !editing && tagged + 1 >= expected;
+  const addPhotos = async (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    setUploadError(null);
+    setUploading(true);
+    const out = await uploadInOrder(Array.from(list, (file) => ({ file, name: file.name })));
+    setPhotos((ps) => [...ps, ...out.added]);
+    setUploadError(out.error);
+    setUploading(false);
   };
-
-  const togglePhoto = (src: string) => setPhotos(photos.includes(src) ? photos.filter((x) => x !== src) : [...photos, src]);
-
+  const submit = async (stop: boolean) => {
+    setFormError(null);
+    if (!kindId) return setFormError('Pick the kind of item from the list.');
+    const picked = kinds.find((k) => k.kindId === kindId);
+    const input = {
+      parcelId: parcel.id,
+      tagNo: tagNo.trim(),
+      kindId,
+      name: name.trim() || picked?.kind || '',
+      ...(huid.trim() ? { huid: huid.trim().toUpperCase() } : {}),
+      ...(purityId ? { purityId } : {}),
+      ...(styleId ? { styleId } : {}),
+      ...(collection.trim() ? { collection: collection.trim() } : {}),
+      ...(size.trim() ? { size: size.trim() } : {}),
+      ...(stoneCount !== '' ? { stoneCount: Number(stoneCount) } : {}),
+      grossG: grossToSend(gross),
+      stoneG: stone.trim(),
+      scaleId: choice.resolve(scaleId) ?? '',
+      ...(trayNo ? { trayNo: Number(trayNo) } : {}),
+      photoFileIds: photos.map((p) => p.id),
+    };
+    const r = editing ? await update.run({ ...input, version: editing.version }) : await save.run(input);
+    if (!r.ok) return;
+    if (stop) return go('parcels');
+    if (editing) return go('parcel-qc', { parcelId: parcel.id, pieceId: editing.tagNo });
+    if (lastItem) return go('parcel-match', { parcelId: parcel.id });
+    onSaved();
+  };
   return (
     <StepFrame
       step={2}
-      maxStep={ev.tagged >= ev.expected ? 3 : 2}
+      maxStep={tagged >= expected ? 3 : 2}
       onStep={(st) => (st === 1 ? go('parcel-arrival', { parcelId: parcel.id }) : go('parcel-match', { parcelId: parcel.id }))}
-      title={editing ? `Re-tag ${editing.id}` : `Tag item ${Math.min(n, ev.expected)} of ${ev.expected}`}
+      title={editing ? `Re-tag ${editing.tagNo}` : `Tag item ${Math.min(itemNo, expected)} of ${expected}`}
       subtitle="Put the piece on the balance and read each figure off. Nothing is pre-filled. Every piece is its own weight."
     >
       <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
@@ -120,51 +253,50 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
           <Card>
             <SectionLabel className="mb-2">This parcel</SectionLabel>
             <p className="font-mono text-[15px] font-semibold text-ink">{parcel.id}</p>
-            <p className="text-sm text-ink-2">{karigar?.name ?? parcel.karigarId}</p>
+            <p className="text-sm text-ink-2">{parcel.karigar.name}</p>
             <p className="mt-3 text-[26px] font-semibold text-ink">
-              {ev.tagged} of {ev.expected}
+              {tagged} of {expected}
             </p>
             <p className="text-sm text-ink-3">items tagged so far</p>
-            <p className="mt-1 font-mono text-sm text-ink-2 tabular">pure gold so far {fmtG(pureSoFar)} g</p>
-            <div className="mt-3 h-1.5 rounded-full bg-closed-soft" role="progressbar" aria-valuemin={0} aria-valuemax={ev.expected} aria-valuenow={ev.tagged}>
-              <div className="h-1.5 rounded-full bg-gold" style={{ width: `${ev.expected ? (ev.tagged / ev.expected) * 100 : 0}%` }} />
+            <p className="mt-1 font-mono text-sm text-ink-2 tabular">pure gold so far {parcel.netSoFarG} g</p>
+            <div className="mt-3 h-1.5 rounded-full bg-closed-soft" role="progressbar" aria-valuemin={0} aria-valuemax={expected} aria-valuenow={tagged}>
+              <div className="h-1.5 rounded-full bg-gold" style={{ width: `${expected ? (tagged / expected) * 100 : 0}%` }} />
             </div>
+            {presence.onParcel.length > 0 && <p className="mt-3 text-sm text-ink-2">Also tagging: {presence.onParcel.join(', ')}</p>}
           </Card>
           <Card>
             <SectionLabel className="mb-2">Still to tag</SectionLabel>
-            {stillTo.length === 0 ? (
+            {stillToTag(parcel).length === 0 ? (
               <p className="text-sm text-ink-2">Every item on the list has a tag.</p>
             ) : (
               <ul className="space-y-1 text-sm text-ink-2">
-                {stillTo.map((m) => (
-                  <li key={m.id}>
-                    {m.kind} · {m.left} left
-                  </li>
+                {stillToTag(parcel).map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
             )}
           </Card>
-          {pieces.length > 0 && (
+          {parcel.pieces.length > 0 && (
             <Card>
               <SectionLabel className="mb-2">Tagged</SectionLabel>
               <ul className="space-y-1">
-                {pieces.map((p) => {
-                  const canOpen = parcel.status === 'open' || (isRecheck && p.id === editing?.id);
+                {parcel.pieces.map((p) => {
+                  const canOpen = parcel.status === 'open' || (parcel.resolution === 'rechecking' && parcel.recheckTagNo === p.tagNo);
                   return (
-                    <li key={p.id}>
+                    <li key={p.tagNo}>
                       <button
                         type="button"
                         disabled={!canOpen}
-                        onClick={() => go('parcel-tag', { parcelId: parcel.id, pieceId: p.id })}
+                        onClick={() => go('parcel-tag', { parcelId: parcel.id, pieceId: p.tagNo })}
                         className={cn(
                           'flex min-h-9 w-full items-center gap-2 rounded px-2 text-left text-sm',
-                          p.id === editing?.id ? 'bg-gold-soft font-semibold text-ink' : 'text-ink-2',
+                          p.tagNo === editing?.tagNo ? 'bg-gold-soft font-semibold text-ink' : 'text-ink-2',
                           canOpen && 'hover:bg-closed-soft',
                         )}
                       >
                         <Check size={14} className="shrink-0 text-live" />
-                        <span className="font-mono">{p.id}</span>
-                        <span className="truncate text-ink-3">{p.kind}</span>
+                        <span className="font-mono">{p.tagNo}</span>
+                        <span className="truncate text-ink-3">{p.retag ? sentBackByLabel(p.retag.byName) : p.kind}</span>
                       </button>
                     </li>
                   );
@@ -173,79 +305,110 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
             </Card>
           )}
         </aside>
-
         <div className="space-y-5">
-          {locked && (
-            <Notice tone="stop">
-              {parcel.status === 'released' ? 'This parcel has been released, so its tags are closed.' : 'This parcel is stopped. Only the owner can start it again.'}
+          {frozen && <Notice tone="stop">{frozen}</Notice>}
+          {recheck && <Notice tone="wait">The owner asked for {editing?.tagNo} to be weighed again. Type the figures fresh off the scale.</Notice>}
+          {editing?.retag && (
+            <Notice tone="wait">
+              {sentBackByLabel(editing.retag.byName)}
+              {editing.retag.reason && <> · {editing.retag.reason}</>}
             </Notice>
           )}
-          {isRecheck && <Notice tone="wait">The owner asked for {editing?.id} to be weighed again. Type the figures fresh off the scale.</Notice>}
-          {!locked && ev.expected > 0 && ev.tagged >= ev.expected && !editing && (
+          {presence.onItem.map((line) => (
+            <Notice key={line} tone="wait">
+              {line}
+            </Notice>
+          ))}
+          {!frozen && !editing && expected > 0 && tagged >= expected ? (
             <Card>
               <p className="mb-3 text-[15px] text-ink-2">Every item on the list is tagged.</p>
               <Button variant="primary" onClick={() => go('parcel-match', { parcelId: parcel.id })}>
                 Go to match and release
               </Button>
             </Card>
-          )}
-          {!locked && (editing || ev.tagged < ev.expected) && (
-            <>
+          ) : (
+            <fieldset disabled={frozen !== null} className="space-y-5">
               <Card>
                 <SectionLabel className="mb-3">What it is</SectionLabel>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Kind of item" hint="Picked from the list on this parcel.">
-                    <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                      {(editing ? left.filter((m) => m.left > 0 || m.kind === editing.kind) : choices).map((m) => (
-                        <option key={m.id} value={m.kind}>
-                          {m.kind} · {m.left} left to tag
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
+                  <div>
+                    <CategoryPicker label="Kind of item" value={kindId} onChange={setKindId} limitTo={limitTo} />
+                    {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
+                  </div>
                   <Field label="New tag number" hint="Suggested. Change it if the tag on the piece differs.">
-                    <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} />
+                    <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} className="font-mono" />
                   </Field>
-                  <Field label="Hallmark HUID">
-                    <Input value={huid} onChange={(e) => setHuid(e.target.value.toUpperCase())} placeholder="From the hallmark" className="font-mono" />
+                  <Field label="Hallmark HUID" error={huidError ?? undefined}>
+                    <Input
+                      value={huid}
+                      onChange={(e) => setHuid(e.target.value.toUpperCase())}
+                      onBlur={() => {
+                        const c = checkHuidFormat(huid);
+                        setHuidError(c.ok ? null : c.message);
+                      }}
+                      placeholder="From the hallmark"
+                      className="font-mono"
+                    />
                   </Field>
                   <Field label="Name">
-                    <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind || 'Name on the tag'} />
+                    <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name on the tag" />
                   </Field>
-                  <Field label="Purity">
-                    <Select value={purity} onChange={(e) => setPurity(e.target.value)}>
-                      {PURITIES.map((p) => (
-                        <option key={p.value} value={p.value}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </Select>
+                  <PurityPicker label="Purity" value={purityId} onChange={setPurityId} />
+                  <StylePicker label="Style" value={styleId} onChange={setStyleId} />
+                  <Field label="Collection">
+                    <Input value={collection} maxLength={80} onChange={(e) => setCollection(e.target.value)} />
                   </Field>
                   <Field label="Size">
-                    <Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="28 inches" />
+                    <Input value={size} maxLength={40} onChange={(e) => setSize(e.target.value)} placeholder="28 inches" />
                   </Field>
                   <Field label="Number of stones">
                     <Input inputMode="numeric" value={stoneCount} onChange={(e) => setStoneCount(e.target.value.replace(/\D/g, ''))} placeholder="0" />
                   </Field>
+                  {trays.length > 0 && (
+                    <Field label="Which tray is it from?">
+                      <Select value={trayNo} onChange={(e) => setTrayNo(e.target.value)}>
+                        <option value="">Pick a tray</option>
+                        {trays.map((w) => (
+                          <option key={w.trayNo} value={String(w.trayNo)}>
+                            {w.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
                 </div>
                 <p className="mb-2 mt-4 text-sm font-semibold text-ink-2">Photos · {photos.length} added</p>
-                <ul className="grid grid-cols-4 gap-2 sm:max-w-md">
-                  {imageList.map((im) => (
-                    <li key={im.id}>
-                      <button
-                        type="button"
-                        aria-pressed={photos.includes(im.src)}
-                        aria-label={`${photos.includes(im.src) ? 'Remove' : 'Add'} photo: ${im.label}`}
-                        onClick={() => togglePhoto(im.src)}
-                        className={cn('relative aspect-square w-full overflow-hidden rounded-lg border-2', photos.includes(im.src) ? 'border-gold' : 'border-line')}
-                      >
-                        <img src={im.src} alt="" className="h-full w-full object-cover" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {photos.length > 0 && (
+                  <ul className="mb-2 space-y-1 text-sm text-ink-2">
+                    {photos.map((p, i) => (
+                      <li key={p.id} className="flex items-center gap-2">
+                        <span>
+                          {i + 1}. {p.name}
+                        </span>
+                        <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))} className="text-ink-3">
+                          <X size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-semibold text-ink">
+                  <ImagePlus size={16} />
+                  {uploading ? 'Uploading…' : photos.length === 0 ? 'Photo' : 'Add more angles'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="sr-only"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      void addPhotos(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {uploadError && <p className="mt-2 text-[13px] font-semibold text-stop">{uploadError}</p>}
               </Card>
-
               <Card>
                 <SectionLabel className="mb-3">What it weighs · on the balance</SectionLabel>
                 <ScalePicker value={scaleId} onChange={setScaleId} label="Which scale is this piece on?" />
@@ -255,48 +418,47 @@ function TagForm({ parcel, editing }: { parcel: Parcel; editing?: Piece }) {
                     label="On the scale now"
                     value={gross}
                     onChange={setGross}
-                    hint={editing ? `Was ${fmtG(editing.grossG)} g` : undefined}
+                    hint={editing ? `Was ${editing.grossG} g` : undefined}
                     warning={scale ? capacityWarning(scale, gross) : null}
                   />
-                  <WeightField label="Stones, kemp, lac on this piece" value={stone} onChange={setStone} hint={editing ? `Was ${fmtG(editing.stoneG)} g` : undefined} />
+                  <WeightField label="Stones, kemp, lac on this piece" value={stone} onChange={setStone} hint={editing ? `Was ${editing.stoneG} g` : undefined} />
                 </div>
                 <div className="mt-5 rounded-xl bg-gold-soft p-4">
                   <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this piece</p>
-                  <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{netG === null ? '—' : `${fmtG(netG)} g`}</p>
-                  {netG !== null && g !== null && s !== null && (
-                    <p className="font-mono text-sm text-ink-2 tabular">
-                      {fmtG(g)} − {fmtG(s)}
-                    </p>
-                  )}
+                  <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
+                  {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
                 </div>
-                <p className="mt-3 text-sm text-ink-3">This piece is drawn against the parcel total. It does not match until all {ev.expected} are in.</p>
-                {error && (
-                  <div className="mt-4">
-                    <Notice tone="stop">{error}</Notice>
-                  </div>
-                )}
+                <p className="mt-3 text-sm text-ink-3">This piece is drawn against the parcel total. It does not match until all {expected} are in.</p>
+                <div className="mt-4">
+                  <ActionError
+                    refusal={formError ? { message: formError } : action.refusal}
+                    maybeNotSaved={action.maybeNotSaved}
+                    onRetry={() => void action.retry()}
+                    busy={action.busy}
+                  />
+                </div>
                 <div className="mt-5 flex flex-wrap gap-3">
-                  <Button variant="primary" size="lg" onClick={() => save(false)}>
-                    {editing ? 'Save tag' : ev.tagged + 1 >= ev.expected ? 'Save tag · go to match' : `Save tag · go to item ${ev.tagged + 2}`}
-                  </Button>
+                  <ActionButton variant="primary" size="lg" busy={action.busy} disabledReason={uploading ? 'Wait for the photos to upload.' : undefined} onClick={() => void submit(false)}>
+                    {editing ? 'Save tag' : lastItem ? 'Save tag · go to match' : `Save tag · go to item ${tagged + 2}`}
+                  </ActionButton>
                   {!editing && (
-                    <Button size="lg" onClick={() => save(true)}>
+                    <ActionButton size="lg" busy={action.busy} disabledReason={uploading ? 'Wait for the photos to upload.' : undefined} onClick={() => void submit(true)}>
                       Save and stop here
-                    </Button>
+                    </ActionButton>
                   )}
-                  <Button variant="quiet" size="lg" onClick={() => go(editing ? 'parcel-match' : 'parcels', { parcelId: parcel.id })}>
+                  <Button variant="quiet" size="lg" onClick={() => go('parcels')}>
                     Cancel
                   </Button>
                 </div>
               </Card>
-              <Card className="bg-paper">
-                <SectionLabel className="mb-2">Why nothing is pre-filled</SectionLabel>
-                <p className="text-sm text-ink-2">
-                  Every piece weighs something different, so there is no standard piece. The scale figure is always typed fresh, never guessed from the last one.
-                </p>
-              </Card>
-            </>
+            </fieldset>
           )}
+          <Card className="bg-paper">
+            <SectionLabel className="mb-2">Why nothing is pre-filled</SectionLabel>
+            <p className="text-sm text-ink-2">
+              Every piece weighs something different, so there is no standard piece. The scale figure is always typed fresh, never guessed from the last one.
+            </p>
+          </Card>
         </div>
       </div>
     </StepFrame>

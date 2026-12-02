@@ -8,7 +8,8 @@
  * Presence (S8): a client calls joinParcelPresence when a parcel screen opens and again every few
  * seconds as its heartbeat; an entry whose heartbeats stop expires on the server. leaveParcelPresence
  * on leaving the screen. Joining also subscribes the stream to `parcel:<code>`, where the presence
- * lists travel.
+ * lists travel. A join naming `pieceId` (the item open on the tag form, EP-21-S12) shows it to the
+ * others; joining again with another item moves the entry.
  *
  * The browser makes these calls on its own (heartbeats, badge reads after an event, re-subscribing
  * after a reconnect), so none of them extends the session's idle expiry (`extendsSession: false`,
@@ -44,11 +45,12 @@ export const liveOperations = {
   joinParcelPresence: defineOperation({
     name: 'joinParcelPresence',
     kind: 'command',
-    input: z.object({ connectionId, parcelId }),
+    /** `pieceId`: the tag number of the item open on the form (EP-21-S12), when there is one. */
+    input: z.object({ connectionId, parcelId, pieceId: z.string().trim().min(1).max(64).optional() }),
     result: z.object({
       ok: z.literal(true),
-      /** The others who have the parcel open, never the caller. */
-      others: z.array(z.object({ userId: z.string(), name: z.string() })),
+      /** The others who have the parcel open, never the caller; `pieceId` only when they have an item open. */
+      others: z.array(z.object({ userId: z.string(), name: z.string(), pieceId: z.string().optional() })),
     }),
     errors: ERROR_CODES,
     extendsSession: false,
