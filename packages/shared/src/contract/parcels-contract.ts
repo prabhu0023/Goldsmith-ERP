@@ -7,7 +7,16 @@
  * handler answers with the story's sentence (PARCEL_MESSAGES).
  */
 import { z } from 'zod';
-import { categoryCode, createdResult, okResult, pageInput, pageResult, weightG } from './contract-fields.js';
+import {
+  categoryCode,
+  createdResult,
+  okResult,
+  pageInput,
+  pageResult,
+  purityCode,
+  styleCode,
+  weightG,
+} from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 const parcelCode = z.string().trim().min(1).max(64);
@@ -25,6 +34,32 @@ const weighingInput = z.object({
 /** The weighings of one request; the only cap is the ceiling's 5000-weighing limit (Q5c, FU-EP21-06). */
 const weighingsInput = z.array(weighingInput).max(5000);
 const manifestInput = z.array(z.object({ kindId: categoryCode, count: z.number().int().min(1) })).max(500);
+/** The tag number as typed; an empty one reaches the handler, which answers "Give the piece a tag number.". */
+const tagNo = z.string().trim().max(64);
+/**
+ * One piece's own fields (EP-21-S5, S6). The name, tag number and scale may be empty so the
+ * handler answers with the story's sentence; a missing gross is a validation refusal (BR-21-1,
+ * never defaulted). Photos are file ids the caller uploaded and has not attached (S7), in order.
+ */
+const tagFields = {
+  parcelId: parcelCode,
+  tagNo,
+  kindId: categoryCode,
+  name: z.string().trim().max(200),
+  huid: z.string().trim().max(16).optional(),
+  purityId: purityCode.optional(),
+  styleId: styleCode.optional(),
+  collection: z.string().trim().max(80).optional(),
+  size: z.string().trim().max(40).optional(),
+  stoneCount: z.number().int().min(0).max(100_000).optional(),
+  grossG: weightG,
+  stoneG: weightG,
+  scaleId: z.string().trim().max(64),
+  /** The 1-based tray, when the parcel was weighed in trays. */
+  trayNo: z.number().int().min(1).optional(),
+  photoFileIds: z.array(z.string().trim().min(1).max(64)).max(12).optional(),
+  note: z.string().trim().max(500).optional(),
+};
 /** One row of the parcels-in list (EP-21-S10). */
 export const parcelListItem = z.object({
   id: z.string(),
@@ -132,6 +167,52 @@ export const parcelOperations = {
     name: 'addParcelWeighings',
     kind: 'command',
     input: z.object({ parcelId: parcelCode, version, weighings: weighingsInput }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Tag one piece of the parcel (S5, S6, S7): a `draft` piece with its own weights, counted against
+   * the manifest under the parcel lock. `id` is the tag number. A create, so the Idempotency-Key
+   * answers a repeat with the same tag.
+   */
+  saveTag: defineOperation({
+    name: 'saveTag',
+    kind: 'create',
+    input: z.object(tagFields),
+    result: createdResult,
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Save a tag again (a re-tag, S9 AC3, or the owner's re-check on a stopped parcel, S13 AC4),
+   * keyed by its tag number at its version. Clears its check and any send-back (FR-21-11).
+   */
+  updateTag: defineOperation({
+    name: 'updateTag',
+    kind: 'command',
+    input: z.object({ ...tagFields, version }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /** The three checks on one piece (S8): all three must be true and the re-weigh must equal the tag. */
+  qcTick: defineOperation({
+    name: 'qcTick',
+    kind: 'command',
+    input: z.object({
+      parcelId: parcelCode,
+      tagNo,
+      reweighG: weightG,
+      scaleAgrees: z.boolean(),
+      hallmark: z.boolean(),
+      deductions: z.boolean(),
+    }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /** Send a tag back to be weighed again (S9): clears its check and names who asked and why. */
+  sendTagBack: defineOperation({
+    name: 'sendTagBack',
+    kind: 'command',
+    input: z.object({ parcelId: parcelCode, tagNo, version, reason: z.string().trim().max(300).optional() }),
     result: okResult,
     errors: ERROR_CODES,
   }),

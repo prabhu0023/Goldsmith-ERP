@@ -92,6 +92,10 @@ const MANIFEST: Record<string, Row> = {
   addParcelWeighings: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
   listParcels: row('parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts', { na: 'no business rule; a karigar refusal is the permission column (parcels/list-parcels.test.ts)' }, 'parcels/list-parcels.test.ts'),
   readParcel: row('parcels/arrival.test.ts', MATRIX_VALIDATION, 'parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts'),
+  saveTag: row('parcels/save-tag.test.ts', 'parcels/save-tag.test.ts', 'parcels/tag-rules.test.ts', 'parcels/tag-rules.test.ts'),
+  updateTag: row('parcels/send-back.test.ts', MATRIX_VALIDATION, 'parcels/freeze.test.ts'),
+  qcTick: row('parcels/qc-checks.test.ts', MATRIX_VALIDATION, 'parcels/qc-checks.test.ts', 'parcels/qc-checks.test.ts'),
+  sendTagBack: row('parcels/send-back.test.ts', 'parcels/send-back.test.ts', 'parcels/send-back.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),

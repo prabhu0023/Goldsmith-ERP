@@ -71,7 +71,7 @@ describeDb('EP-07-S9 live rail badge counts', () => {
       [h.shop.shopId, 'BATCH-2026-044', SERVER_NOW],
     );
     const t0 = Date.now();
-    await h.emit('parcel.stopped', { entityId: 'BATCH-2026-044', entityVersion: rows[0].version });
+    await h.emit('parcel.stopped', { entityId: 'BATCH-2026-044', parcelId: 'BATCH-2026-044', entityVersion: rows[0].version });
     await owner.waitFor((m) => m.type === 'event' && m.event.entityId === 'BATCH-2026-044', 1_000);
     expect((await badges(sanjay)).decisions).toBe(4);
     expect(Date.now() - t0).toBeLessThan(1_000);

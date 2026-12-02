@@ -1,0 +1,273 @@
+/**
+ * The checks and writes a tag save and a re-tag share (EP-21-S5, S6, S7), run inside the
+ * operation's transaction with the parcel row already locked, so the kind count and the tag
+ * number are checked against every save that committed before this one:
+ *
+ *   1. the parcel has a weighing ("Weigh the parcel before tagging.");
+ *   2. the piece's own fields (checkTagInput, integer units) and its scale (registered, active);
+ *   3. kind, purity and style are active list entries (a retired one the piece holds stays valid);
+ *   4. the kind is on the manifest and has room left (the re-tagged piece itself not counted);
+ *   5. the tag number and the HUID are on no other piece (EP-15-S7, S8);
+ *   6. the tray, when the parcel was weighed in trays, is one of its weighings.
+ *
+ * Photos must be images the caller uploaded that are on no record yet (S7).
+ */
+import {
+  checkTagInput,
+  DomainError,
+  kindFullMessage,
+  kindNotOnListMessage,
+  normaliseTagNumber,
+  notInParcelMessage,
+  type OperationArgs,
+  PARCEL_MESSAGES,
+} from '@goldsmith/shared';
+import { StaleWriteError } from '../db/versioned.js';
+import { attach, detach } from '../files/attachments.js';
+import { ValidationError } from '../pipeline/api-errors.js';
+import type { Tx } from '../pipeline/operation-transaction.js';
+import type { OperationCtx } from '../pipeline/registry.js';
+import { assertActiveReferences, resolveReference } from '../reference/reference-store.js';
+import { assertHuidFree, assertTagNumberFree, withHuidUniqueViolations, withTagUniqueViolations } from '../reference/tag-checks.js';
+import { checkWeighingScale } from '../scales/check-weighing-scale.js';
+import { type LockedParcel, parcelCounts } from './parcel-store.js';
+export type TagInput = OperationArgs<'saveTag'>;
+/** A piece row as a re-tag, check or send-back reads it. */
+export interface PieceRow {
+  id: string;
+  tag_no: string;
+  parcel_id: string | null;
+  status: string;
+  name: string;
+  kind: string | null;
+  category_id: string | null;
+  purity: string | null;
+  purity_id: string | null;
+  style: string | null;
+  style_id: string | null;
+  collection: string | null;
+  size: string | null;
+  huid: string | null;
+  stone_count: number | null;
+  gross_units: number;
+  stone_units: number;
+  scale_id: string | null;
+  tray_weighing_id: string | null;
+  tagged_by_name: string | null;
+  note: string | null;
+  version: number;
+}
+/**
+ * The piece with this tag number on the parcel, locked `for update`, or null when no piece of the
+ * shop has it. The caller decides what a piece of another parcel, or one past draft, answers.
+ */
+export async function lockPiece(tx: Tx, ctx: OperationCtx, tagNo: string): Promise<PieceRow | null> {
+  const { rows } = await tx.client.query<PieceRow>(
+    `select id, tag_no, parcel_id, status, name, kind, category_id, purity, purity_id, style, style_id, collection, size, huid,
+            stone_count, gross_units, stone_units, scale_id, tray_weighing_id, tagged_by_name, note, version
+       from pieces where shop_id = $1 and tag_no = $2 for update`,
+    [ctx.shop.shopId, normaliseTagNumber(tagNo)],
+  );
+  return rows[0] ?? null;
+}
+/** Refuse a piece that is not a draft of this parcel ("<tag> is not in this parcel."). */
+export function assertDraftOfParcel(piece: PieceRow | null, parcel: LockedParcel, tagNo: string): asserts piece is PieceRow {
+  if (piece === null || piece.parcel_id !== parcel.id || piece.status !== 'draft') {
+    throw new DomainError(notInParcelMessage(normaliseTagNumber(tagNo)));
+  }
+}
+export function assertPieceVersion(piece: PieceRow, expectedVersion: number): void {
+  if (piece.version !== expectedVersion) throw new StaleWriteError('Piece', piece.tag_no, expectedVersion);
+}
+/** The values a checked tag is stored with. */
+export interface CheckedTag {
+  tagNo: string;
+  name: string;
+  categoryId: string;
+  kind: string;
+  purityId: string | null;
+  purity: string | null;
+  styleId: string | null;
+  style: string | null;
+  huid: string | null;
+  scaleUuid: string;
+  trayWeighingId: string | null;
+  trayNo: number | null;
+}
+/** Run every tag check of the module comment; `existing` is the piece being re-tagged, if any. */
+export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, input: TagInput, existing: PieceRow | null): Promise<CheckedTag> {
+  const shopId = ctx.shop.shopId;
+  const counts = await parcelCounts(tx, ctx, parcel.id);
+  if (counts.weighings === 0) throw new DomainError(PARCEL_MESSAGES.weighBeforeTagging);
+  const refusal = checkTagInput({
+    tagNo: input.tagNo,
+    name: input.name,
+    grossUnits: input.grossG,
+    stoneUnits: input.stoneG,
+    scaleId: input.scaleId,
+  });
+  if (refusal !== null) throw new DomainError(refusal);
+  let scaleUuid: string;
+  try {
+    ({ scaleUuid } = await checkWeighingScale(tx, ctx, input.scaleId, input.grossG));
+  } catch (err) {
+    if (err instanceof ValidationError) throw new ValidationError('scaleId', PARCEL_MESSAGES.pickPieceScale);
+    throw err;
+  }
+  const categoryId = await resolveReference(tx, ctx.shop, 'categories', input.kindId, { field: 'kindId', existingId: existing?.category_id });
+  const refs = await assertActiveReferences(
+    tx,
+    ctx.shop,
+    { purityId: input.purityId, styleId: input.styleId },
+    { purityId: existing?.purity_id, styleId: existing?.style_id },
+  );
+  // The kind's room on the manifest, counted under the parcel lock (S5 AC3, AC4).
+  const { rows: kindRows } = await tx.client.query<{ name: string; listed: number | null; kind: string | null; tagged: number }>(
+    `select c.name,
+            (select sum(r.item_count) from parcel_manifest_rows r
+              where r.shop_id = c.shop_id and r.parcel_id = $3 and r.category_id = c.id)::int as listed,
+            (select r.kind from parcel_manifest_rows r
+              where r.shop_id = c.shop_id and r.parcel_id = $3 and r.category_id = c.id order by r.position limit 1) as kind,
+            (select count(*) from pieces p
+              where p.shop_id = c.shop_id and p.parcel_id = $3 and p.category_id = c.id
+                and ($4::uuid is null or p.id <> $4::uuid))::int as tagged
+       from categories c where c.shop_id = $1 and c.id = $2`,
+    [shopId, categoryId, parcel.id, existing?.id ?? null],
+  );
+  const kindRow = kindRows[0];
+  if (kindRow.listed === null) throw new DomainError(kindNotOnListMessage(kindRow.name));
+  const kind = kindRow.kind ?? kindRow.name;
+  if (kindRow.tagged >= kindRow.listed) throw new DomainError(kindFullMessage(kindRow.listed, kind));
+  const tagNo = await assertTagNumberFree(tx, ctx.shop, input.tagNo, existing?.id);
+  const huid = await assertHuidFree(tx, ctx.shop, input.huid, existing?.tag_no);
+  // A parcel weighed in trays names the tray each piece came from; a single reading has none.
+  let trayWeighingId: string | null = null;
+  let trayNo: number | null = null;
+  if (counts.weighings > 1) {
+    if (input.trayNo === undefined || input.trayNo > counts.weighings) {
+      throw new ValidationError('trayNo', PARCEL_MESSAGES.trayNotOnParcel);
+    }
+    const { rows } = await tx.client.query<{ id: string }>(
+      'select id from parcel_weighings where shop_id = $1 and parcel_id = $2 order by position offset $3 limit 1',
+      [shopId, parcel.id, input.trayNo - 1],
+    );
+    trayWeighingId = rows[0].id;
+    trayNo = input.trayNo;
+  }
+  const label = async (table: 'purities' | 'styles', column: 'label' | 'name', id: string | null | undefined) =>
+    id ? (await tx.client.query<{ v: string }>(`select ${column} as v from ${table} where shop_id = $1 and id = $2`, [shopId, id])).rows[0].v : null;
+  return {
+    tagNo,
+    name: input.name,
+    categoryId,
+    kind,
+    purityId: refs.purityId ?? null,
+    purity: await label('purities', 'label', refs.purityId),
+    styleId: refs.styleId ?? null,
+    style: await label('styles', 'name', refs.styleId),
+    huid,
+    scaleUuid,
+    trayWeighingId,
+    trayNo,
+  };
+}
+/** The pieces columns a checked tag sets, on a new piece and on a re-tag alike. */
+export function tagColumns(tag: CheckedTag, input: TagInput): Record<string, unknown> {
+  return {
+    name: tag.name,
+    kind: tag.kind,
+    category_id: tag.categoryId,
+    purity: tag.purity,
+    purity_id: tag.purityId,
+    style: tag.style,
+    style_id: tag.styleId,
+    collection: input.collection || null,
+    size: input.size || null,
+    huid: tag.huid,
+    stone_count: input.stoneCount ?? null,
+    gross_units: input.grossG,
+    stone_units: input.stoneG,
+    scale_id: tag.scaleUuid,
+    tray_weighing_id: tag.trayWeighingId,
+    note: input.note || null,
+  };
+}
+/** Write `fn` with the tag number and HUID indexes turned into their sentences (two saves at once). */
+export function withTagIndexes<T>(tx: Tx, ctx: OperationCtx, tag: CheckedTag, fn: () => Promise<T>): Promise<T> {
+  return withTagUniqueViolations(tag.tagNo, () => (tag.huid === null ? fn() : withHuidUniqueViolations(tx, ctx.shop, tag.huid, fn)));
+}
+/** The audit fields of a tag: weights in integer units, scale and tray as the caller sees them. */
+export function tagAuditValues(tag: { kind: string | null; name: string; purity: string | null; huid: string | null }, values: {
+  grossUnits: number;
+  stoneUnits: number;
+  scaleCode: string | null;
+  trayNo: number | null;
+  photoFileIds: string[];
+}): Record<string, unknown> {
+  return {
+    kind: tag.kind,
+    name: tag.name,
+    purity: tag.purity,
+    huid: tag.huid,
+    grossG: values.grossUnits,
+    stoneG: values.stoneUnits,
+    scaleId: values.scaleCode,
+    trayNo: values.trayNo,
+    photoFileIds: values.photoFileIds,
+  };
+}
+/** The piece's photos: file and attachment codes, in position order. */
+export async function piecePhotos(tx: Tx, ctx: OperationCtx, pieceId: string): Promise<Array<{ file: string; attachment: string }>> {
+  const { rows } = await tx.client.query<{ file: string; attachment: string }>(
+    `select f.code as file, a.code as attachment
+       from attachments a join stored_files f on f.shop_id = a.shop_id and f.id = a.file_id
+      where a.shop_id = $1 and a.piece_id = $2 and a.owner_type = 'piece' and a.role = 'photo'
+      order by a.position`,
+    [ctx.shop.shopId, pieceId],
+  );
+  return rows;
+}
+/**
+ * The files of `codes` to attach as new photos: each must be an image the caller uploaded that is
+ * on no record yet; otherwise "Pick a photo you uploaded that is not on another record.".
+ */
+export async function checkNewPhotos(tx: Tx, ctx: OperationCtx, codes: readonly string[]): Promise<Array<{ id: string; code: string }>> {
+  if (new Set(codes).size !== codes.length) throw new ValidationError('photoFileIds', PARCEL_MESSAGES.photoNotYours);
+  const files = [];
+  for (const code of codes) {
+    const { rows } = await tx.client.query<{ id: string; ok: boolean }>(
+      `select f.id,
+              (f.uploaded_by = $3 and f.removed_at is null and f.content_type like 'image/%'
+               and not exists (select 1 from attachments a where a.shop_id = f.shop_id and a.file_id = f.id)) as ok
+         from stored_files f where f.shop_id = $1 and f.code = $2`,
+      [ctx.shop.shopId, code, ctx.by.id],
+    );
+    if (!rows[0]?.ok) throw new ValidationError('photoFileIds', PARCEL_MESSAGES.photoNotYours);
+    files.push({ id: rows[0].id, code });
+  }
+  return files;
+}
+/** Attach the files as the piece's photos, after any it has, in the order given. */
+export async function attachPhotos(tx: Tx, ctx: OperationCtx, tagNo: string, files: ReadonlyArray<{ id: string; code: string }>): Promise<void> {
+  for (const file of files) await attach(tx, ctx.shop, ctx.by, ctx.at, { file, ownerType: 'piece', ownerId: tagNo, role: 'photo' });
+}
+export async function detachPhoto(tx: Tx, ctx: OperationCtx, attachmentCode: string): Promise<void> {
+  await detach(tx, ctx.shop, ctx.by, ctx.at, attachmentCode);
+}
+/** The scale's code, for the audit entry and the read. */
+export async function scaleCodeOf(tx: Tx, ctx: OperationCtx, scaleUuid: string | null): Promise<string | null> {
+  if (scaleUuid === null) return null;
+  const { rows } = await tx.client.query<{ code: string }>('select code from scales where shop_id = $1 and id = $2', [ctx.shop.shopId, scaleUuid]);
+  return rows[0]?.code ?? null;
+}
+/** The 1-based tray of a weighing on the parcel, or null. */
+export async function trayNoOf(tx: Tx, ctx: OperationCtx, parcelId: string, weighingId: string | null): Promise<number | null> {
+  if (weighingId === null) return null;
+  const { rows } = await tx.client.query<{ n: number }>(
+    `select n from (select id, row_number() over (order by position)::int as n
+                      from parcel_weighings where shop_id = $1 and parcel_id = $2) w
+      where w.id = $3`,
+    [ctx.shop.shopId, parcelId, weighingId],
+  );
+  return rows[0]?.n ?? null;
+}

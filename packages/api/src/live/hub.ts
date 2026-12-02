@@ -189,10 +189,10 @@ export function createHub({ pool, publisher, log, clockNow, now, maxReplay = 100
         }
       },
       presenceOthers: (parcelId) => presence.othersFor(key(parcelId), conn.userId),
-      joinPresence(parcelId) {
+      joinPresence(parcelId, pieceId) {
         if (!connections.has(conn.id)) return;
         conn.channels.add(entityChannel('parcel', parcelId));
-        if (presence.join(key(parcelId), conn.id, { userId: conn.userId, name: conn.name }, now())) {
+        if (presence.join(key(parcelId), conn.id, { userId: conn.userId, name: conn.name, pieceId: pieceId ?? null }, now())) {
           broadcastPresence(conn.shopId, parcelId);
         }
       },

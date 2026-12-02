@@ -45,11 +45,12 @@ export const LIVE_CATALOGUE = {
     audience: ({ actorUserId }) => ({ channels: [STAFF], exceptUserId: actorUserId }),
     refreshesBadges: true,
   }),
-  'parcel.stopped': entry<NoParams>({
+  // EP-21-S13: also to whoever has the parcel open (staff tag and check forms freeze).
+  'parcel.stopped': entry<{ parcelId: string }>({
     topic: 'parcel.stopped',
     name: 'Parcel stopped (mismatch or raised problem)',
     entityType: 'parcel',
-    audience: () => ({ channels: [OWNER] }),
+    audience: ({ parcelId }) => ({ channels: [OWNER, entityChannel('parcel', parcelId)] }),
     refreshesBadges: true,
   }),
   'edit.proposed': entry<NoParams>({

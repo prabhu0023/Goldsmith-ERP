@@ -47,7 +47,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
     ]);
     expect(audiences).toEqual([
       ['Piece billed by one staff member', { channels: [STAFF], exceptUserId: 'u-actor' }],
-      ['Parcel stopped (mismatch or raised problem)', { channels: [OWNER] }],
+      ['Parcel stopped (mismatch or raised problem)', { channels: [OWNER, 'parcel:BATCH-2026-044'] }],
       ['Edit proposed / token sent', { channels: [OWNER] }],
       ['Edit applied', { channels: [userChannel('u-proposer'), STAFF] }],
       ['Lead arrived / passed its SLA', { channels: [STAFF, OWNER] }],

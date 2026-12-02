@@ -30,7 +30,7 @@ describeDb('EP-07-S7 reconnect and catch up', () => {
     const last = first.lastEventId as number;
     first.close();
     for (const n of [1, 2, 3, 4]) await h.emit('lead.alert', { entityId: `LD-2026-70${n}`, entityVersion: 1 });
-    await h.emit('parcel.stopped', { entityId: 'BATCH-2026-070', entityVersion: 2 }); // owner only
+    await h.emit('parcel.stopped', { entityId: 'BATCH-2026-070', parcelId: 'BATCH-2026-070', entityVersion: 2 }); // owner and the parcel's channel, which he has not joined
     await waitEntity(watcher, 'LD-2026-704');
     const back = await h.connect(rajesh.token, { lastEventId: last });
     await back.waitFor((m) => m.type === 'replayed');

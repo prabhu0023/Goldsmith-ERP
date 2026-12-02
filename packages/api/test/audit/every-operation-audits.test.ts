@@ -107,6 +107,22 @@ const arrival = {
   weighings: [{ scaleId: 'SC-BENCH', grossG: '485.5000', stoneG: '38.2000' }],
   manifest: [{ kindId: 'CAT-001', count: 12 }],
 };
+/** A parcel shop with BATCH-2026-044 weighed in, and one tag saved on it when `tagged`. */
+const taggingShop = async (h: Ctx, name: string, tagged: boolean): Promise<string> => {
+  const session = await parcelShop(h, name);
+  expect((await h.call('recordParcelArrival', arrival, { session })).status).toBe(200);
+  if (tagged) expect((await h.call('saveTag', tag, { session })).status).toBe(200);
+  return session;
+};
+const tag = {
+  parcelId: 'BATCH-2026-044',
+  tagNo: 'TAG-9108',
+  kindId: 'CAT-001',
+  name: 'Audit haram',
+  grossG: '84.5000',
+  stoneG: '6.1000',
+  scaleId: 'SC-BENCH',
+};
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
     await addLead(h.pool, h.shop, { code: 'LD-2026-601', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
@@ -319,6 +335,23 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('recordParcelArrival', arrival, { session })).status).toBe(200);
     return () =>
       h.call('addParcelWeighings', { parcelId: 'BATCH-2026-044', version: 2, weighings: [{ scaleId: 'SC-BENCH', grossG: '12.0000', stoneG: '0' }] }, { session });
+  },
+  async saveTag(h) {
+    const session = await taggingShop(h, 'Parcel audit shop C', false);
+    return () => h.call('saveTag', tag, { session });
+  },
+  async updateTag(h) {
+    const session = await taggingShop(h, 'Parcel audit shop D', true);
+    return () => h.call('updateTag', { ...tag, version: 1, grossG: '84.4000' }, { session });
+  },
+  async qcTick(h) {
+    const session = await taggingShop(h, 'Parcel audit shop E', true);
+    const check = { scaleAgrees: true, hallmark: true, deductions: true };
+    return () => h.call('qcTick', { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', reweighG: '84.5000', ...check }, { session });
+  },
+  async sendTagBack(h) {
+    const session = await taggingShop(h, 'Parcel audit shop F', true);
+    return () => h.call('sendTagBack', { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', version: 1, reason: 'Re-weigh' }, { session });
   },
   async cancelJob(h) {
     const session = await jobShop(h, 'KG-95');

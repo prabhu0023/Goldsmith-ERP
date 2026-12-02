@@ -170,6 +170,13 @@ export const OPERATION_AUDIT_KINDS = {
   addParcelWeighings: ['parcel_weighing_added'],
   listParcels: null,
   readParcel: null,
+  // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or
+  // tag_rechecked for the owner's re-check on a stopped parcel, plus its photo changes. A check
+  // already stored answers success with no entry (S8 AC5).
+  saveTag: ['tag_saved', 'file_attached'],
+  updateTag: ['tag_saved', 'tag_rechecked', 'file_attached', 'file_detached'],
+  qcTick: ['qc_checked'],
+  sendTagBack: ['tag_sent_back'],
 } as const satisfies Readonly<Record<OperationName, readonly AuditAction[] | null>>;
 
 /**
