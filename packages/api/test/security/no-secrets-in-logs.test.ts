@@ -5,8 +5,8 @@
  * server logged, everything written to console.*, every HTTP error body, and the outbox and job
  * run rows, for each password, link token and six-digit code used. The link inside the stub
  * mailbox is the one place a link token is allowed (it is the email) and is not scanned.
- * Log redaction (EP-37-S2) and the WhatsApp message store (EP-12-S11) are not built yet, so
- * S11 AC3 and AC4 are follow-ups (docs/followups.md).
+ * S11 AC3: the structured log lines (EP-37-S1, redacted by EP-37-S2) are scanned too. The
+ * WhatsApp message store (EP-12-S11) is not built yet, so S11 AC4 is a follow-up (docs/followups.md).
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
@@ -116,6 +116,14 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       for (const secret of f.secrets) {
         expect(logged.some((l) => l.includes(secret)), `${f.name}: server log holds a secret`).toBe(false);
         expect(consoleText.some((l) => l.includes(secret)), `${f.name}: console output holds a secret`).toBe(false);
+      }
+    }
+  });
+  it('S11 AC3: no structured log line holds a password, link token or code', () => {
+    expect(h.logLines.length).toBeGreaterThan(0);
+    for (const f of flows) {
+      for (const secret of f.secrets) {
+        expect(h.logLines.some((l) => l.includes(secret)), `${f.name}: a log line holds a secret`).toBe(false);
       }
     }
   });

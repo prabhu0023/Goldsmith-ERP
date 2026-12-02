@@ -27,6 +27,10 @@ import { type Clock, systemClock } from './pipeline/server-clock.js';
 import { noSessionResolver, type SessionResolver } from './pipeline/session-resolver.js';
 import { createServiceHandlers } from './services/index.js';
 import { recordingAccountMailer } from './notifications/account-email-record.js';
+import { createErrorReporter } from './observability/error-reporter.js';
+import { defaultLogger, type Logger } from './observability/logger.js';
+import { contextOf, runInRequestContext } from './observability/request-context.js';
+import { requestLogger } from './observability/request-logger.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
 const PROBE_SCALE: Scale = { id: 'probe', name: 'Probe scale', readabilityG: 0.0001, capacityG: 1 };
@@ -51,8 +55,10 @@ export interface AppDeps {
    * wrapped unless the test passes its own map.
    */
   auditKinds: AuditKindMap;
-  /** Server-side log for unexpected errors; never sent to the caller. */
+  /** Server-side log for unexpected errors; never sent to the caller. Defaults to error reports on `logger`. */
   log: ErrorLog;
+  /** Structured log lines (EP-37-S1); defaults to JSON lines on stdout. */
+  logger: Logger;
   /** How long Read Health waits for the database before reporting it down. */
   healthTimeoutMs: number;
   /** Sign-in (EP-04); unset fields default from config. */
@@ -86,7 +92,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
     rateLimiter = allowAllRateLimiter,
     permissions = matrixPermissionCheck,
     contract = sharedContract,
-    log = console.error,
+    logger = defaultLogger,
+    log = createErrorReporter({ logger, release: config.releaseVersion }),
     healthTimeoutMs = 2000,
   } = deps;
   const configured = authDepsFor(config, deps.auth);
@@ -103,6 +110,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
 
   const app = express();
   app.disable('x-powered-by');
+  // One log line per request, with its request id (EP-37-S1); first, so every route is covered.
+  app.use(requestLogger({ logger }));
 
   // Read Health (EP-03-S10): the only call that needs no session; the rate-limit hook still applies.
   app.get('/health', async (req, res, next) => {
@@ -171,7 +180,8 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
   app.use((_req, _res, next) => next(new ApiError('not_found', 'Nothing is here.')));
 
   const sendError: ErrorRequestHandler = (err, _req, res, _next) => {
-    const { status, body } = toErrorResponse(err, log);
+    const { status, body } = runInRequestContext(res, () => toErrorResponse(err, log));
+    contextOf(res).errorCode = body.code;
     res.status(status).json(body);
   };
   app.use(sendError);

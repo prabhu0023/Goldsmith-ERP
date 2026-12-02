@@ -13,6 +13,7 @@ import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSende
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
 import { disabledWhatsAppSender, StubWhatsAppSender } from './notifications/whatsapp-sender.js';
+import { defaultLogger } from './observability/logger.js';
 import { systemClock } from './pipeline/server-clock.js';
 import { sessionResolverFor } from './pipeline/session-resolver.js';
 
@@ -91,7 +92,9 @@ async function start(): Promise<void> {
         ? new StubEmailSender()
         : disabledEmailSender;
   const whatsapp = config.appEnv === 'production' ? disabledWhatsAppSender : new StubWhatsAppSender();
-  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp })] : productionJobs;
+  // Structured JSON log lines on stdout, one request id across api, jobs, notices and live (EP-37-S1).
+  const logger = defaultLogger;
+  const baseJobs = pool ? [...productionJobs, notifyDeliverJob({ pool, email, whatsapp, logger })] : productionJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
@@ -106,13 +109,13 @@ async function start(): Promise<void> {
   let scheduler: Scheduler | undefined;
   // The live channel (EP-07): one per process, serving GET /api/live (Server-Sent Events, D3).
   const live: LiveChannel | undefined = pool
-    ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error })
+    ? createLiveChannel({ pool, sessions, clock: systemClock, appUrl: config.appUrl, log: console.error, logger })
     : undefined;
   // The notification consumer (EP-11): committed outbox rows to notifications.
   const notifications: NotificationConsumer | undefined = pool
-    ? createNotificationConsumer({ pool, clock: systemClock })
+    ? createNotificationConsumer({ pool, clock: systemClock, logger })
     : undefined;
-  const server = createApp(config, { pool, sessions, files, live }).listen(config.port, () => {
+  const server = createApp(config, { pool, sessions, files, live, logger }).listen(config.port, () => {
     console.log(`[api] ready on http://localhost:${config.port} (APP_ENV=${config.appEnv})`);
     if (live) {
       live.start();
@@ -123,7 +126,7 @@ async function start(): Promise<void> {
       console.log('[notify] notification consumer started');
     }
     if (config.jobsEnabled && pool) {
-      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs });
+      scheduler = createScheduler({ pool, clock: systemClock, jobs, pollMs: config.jobsPollIntervalMs, logger });
       scheduler.start();
       console.log(`[jobs] scheduler started (poll ${config.jobsPollIntervalMs} ms)`);
     }

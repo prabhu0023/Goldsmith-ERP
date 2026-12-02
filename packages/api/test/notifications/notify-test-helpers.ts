@@ -8,6 +8,7 @@ import { loadShopContext, type ShopContext } from '../../src/db/shop-context.js'
 import { emitOutboxEvent, type OutboxTopic } from '../../src/jobs/outbox.js';
 import { emitLiveEvent, type LiveEmit } from '../../src/live/emit-live-event.js';
 import { createNotificationConsumer, type NotificationConsumer, type NotificationConsumerOptions } from '../../src/notifications/event-consumer.js';
+import { silentLogger } from '../../src/observability/logger.js';
 import { runInTransaction, type Tx } from '../../src/pipeline/operation-transaction.js';
 import type { Clock } from '../../src/pipeline/server-clock.js';
 import type { LiveTopic } from '@goldsmith/shared';
@@ -68,7 +69,7 @@ export function notifyConsumer(
   shop: TestShop,
   opts: Partial<Omit<NotificationConsumerOptions, 'pool' | 'clock' | 'shopIds'>> = {},
 ): NotificationConsumer {
-  return createNotificationConsumer({ pool, clock, log: () => {}, ...opts, shopIds: [shop.shopId] });
+  return createNotificationConsumer({ pool, clock, log: () => {}, logger: silentLogger, ...opts, shopIds: [shop.shopId] });
 }
 
 export function inTx<T>(pool: pg.Pool, fn: (tx: Tx) => Promise<T>): Promise<T> {

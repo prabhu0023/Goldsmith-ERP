@@ -25,6 +25,7 @@ import { BACKGROUND_REFRESH_HEADER, CONTRACT_VERSION } from '@goldsmith/shared';
 import express, { type Request, type Router } from 'express';
 import type pg from 'pg';
 import { loadShopContext } from '../db/shop-context.js';
+import { contextOf, runInRequestContext } from '../observability/request-context.js';
 import { ApiError, type ErrorLog, RateLimitedError, UnauthenticatedError, ValidationError } from './api-errors.js';
 import type { PermissionCheck, RateLimiter } from './hooks.js';
 import { claimKey, completeKey } from './idempotency.js';
@@ -106,8 +107,11 @@ export function createOperationRouter(deps: OperationRouterDeps): Router {
       // (a)
       const op = registry.get(name);
       if (!op) throw new ApiError('not_found', `There is no operation named ${name}.`);
+      const logCtx = contextOf(res);
+      logCtx.operation = name;
       // (b)
       const session = await sessions.resolve(req);
+      if (session) Object.assign(logCtx, { actorId: session.userId, role: session.role });
       // (c)
       const limit = await rateLimiter({
         operation: name,
@@ -126,7 +130,7 @@ export function createOperationRouter(deps: OperationRouterDeps): Router {
       const idempotency = key === undefined ? undefined : { key, retentionHours: idempotencyRetentionHours };
       // (f)
       if (!pool) throw new Error('No database is configured (DATABASE_URL is not set)');
-      const result = await runInTransaction(
+      const result = await runInRequestContext(res, () => runInTransaction(
         pool,
         async (tx) => {
           const shop = await loadShopContext(tx.client, session.shopId);
@@ -143,7 +147,7 @@ export function createOperationRouter(deps: OperationRouterDeps): Router {
           return runOperation(tx, ctx, op, input, idempotency);
         },
         log,
-      );
+      ));
       // (g)
       res.json(result);
     } catch (err) {

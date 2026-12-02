@@ -57,6 +57,7 @@ export const ENV_VARS = [
   { name: 'AUTH_SIGN_IN_PER_DEVICE', required: false },
   { name: 'AUTH_RESET_PER_PHONE', required: false },
   { name: 'AUTH_RESET_PER_DEVICE', required: false },
+  { name: 'RELEASE_VERSION', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
 export type EnvVarName = (typeof ENV_VARS)[number]['name'];
@@ -87,6 +88,8 @@ export const DEFAULT_FILE_MAX_BYTES = 10485760;
 export const DEFAULT_FILE_LINK_TTL_SECONDS = 900;
 /** Days a purchase-order file (retention class `po`) is kept (EP-09-S12): 365. */
 export const DEFAULT_FILE_RETENTION_PO_DAYS = 365;
+/** The release named in error reports when RELEASE_VERSION is unset (EP-37-S3). */
+export const DEFAULT_RELEASE_VERSION = 'dev';
 const MIN_SESSION_SECRET_LENGTH = 32;
 /** The scheduler looks for due jobs every 15 s, so a due job starts within a minute (EP-10-S1). */
 export const DEFAULT_JOBS_POLL_INTERVAL_MS = 15000;
@@ -160,6 +163,8 @@ export interface Config {
   sessionIdleMinutes: number;
   /** Fixed-window limits on sign-in and reset requests per phone and per device. */
   authLimits: AuthLimitsConfig;
+  /** The deployed release, carried by every error report (EP-37-S3); set by the deploy. */
+  releaseVersion: string;
 }
 
 export class ConfigError extends Error {
@@ -321,5 +326,6 @@ export function loadConfig(env: Env = process.env): Config {
     ...(accountEmailMode === 'gmail' ? { gmail: { user: gmailUser as string, appPassword: gmailAppPassword as string } } : {}),
     sessionIdleMinutes,
     authLimits,
+    releaseVersion: read('RELEASE_VERSION') ?? DEFAULT_RELEASE_VERSION,
   };
 }

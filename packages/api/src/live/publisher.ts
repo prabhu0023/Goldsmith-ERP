@@ -9,10 +9,13 @@
  *   - prune(): clear the live columns of rows older than the replay window (the outbox row and its
  *     payload stay for other consumers); a resume from before it gets refetch_all.
  * Rows whose topic is not in the catalogue are never stamped (S11 AC3).
+ * Each stamped row writes one log line after the commit (EP-37-S1 AC2): service live, operation
+ * publish, the topic and sequence number, under the request id of the request that wrote it.
  */
 import { LIVE_CATALOGUE, type LiveCatalogue, type LiveEnvelope, liveEntryFor, liveEnvelopeSchema } from '@goldsmith/shared';
 import type pg from 'pg';
 import { withTransaction } from '../db/transaction.js';
+import { defaultLogger, type Logger } from '../observability/logger.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Clock } from '../pipeline/server-clock.js';
 
@@ -45,6 +48,8 @@ export interface LivePublisherOptions {
   /** Called after each stamp() commit with the rows it stamped, in sequence order per shop. */
   onRows?: (rows: LiveRow[]) => void;
   log: ErrorLog;
+  /** One structured line per stamped row (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
   /** Rows stamped per transaction. */
   batchSize?: number;
   /** Stamp and prune only these shops' rows (tests share one database); every shop when unset. */
@@ -75,10 +80,11 @@ interface StoredRow {
   audience: LiveRow['audience'];
   created_at: Date;
   published_at: Date | null;
+  request_id: string | null;
 }
 
 const COLUMNS =
-  'id, shop_id, topic, live_seq, entity_type, entity_id, entity_version, audience, created_at, published_at';
+  'id, shop_id, topic, live_seq, entity_type, entity_id, entity_version, audience, created_at, published_at, request_id';
 
 const toRow = (r: StoredRow, seq = Number(r.live_seq), publishedAt = r.published_at as Date): LiveRow => ({
   id: r.id,
@@ -99,12 +105,14 @@ export function createLivePublisher({
   catalogue = LIVE_CATALOGUE,
   onRows,
   log,
+  logger = defaultLogger,
   batchSize = 200,
   shopIds,
 }: LivePublisherOptions): LivePublisher {
   const topics = Object.keys(catalogue);
 
   async function stamp(): Promise<LiveRow[]> {
+    const requestIds = new Map<string, string | null>();
     const stamped = await withTransaction(pool, async (client) => {
       const { rows } = await client.query<StoredRow>(
         `select ${COLUMNS} from outbox_events
@@ -138,10 +146,20 @@ export function createLivePublisher({
         );
         shopRows.forEach((r, i) => {
           out.push(toRow(r, seqs[i], publishedAt));
+          requestIds.set(r.id, r.request_id);
         });
       }
       return out;
     });
+    for (const row of stamped) {
+      logger.line({
+        requestId: requestIds.get(row.id) ?? null,
+        service: 'live',
+        operation: 'publish',
+        outcome: 'ok',
+        detail: { topic: row.topic, seq: row.seq },
+      });
+    }
     if (stamped.length > 0) onRows?.(stamped);
     return stamped;
   }

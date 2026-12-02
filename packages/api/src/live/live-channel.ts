@@ -13,6 +13,7 @@
 import { LIVE_CATALOGUE, LIVE_PING_MS, type LiveCatalogue } from '@goldsmith/shared';
 import type { Router } from 'express';
 import type pg from 'pg';
+import type { Logger } from '../observability/logger.js';
 import type { ErrorLog } from '../pipeline/api-errors.js';
 import type { Clock } from '../pipeline/server-clock.js';
 import type { SessionResolver } from '../pipeline/session-resolver.js';
@@ -31,6 +32,8 @@ export interface LiveChannelOptions {
   /** The web app's URL; a stream request from another origin is refused. */
   appUrl: string;
   log: ErrorLog;
+  /** The publisher's structured lines (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
   transport?: LiveTransport;
   pollMs?: number;
   sweepMs?: number;
@@ -72,6 +75,7 @@ export function createLiveChannel({
   clock,
   appUrl,
   log,
+  logger,
   transport,
   pollMs = 500,
   sweepMs = 1_000,
@@ -83,7 +87,7 @@ export function createLiveChannel({
   shopIds,
   now = Date.now,
 }: LiveChannelOptions): LiveChannel {
-  const publisher = createLivePublisher({ pool, clock, catalogue, log, batchSize: BATCH, shopIds });
+  const publisher = createLivePublisher({ pool, clock, catalogue, log, logger, batchSize: BATCH, shopIds });
   const hub = createHub({ pool, publisher, log, clockNow: () => clock.now(), now });
   const authenticate = streamAuthenticator(sessions, appUrl);
   const router = (transport ?? sseTransport({ heartbeatMs })).router({

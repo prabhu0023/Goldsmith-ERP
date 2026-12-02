@@ -14,6 +14,10 @@
  *     marked failed, which is final, and handed to reportDeliveryFailure with the notification
  *     id, channel and error only: no phone, address or message text (S14 AC2). The app row of the
  *     same event is untouched (S14 AC3).
+ *
+ * Each send writes one log line (EP-37-S1 AC2): service whatsapp or email, operation send, the
+ * notification code and template reference, the outcome and duration, under the request id the
+ * run carries. No address, phone or message text is in it.
  */
 import { type NoticeGroup, type NotificationChannel, renderTemplate, type TemplateVariables } from '@goldsmith/shared';
 import type pg from 'pg';
@@ -21,6 +25,7 @@ import { maskEmail } from '../auth/mask.js';
 import { withTransaction } from '../db/transaction.js';
 import type { JobDefinition } from '../jobs/job-definition.js';
 import { redactErrorText } from '../jobs/redact-error-text.js';
+import { defaultLogger, type Logger, type LogOutcome } from '../observability/logger.js';
 import type { EmailSender } from './email-sender.js';
 import { NOTIFY_DELIVER_JOB, NOTIFY_DELIVER_MAX_ATTEMPTS, renderNotice } from './notification-store.js';
 import type { WhatsAppSender } from './whatsapp-sender.js';
@@ -40,6 +45,8 @@ export interface NotifyDeliverDeps {
   whatsapp: WhatsAppSender;
   reportDeliveryFailure?: (failure: DeliveryFailure) => void | Promise<void>;
   log?: (message: string, detail?: unknown) => void;
+  /** One structured line per send (EP-37-S1); defaults to stdout. */
+  logger?: Logger;
 }
 
 interface DeliveryRow {
@@ -60,6 +67,7 @@ interface DeliveryRow {
 
 export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
   const log = deps.log ?? ((message: string, detail?: unknown) => console.error(message, detail ?? ''));
+  const logger = deps.logger ?? defaultLogger;
   const report =
     deps.reportDeliveryFailure ??
     ((f: DeliveryFailure) => log('[notify] delivery failed for good', { notificationId: f.notificationId, channel: f.channel, error: f.error }));
@@ -92,6 +100,15 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         body: row.t_body,
         whatsappRef: row.t_ref,
       };
+      const sendStarted = performance.now();
+      const sendLine = (outcome: LogOutcome): void =>
+        logger.line({
+          service: row.channel,
+          operation: 'send',
+          outcome,
+          durationMs: Math.round(performance.now() - sendStarted),
+          detail: { notificationId: row.code, templateRef: row.t_ref },
+        });
       let providerMessageId: string | null;
       try {
         if (row.channel === 'email') {
@@ -117,6 +134,7 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
           providerMessageId = sent.providerMessageId;
         }
       } catch (err) {
+        sendLine('error');
         const error = redactErrorText(err);
         const final = ctx.attempt >= NOTIFY_DELIVER_MAX_ATTEMPTS;
         await withTransaction(deps.pool, (client) =>
@@ -135,6 +153,7 @@ export function notifyDeliverJob(deps: NotifyDeliverDeps): JobDefinition {
         }
         throw new Error(`${row.channel} send failed: ${error}`);
       }
+      sendLine('ok');
       await withTransaction(deps.pool, (client) =>
         client.query(
           `update notifications set status = 'sent', sent_at = $3, attempts = $4, provider_message_id = $5, last_error = null
