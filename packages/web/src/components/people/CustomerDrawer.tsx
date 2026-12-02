@@ -9,6 +9,7 @@ import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Input, Notice, QueryBoundary, Select, StatusChip } from '../ui';
 import { ValueSlot } from '../ui/ValueSlot';
 import { WhenToWish, WhoTheyAre } from './customer-fields';
+import { DeletionRequestPanel } from './DeletionRequestPanel';
 import {
   customerDrawerNotice,
   customerFormErrors,
@@ -132,6 +133,11 @@ function CustomerBody({ customer, onClose }: { customer: CustomerDetail; onClose
           )}
         </div>
       )}
+      {can('listDeletionRequests') && (
+        <DrawerSection title="Deletion request">
+          <DeletionRequestPanel customerId={customer.id} />
+        </DrawerSection>
+      )}
       {can('eraseCustomer') && (
         <DrawerSection title="Erase personal data">
           <EraseCustomer customer={customer} onErased={onClose} />
@@ -182,7 +188,8 @@ function ConsentSection({ customer, onRecorded }: { customer: CustomerDetail; on
         <ul className="mb-3 space-y-1">
           {customer.consent.map((c, i) => (
             <li key={`${c.at}-${i}`}>
-              <span className="font-semibold text-ink">{KIND_LABEL[c.kind]}</span> {SOURCE_LABEL[c.source] ?? c.source} · {consentTimeLabel(c.atLocal)} · {c.recordedBy ?? 'System'}
+              <span className="font-semibold text-ink">{KIND_LABEL[c.kind]}</span> {SOURCE_LABEL[c.source] ?? c.source}
+              {c.source === 'whatsapp_reply' && c.evidenceRef ? ` (message ${c.evidenceRef})` : ''} · {consentTimeLabel(c.atLocal)} · {c.recordedBy ?? 'System'}
             </li>
           ))}
         </ul>

@@ -11,8 +11,10 @@ import { loadActiveCustomer } from './customer-store.js';
 interface ConsentRow {
   kind: 'opt_in' | 'opt_out';
   source: 'counter' | 'whatsapp_reply' | 'form' | 'import';
+  channel: 'whatsapp';
   at: Date;
   recorded_by_name: string | null;
+  evidence_ref: string | null;
 }
 
 interface HistoryRow {
@@ -25,7 +27,7 @@ interface HistoryRow {
 export const readCustomer: Handler<typeof contract.readCustomer> = async (tx, ctx, input) => {
   const c = await loadActiveCustomer(tx.client, ctx.shop, input.customerId);
   const consent = await tx.client.query<ConsentRow>(
-    `select e.kind, e.source, e.at, u.name as recorded_by_name
+    `select e.kind, e.source, e.channel, e.at, u.name as recorded_by_name, e.evidence_ref
        from consent_events e
        left join users u on u.shop_id = e.shop_id and u.id = e.recorded_by
       where e.shop_id = $1 and e.customer_id = $2
@@ -55,9 +57,11 @@ export const readCustomer: Handler<typeof contract.readCustomer> = async (tx, ct
       consent: consent.rows.map((row) => ({
         kind: row.kind,
         source: row.source,
+        channel: row.channel,
         at: row.at.toISOString(),
         atLocal: formatShopTime(row.at.getTime()),
         recordedBy: row.recorded_by_name,
+        evidenceRef: row.evidence_ref,
       })),
       history: history.rows.map((row) => ({
         tag: row.tag_no,

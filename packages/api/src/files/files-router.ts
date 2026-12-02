@@ -138,7 +138,7 @@ export function createFilesRouter(deps: FilesRouterDeps): Router {
         userId: session?.userId ?? null,
         clientAddress: clientAddressOf(req),
       });
-      if (!limit.allowed) throw new RateLimitedError();
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
       if (!session) throw new UnauthenticatedError();
       const query = parseInput(uploadQuery, req.query);
       const idempotencyKey = idempotencyKeyOf(req);
@@ -211,7 +211,7 @@ export function createFilesRouter(deps: FilesRouterDeps): Router {
   router.get('/api/files/:fileId/:size', async (req, res, next) => {
     try {
       const limit = await rateLimiter({ operation: 'readFile', userId: null, clientAddress: clientAddressOf(req) });
-      if (!limit.allowed) throw new RateLimitedError();
+      if (!limit.allowed) throw new RateLimitedError(limit.retryAfterSeconds);
       const { fileId, size } = req.params;
       const refused = new NotFoundError('File', fileId);
       const secondsLeft = verifyLink(key, fileId, size, req.query.exp, req.query.sig, clock.now());

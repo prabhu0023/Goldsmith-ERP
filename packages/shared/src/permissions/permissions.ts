@@ -127,6 +127,10 @@ export const OPERATION_RULES = {
   readCustomer: shopFloor,
   findCustomerByPhone: shopFloor,
   recordConsent: shopFloor,
+  listConsentHistory: shopFloor,
+  // Deletion requests (EP-39-S7, S8): staff and owner record and list; the owner decides (below).
+  createDeletionRequest: shopFloor,
+  listDeletionRequests: shopFloor,
   onboardCustomer: shopFloor,
   sendWishes: shopFloor,
   sendBroadcast: shopFloor,
@@ -197,6 +201,10 @@ export const OPERATION_RULES = {
   // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
   readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
+  decideDeletionRequest: ownerOnly('Only the owner can decide a deletion request.'),
+  // Access review (EP-39-S12).
+  readAccessReview: ownerOnly('Only the owner can run the access review.'),
+  recordAccessReview: ownerOnly('Only the owner can run the access review.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
   upsertScale: ownerOnly('Only the owner can change the scales.'),
   readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },

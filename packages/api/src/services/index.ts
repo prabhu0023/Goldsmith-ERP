@@ -15,6 +15,7 @@ import { listMyNotifications } from '../notifications/list-my-notifications.js';
 import { markNotificationRead } from '../notifications/mark-notification-read.js';
 import { readNotificationDelivery } from '../notifications/read-notification-delivery.js';
 import type { Handlers } from '../pipeline/registry.js';
+import { privacyHandlers } from '../privacy/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
 import { createReturnEntry } from '../pool/create-return-entry.js';
@@ -77,6 +78,7 @@ export function createServiceHandlers(deps: UserHandlerDeps): Handlers<typeof co
     ...createDesignHandlers(deps),
     ...createJobHandlers(deps),
     ...customerHandlers,
+    ...privacyHandlers,
     ...scaleHandlers,
     ...liveHandlers,
   };

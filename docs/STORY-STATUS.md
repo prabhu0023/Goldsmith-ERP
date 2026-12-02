@@ -8,7 +8,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | --- | --- | --- | --- | --- | --- | --- |
 | [EP-01](stories/EP-01-stories.md) | 13 | 10 | 1 | 2 | 0 | 0 |
 | [EP-02](stories/EP-02-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
-| [EP-03](stories/EP-03-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
+| [EP-03](stories/EP-03-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-04](stories/EP-04-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-05](stories/EP-05-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-06](stories/EP-06-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
@@ -44,20 +44,19 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-36](stories/EP-36-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-37](stories/EP-37-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-38](stories/EP-38-stories.md) | 10 | 1 | 8 | 1 | 0 | 0 |
-| [EP-39](stories/EP-39-stories.md) | 15 | 0 | 0 | 15 | 0 | 0 |
+| [EP-39](stories/EP-39-stories.md) | 15 | 6 | 8 | 1 | 0 | 0 |
 | [EP-40](stories/EP-40-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
 | [EP-41](stories/EP-41-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-42](stories/EP-42-stories.md) | 15 | 0 | 0 | 0 | 0 | 15 |
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 179 | 57 | 306 | 5 | 39 |
+| Total | 586 | 186 | 64 | 292 | 5 | 39 |
 
 ## Partial stories
 
 - EP-01-S6 Developer can configure each environment from environment variables only: AC3-5 (staging and production values, production database access, hidden production secrets) need the cloud environments (D1a).
 - EP-02-S1 Developer can apply and track schema migrations in every environment: AC5 (deploy applies migrations before the api serves) waits for the staging deploy (EP-01-S12, D1a).
-- EP-03-S11 System can expose a rate-limit hook for EP-39 to fill in: the rate-limit hook is not called for GET /api/contract-version or an unknown operation name (FU-003, EP-39).
 - EP-06-S1 System can store audit entries that cannot be updated or deleted: AC5 (grants check run in CI against staging) waits for staging (FU-008, D1a).
 - EP-06-S2 System can write an audit entry in the same transaction as every state change: one call writes more than one audit entry for createUser, createFirstOwner, updateUserRole and deactivateUser, so "exactly one entry" is not met (FU-009, EP-40).
 - EP-07-S2 System can stamp each event with a sequence number, entity id and version: AC5 (stock screen shows the refetched piece) needs the piece read of EP-22 and a live stock screen (FU-012, FU-013).
@@ -112,5 +111,13 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-38-S8 Operator can follow a written restore drill and record its duration: go-live sign-off needs staging (AC4) and the drill reminder is cloud work (AC5) (FU-018).
 - EP-38-S9 Operator can list sends made after a restore point for follow-up: the provider message id, template and status are stored by EP-11 but filled for WhatsApp only by EP-12; no repeat wish needs EP-33 (FU-018).
 - EP-38-S10 System can delete backups after the retention period: continuous-log retention (AC3) and S3 noncurrent-version expiry (AC4) are cloud work (FU-018).
+- EP-39-S2 System can rate-limit sign-in, reset-link and edit-token requests and entries: the edit-token entry limit (AC4, EP-25-S9) is not built, the D4 review (AC6) ran locally and waits for staging, and `trust proxy` is not set (FU-100, FU-006).
+- EP-39-S3 System can apply a general request limit per user and address: the public showcase read (AC5) waits for EP-34-S14b, and the provisional limit values are tuned in staging (FU-108).
+- EP-39-S5 System can withdraw consent from a WhatsApp opt-out reply: `recordOptOutReply` is built but not wired to the EP-12 webhook, the inbound message is not stored and only `STOP` is matched (FU-101).
+- EP-39-S6 System can check consent at send time for wishes and broadcasts: `consentAtSend` is built but not called by the EP-12-S5, EP-33 and EP-34 send paths, which also record `skipped` or `opted_out` recipients (FU-102).
+- EP-39-S9 System can erase a customer's personal data across records and files: G22, D10 outside tools, re-applying after a restore (EP-38), `leads.customer_id` (EP-28), the deadline and who may request, and staff and karigar phones are open (FU-107).
+- EP-39-S10 System can write token references instead of token values in audit: the edit-apply flow (EP-25), stored WhatsApp messages (EP-12-S11) and log redaction (EP-37-S2) are not covered yet (FU-103).
+- EP-39-S13 Operator can rotate secrets by a written procedure: the staging rotations (AC2, AC3) and the cloud provider's console steps are cloud work (D1a, FU-104).
+- EP-39-S15 Owner can accept or close each penetration test finding: the external test on staging is not run; who carries it out and when are open (FU-106).
 
 Open follow-ups are in `docs/followups.md`. The EP-38 acceptance map is in `docs/setup/backup.md`.
