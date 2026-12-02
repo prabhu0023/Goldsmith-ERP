@@ -14,6 +14,7 @@ import { installationShop } from './auth/installation-shop.js';
 import { passwordHasher } from './auth/password-hash.js';
 import { matrixPermissionCheck } from './auth/permission-check.js';
 import type { Config } from './config.js';
+import { createEmailWebhookRouter, type EmailIntakeAppDeps } from './email-intake/email-webhook-router.js';
 import { createFileHandlers } from './files/file-handlers.js';
 import { createFilesRouter, type FilesDeps } from './files/files-router.js';
 import { checkDatabase, withTimeout } from './health-check.js';
@@ -78,6 +79,8 @@ export interface AppDeps {
   metrics?: RequestMetrics;
   /** WhatsApp (EP-12): the provider for templates and the /health whatsapp key, and the webhook. */
   whatsapp: WhatsAppAppDeps;
+  /** The SES email webhook (EP-29-S2); given only when EMAIL_INTAKE_MODE=ses. */
+  emailIntake?: EmailIntakeAppDeps;
 }
 
 /** The sign-in dependencies from config, with `overrides` on top. */
@@ -217,6 +220,21 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
         installationShop: auth.installationShop,
         maxBodyBytes: config.maxBodyBytes,
         log: webhook.log ?? console.warn,
+      }),
+    );
+  }
+  // The inbound email webhook (EP-29-S2): SNS-signed, no session; ses mode only.
+  const emailIntake = deps.emailIntake;
+  if (emailIntake) {
+    app.use(
+      createEmailWebhookRouter({
+        ...emailIntake,
+        pool,
+        clock,
+        rateLimiter,
+        installationShop: auth.installationShop,
+        maxBodyBytes: config.maxBodyBytes,
+        log: emailIntake.log ?? console.warn,
       }),
     );
   }

@@ -2,6 +2,9 @@ import type pg from 'pg';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
 import { auditGrantProblems } from './db/app-role.js';
+import { emailIntakeJob } from './email-intake/email-intake-job.js';
+import { s3EmailSource } from './email-intake/email-source.js';
+import { httpsCertFetcher, httpsConfirmSubscription } from './email-intake/sns-verify.js';
 import { createPool } from './db/connection.js';
 import { fileRetentionJob } from './files/file-retention.js';
 import type { FilesDeps } from './files/files-router.js';
@@ -18,7 +21,8 @@ import { installationShop } from './auth/installation-shop.js';
 import { loadShopContext } from './db/shop-context.js';
 import { syncSenderIdentities } from './whatsapp/sender-identities.js';
 import { whatsappWebhookJob } from './whatsapp/inbound.js';
-import { recordingLeadIntake } from './whatsapp/lead-intake.js';
+import { scheduleWhatsAppLeadBackfill } from './whatsapp/lead-backfill.js';
+import { whatsappLeadIntake } from './whatsapp/lead-intake.js';
 import { whatsAppFromConfig } from './whatsapp/whatsapp-config.js';
 import { type AlertRoute, createAlertRoute, jobFailedAlert, sendFailedAlert } from './observability/alerts/alert-route.js';
 import { defaultLogger } from './observability/logger.js';
@@ -117,6 +121,15 @@ async function start(): Promise<void> {
     }
   }
   console.log(`[whatsapp] delivery mode ${whatsapp.mode}`);
+  if (pool) {
+    // Messages stored before EP-29 made leads get theirs once (FU-EP12-03); the run is idempotent.
+    try {
+      const shopId = await installationShop(pool);
+      if (shopId !== null) await scheduleWhatsAppLeadBackfill(pool, await loadShopContext(pool, shopId), systemClock.now());
+    } catch (err) {
+      console.error(`[whatsapp] could not schedule the lead backfill: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   // Structured JSON log lines on stdout, one request id across api, jobs, notices and live (EP-37-S1).
   const logger = defaultLogger;
   // Alerts to the developer by email (ALERT_EMAIL) through the same sender, stored in ops_alerts (EP-37).
@@ -157,23 +170,37 @@ async function start(): Promise<void> {
           whatsappWebhookJob({
             pool,
             provider: whatsapp.provider,
-            intake: recordingLeadIntake(),
+            intake: whatsappLeadIntake(),
             files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
             optOutKeywords: whatsapp.webhook.optOutKeywords,
           }),
         ]
       : notifyJobs;
+  // Email intake (EP-29-S2): SES -> S3 + SNS webhook, only when EMAIL_INTAKE_MODE=ses.
+  const emailIntake = config.emailIntake;
+  console.log(`[email] intake mode ${config.emailIntakeMode}`);
+  const intakeJobs =
+    pool && emailIntake
+      ? [
+          ...baseJobs,
+          emailIntakeJob({
+            pool,
+            source: s3EmailSource(emailIntake.region),
+            files: files && { storage: files.storage, clock: systemClock, limits: files.limits, log: files.log },
+          }),
+        ]
+      : baseJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
-        ...baseJobs,
+        ...intakeJobs,
         fileRetentionJob({
           storage,
           retention: { poDays: config.fileRetentionPoDays, standardDays: config.fileRetentionStandardDays },
           log: console.log,
         }),
       ]
-    : baseJobs;
+    : intakeJobs;
   let scheduler: Scheduler | undefined;
   // The live channel (EP-07): one per process, serving GET /api/live (Server-Sent Events, D3).
   const live: LiveChannel | undefined = pool
@@ -207,6 +234,15 @@ async function start(): Promise<void> {
     live,
     rateLimiter,
     whatsapp: { provider: whatsapp.provider, webhook: whatsapp.webhook },
+    ...(emailIntake
+      ? {
+          emailIntake: {
+            settings: emailIntake,
+            fetchCert: httpsCertFetcher(),
+            confirmSubscription: httpsConfirmSubscription(),
+          },
+        }
+      : {}),
     logger,
     alerts,
     metrics,

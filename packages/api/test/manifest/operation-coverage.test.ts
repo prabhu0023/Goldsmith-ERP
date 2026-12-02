@@ -44,6 +44,9 @@ const MANIFEST: Record<string, Row> = {
   listLeads: row('leads/inbox.test.ts', 'leads/inbox.test.ts', { na: 'no business rule: every tab is a list, an empty one answers items: [] (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
   readLead: row('leads/inbox.test.ts', MATRIX_VALIDATION, 'leads/inbox.test.ts', 'leads/inbox.test.ts'),
   startWorkingLead: row('leads/start-working.test.ts', MATRIX_VALIDATION, 'leads/start-working.test.ts', 'leads/start-working.test.ts'),
+  // EP-29: keep a lead that needs a glance, close it as not an order.
+  confirmLead: row('leads/confirm-lead.test.ts', MATRIX_VALIDATION, 'leads/confirm-lead.test.ts', 'leads/confirm-lead.test.ts'),
+  markLeadNotAnOrder: row('leads/not-an-order.test.ts', MATRIX_VALIDATION, 'leads/not-an-order.test.ts', 'leads/not-an-order.test.ts'),
   readLateLeads: row('leads/inbox.test.ts', { na: ok }, { na: 'no business rule: no late lead answers count 0 and sentence null (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),

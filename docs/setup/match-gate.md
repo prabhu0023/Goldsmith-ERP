@@ -42,9 +42,11 @@ A release moves every piece `draft → in_stock`, sets `released_at`, `released_
 In this order:
 
 1. Not stopped: "Only a stopped parcel can be sent back.", "Only a stopped parcel can have a tag re-checked." or "Only a stopped parcel needs this.".
-2. An open raised problem: "Clear the raised problem first."
-3. Old version: 409.
-4. Re-check of a tag from another parcel: "TAG-8841 is not in this parcel.". An accept-loss with a short reason: "Say why this loss is acceptable. It is kept against your name."; one that no longer mismatches: "This parcel does not have a loss to accept.".
+2. Already sent back (`resolution` `sent_back`): "This parcel was sent back; it is with the karigar." for all three; `parcel-clear` disables the three ways out and shows the same line. The karigar's next hand-over resets the parcel.
+3. An open raised problem: "Clear the raised problem first."
+4. Old version: 409.
+5. Send-back only, the job's state (EP-19-S6): a stopped job "This job is stopped. Only the owner can start it again.", a cancelled one "This job was cancelled.".
+6. Re-check of a tag from another parcel: "TAG-8841 is not in this parcel.". An accept-loss with a short reason: "Say why this loss is acceptable. It is kept against your name."; one that no longer mismatches: "This parcel does not have a loss to accept.".
 
 Staff get 403 `forbidden` with the sentence from `permissions.ts`.
 
@@ -88,7 +90,7 @@ Engineering choices:
 
 ## EP-22 hook
 
-Every piece move goes through `moveParcelPieces(tx, ctx, { parcel, from, to, operation, onlyPieceId? })` in `packages/api/src/parcels/move-parcel-pieces.ts`. It locks the pieces in tag order, sets the status (and `in_stock_at` on `in_stock`), and writes one `piece_state_changed` entry per piece. The operations are `parcel_stop`, `parcel_reopen`, `parcel_recheck`, `parcel_send_back`, `parcel_release` and `parcel_accept_loss`. Whichever of EP-22 and EP-23 merges second replaces its body with EP-22's `updatePieceState(tx, ctx, { tagNos, to, operation })`, which also emits `parcel.released` (FU-EP23-02). EP-23 adds no `parcel.released` topic. Until then, S4 AC4 (stock updates live) waits for EP-22.
+Every piece move goes through `moveParcelPieces(tx, ctx, { parcel, from, to, operation, onlyPieceId? })` in `packages/api/src/parcels/move-parcel-pieces.ts`. It picks the parcel's pieces in the `from` states and passes them to EP-22's `updatePieceState(tx, ctx, { tagNos, to, operation })` (`packages/api/src/stock/update-piece-state.ts`), the one writer of `pieces.status`. That checks the transition table, writes one `piece_state_transitions` row and one `piece_state_changed` entry per piece (the operation is in the entry's detail, not its reference), and emits `parcel.released` when the pieces enter stock. The operations are `parcel_stop`, `parcel_reopen`, `parcel_recheck`, `parcel_send_back`, `parcel_release` and `parcel_accept_loss`. EP-23 adds no `parcel.released` topic of its own. The send-back reset (EP-20 `hand-over.ts`) deletes the draft pieces' transition rows with the pieces; their audit entries stay. S4 AC4 (stock updates live) has the server half: `parcel.released` is emitted and the web refetches `listPieces`; no two-browser check of it has been run yet (FU-EP23-02).
 
 ## Acceptance map
 
@@ -126,4 +128,4 @@ Set up with `npm run db:reset && npm run db:seed` on `goldsmith_dev_f`, password
 
 The seed has no parcel at 11 of 12 on the match screen, so step 4 replaces the plan's "12th tag" run with a re-check save; both arrive as `tag.saved`, which refetches `readParcelVerdict`. The 12th-tag case is covered by `live-verdict.test.ts` "S3 AC1".
 
-Found in the run: with an earlier gap history of only 0 mg, `usualLine` says "close to his usual" for a 138 mg gap, because the ratio is taken as 0 when the history sums to 0. This is noted for review; it is not changed here.
+Found in the run: with an earlier gap history of only 0 mg, `usualLine` said "close to his usual" for a 138 mg gap. Fixed after review: a gap above 0 against an all-zero history reads "Today: 138 mg — his earlier parcels all weighed up." with "This is not his normal polishing loss.".

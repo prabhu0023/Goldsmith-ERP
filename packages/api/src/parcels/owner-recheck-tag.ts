@@ -18,6 +18,8 @@ export const ownerRecheckTag: Handler<typeof contract.ownerRecheckTag> = async (
   const shopId = ctx.shop.shopId;
   const parcel = await lockParcel(tx, ctx, input.parcelId);
   if (parcel.status !== 'stopped') throw new DomainError(MATCH_MESSAGES.onlyStoppedRecheck);
+  // Sent back: the parcel is with the karigar until his next hand-over resets it.
+  if (parcel.resolution === 'sent_back') throw new DomainError(MATCH_MESSAGES.sentBack);
   await assertNoOpenProblem(tx, ctx, parcel.id);
   assertParcelVersion(parcel, input.version);
   const piece = await lockPiece(tx, ctx, input.tagNo);

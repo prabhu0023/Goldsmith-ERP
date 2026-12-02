@@ -42,6 +42,7 @@ export type AuditActor =
 export const SYSTEM_ACTORS = {
   scheduler: 'Scheduler',
   whatsappIntake: 'WhatsApp intake',
+  emailIntake: 'email intake',
 } as const;
 
 export interface AuditWrite {

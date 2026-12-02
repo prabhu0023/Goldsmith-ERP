@@ -29,7 +29,6 @@ const ALLOWED = [
   'components/home/StaffToday.tsx',
   'components/home/util.ts',
   'components/leads/ConvertLead.tsx',
-  'components/leads/LeadReview.tsx',
   'components/leads/OrderCopyBuilder.tsx',
   'components/marketing/Broadcast.tsx',
   'components/marketing/CatalogueShare.tsx',

@@ -17,6 +17,8 @@ const MIN_REASON = 3;
 export const ownerAcceptLoss: Handler<typeof contract.ownerAcceptLoss> = async (tx, ctx, input) => {
   const parcel = await lockParcel(tx, ctx, input.parcelId);
   if (parcel.status !== 'stopped') throw new DomainError(MATCH_MESSAGES.onlyStoppedLoss);
+  // Sent back: the parcel is with the karigar until his next hand-over resets it.
+  if (parcel.resolution === 'sent_back') throw new DomainError(MATCH_MESSAGES.sentBack);
   await assertNoOpenProblem(tx, ctx, parcel.id);
   assertParcelVersion(parcel, input.version);
   const reason = input.reason.trim();

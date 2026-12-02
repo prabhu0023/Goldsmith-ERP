@@ -4,9 +4,10 @@
  * `sent_back` and no re-check piece; its pieces held by the owner go back to `draft` (user answer
  * A: EP-20-S7's hand-over reset clears a parcel of draft pieces only, FU-EP23-07); the job, when
  * there is one, is `on_bench` again and its screens (the karigar's too, with no gap) are told.
- * The karigar's next hand-over resets the same parcel.
+ * The karigar's next hand-over resets the same parcel. A parcel already sent back is refused, and
+ * so is a cancelled or stopped job (the EP-19-S6 job state rules); nothing changes.
  */
-import { type contract, DomainError, MATCH_MESSAGES } from '@goldsmith/shared';
+import { type contract, DomainError, JOB_MESSAGES, MATCH_MESSAGES } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { updateVersioned } from '../db/versioned.js';
 import { emitJobChanged } from '../karigar-jobs/job-store.js';
@@ -19,8 +20,29 @@ export const ownerSendBack: Handler<typeof contract.ownerSendBack> = async (tx, 
   const shopId = ctx.shop.shopId;
   const parcel = await lockParcel(tx, ctx, input.parcelId);
   if (parcel.status !== 'stopped') throw new DomainError(MATCH_MESSAGES.onlyStoppedSendBack);
+  // Sent back: the parcel is with the karigar until his next hand-over resets it.
+  if (parcel.resolution === 'sent_back') throw new DomainError(MATCH_MESSAGES.sentBack);
   await assertNoOpenProblem(tx, ctx, parcel.id);
   assertParcelVersion(parcel, input.version);
+  let locked: { id: string; code: string; karigar_id: string; status: string; version: number } | null = null;
+  if (parcel.job_id !== null) {
+    const { rows } = await tx.client.query<{
+      id: string;
+      code: string;
+      karigar_id: string;
+      status: string;
+      stopped: boolean;
+      cancelled_at: Date | null;
+      version: number;
+    }>('select id, code, karigar_id, status, stopped, cancelled_at, version from karigar_jobs where shop_id = $1 and id = $2 for update', [
+      shopId,
+      parcel.job_id,
+    ]);
+    const row = rows[0];
+    if (row.cancelled_at !== null) throw new DomainError(JOB_MESSAGES.cancelled);
+    if (row.stopped) throw new DomainError(JOB_MESSAGES.stopped);
+    locked = row;
+  }
   const result = await evaluateLocked(tx, ctx, parcel);
   await tx.client.query(`update parcels set resolution = 'sent_back', recheck_piece_id = null where shop_id = $1 and id = $2`, [
     shopId,
@@ -28,12 +50,7 @@ export const ownerSendBack: Handler<typeof contract.ownerSendBack> = async (tx, 
   ]);
   const moved = await moveParcelPieces(tx, ctx, { parcel, from: ['with_owner'], to: 'draft', operation: 'parcel_send_back' });
   let job: { code: string; before: string } | null = null;
-  if (parcel.job_id !== null) {
-    const { rows } = await tx.client.query<{ id: string; code: string; karigar_id: string; status: string; version: number }>(
-      'select id, code, karigar_id, status, version from karigar_jobs where shop_id = $1 and id = $2 for update',
-      [shopId, parcel.job_id],
-    );
-    const locked = rows[0];
+  if (locked !== null) {
     const updated = await updateVersioned<{ version: number }>(tx.client, ctx.shop, {
       table: 'karigar_jobs',
       id: locked.id,

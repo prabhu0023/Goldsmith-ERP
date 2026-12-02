@@ -63,6 +63,11 @@ const detail = (over: Partial<LeadDetail> = {}): LeadDetail => ({
     { name: 'Kundan Choker', style: 'Kundan', qty: 1, approxWeightG: null },
   ],
   attachmentFileIds: [],
+  message: null,
+  senderLabel: null,
+  receivedAt: null,
+  fields: [],
+  copies: null,
   ...over,
 });
 const readLead = (leadId = 'LD-2026-214') => defineQuery({ op: 'readLead', input: { leadId } });

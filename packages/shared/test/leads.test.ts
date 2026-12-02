@@ -1,11 +1,15 @@
 /** The shared lead rules (EP-28-S2, S3, S7, S8, S10, S11) and the lead operations' contract. */
 import { describe, expect, it } from 'vitest';
 import {
+  assertCanConvert,
   assertCanStartWorking,
   assertLeadDraft,
   contract,
   DomainError,
   HOUR,
+  intakeFields,
+  intakeTitle,
+  LEAD_DUPLICATE_WINDOW_MINUTES,
   LEAD_MESSAGES,
   LEAD_TABS,
   leadAlertPayload,
@@ -158,5 +162,51 @@ describe('lead contract (EP-28)', () => {
     expect(contract.listLeads.input.safeParse({ tab: 'glance' }).success).toBe(true);
     expect(contract.listLeads.input.safeParse({ tab: 'late' }).success).toBe(false);
     expect(contract.listLeads.input.safeParse({}).success).toBe(false);
+  });
+});
+describe('automatic intake rules (EP-29)', () => {
+  it('refuses to convert a lead that still needs a glance, and lets a checked lead through (S9 AC4)', () => {
+    expect(() => assertCanConvert('needs_glance')).toThrow(new DomainError('Check and keep this lead before converting it.'));
+    for (const state of ['opened', 'being_worked'] as const) expect(() => assertCanConvert(state)).not.toThrow();
+  });
+  it('holds the EP-29 sentences and a 30 minute duplicate window', () => {
+    expect(LEAD_MESSAGES.alreadyOpened).toBe('This lead has already been opened.');
+    expect(LEAD_MESSAGES.keepItemRequired).toBe('Add at least one item the customer wants.');
+    expect(LEAD_MESSAGES.keepNeededByDate).toBe('The needed-by date is not a valid date.');
+    expect(LEAD_MESSAGES.notAnOrderReason).toBe('Not an order');
+    expect(LEAD_DUPLICATE_WINDOW_MINUTES).toBe(30);
+  });
+  const wa = { channel: 'whatsapp', subject: null, senderLabel: '+91 98401 55504', hasText: true, matchedName: null, broadcastReply: false } as const;
+  it('titles a WhatsApp lead by the matched name, else the phone (S3, S7)', () => {
+    expect(intakeTitle({ ...wa, matchedName: 'Ramesh Sharma' })).toBe('Ramesh Sharma');
+    expect(intakeTitle(wa)).toBe('WhatsApp from +91 98401 55504');
+  });
+  it('titles a photo with no text as one we could not read (S6 AC1)', () => {
+    expect(intakeTitle({ ...wa, senderLabel: '+91 90037 44120', hasText: false })).toBe('A photo we could not read · +91 90037 44120');
+  });
+  it('titles a broadcast reply by the customer (S11 AC1)', () => {
+    expect(intakeTitle({ ...wa, matchedName: 'Priya Iyer', broadcastReply: true })).toBe('Priya Iyer · replied to the broadcast');
+  });
+  it('titles an email by its subject, else by the sender (S2 AC5)', () => {
+    const email = { ...wa, channel: 'email', senderLabel: 'Sri Murugan Jewellers' } as const;
+    expect(intakeTitle({ ...email, subject: ' PO 4471 rope chains ' })).toBe('PO 4471 rope chains');
+    expect(intakeTitle({ ...email, subject: '' })).toBe('Email from Sri Murugan Jewellers');
+    expect(intakeTitle({ ...email, subject: null, hasText: false })).toBe('A message we could not read · Sri Murugan Jewellers');
+  });
+  it('puts the text in "What they want", flagged, and the customer flagged unless matched by phone (S6, S7)', () => {
+    expect(intakeFields({ text: ' 2 haram 80g ', customerName: 'Ramesh Sharma', matched: true })).toEqual({
+      fields: [
+        { key: 'customer', label: 'Customer', value: 'Ramesh Sharma', flagged: false },
+        { key: 'items', label: 'What they want', value: '2 haram 80g', flagged: true },
+      ],
+      confidence: 'unsure',
+    });
+    expect(intakeFields({ text: null, customerName: 'Unknown sender', matched: false })).toEqual({
+      fields: [
+        { key: 'customer', label: 'Customer', value: 'Unknown sender', flagged: true },
+        { key: 'items', label: 'What they want', value: 'Could not read', flagged: true },
+      ],
+      confidence: 'unreadable',
+    });
   });
 });

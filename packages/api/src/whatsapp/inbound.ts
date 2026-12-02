@@ -15,8 +15,8 @@
  *      through EP-09 Create Inbound file, keyed `<wamid>:<media id>` (S8 AC1, AC4); the download
  *      stops at EP-09's size limit; a refused file is a note in the handoff and the message still
  *      goes on (S8 AC3);
- *   5. is handed to lead intake with the replied-to OutboundMessage when Meta names it (S7 AC4),
- *      and handed_to_lead_code, media_file_ids and processed_at are set in this transaction
+ *   5. is handed to lead intake with the replied-to OutboundMessage when Meta names it (S7 AC4)
+ *      and the stored received_at (the lead's arrival, EP-29-S3 AC2), and handed_to_lead_code, media_file_ids and processed_at are set in this transaction
  *      (S7 AC5).
  * Each receipt goes to applyReceipt (receipts.ts) and each template status update to
  * applyTemplateStatus (templates.ts).
@@ -117,8 +117,8 @@ async function processMessage(
      on conflict (shop_id, provider_message_id) do nothing`,
     [shop.shopId, message.id, phone, text, receivedAt, windowEnds, `whatsapp:${message.id}`],
   );
-  const { rows } = await tx.client.query<{ id: string; processed_at: Date | null }>(
-    'select id, processed_at from whatsapp_inbound_messages where shop_id = $1 and provider_message_id = $2 for update',
+  const { rows } = await tx.client.query<{ id: string; processed_at: Date | null; received_at: Date }>(
+    'select id, processed_at, received_at from whatsapp_inbound_messages where shop_id = $1 and provider_message_id = $2 for update',
     [shop.shopId, message.id],
   );
   const row = rows[0];
@@ -161,6 +161,7 @@ async function processMessage(
     mediaFileIds: media.fileIds,
     notKeptNotes: media.notes,
     repliedToOutboundCode: replied?.code ?? null,
+    receivedAt: row.received_at,
   });
   await tx.client.query(
     `update whatsapp_inbound_messages

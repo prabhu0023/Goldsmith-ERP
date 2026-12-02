@@ -84,7 +84,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S4: Staff can release an exact match into stock
 
 - **Story ID:** EP-23-S4
-- **Status:** Partial: AC4 (the stock screen updates live) waits for EP-22's `updatePieceState` and `parcel.released` (FU-EP23-02).
+- **Status:** Partial: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - **Title:** Staff can release an exact match into stock
 - **As a:** Staff
 - **I want:** to press "Release 12 pieces into stock" on `parcel-match` when the verdict is `exact` and every piece has passed its three quality checks, with the note "Releasing also closes Mahesh Soni's job and settles the gold issued against it."
@@ -220,7 +220,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
   3. Given Rajesh Verma (Staff) sends the same request, when the server checks the role, then it refuses with `forbidden` and nothing changes.
   4. Given the parcel is open or released, when Sanjay sends it back, then the server refuses with "Only a stopped parcel can be sent back."
   5. Given a raised problem is open on the parcel, when Sanjay presses "Send it back", then the server refuses with "Clear the raised problem first." and the screen shows "Clear the raised problem first. The three ways out open once it is cleared."
-- **Rules enforced on the server:** Create Send-back is Owner only (EP-05-S2). The parcel must be `stopped` with no open raised problem (FR-23-14, BR-23-7; seeded in tests until EP-24). The job moves to `on_bench` through the EP-19-S6 job state rules. Parcel and job change in one transaction.
+- **Rules enforced on the server:** Create Send-back is Owner only (EP-05-S2). The parcel must be `stopped` with no open raised problem (FR-23-14, BR-23-7; seeded in tests until EP-24). The job moves to `on_bench` through the EP-19-S6 job state rules: a stopped job is refused with "This job is stopped. Only the owner can start it again." and a cancelled one with "This job was cancelled.". Once sent back, send-back, re-check and accept-loss are refused with "This parcel was sent back; it is with the karigar." until the karigar's next hand-over resets the parcel, and `parcel-clear` disables them with that line (user decision in the EP-23 review). Parcel and job change in one transaction.
 - **Live events emitted / consumed:** Emitted after commit: "Karigar job status changed" (the karigar sees a job to hand over again, never the gaps). Consumed: none.
 - **Audit entry written:** Yes: actor (Sanjay Seth), time, entity (parcel id), action `parcel_sent_back`, before (`resolution` empty, job status), after (`resolution` `sent_back`, job `on_bench`), with the gap and ceiling at the time.
 - **Data changes:** Updates `parcels` (`resolution`, `recheckPieceId`) and `karigar_jobs.status`. Migration adds `resolution` (check constraint: `sent_back`, `rechecking`, `loss_accepted`) to `parcels` if EP-21-S1 did not. Adds Create Send-back to the shared contract. Ports `ownerSendBack`.
@@ -317,7 +317,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 - **Acceptance criteria (Given / When / Then):**
   1. Given Mahesh Soni (KG-02) has released parcels with gold gaps of 0.0280 g, 0.0330 g, 0.0300 g, 0.0290 g, 0.0350 g and 0.0310 g, when Sanjay Seth opens BATCH-2026-044 on `parcel-clear`, then the panel shows those six newest first with "28 mg … 31 mg" labels and "Kundan and Polki · gold issued this job 447.3000 g".
   2. Given today's gap is 0.1380 g and the six average 0.0310 g, when the panel shows it, then it reads "Today: 138 mg — over four times his usual." and "This is not his normal polishing loss."
-  3. Given a karigar with no released parcel, when the panel shows, then it reads "No earlier parcels to compare with."
+  3. Given a karigar with no released parcel, when the panel shows, then it reads "No earlier parcels to compare with." Given every earlier gap was 0 mg and today's is 0.1380 g, it reads "Today: 138 mg — his earlier parcels all weighed up." and "This is not his normal polishing loss." (user decision in the EP-23 review).
   4. Given Rajesh Verma (Staff) calls Read Karigar recent gaps, when the server checks, then it refuses with `forbidden`.
   5. Given a parcel of KG-02 is released while Sanjay has the panel open, when the release commits, then the panel refetches and the new gap is first.
 - **Rules enforced on the server:** Read Karigar recent gaps is Owner only (EP-05-S2). It returns at most six gaps, newest first, from the EP-16-S10 computation. The "times his usual" figure is computed on the server from integers and rounded down to a whole number for the sentence.

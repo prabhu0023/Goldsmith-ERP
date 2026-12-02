@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(102);
+    expect(AUDIT_ACTIONS).toHaveLength(103);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -95,7 +95,7 @@ describe('audit groups', () => {
     expect(kindsOfGroup('all')).toEqual(AUDIT_ACTIONS);
     // EP-28-S14 AC5: the "Leads" group holds the four lead kinds.
     expect(AUDIT_GROUPS.find((g) => g.id === 'leads')?.label).toBe('Leads');
-    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_work_started', 'lead_lost', 'lead_marked_late']);
+    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late']);
   });
   it('EP-19-S14: the Karigar jobs group holds every job kind, the two new ones included', () => {
     expect(AUDIT_GROUPS.find((g) => g.id === 'jobs')?.label).toBe('Karigar jobs');

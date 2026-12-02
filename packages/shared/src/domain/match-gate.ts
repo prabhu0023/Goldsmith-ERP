@@ -22,12 +22,14 @@ export const MATCH_MESSAGES = {
   onlyStoppedSendBack: 'Only a stopped parcel can be sent back.',
   onlyStoppedRecheck: 'Only a stopped parcel can have a tag re-checked.',
   onlyStoppedLoss: 'Only a stopped parcel needs this.',
+  sentBack: 'This parcel was sent back; it is with the karigar.',
   clearProblemFirst: 'Clear the raised problem first.',
   lossReason: 'Say why this loss is acceptable. It is kept against your name.',
   noLossToAccept: 'This parcel does not have a loss to accept.',
   stoppedNotice: 'Stopped. Only the owner can clear it.',
   everythingMatches: 'Everything matches. Nothing needs the owner.',
   noEarlierParcels: 'No earlier parcels to compare with.',
+  allWeighedUp: 'his earlier parcels all weighed up.',
   notHisNormal: 'This is not his normal polishing loss.',
   clearProblemScreen: 'Clear the raised problem first. The three ways out open once it is cleared.',
 } as const;
@@ -159,15 +161,17 @@ export interface UsualLine {
  * Today's gap against the karigar's recent released gaps (S13, G4: the last six, newest first).
  * The usual is the average of |gap|; the ratio |today| / usual is floored, worked out in whole
  * numbers (|today| × count / Σ|gap|). Twice or more: "Today: 138 mg — over four times his usual."
- * (number words one to ten, digits above); else "Today: 31 mg — close to his usual.". No history:
- * "No earlier parcels to compare with.".
+ * (number words one to ten, digits above); else "Today: 31 mg — close to his usual.". A gap
+ * above 0 when every earlier gap was 0: "Today: 138 mg — his earlier parcels all weighed up.",
+ * not his normal. No history: "No earlier parcels to compare with."
  */
 export function usualLine(todayUnits: number, lastGaps: readonly number[]): UsualLine {
   if (lastGaps.length === 0) return { line: MATCH_MESSAGES.noEarlierParcels, notHisNormal: false };
   const today = Math.abs(todayUnits);
   const total = lastGaps.reduce((a, g) => a + Math.abs(g), 0);
-  const ratio = total === 0 ? 0 : Math.floor((today * lastGaps.length) / total);
   const head = `Today: ${mgText(today)} —`;
+  if (total === 0 && today > 0) return { line: `${head} ${MATCH_MESSAGES.allWeighedUp}`, notHisNormal: true };
+  const ratio = total === 0 ? 0 : Math.floor((today * lastGaps.length) / total);
   if (ratio >= 2) return { line: `${head} over ${countWord(ratio)} times his usual.`, notHisNormal: true };
   return { line: `${head} close to his usual.`, notHisNormal: false };
 }

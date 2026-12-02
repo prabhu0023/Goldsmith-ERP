@@ -8,11 +8,14 @@ import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { Button, Card, PageHeader, Pill, QueryBoundary, ReadError, SectionLabel, StatusChip, cn } from '../ui';
 import { LeadDrawer } from './LeadDrawer';
-import { LEAD_TAB_LABELS, emptyTabSentence, slaLine, tabLabel } from './lead-rows';
+import { emptyTabSentence, LEAD_TAB_LABELS, opensReview, slaLine, tabLabel } from './lead-rows';
 import type { LeadRow, LeadTab } from './lead-rows';
 import { sourceLabel } from './util';
 const sourceIcon: Record<LeadSource, typeof Mail> = { whatsapp: MessageCircle, email: Mail, counter: Store };
-/** The leads inbox (EP-28-S6, S7). Staff and the owner; rows, counts, ages and SLA labels come from the server. */
+/**
+ * The leads inbox (EP-28-S6, S7). Staff and the owner; rows, counts, ages and SLA labels come from the server.
+ * A lead that needs a glance opens lead-review to be checked and kept (EP-29-S8); any other opens the drawer.
+ */
 export function LeadInbox() {
   const { can } = useSession();
   if (!can('listLeads')) {
@@ -76,7 +79,7 @@ function Inbox() {
           <ul className="space-y-3">
             {list.items.map((l) => (
               <li key={l.leadId}>
-                <LeadRowCard lead={l} onOpen={() => setSelected(l.leadId)} />
+                <LeadRowCard lead={l} onOpen={() => (opensReview(l) ? go('lead-review', { leadId: l.leadId }) : setSelected(l.leadId))} />
               </li>
             ))}
           </ul>

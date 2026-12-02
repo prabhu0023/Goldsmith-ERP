@@ -94,7 +94,8 @@ async function resetSentBackParcel(tx: Tx, ctx: OperationCtx, job: LockedJob): P
   });
   if (pieceIds.length > 0) {
     await tx.client.query('delete from attachments where shop_id = $1 and piece_id = any($2)', [ctx.shop.shopId, pieceIds]);
-    // The first tags' state history goes with them (FU-EP23-09); their piece_state_changed entries stay.
+    // The first tags' state history goes with them (FU-EP23-09): a stopped then sent-back parcel's
+    // pieces moved draft → with_owner → draft (EP-23). Their piece_state_changed entries stay.
     await tx.client.query('delete from piece_state_transitions where shop_id = $1 and piece_id = any($2)', [ctx.shop.shopId, pieceIds]);
     await tx.client.query('delete from pieces where shop_id = $1 and id = any($2)', [ctx.shop.shopId, pieceIds]);
   }
