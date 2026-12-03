@@ -18,14 +18,10 @@ export const ROLE_IDS = ['owner', 'staff', 'karigar'] as const satisfies readonl
  * feature epic that ports one into the contract deletes it from here; its rule stays.
  */
 export const PLANNED_OPERATIONS = [
-  'routeLeadItemToStock',
   'releaseHold',
   'confirmDueDate',
   'addBenchPhoto',
   'clearMismatch',
-  'requestScrap',
-  'ownerScrap',
-  'ownerDeclineScrap',
   'onboardCustomer',
   'onboardStaff',
   'sendBroadcast',
@@ -79,8 +75,12 @@ export const OPERATION_RULES = {
   listLeads: shopFloor,
   readLead: shopFloor,
   readLateLeads: shopFloor,
-  routeLeadItemToStock: shopFloor,
+  // Lead conversion (EP-30): the routes of a lead's lines and the stock that matches a line.
+  readLeadRouting: shopFloor,
+  listLeadLineMatches: shopFloor,
   releaseHold: shopFloor,
+  linkLeadLineToStock: shopFloor,
+  unlinkLeadLine: shopFloor,
   createOrderCopyAndJob: shopFloor,
   // The desk's job read and the gold hint (EP-19-S4, S5).
   readJob: shopFloor,
@@ -115,6 +115,11 @@ export const OPERATION_RULES = {
   // Stock (EP-22-S3, S4, S10): the stock list with its counts, and the pure gold on the floor.
   listPieces: shopFloor,
   readStockTotals: shopFloor,
+  // Staff Today home (EP-31): the cards, built on the server for staff and owner.
+  readTodayCards: shopFloor,
+  readShowcaseFigures: shopFloor,
+  listWishesDueToday: shopFloor,
+  findPieceByTerm: shopFloor,
   // Stock-out (EP-26-S6): the seller picker, active staff and the owner.
   listSellers: shopFloor,
   // Stock-out reads (EP-26-S4, S11, S13).
@@ -123,6 +128,10 @@ export const OPERATION_RULES = {
   readStockOutToday: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
+  // EP-27: the request is read by the owner or the person who asked (the handler checks which).
+  readScrapRequest: shopFloor,
+  listPendingScrapRequests: ownerOnly('Only the owner can see the scrap requests waiting for him.'),
+  listAgedPieces: ownerOnly('Only the owner can see the pieces sitting too long.'),
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
   // Scale registry (EP-14): picker, session memory and ceiling; changes to scales are S3–S8

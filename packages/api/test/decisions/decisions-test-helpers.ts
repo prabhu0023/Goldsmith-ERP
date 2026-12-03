@@ -150,21 +150,31 @@ export const addInStock = (h: Harness, s: ParcelShop, tagNo: string, values: Omi
   });
 };
 
-/** A pending scrap request on a piece (written directly: EP-27 creates them later). */
+/** A scrap request on a piece, written directly as `pending`; a decided one is then closed the way EP-27's decision does (decided at and by). */
 export async function addScrapRequest(
   h: Harness,
   s: ParcelShop,
   pieceId: string,
   values: { code?: string; requestedBy?: string | null; requestedAt?: Date; status?: 'pending' | 'scrapped' | 'declined' } = {},
 ): Promise<void> {
+  const code = values.code ?? `SR-${pieceId.slice(0, 8)}`;
   await insertScoped(h.pool, s.shop, 'scrap_requests', {
-    code: values.code ?? `SR-${pieceId.slice(0, 8)}`,
+    code,
     piece_id: pieceId,
     reason: 'Slow mover',
     requested_by_name: values.requestedBy === undefined ? 'Rajesh Verma' : values.requestedBy,
     requested_at: values.requestedAt ?? SERVER_NOW,
-    status: values.status ?? 'pending',
+    status: 'pending',
   });
+  if (values.status !== undefined && values.status !== 'pending') await decideScrapRequest(h, s, code, values.status);
+}
+/** Close a pending request, with the decision columns EP-27's `scrap_requests_decision_matches_status` check needs. */
+export async function decideScrapRequest(h: Harness, s: ParcelShop, code: string, status: 'scrapped' | 'declined'): Promise<void> {
+  await h.pool.query(
+    `update scrap_requests set status = $3, decided_at = now(), decided_by_id = (select id from users where shop_id = $1 order by id limit 1)
+      where shop_id = $1 and code = $2`,
+    [s.shop.shopId, code, status],
+  );
 }
 
 /** Propose an edit through the real operation as `session`; returns the ED code. */

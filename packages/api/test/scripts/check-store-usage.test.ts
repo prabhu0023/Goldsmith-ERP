@@ -25,7 +25,7 @@ function tree(files: Record<string, string>): string {
     'store/selectors.ts': 'export const evaluate = () => 0;',
     'data/seed.ts': 'export const seed = {};',
     'components/people/StaffDirectory.tsx': "import { useSession } from '../../shell/session-context';\nexport const StaffDirectory = () => useSession();",
-    'components/stock/ScrapDecision.tsx': USES_STORE,
+    'components/settings/ScalesRules.tsx': USES_STORE,
   };
   for (const [path, text] of Object.entries({ ...base, ...files })) {
     mkdirSync(dirname(join(src, path)), { recursive: true });
@@ -42,7 +42,7 @@ describe('store usage report (EP-08-S17 AC3, S18 AC1)', () => {
     const res = check(tree({}));
     expect(res.status).toBe(0);
     expect(res.stdout).toContain('1 of 2 screens still use useStore():');
-    expect(res.stdout).toContain('components/stock/ScrapDecision.tsx');
+    expect(res.stdout).toContain('components/settings/ScalesRules.tsx');
     expect(res.stdout).not.toContain('StaffDirectory');
   });
   it('fails with exit 1 when a moved screen imports the store again', () => {

@@ -5,16 +5,33 @@
  * issued from the pool (EP-18-S3), the reference images are attached and the audit entry and the
  * live event are recorded. A refusal anywhere rolls all of it back. The allowance is copied from
  * the karigar at send (decision 1a). No weight is pre-filled from a design (BR-19-8, D9).
+ *
+ * With `leadId` and `lineNo` the send is also the make route of that lead line (EP-30-S5, S2, S9):
+ * the lead row is locked first (lock order: lead, pool, karigar), the order copy stores the lead and
+ * line, the line is routed to the new job, the lead state is settled and `line_routed_make` is audited.
+ * The karigar's reads never carry the lead.
  */
 import { randomUUID } from 'node:crypto';
-import { type contract, JOB_MESSAGES, REFERENCE_MESSAGES, shopDate, shopDateTime } from '@goldsmith/shared';
+import {
+  assertCanRoute,
+  type contract,
+  DomainError,
+  JOB_MESSAGES,
+  LEAD_ROUTE_MESSAGES,
+  REFERENCE_MESSAGES,
+  shopDate,
+  shopDateTime,
+} from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { nextCode } from '../db/codes.js';
+import { updateVersioned } from '../db/versioned.js';
 import { attach } from '../files/attachments.js';
 import { readableFile } from '../files/file-access.js';
 import type { FileLog } from '../files/store-file.js';
 import { assertKarigarActive } from '../karigars/active-check.js';
-import { ValidationError } from '../pipeline/api-errors.js';
+import { type LeadRow, loadLead } from '../leads/lead-store.js';
+import { auditLineRoute, settleLeadState } from '../leads/settle-lead-state.js';
+import { NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { lockPool } from '../pool/lock-pool.js';
 import { postIssue } from '../pool/post-issue.js';
@@ -35,6 +52,24 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
     if (input.karigarId === '') throw new ValidationError('karigarId', JOB_MESSAGES.pickKarigar);
     if (input.dueDate < shopDate(ctx.at.getTime())) throw new ValidationError('dueDate', JOB_MESSAGES.dueDatePast);
 
+    // 1b. A lead line (EP-30-S5): both fields or neither; the lead lock comes before the pool lock.
+    if ((input.leadId === undefined) !== (input.lineNo === undefined)) {
+      throw new ValidationError('lineNo', LEAD_ROUTE_MESSAGES.sayWhichLine);
+    }
+    let leadLine: { lead: LeadRow; lineId: string; lineVersion: number; lineNo: number } | null = null;
+    if (input.leadId !== undefined && input.lineNo !== undefined) {
+      const lead = await loadLead(tx.client, ctx.shop, input.leadId, true);
+      assertCanRoute(lead.state);
+      const line = (
+        await tx.client.query<{ id: string; version: number; route_kind: string | null }>(
+          'select id, version, route_kind from lead_items where shop_id = $1 and lead_id = $2 and position = $3 for update',
+          [ctx.shop.shopId, lead.id, input.lineNo],
+        )
+      ).rows[0];
+      if (!line) throw new NotFoundError('Lead line', `${lead.code} #${input.lineNo}`);
+      if (line.route_kind !== null) throw new DomainError(LEAD_ROUTE_MESSAGES.alreadyRouted);
+      leadLine = { lead, lineId: line.id, lineVersion: line.version, lineNo: input.lineNo };
+    }
     // 2, 3. The pool, then the karigar.
     await lockPool(tx, ctx.shop);
     const karigar = await assertKarigarActive(tx, ctx.shop, input.karigarId);
@@ -98,8 +133,8 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
     await tx.client.query(
       `insert into order_copies (id, shop_id, code, job_id, brief, qty, purity, purity_id, style_id, category_id, design_id,
          target_gross_units, target_net_units, tolerance_units, gold_issued_units, allowance_bp, karigar_id, due_date,
-         created_by, created_by_name, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+         created_by, created_by_name, created_at, lead_id, lead_item_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
       [
         orderCopyId,
         ctx.shop.shopId,
@@ -122,6 +157,8 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
         ctx.by.id,
         ctx.by.name,
         ctx.at,
+        leadLine?.lead.id ?? null,
+        leadLine?.lineId ?? null,
       ],
     );
     await tx.client.query('set constraints karigar_jobs_order_copy_id_fkey immediate');
@@ -134,7 +171,18 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
       await attach(tx, ctx.shop, ctx.by, ctx.at, { file, ownerType: 'order_copy', ownerId: orderCopyCode, role: 'reference' });
     }
 
-    // 10, 11. The audit entry and the live event.
+    // 10. The lead line is routed to the new job and the lead state settled (EP-30-S5, S2).
+    let settled: Awaited<ReturnType<typeof settleLeadState>> | null = null;
+    if (leadLine) {
+      await updateVersioned(tx.client, ctx.shop, {
+        table: 'lead_items',
+        id: leadLine.lineId,
+        expectedVersion: leadLine.lineVersion,
+        set: { route_kind: 'make', route_job_id: jobId, routed_at: ctx.at, routed_by: ctx.by.id },
+      });
+      settled = await settleLeadState(tx, ctx, leadLine.lead);
+    }
+    // 11, 12. The audit entries and the live event.
     await auditChange(tx, ctx, {
       kind: 'order_copy_job_created',
       entityId: jobCode,
@@ -154,11 +202,22 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
         goldIssuedG: input.goldIssuedG,
         allowanceBp: karigar.wastageBp,
         dueDate: input.dueDate,
-        leadId: null,
+        leadId: leadLine?.lead.code ?? null,
         designId: input.designId ?? null,
         referenceImageFileIds: files.map((f) => f.code),
       },
     });
+    if (leadLine && settled) {
+      await auditLineRoute(tx, ctx, {
+        kind: 'line_routed_make',
+        leadCode: leadLine.lead.code,
+        lineNo: leadLine.lineNo,
+        ref: jobCode,
+        summary: `Lead ${leadLine.lead.code} line ${leadLine.lineNo + 1} sent to make as job ${jobCode}`,
+        before: { state: settled.previous, jobId: null },
+        after: { state: settled.state, jobId: jobCode },
+      });
+    }
     await emitJobChanged(tx, ctx, { code: jobCode, karigarId: karigar.id, version: 1, status: 'sent' });
     return { ok: true, id: jobCode };
   };

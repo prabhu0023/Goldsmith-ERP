@@ -8,7 +8,7 @@ import type { EditableField } from '../types/jewellery.js';
 import { EDIT_FIELD_WORDS } from './edits.js';
 import { mgText } from './match-gate.js';
 import { type ProblemCardInput, problemCardTitle, problemRaisedLine } from './problems.js';
-import { formatShopTime, SHOP_TIME_ZONE } from './shop-time.js';
+import { formatShopTime } from './shop-time.js';
 import { unitsToGrams } from './weights.js';
 
 /** The six card kinds of the queue (S1 AC2). */
@@ -60,20 +60,6 @@ export function ownerHeadline(total: number): string {
   if (total <= 0) return 'Nothing needs you';
   if (total === 1) return 'One thing is waiting on you';
   return `${capitalise(numberWord(total))} things are waiting on you`;
-}
-
-const longDate = new Intl.DateTimeFormat('en-US', {
-  timeZone: SHOP_TIME_ZONE,
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-/** "Sunday, 1 November 2026" for the shop's calendar day at `at` (S2 AC3). */
-export function shopLongDate(at: number): string {
-  const p: Record<string, string> = {};
-  for (const part of longDate.formatToParts(at)) if (part.type !== 'literal') p[part.type] = part.value;
-  return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
 }
 
 /**

@@ -25,6 +25,7 @@ import type { Handlers } from '../pipeline/registry.js';
 import { privacyHandlers } from '../privacy/index.js';
 import { problemHandlers } from '../problems/index.js';
 import { decisionsHandlers } from '../decisions/index.js';
+import { todayHandlers } from '../today/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
 import { createReturnEntry } from '../pool/create-return-entry.js';
@@ -39,6 +40,7 @@ import { scaleHandlers } from '../scales/index.js';
 import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
+import { scrapHandlers } from '../scrap/index.js';
 import { stockHandlers } from '../stock/index.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { createWhatsAppHandlers } from '../whatsapp/index.js';
@@ -105,7 +107,9 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...parcelHandlers,
     ...problemHandlers,
     ...decisionsHandlers,
+    ...todayHandlers,
     ...stockHandlers,
+    ...scrapHandlers,
     ...createEditHandlers(deps),
     ...customerHandlers,
     ...leadHandlers,

@@ -184,14 +184,14 @@ Role note: stories where the server stores, checks, locks, counts or audits on i
 ## EP-26-S8: System can void open edits on sold pieces
 
 - **Story ID:** EP-26-S8
-- **Status:** Partial: the call point is built and tested (AC3, AC4); AC1 and AC2 (the proposal becomes void) wait for EP-25-S11 and S14, FU-EP26-01
+- **Status:** Done
 - **Title:** System can void open edits on sold pieces
 - **As a:** System
 - **I want:** the stock-out transaction to call the EP-25-S11 Void open edits function for each piece, with void reason `sold`, after the piece moves to `billed`
 - **So that:** no open proposal can later change a sold piece, and the owner's card for it goes away (FR-26-8, BR-26-7)
 - **Acceptance criteria (Given / When / Then):**
   1. Given ED-102 is open on TAG-8841, when TAG-8841 is stocked out, then in the same transaction ED-102 becomes `void` with void reason `sold` (epic acceptance criterion 4).
-  2. Given ED-102 was `token_sent`, when Sanjay Seth enters its token after the sale, then the server refuses with "This proposal has already been decided." and TAG-8841's weights are unchanged.
+  2. Given ED-102 was `token_sent`, when Sanjay Seth enters its token after the sale, then the server refuses and TAG-8841's weights are unchanged: a weight edit gets "TAG-8841 is billed. Its weights are locked." (the billed check runs first), and an edit of another field gets "This proposal has already been decided."
   3. Given the stock-out is refused because TAG-9040 was already taken, when ED-102 on TAG-8841 is read, then it is still open, because the void ran inside the rolled-back transaction.
   4. Given a stock-out of TAG-9040 with no open proposal, when it commits, then no proposal row changes and no `edit_voided` entry is written.
 - **Rules enforced on the server:** The function is internal and runs after the piece rows are locked and moved to `billed`. Only `proposed` and `token_sent` rows are voided, and their tokens are used up (EP-25-S11). A sale is not refused because an edit is open, under assumption A4.
@@ -232,13 +232,13 @@ Role note: stories where the server stores, checks, locks, counts or audits on i
 ## EP-26-S10: System can freeze a billed piece's weights against every role
 
 - **Story ID:** EP-26-S10
-- **Status:** Partial: the database freeze (AC4) and the drawer line (AC2) are built; AC1 and AC3 (propose, apply, problem and scrap request) wait for EP-25-S2, EP-25-S7, EP-24-S7 and EP-27, FU-EP26-02
+- **Status:** Partial: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 is refused and tested by EP-27 (docs/setup/scrap.md), the owner and staff test is left, FU-EP26-05
 - **Title:** System can freeze a billed piece's weights against every role
 - **As a:** System
 - **I want:** every write path that touches piece weights, purity, HUID, stone count, name or state (edit propose, edit apply, tag save, problem raise, scrap request) to refuse a `billed` piece, with no override for the owner
 - **So that:** a sold piece's record stays exactly as it was billed, for good (FR-26-10, BR-26-3)
 - **Acceptance criteria (Given / When / Then):**
-  1. Given TAG-8841 is `billed`, when Sanjay Seth (Owner) proposes or applies an edit to its `grossG`, then the server refuses with "TAG-8841 is billed. Its weights are frozen." and the piece is unchanged (epic acceptance criterion 3).
+  1. Given TAG-8841 is `billed`, when Sanjay Seth (Owner) proposes or applies an edit to its `grossG`, then the server refuses and the piece is unchanged (epic acceptance criterion 3). Apply says "TAG-8841 is billed. Its weights are locked." and propose says "TAG-8841 is not in stock, so it cannot be edited." (EP-25-S2 AC4); whether the word is "locked" or "frozen" is for the owner to settle (FU-EP22-02).
   2. Given TAG-8841 is `billed`, when Rajesh Verma opens it in the drawer on `stock`, then "Edit tag" and "Add to a sale" are not offered and the drawer shows "Billed · locked" with its invoice number "INV-2026-0855".
   3. Given TAG-8841 is `billed`, when a scrap request or a problem is raised on it, then the server refuses with the EP-24-S7 sentence for problems and the same frozen sentence for scrap.
   4. Given a direct database write test that bypasses the service, when it changes a billed piece's `grossG`, then the database trigger or check refuses it.

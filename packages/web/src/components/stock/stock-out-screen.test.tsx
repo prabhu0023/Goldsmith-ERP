@@ -49,6 +49,7 @@ const piece = (over: Record<string, unknown> = {}) => ({
     designId: null,
     reorderCount: null,
     soldBy: null,
+    scrapRequest: null,
     photoFileIds: [],
     edits: [],
     history: [],

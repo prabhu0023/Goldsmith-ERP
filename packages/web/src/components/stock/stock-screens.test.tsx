@@ -58,6 +58,7 @@ const facts = (over: Record<string, unknown> = {}) => ({
     designId: 'DS-001',
     reorderCount: 3,
     soldBy: null,
+    scrapRequest: null,
     photoFileIds: [],
     edits: [
       { field: 'grossG', before: '48.7000', after: '48.6500', askedBy: 'Rajesh Verma', at: '2026-09-20T06:00:00.000Z' },

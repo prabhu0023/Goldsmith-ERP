@@ -9,6 +9,7 @@ import type { Harness } from '../support/api-harness.js';
 import {
   addInStock,
   addScrapRequest,
+  decideScrapRequest,
   badgesOf,
   hoursBefore,
   newDecisionsShop,
@@ -117,7 +118,7 @@ describeDb('EP-32-S5 open edit proposals and scrap requests as one card each', (
     expect((await queueOf(h, s)).cards).toEqual([]);
     await addScrapRequest(h, s, await addInStock(h, s, 'TAG-3'), { code: 'SR-3' });
     expect((await queueOf(h, s)).cards.map((c) => c.kind)).toEqual(['scrap']);
-    await h.pool.query(`update scrap_requests set status = 'scrapped', decided_at = now() where shop_id = $1 and code = 'SR-3'`, [s.shop.shopId]);
+    await decideScrapRequest(h, s, 'SR-3', 'scrapped');
     expect((await queueOf(h, s)).cards).toEqual([]);
   });
 

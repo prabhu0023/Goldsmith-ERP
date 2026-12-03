@@ -84,6 +84,12 @@ export const OPERATION_AUDIT_KINDS = {
   readLead: null,
   startWorkingLead: ['lead_work_started'],
   readLateLeads: null,
+  // EP-30: reading a lead's routes and matches writes nothing.
+  readLeadRouting: null,
+  listLeadLineMatches: null,
+  // EP-30-S9: a link and an unlink each write one line entry (the make route is on createOrderCopyAndJob).
+  linkLeadLineToStock: ['line_linked_stock'],
+  unlinkLeadLine: ['line_unlinked'],
   // EP-29: keeping a lead and closing it as not an order.
   confirmLead: ['lead_confirmed'],
   markLeadNotAnOrder: ['lead_not_an_order'],
@@ -133,8 +139,17 @@ export const OPERATION_AUDIT_KINDS = {
   readEditProposal: null,
   listPieceEditHistory: null,
   refuseEdit: ['edit_refused'],
-  // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22).
-  stockOut: ['stock_out', 'piece_state_changed'],
+  // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22) and one
+  // edit_voided per open edit proposal on a piece sold (EP-25-S11, EP-26-S8).
+  stockOut: ['stock_out', 'piece_state_changed', 'edit_voided'],
+  // EP-27: a request writes its own entry plus the piece's move to with_owner (EP-22); the reads write none.
+  requestScrap: ['scrap_requested', 'piece_state_changed'],
+  readScrapRequest: null,
+  listPendingScrapRequests: null,
+  // EP-27: scrapping writes its own entry, the piece's move (EP-22) and one edit_voided per open edit it voids; a decline writes its entry and the move back.
+  ownerScrap: ['scrap_marked', 'piece_state_changed', 'edit_voided'],
+  ownerDeclineScrap: ['scrap_declined', 'piece_state_changed'],
+  listAgedPieces: null,
   listSellers: null,
   listStockOuts: null,
   readStockOut: null,
@@ -194,8 +209,8 @@ export const OPERATION_AUDIT_KINDS = {
   // The owner's wish senders and messages (EP-33-S13 AC3); a new message version is registered with EP-12.
   updateWishSenders: ['wish_sender_changed'],
   updateWishTemplate: ['wish_template_changed', 'whatsapp_template_registered'],
-  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
-  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
+  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached; a send for a lead line (EP-30) also writes line_routed_make.
+  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached', 'line_routed_make'],
   readJob: null,
   readSuggestedGold: null,
   acceptJob: ['job_accepted'],
@@ -238,6 +253,11 @@ export const OPERATION_AUDIT_KINDS = {
   readGoldLocations: null,
   listKarigarsWorstFirst: null,
   readAgeingAlert: null,
+  // Staff Today home (EP-31): reads, not audited.
+  readTodayCards: null,
+  readShowcaseFigures: null,
+  listWishesDueToday: null,
+  findPieceByTerm: null,
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
   // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and

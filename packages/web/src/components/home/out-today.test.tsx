@@ -4,16 +4,20 @@ import { createQueryClient } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { stockOutTodayQuery } from '../stock/stock-out-queries';
+import { figuresQuery } from './today-queries';
 import { StaffToday } from './StaffToday';
+const showcase = ok({ ok: true, pureGoldOnFloorG: '1847.2000', sellableCount: 42, heldBackCount: 14, piecesOutTodayCount: 0, goldOutTodayG: '0.0000' });
 async function cache(answer: ReturnType<typeof ok> | null) {
   const fake = fakeApi();
   const clock = fakeTimers();
   const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+  fake.on('readShowcaseFigures', () => showcase);
+  queries.subscribe(figuresQuery, () => {});
   if (answer) {
     fake.on('readStockOutToday', () => answer);
     queries.subscribe(stockOutTodayQuery, () => {});
-    await flush();
   }
+  await flush();
   return queries;
 }
 const today = (piecesOut: number, pureGoldG: string) => ok({ ok: true, piecesOut, pureGoldG });
@@ -39,6 +43,8 @@ describe('gold out today on the homes (EP-26-S13 AC1, AC2)', () => {
     const fake = fakeApi();
     const clock = fakeTimers();
     const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    fake.on('readShowcaseFigures', () => showcase);
+    queries.subscribe(figuresQuery, () => {});
     fake.on('readStockOutToday', (_i, _o, n) => (n === 1 ? today(11, '212.4000') : today(13, '266.5900')));
     queries.subscribe(stockOutTodayQuery, () => {});
     await flush();

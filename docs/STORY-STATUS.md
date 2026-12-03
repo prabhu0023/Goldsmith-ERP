@@ -23,7 +23,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
-| [EP-18](stories/EP-18-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
+| [EP-18](stories/EP-18-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 6 | 5 | 2 | 2 | 0 |
 | [EP-21](stories/EP-21-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
@@ -31,13 +31,13 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-23](stories/EP-23-stories.md) | 14 | 11 | 2 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
-| [EP-26](stories/EP-26-stories.md) | 13 | 11 | 2 | 0 | 0 | 0 |
-| [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
+| [EP-26](stories/EP-26-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
+| [EP-27](stories/EP-27-stories.md) | 11 | 7 | 4 | 0 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 12 | 1 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
-| [EP-30](stories/EP-30-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| [EP-31](stories/EP-31-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
-| [EP-32](stories/EP-32-stories.md) | 13 | 9 | 4 | 0 | 0 | 0 |
+| [EP-30](stories/EP-30-stories.md) | 9 | 7 | 2 | 0 | 0 | 0 |
+| [EP-31](stories/EP-31-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
+| [EP-32](stories/EP-32-stories.md) | 13 | 10 | 3 | 0 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
 | [EP-35](stories/EP-35-stories.md) | 13 | 0 | 0 | 12 | 1 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 327 | 87 | 125 | 8 | 39 |
+| Total | 586 | 355 | 91 | 93 | 8 | 39 |
 
 ## Partial stories
 
@@ -88,7 +88,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-16-S12 Karigar can see their own profile: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
-- EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
 - EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-073). The lead path (`leadId`) stays the prototype builder until EP-30.
 - EP-19-S4 Staff can pick a karigar and due date with suggested gold shown: the hint reads "161.1200 g suggested · 160.0000 g target + 0.7% wastage", without "her", because no gender is stored (FU-076).
 - EP-19-S5 Karigar can receive the sent job: the reminder and new-job notifications are outbox rows only until EP-11 delivers them, and the karigar screen that shows the job is EP-20 (EP-11, EP-20).
@@ -107,15 +106,20 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
-- EP-26-S8 System can void open edits on sold pieces: the call point is built and tested (AC3, AC4); AC1 and AC2 (the proposal becomes void) wait for EP-25-S11 and S14, FU-EP26-01
-- EP-26-S10 System can freeze a billed piece's weights against every role: the database freeze (AC4) and the drawer line (AC2) are built; AC1 and AC3 (propose, apply, problem and scrap request) wait for EP-25-S2, EP-25-S7, EP-24-S7 and EP-27, FU-EP26-02
+- EP-26-S10 System can freeze a billed piece's weights against every role: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 is refused and tested by EP-27 (docs/setup/scrap.md), the owner and staff test is left, FU-EP26-05
+- EP-27-S4 System can park a requested piece with the owner: AC1 asks for `prevStatus` `in_stock`; the database check allows it only on a stopped piece, so it stays empty and the earlier state is the transition's `from_status` (FU-EP27-01). The rest is built. Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S5 Owner can see pending scrap requests with days in stock and pure gold: the detail, the pending list and the owner's reads are built; the card on `decisions` waits for EP-32 (FU-EP27-04). Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S9 Owner can start a scrap from the "Melt and remake" action on the ageing alert: the aged list, the pick list and one request per piece are built; the "Melt and remake" button and the ageing alert are EP-32, so AC5 waits for it (FU-EP27-04, FU-057). Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S10 System can push scrap requests and decisions live: the push of a scrap and the web refetch are built; the request and decline pushes (AC1, and the request and decline parts of AC2 and AC3) wait for the owner's answer on G26 (Q1, FU-EP27-05). Tests: docs/setup/scrap.md, acceptance map.
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-29-S1 System can store inbound messages with channel, sender and attachments: no ParseRun table or confidence score; no AI parser (user decision 2026-12-02).
-- EP-32-S5 Owner can see open edit proposals and scrap requests as one card each: the scrap card reads pending scrap_requests but nothing creates them and scrap-decision is still the prototype until EP-27 (FU-EP32-01)
+- EP-30-S4 Staff can link a line to an in-stock piece without reserving it: the link takes no Idempotency-Key (a repeat is refused as already routed, plan decision, FU-EP30-02)
+- EP-30-S5 Staff can send a line to make through an order copy: the return to `lead-convert` with `sent` after a send runs on a click and no test covers it (the notice and line texts and the refetch are tested)
+- EP-31-S6 Staff can see leads near or past the SLA: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
 - EP-32-S10 Owner can see karigars worst first (G4): days late shows whole days from the interim scorecard; the mockup's average and the rating wait for G4 (FU-EP32-03)
-- EP-32-S11 Owner can see gold sitting too long and act on it (G5): "Melt and remake" and "Push on WhatsApp" are hidden until EP-27-S9 and EP-34 wire their routes (FU-EP32-02)
-- EP-32-S12 Owner can see the badge and cards update live: no live event for a scrap request or for a job passing its agreed date (FU-EP32-04)
-- EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions` and dropping wished customers from "SAY HAPPY BIRTHDAY" on `today`) waits for the EP-32-S7 and EP-31-S9 home cards; `listSentWishes.todayCount` and the per-row wish state are built (FU-EP33-01).
+- EP-32-S11 Owner can see gold sitting too long and act on it (G5): "Push on WhatsApp" is hidden until EP-34 wires `broadcast` (FU-EP32-02); "Melt and remake" opens the EP-27-S9 pick list
+- EP-32-S12 Owner can see the badge and cards update live: no live event for a scrap request, a decline or a job passing its agreed date (FU-EP32-04)
+- EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions`) waits for the EP-32-S7 home card; `listSentWishes.todayCount` and the per-row wish state are built, and the EP-31-S9 "SAY HAPPY BIRTHDAY" list on `today` drops wished customers through `listWishesDueToday` (FU-EP33-01).
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).

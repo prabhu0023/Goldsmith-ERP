@@ -175,6 +175,26 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addLead(h.pool, h.shop, { code: 'LD-2026-631', state: 'needs_glance', arrivedAt: '2026-11-21T09:00:00Z' });
     return () => h.call('markLeadNotAnOrder', { leadId: 'LD-2026-631' }, { session: h.session });
   },
+  async linkLeadLineToStock(h) {
+    const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-641', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
+    await insertScoped(h.pool, h.shop, 'lead_items', { lead_id: leadId, position: 0, name: 'Kundan Choker', qty: 1 });
+    await addPiece(h.pool, h.shop, 'TAG-8841');
+    return () => h.call('linkLeadLineToStock', { leadId: 'LD-2026-641', lineNo: 0, tagNo: 'TAG-8841' }, { session: h.session });
+  },
+  async unlinkLeadLine(h) {
+    const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-651', state: 'converted', arrivedAt: '2026-11-21T09:00:00Z' });
+    const pieceId = await addPiece(h.pool, h.shop, 'TAG-8842');
+    await insertScoped(h.pool, h.shop, 'lead_items', {
+      lead_id: leadId,
+      position: 0,
+      name: 'Kundan Choker',
+      qty: 1,
+      route_kind: 'stock',
+      route_piece_id: pieceId,
+      routed_at: new Date('2026-11-21T10:00:00Z'),
+    });
+    return () => h.call('unlinkLeadLine', { leadId: 'LD-2026-651', lineNo: 0 }, { session: h.session });
+  },
   async retryJobRun(h) {
     await h.pool.query(
       `insert into job_runs (shop_id, code, job_name, scheduled_at, started_at, finished_at, attempts, result, error_text)
@@ -225,6 +245,20 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-9201');
     return () =>
       h.call('stockOut', { tagNos: ['TAG-9201'], reference: 'REF-1', invoiceNo: 'INV-2026-0901' }, { session: h.session });
+  },
+  async requestScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9202');
+    return () => h.call('requestScrap', { tagNo: 'TAG-9202', reason: '108 days unsold.' }, { session: h.session });
+  },
+  async ownerScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9203');
+    const request = await h.call('requestScrap', { tagNo: 'TAG-9203', reason: '108 days unsold.' }, { session: h.session });
+    return () => h.asOwner('ownerScrap', { requestId: request.body.id as string });
+  },
+  async ownerDeclineScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9204');
+    const request = await h.call('requestScrap', { tagNo: 'TAG-9204', reason: '108 days unsold.' }, { session: h.session });
+    return () => h.asOwner('ownerDeclineScrap', { requestId: request.body.id as string });
   },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });

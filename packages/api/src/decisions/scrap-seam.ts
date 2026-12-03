@@ -1,8 +1,8 @@
 /**
- * The scrap half of the owner's queue (EP-32-S5). Nothing on main creates a scrap request yet
- * (EP-27-S2), so this reads the `scrap_requests` rows that are `pending` (the stories' "requested"
- * is the prototype word). EP-27-S5 replaces the body of listPendingScrap with its own read; the
- * result shape is what the queue builds its card from.
+ * The scrap half of the owner's queue (EP-32-S5). EP-27 creates the `scrap_requests` rows
+ * (`requestScrap`, EP-27-S2), and a request is `pending` until the owner scraps or declines it.
+ * This is the card's own count-and-name query inside the queue's transaction; the owner's scrap
+ * list (`listPendingScrapRequests`, EP-27-S5) pages the same rows and the same order.
  */
 import { EDITS_CARD_NAMED, type ScrapCardItem, shopDaysBetween } from '@goldsmith/shared';
 import type pg from 'pg';

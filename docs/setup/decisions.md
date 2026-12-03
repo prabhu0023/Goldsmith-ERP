@@ -44,11 +44,11 @@ Choices the stories leave open, made so existing behaviour keeps working. FU-EP3
 13. **Header:** exactly the S2 AC2 sentence, with no name appended.
 14. **Shared files:** the new code sits in new files so the shared files (`contract.ts`, `permissions.ts`, `services/index.ts`, `registry.tsx`, `event-query-map.ts`, `check-store-usage.mjs`) take one or two added lines each.
 ## Seams
-- **Scrap source:** `packages/api/src/decisions/scrap-seam.ts` (`listPendingScrap`) reads `scrap_requests` rows that are `pending`. Nothing on main creates them (EP-27-S2), so tests insert rows directly. EP-27-S5 replaces the body of the seam; the card builder and the queue do not change (FU-EP32-01).
-- **Routes that are not wired yet:** `isWiredRoute(route)` in `packages/web/src/components/registry.tsx`. The ageing buttons "Push on WhatsApp" (`broadcast`, EP-34) and "Melt and remake" (`scrap-decision`, EP-27-S9) show only when their route is wired. Both are hidden today (FU-EP32-02). The scrap card's own button opens `scrap-decision`, still the prototype.
+- **Scrap source:** `packages/api/src/decisions/scrap-seam.ts` (`listPendingScrap`) counts and names the `scrap_requests` rows that are `pending`; EP-27's `requestScrap` creates them and `scrap-decision` is the real screen. The api tests insert rows directly (`addScrapRequest`) and close them with `decideScrapRequest`, which sets the decision columns the EP-27 check needs. FU-EP32-01 is closed.
+- **Routes that are not wired yet:** `isWiredRoute(route)` in `packages/web/src/components/registry.tsx`. The ageing buttons show only when their route is wired. "Melt and remake" opens `scrap-decision` with `pick=aged` (the EP-27-S9 pick list, every aged piece oldest first) and shows. "Push on WhatsApp" (`broadcast`, EP-34) is hidden until that route is wired (FU-EP32-02). The scrap card's "Decide" opens the real `scrap-decision` list of pending requests.
 ## Live events
 The event map `packages/web/src/query/event-query-map.ts` refetches the five reads (`REAL_READS`) on these events: `parcel.stopped`, `parcel.released`, `parcel.problem_cleared`, `problem.raised`, `problem.cleared`, `edit.proposed`, `edit.applied`, `lead.alert`, `karigar_job.status_changed`, `metal_pool.changed`, `piece.billed`, `piece.scrapped`, `settings.changed`. `readOwnerQueue` is refetched on each of them that can change a card, and `readRailBadges` carries the badge. The owner's stream resumes with `since` after a cut and the reads are fetched again (`refetch_all` refetches everything).
-Missing, so the screen waits for the next refetch (FU-EP32-04): a scrap request, a piece scrapped from `scrap-decision` (EP-27-S10), a job passing its agreed date (time based) and a wish sent. A saved SLA reaches the queue through `settings.changed`, not through the action's own refetch.
+A piece scrapped from `scrap-decision` (EP-27-S10) sends `piece.scrapped`, which refetches the queue, the gold locations and the ageing alert. Missing, so the screen waits for the next refetch (FU-EP32-04): a scrap request and a decline (EP-27 sends no event for them, FU-EP27-05), a job passing its agreed date (time based) and a wish sent. A saved SLA reaches the queue through `settings.changed`, not through the action's own refetch.
 ## Acceptance map
 | Story | Where it is tested |
 | --- | --- |
@@ -56,13 +56,13 @@ Missing, so the screen waits for the next refetch (FU-EP32-04): a scrap request,
 | S2 land on Decisions | `packages/shared/test/decisions-home.test.ts` "headline and date (S2)"; `packages/web/src/components/home/owner-decisions.test.tsx` "EP-32-S2" |
 | S3 mismatch cards and average | `queue-mismatch.test.ts`; `decisions-home.test.ts` "average gap (S3 AC2)", "mismatch card (S3)"; `owner-decisions.test.tsx` "EP-32-S3" |
 | S4 problem cards and clear | `queue-problems.test.ts`; `decisions-home.test.ts` "problem card (S4)"; `owner-decisions.test.tsx` "EP-32-S4" |
-| S5 edits and scrap cards (Partial) | `queue-edits-scrap.test.ts`; `decisions-home.test.ts` "edits and scrap cards (S5)"; `owner-decisions.test.tsx` "EP-32-S5" |
+| S5 edits and scrap cards | `queue-edits-scrap.test.ts`; `decisions-home.test.ts` "edits and scrap cards (S5)"; `owner-decisions.test.tsx` "EP-32-S5" |
 | S6 late leads and overdue jobs | `queue-late.test.ts`; `decisions-home.test.ts` "running late cards (S6)"; `owner-decisions.test.tsx` "EP-32-S6" |
 | S7 went through today | `went-through.test.ts`; `decisions-home.test.ts` "went through today (S7)"; `owner-decisions.test.tsx` "EP-32-S7" |
 | S8 rules panel | `packages/api/test/settings/set-setting.test.ts` (staff refused); `queue-late.test.ts` "AC4"; `owner-decisions.test.tsx` "EP-32-S8" |
 | S9 where the gold is | `gold-locations.test.ts`; `owner-decisions.test.tsx` "EP-32-S9" |
 | S10 karigars worst first (Partial) | `karigars-worst-first.test.ts`; `owner-decisions.test.tsx` "EP-32-S10" |
-| S11 ageing alert (Partial) | `ageing.test.ts`; `decisions-home.test.ts` "ageing card (S11)"; `owner-decisions.test.tsx` "EP-32-S11" |
+| S11 ageing alert (Partial: Push on WhatsApp waits for EP-34) | `ageing.test.ts`; `decisions-home.test.ts` "ageing card (S11)"; `owner-decisions.test.tsx` "EP-32-S11" |
 | S12 live badge and cards (Partial) | `decisions-live.test.ts` (two sessions, one live stream); `queue-parity.test.ts`; `owner-decisions.test.tsx` "EP-32-S12"; `packages/web/src/query/event-query-map.test.ts` |
 | S13 owner only | `owner-only.test.ts` |
 All paths under `packages/api/test/decisions/` unless written in full.

@@ -97,7 +97,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
     expect(ENTITY_READ_PERMISSIONS.metal_pool).toEqual(['readPoolBalance']);
     // EP-13-S14 AC4: staff and owner read the shop rules, so they receive 'Setting changed'; a karigar does not.
     expect(ENTITY_READ_PERMISSIONS.setting).toEqual(['readSettings']);
-    expect(LIVE_CATALOGUE['settings.changed']).toMatchObject({ name: 'Setting changed', entityType: 'setting', refreshesBadges: false });
+    expect(LIVE_CATALOGUE['settings.changed']).toMatchObject({ name: 'Setting changed', entityType: 'setting', refreshesBadges: true });
   });
 
   it('S2 rule: the envelope schema refuses an extra field', () => {

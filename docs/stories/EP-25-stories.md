@@ -165,7 +165,7 @@ Role note: stories where the server stores, checks, sends, voids or audits on it
 - **So that:** the tag holds the true value, recorded against the proposer's name, my token, and the old and new values (FR-25-9, FR-25-10, BR-25-2, BR-25-6, BR-25-8)
 - **Acceptance criteria (Given / When / Then):**
   1. Given ED-102 is `token_sent` with a valid token, when Sanjay Seth enters it and presses "Apply the change", then TAG-8841 `grossG` becomes 486100 units (48.6100 g), net gold becomes 41.5500 g, ED-102 is `applied` with decided by Sanjay, and the token's used at is set, all in one transaction.
-  2. Given TAG-8841 was sold between agree and apply, when Sanjay applies, then the server refuses with "TAG-8841 is billed. Its weights are frozen." and nothing changes (BR-25-6).
+  2. Given TAG-8841 was sold between agree and apply, when Sanjay applies, then the server refuses with "TAG-8841 is billed. Its weights are locked." and nothing changes (BR-25-6).
   3. Given TAG-9012 is `stopped` when Sanjay applies ED-101, then the server refuses with the EP-24-S2 sentence and the token is not used up.
   4. Given a `stoneG` proposal of 7.0000 g on a piece whose gross was lowered to 6.9000 g by an earlier apply, when the owner applies, then the server re-checks and refuses with "Stones cannot weigh more than the piece." (FR-25-10).
   5. Given Rajesh Verma calls apply directly with a correct token, when it reaches the server, then it is refused with `forbidden` and the piece is unchanged (epic acceptance criterion 6).

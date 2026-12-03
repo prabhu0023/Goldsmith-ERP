@@ -36,7 +36,7 @@ describeDb('EP-32-S11 gold sitting too long', () => {
     // Both buttons carry the route and the pieces (S11 AC2, AC3).
     expect(alert.actions).toEqual([
       { kind: 'push', label: 'Push on WhatsApp', route: 'broadcast', params: { pieceIds: 'TAG-A0,TAG-A1,TAG-A2,TAG-A3,TAG-A4,TAG-A5' } },
-      { kind: 'melt', label: 'Melt and remake', route: 'scrap-decision', params: { pieceIds: 'TAG-A0,TAG-A1,TAG-A2,TAG-A3,TAG-A4,TAG-A5' } },
+      { kind: 'melt', label: 'Melt and remake', route: 'scrap-decision', params: { pick: 'aged' } },
     ]);
   });
 

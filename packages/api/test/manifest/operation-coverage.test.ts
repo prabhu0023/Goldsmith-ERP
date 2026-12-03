@@ -48,6 +48,11 @@ const MANIFEST: Record<string, Row> = {
   confirmLead: row('leads/confirm-lead.test.ts', MATRIX_VALIDATION, 'leads/confirm-lead.test.ts', 'leads/confirm-lead.test.ts'),
   markLeadNotAnOrder: row('leads/not-an-order.test.ts', MATRIX_VALIDATION, 'leads/not-an-order.test.ts', 'leads/not-an-order.test.ts'),
   readLateLeads: row('leads/inbox.test.ts', { na: ok }, { na: 'no business rule: no late lead answers count 0 and sentence null (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
+  // EP-30: the routes of a lead's lines and the stock that matches a line.
+  readLeadRouting: row('leads/lead-routing-reads.test.ts', MATRIX_VALIDATION, 'leads/lead-routing-reads.test.ts', 'leads/lead-routing-reads.test.ts'),
+  listLeadLineMatches: row('leads/lead-routing-reads.test.ts', MATRIX_VALIDATION, 'leads/lead-routing-reads.test.ts', 'leads/lead-routing-reads.test.ts'),
+  linkLeadLineToStock: row('leads/link-line.test.ts', MATRIX_VALIDATION, 'leads/link-line.test.ts', 'leads/link-line.test.ts'),
+  unlinkLeadLine: row('leads/unlink-line.test.ts', MATRIX_VALIDATION, 'leads/unlink-line.test.ts', 'leads/unlink-line.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   // Users
@@ -127,6 +132,11 @@ const MANIFEST: Record<string, Row> = {
   clearProblem: row('problems/clear.test.ts', MATRIX_VALIDATION, 'problems/clear.test.ts', 'problems/clear.test.ts'),
   listOpenProblems: row('problems/reads.test.ts', 'problems/reads.test.ts', { na: 'no business rule: no open problem answers items: [] (problems/reads.test.ts)' }, 'problems/reads.test.ts'),
   readProblemsOn: row('problems/reads.test.ts', MATRIX_VALIDATION, 'problems/reads.test.ts', 'problems/reads.test.ts'),
+  // Staff Today home (EP-31)
+  readTodayCards: row('today/cards-rank.test.ts', { na: ok }, { na: 'no business rule: nothing waiting answers cards: [] (today/cards-stops.test.ts)' }, 'today/cards-rank.test.ts'),
+  readShowcaseFigures: row('today/showcase-figures.test.ts', { na: ok }, { na: 'no business rule: an empty floor answers 0 pieces and 0.0000 g (today/showcase-figures.test.ts)' }, 'today/showcase-figures.test.ts'),
+  listWishesDueToday: row('today/wishes-due.test.ts', { na: ok }, { na: 'no business rule: no wish due answers count 0 and items: [] (today/wishes-due.test.ts)' }, 'today/wishes-due.test.ts'),
+  findPieceByTerm: row('today/find-piece.test.ts', 'today/find-piece.test.ts', { na: 'no business rule: no match answers piece: null (today/find-piece.test.ts)' }, 'today/find-piece.test.ts'),
   // Files
   readFileLinks: row('files/file-links.test.ts', MATRIX_VALIDATION, 'files/file-links.test.ts'),
   createAttachment: row('files/attachments.test.ts', 'files/attachments.test.ts', 'files/attachments.test.ts'),
@@ -151,6 +161,13 @@ const MANIFEST: Record<string, Row> = {
   readStockOut: row('stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts'),
   readStockOutToday: row('stock/stock-out-reads.test.ts', { na: ok }, { na: 'no business rule; a day with no sales answers 0 pieces and 0.0000 g (stock/stock-out-reads.test.ts)' }, 'stock/stock-out-reads.test.ts'),
   listSellers: row('stock/list-sellers.test.ts', MATRIX_VALIDATION, { na: 'no business rule; an empty shop answers an empty page (stock/list-sellers.test.ts)' }, 'stock/list-sellers.test.ts'),
+  // Scrap requests (EP-27)
+  requestScrap: row('scrap/request-scrap.test.ts', MATRIX_VALIDATION, 'scrap/request-scrap.test.ts', 'scrap/request-scrap.test.ts'),
+  readScrapRequest: row('scrap/scrap-reads.test.ts', MATRIX_VALIDATION, 'scrap/scrap-reads.test.ts', 'scrap/scrap-reads.test.ts'),
+  listPendingScrapRequests: row('scrap/scrap-reads.test.ts', { na: ok }, { na: 'no business rule; no pending request answers an empty page (scrap/scrap-reads.test.ts)' }, 'scrap/scrap-reads.test.ts'),
+  ownerScrap: row('scrap/owner-scrap.test.ts', MATRIX_VALIDATION, 'scrap/owner-scrap.test.ts', 'scrap/owner-scrap.test.ts'),
+  ownerDeclineScrap: row('scrap/decline-scrap.test.ts', MATRIX_VALIDATION, 'scrap/decline-scrap.test.ts', 'scrap/decline-scrap.test.ts'),
+  listAgedPieces: row('scrap/aged-pieces.test.ts', { na: ok }, { na: 'no business rule; an empty threshold or no old piece answers an empty page (scrap/aged-pieces.test.ts)' }, 'scrap/aged-pieces.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),

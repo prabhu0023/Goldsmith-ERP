@@ -25,15 +25,11 @@ const ALLOWED = [
   'prototype/', // the seam: index.ts and the parts it hosts
   'components/shell/PhoneFrame.tsx',
   // Screens not yet wired to the server; each leaves this list with the epic that wires it.
-  'components/home/StaffToday.tsx',
   'components/home/util.ts',
-  'components/leads/ConvertLead.tsx',
-  'components/leads/OrderCopyBuilder.tsx',
   'components/marketing/Broadcast.tsx',
   'components/marketing/CatalogueShare.tsx',
   'components/parcels/util.ts',
   'components/settings/ScalesRules.tsx',
-  'components/stock/ScrapDecision.tsx',
 ];
 const allowed = (rel) => ALLOWED.some((a) => (a.endsWith('/') ? rel.startsWith(a) : rel === a));
 const SCRIPT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;

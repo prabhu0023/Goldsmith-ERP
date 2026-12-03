@@ -23,6 +23,7 @@ const ALLOWED: ReadonlyArray<[PieceState, PieceState]> = [
   ['in_stock', 'billed'],
   ['in_stock', 'scrapped'],
   ['in_stock', 'stopped'],
+  ['in_stock', 'with_owner'],
 ];
 
 describe('piece lifecycle (EP-22-S2)', () => {
@@ -53,11 +54,9 @@ describe('piece lifecycle (EP-22-S2)', () => {
     expect(checkPieceTransition('TAG-8802', 'stopped', null, 'in_stock')).toBe('This piece is stopped. Only the owner can start it again.');
   });
 
-  it('S2 AC2: in stock to draft or with the owner is refused with the proposed sentence', () => {
+  it('S2 AC2: in stock to draft is refused with the proposed sentence; EP-27-S4 allows in stock to with the owner', () => {
     expect(checkPieceTransition('TAG-8841', 'in_stock', null, 'draft')).toBe('TAG-8841 cannot go from In stock to Draft.');
-    expect(checkPieceTransition('TAG-8841', 'in_stock', null, 'with_owner')).toBe(
-      'TAG-8841 cannot go from In stock to With the owner.',
-    );
+    expect(checkPieceTransition('TAG-8841', 'in_stock', null, 'with_owner')).toBeNull();
   });
 
   it('S6 AC1, S8 AC1, AC2: the sale and freeze sentences', () => {

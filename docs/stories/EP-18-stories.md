@@ -135,7 +135,7 @@ Role note: stories where the server posts, refuses, locks or pushes on its own u
 ## EP-18-S6: System can post a recovery entry inside a scrap decision
 
 - **Story ID:** EP-18-S6
-- **Status:** Partial: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
+- **Status:** Done (tests: docs/setup/metal-pool.md, story map; the scrap decision calls it, docs/setup/scrap.md)
 - **Title:** System can post a recovery entry inside a scrap decision
 - **As a:** System
 - **I want:** a Post Recovery function that the scrap decision of EP-27 calls inside its own transaction, which posts a `recovered` entry equal to the piece's net gold with the piece id as its reference

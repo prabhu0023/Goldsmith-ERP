@@ -51,7 +51,9 @@ export const readAgeingAlert: Handler<typeof contract.readAgeingAlert> = async (
   const oldestDays = shopDaysBetween(now, rows[0].in_stock_at.getTime());
   const pureGoldG = unitsToGrams(rows.reduce((sum, r) => sum + Number(r.pure_units), 0));
   const pieceIds = rows.map((r) => r.tag_no);
-  const params = { pieceIds: pieceIds.join(',') };
+  const pushParams = { pieceIds: pieceIds.join(',') };
+  // "Melt and remake" opens the EP-27-S9 pick list, which lists every aged piece oldest first.
+  const meltParams = { pick: 'aged' };
   return {
     ok: true,
     alert: {
@@ -64,8 +66,8 @@ export const readAgeingAlert: Handler<typeof contract.readAgeingAlert> = async (
       title: ageingTitle(pureGoldG, thresholdDays),
       detail: ageingDetail(rows.length, mostlyStyle, oldestDays),
       actions: [
-        { kind: 'push', label: AGEING_PUSH_LABEL, route: AGEING_PUSH_ROUTE, params },
-        { kind: 'melt', label: AGEING_MELT_LABEL, route: AGEING_MELT_ROUTE, params },
+        { kind: 'push', label: AGEING_PUSH_LABEL, route: AGEING_PUSH_ROUTE, params: pushParams },
+        { kind: 'melt', label: AGEING_MELT_LABEL, route: AGEING_MELT_ROUTE, params: meltParams },
       ],
     },
   };

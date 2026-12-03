@@ -109,7 +109,7 @@ Role note: stories where the server builds, counts or computes on its own use "S
 ## EP-32-S5: Owner can see open edit proposals and scrap requests as one card each
 
 - **Story ID:** EP-32-S5
-- **Status:** Partial: the scrap card reads pending scrap_requests but nothing creates them and scrap-decision is still the prototype until EP-27 (FU-EP32-01)
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** Owner can see open edit proposals and scrap requests as one card each
 - **As a:** Owner
 - **I want:** one blocking card for all open edit proposals that names up to 3 of them, and one blocking card for all pending scrap requests, with "Read them" opening `edit-apply` and "Decide" opening `scrap-decision`
@@ -259,7 +259,7 @@ Role note: stories where the server builds, counts or computes on its own use "S
 ## EP-32-S11: Owner can see gold sitting too long and act on it (G5)
 
 - **Story ID:** EP-32-S11
-- **Status:** Partial: "Melt and remake" and "Push on WhatsApp" are hidden until EP-27-S9 and EP-34 wire their routes (FU-EP32-02)
+- **Status:** Partial: "Push on WhatsApp" is hidden until EP-34 wires `broadcast` (FU-EP32-02); "Melt and remake" opens the EP-27-S9 pick list
 - **Title:** Owner can see gold sitting too long and act on it (G5)
 - **As a:** Owner
 - **I want:** one Read Ageing alert operation and a "GOLD SITTING TOO LONG" card that, when `in_stock` pieces have not moved for `ageingThresholdDays`, shows their total pure gold, piece count, main style and the oldest age, with "Push on WhatsApp" and "Melt and remake"
@@ -284,7 +284,7 @@ Role note: stories where the server builds, counts or computes on its own use "S
 ## EP-32-S12: Owner can see the badge and cards update live
 
 - **Story ID:** EP-32-S12
-- **Status:** Partial: no live event for a scrap request or for a job passing its agreed date (FU-EP32-04)
+- **Status:** Partial: no live event for a scrap request, a decline or a job passing its agreed date (FU-EP32-04)
 - **Title:** Owner can see the badge and cards update live
 - **As a:** Owner
 - **I want:** the Decisions rail badge to show the queue `total`, and the cards, the "went through" block, the gold locations, the karigars and the ageing card to refetch within about 1 second when a relevant live event arrives, and to catch up after a dropped connection
