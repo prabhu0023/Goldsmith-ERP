@@ -42,6 +42,8 @@ const OWNER_EXTRAS = [
   'createAdjustmentEntry',
   'readCustodySummary',
   'updateDesign',
+  'createReferenceEntry',
+  'updateReferenceEntry',
 ];
 
 const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'readMyBench', 'updateJobNote', 'confirmDueDate', 'addBenchPhoto'];
@@ -164,6 +166,14 @@ describe('permission list (EP-05-S1)', () => {
     expect(roleMay('staff', 'updateDesign')).toBe(false);
     expect(roleMay('karigar', 'updateDesign')).toBe(false);
     expect(refusalFor('updateDesign')).toBe('Only the owner can change a design.');
+  });
+  it('EP-15-S3 (FR-15-3): only the owner adds, renames, moves or retires a list entry', () => {
+    for (const op of ['createReferenceEntry', 'updateReferenceEntry']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('Only the owner can change the lists.');
+    }
   });
   it('EP-22: the shop floor reads stock and its totals; a karigar has no stock read', () => {
     for (const op of ['readPiece', 'listPieces', 'readStockTotals']) {

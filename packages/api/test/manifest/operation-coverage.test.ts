@@ -172,6 +172,8 @@ const MANIFEST: Record<string, Row> = {
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),
   checkHuid: row('reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts'),
+  createReferenceEntry: row('reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts'),
+  updateReferenceEntry: row('reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts'),
   createDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
   updateDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
   setPieceDesign: row('designs/design-master.test.ts', MATRIX_VALIDATION, 'designs/design-master.test.ts', 'designs/design-master.test.ts'),

@@ -6,6 +6,7 @@ import { KARIGAR_MESSAGES, USER_MESSAGES } from '@goldsmith/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAllowanceInForce } from '../../src/karigars/index.js';
 import { describeDb } from '../db/db-test-helpers.js';
+import { addSpecialtyList } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, SERVER_NOW } from '../support/api-harness.js';
 import { userRow } from '../users/user-test-helpers.js';
 import {
@@ -33,6 +34,7 @@ describeDb('karigar writes (EP-16)', () => {
   let h: KarigarHarness;
   beforeAll(async () => {
     h = await startKarigarHarness();
+    await addSpecialtyList(h.pool, h.shop);
   });
   afterAll(async () => {
     await h?.close();

@@ -61,7 +61,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
 ## EP-15-S3: Owner can add, rename, reorder and retire a list entry
 
 - **Story ID:** EP-15-S3
-- **Status:** Not started (FU-061)
+- **Status:** Done (the owner section sits on Shop settings because no mockup draws one; AC1's "offered on `parcel-arrival`" is the server list, the picker on that screen comes with EP-21, FU-071; wordings FU-EP15-01)
 - **Title:** Owner can add, rename, reorder and retire a list entry
 - **As a:** Owner
 - **I want:** to add an entry to any of the five lists, rename it, move it up or down, retire it and reactivate it, through Create Reference entry and Update Reference entry, saving with the version I last read
@@ -214,7 +214,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
 ## EP-15-S9: System can record an inclusion's unit as grams or carats
 
 - **Story ID:** EP-15-S9
-- **Status:** Not started (FU-062)
+- **Status:** Partial: the table, the unit checks and the ordered read are built and tested; the tag save of EP-21 and the piece read of EP-22 do not call them yet (FU-EP15-02); carats are typed beside grams, with no conversion (open question)
 - **Title:** System can record an inclusion's unit as grams or carats
 - **As a:** System
 - **I want:** itemised inclusion rows on a piece, each pointing at an inclusion type, holding its weight as an integer in units of 0.0001 g and, for types recorded in carats, the carat figure stored alongside the gram figure
@@ -291,7 +291,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
 ## EP-15-S12: System can audit changes to reference lists
 
 - **Story ID:** EP-15-S12
-- **Status:** Not started (FU-063); the design kinds are written by S10
+- **Status:** Done (the list kinds are written by S3, the design kinds by S10; `tag_format_changed` and `huid_rule_changed` are not declared because nothing changes either rule, FU-EP15-03)
 - **Title:** System can audit changes to reference lists
 - **As a:** System
 - **I want:** every add, rename, reorder, retire and reactivate of a list entry, every change to the tag format or HUID rule, and every design change to write one audit entry in the same transaction, with before and after values
