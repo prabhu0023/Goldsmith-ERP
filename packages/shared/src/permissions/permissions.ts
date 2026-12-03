@@ -23,7 +23,6 @@ export const PLANNED_OPERATIONS = [
   'confirmDueDate',
   'addBenchPhoto',
   'clearMismatch',
-  'requestScrap',
   'ownerScrap',
   'ownerDeclineScrap',
   'onboardCustomer',
@@ -122,6 +121,9 @@ export const OPERATION_RULES = {
   readStockOutToday: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
+  // EP-27: the request is read by the owner or the person who asked (the handler checks which).
+  readScrapRequest: shopFloor,
+  listPendingScrapRequests: ownerOnly('Only the owner can see the scrap requests waiting for him.'),
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
   // Scale registry (EP-14): picker, session memory and ceiling; changes to scales are S3–S8

@@ -164,6 +164,21 @@ describeDb('prototype seed (EP-02-S13)', () => {
       client.release();
     }
   });
+  it('EP-27-S1: the seeded request SR-101 names Rajesh Verma as a user and is pending, so a new one continues at SR-102', async () => {
+    const rows = await codes(
+      `select sr.code, sr.status, u.name as requester, sr.decided_by_id, sr.pool_entry_code
+         from scrap_requests sr join users u on u.id = sr.requested_by_id order by sr.code`,
+    );
+    expect(rows).toEqual([{ code: 'SR-101', status: 'pending', requester: 'Rajesh Verma', decided_by_id: null, pool_entry_code: null }]);
+    expect(rows.length).toBe(state.scrapRequests.length);
+    const client = await pool.connect();
+    try {
+      const ctx = await loadShopContext(client, (await codes('select id from shops'))[0].id);
+      expect(await nextCode(client, ctx, { table: 'scrap_requests', prefix: 'SR', pad: 3 })).toBe('SR-102');
+    } finally {
+      client.release();
+    }
+  });
   const names = async (table: string) =>
     (await codes(`select code, name, status from ${table} order by sort_order`)).map((r) => {
       expect(r.status).toBe('active');

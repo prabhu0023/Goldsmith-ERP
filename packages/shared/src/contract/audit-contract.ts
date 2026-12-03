@@ -135,6 +135,10 @@ export const OPERATION_AUDIT_KINDS = {
   refuseEdit: ['edit_refused'],
   // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22).
   stockOut: ['stock_out', 'piece_state_changed'],
+  // EP-27: a request writes its own entry plus the piece's move to with_owner (EP-22); the reads write none.
+  requestScrap: ['scrap_requested', 'piece_state_changed'],
+  readScrapRequest: null,
+  listPendingScrapRequests: null,
   listSellers: null,
   listStockOuts: null,
   readStockOut: null,

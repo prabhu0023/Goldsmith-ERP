@@ -151,6 +151,10 @@ const MANIFEST: Record<string, Row> = {
   readStockOut: row('stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts'),
   readStockOutToday: row('stock/stock-out-reads.test.ts', { na: ok }, { na: 'no business rule; a day with no sales answers 0 pieces and 0.0000 g (stock/stock-out-reads.test.ts)' }, 'stock/stock-out-reads.test.ts'),
   listSellers: row('stock/list-sellers.test.ts', MATRIX_VALIDATION, { na: 'no business rule; an empty shop answers an empty page (stock/list-sellers.test.ts)' }, 'stock/list-sellers.test.ts'),
+  // Scrap requests (EP-27)
+  requestScrap: row('scrap/request-scrap.test.ts', MATRIX_VALIDATION, 'scrap/request-scrap.test.ts', 'scrap/request-scrap.test.ts'),
+  readScrapRequest: row('scrap/scrap-reads.test.ts', MATRIX_VALIDATION, 'scrap/scrap-reads.test.ts', 'scrap/scrap-reads.test.ts'),
+  listPendingScrapRequests: row('scrap/scrap-reads.test.ts', { na: ok }, { na: 'no business rule; no pending request answers an empty page (scrap/scrap-reads.test.ts)' }, 'scrap/scrap-reads.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),

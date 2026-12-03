@@ -30,6 +30,7 @@ const ALLOWED = new Set([
   'with_owner>stopped',
   'in_stock>billed',
   'in_stock>scrapped',
+  'in_stock>with_owner',
   'in_stock>stopped',
 ]);
 
@@ -69,11 +70,10 @@ describeDb('the piece transition table (EP-22-S2)', () => {
     expect(await pieceRow(h, 'TAG-T-SD')).toMatchObject({ status: 'draft', prev_status: null, in_stock_at: null });
   });
 
-  it('S2 AC2: TAG-8841 in stock to draft is refused with the sentence and nothing is stored', async () => {
+  it('S2 AC2: TAG-8841 in stock to draft is refused with the sentence and nothing is stored (EP-27-S4 allows with_owner)', async () => {
     await seedPiece(h, 'TAG-8841');
     const before = await pieceRow(h, 'TAG-8841');
     expect(await move(['TAG-8841'], 'draft')).toEqual(refused('TAG-8841 cannot go from In stock to Draft.'));
-    expect(await move(['TAG-8841'], 'with_owner')).toEqual(refused('TAG-8841 cannot go from In stock to With the owner.'));
     expect(await pieceRow(h, 'TAG-8841')).toEqual(before);
     expect(await transitionsOf(h, 'TAG-8841')).toEqual([]);
   });

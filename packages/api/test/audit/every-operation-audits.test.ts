@@ -226,6 +226,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     return () =>
       h.call('stockOut', { tagNos: ['TAG-9201'], reference: 'REF-1', invoiceNo: 'INV-2026-0901' }, { session: h.session });
   },
+  async requestScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9202');
+    return () => h.call('requestScrap', { tagNo: 'TAG-9202', reason: '108 days unsold.' }, { session: h.session });
+  },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
   },
