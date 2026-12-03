@@ -4,6 +4,8 @@ import { assertCanConvert } from './leads.js';
 /** The sentences the lead routing operations refuse or answer with (EP-30). */
 export const LEAD_ROUTE_MESSAGES = {
   alreadyRouted: 'That line has already been routed.',
+  /** A make send names a lead without a line, or a line without a lead (proposed wording, FU-EP30-02). */
+  sayWhichLine: 'Say which line of the lead this is.',
   closed: 'This lead is closed.',
   /** "TAG-8841 is not in stock." */
   notInStock: (tagNo: string): string => `${tagNo} is not in stock.`,
