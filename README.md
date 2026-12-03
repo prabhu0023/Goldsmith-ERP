@@ -51,7 +51,7 @@ Karigar portal (EP-20): the `k-jobs` phone screen, its operations, sentences and
 Customers (EP-17): operations, consent, phone matching, erase and the acceptance map are in [docs/setup/customers.md](docs/setup/customers.md).
 Leads (EP-28, EP-29): manual intake, automatic WhatsApp and email (SES) intake, review and keep, inbox, SLA, decisions and the acceptance map are in [docs/setup/leads.md](docs/setup/leads.md).
 Lead conversion (EP-30): link a lead line to an in-stock piece or send it to make; the operations, rules and acceptance map are in the EP-30 section of [docs/setup/leads.md](docs/setup/leads.md#ep-30-lead-conversion).
-Scale registry (EP-14): the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
+Scale registry (EP-14): the owner's register, edit and retire of scales with their audit entries, the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
 Parcel intake and tagging (EP-21): arrival, trays, tags, photos, checks, send-back, freeze, live tags and presence, with the acceptance map, are in [docs/setup/parcels.md](docs/setup/parcels.md).
 Stock and piece lifecycle (EP-22): the six states, the one transition function, the stock screen, live stock events and the acceptance map are in [docs/setup/stock.md](docs/setup/stock.md).
 

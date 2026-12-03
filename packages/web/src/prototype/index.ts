@@ -6,13 +6,11 @@
  */
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
-import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
 
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
-  scales: ScalesRules,
   broadcast: Broadcast,
   catalogue: CatalogueShare,
 };

@@ -29,6 +29,7 @@ import { EditPropose } from './stock/EditPropose';
 import { ScrapDecision } from './stock/ScrapDecision';
 import { ShowroomStock } from './stock/ShowroomStock';
 import { StockOut } from './stock/StockOut';
+import { ScalesRules } from './settings/ScalesRules';
 import { SecurityLog } from './settings/SecurityLog';
 import { ShopSettings } from './settings/ShopSettings';
 import { NotWiredYet } from './shell/NotWiredYet';
@@ -43,6 +44,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'karigar-new': OnboardKarigar,
   security: SecurityLog,
   'shop-settings': ShopSettings,
+  scales: ScalesRules,
   'metal-pool': MetalPoolPage,
   leads: LeadInbox,
   'lead-create': LeadCreate,

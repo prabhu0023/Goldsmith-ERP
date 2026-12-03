@@ -407,6 +407,21 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     );
     return () => h.asOwner('createReturnEntry', { jobId: 'MO-2026-603', amountG: '2.5000' });
   },
+  async createScale(h) {
+    return () => h.asOwner('createScale', { name: 'Audit balance', readability: '0.001', capacity: '200' });
+  },
+  async updateScale(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-1', name: 'Audit scale 1', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScale', { scaleId: 'SC-AUD-1', version: 1, name: 'Audit scale one', readability: '0.001', capacity: '200' });
+  },
+  async updateScaleStatus(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-2', name: 'Audit scale 2', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScaleStatus', { scaleId: 'SC-AUD-2', version: 1, status: 'retired' });
+  },
+  async updateScaleAssignment(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-3', name: 'Audit scale 3', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScaleAssignment', { scaleId: 'SC-AUD-3', version: 1, counterKey: 'Counter 2' });
+  },
   async createReferenceEntry(h) {
     return () => h.asOwner('createReferenceEntry', { list: 'categories', name: 'Audit Vanki 604' });
   },

@@ -19,7 +19,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
 | [EP-12](stories/EP-12-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 8 | 4 | 0 | 2 | 0 |
-| [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
+| [EP-14](stories/EP-14-stories.md) | 12 | 9 | 3 | 0 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 6 | 6 | 0 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 8 | 5 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 359 | 90 | 90 | 8 | 39 |
+| Total | 586 | 365 | 91 | 83 | 8 | 39 |
 
 ## Partial stories
 
@@ -72,6 +72,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
 - EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
+- EP-14-S8 Owner can assign a scale to a counter: the owner assigns and clears a scale's counter (AC1, AC4, AC5) as typed text; AC2 (the picker lists the caller's counter's scales first) and the rule that the counter is one used for staff wait for a staff counter (FU-EP14-02).
 - EP-14-S9 Staff can have their last scale remembered for the session: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
 - EP-14-S11 Staff can see a warning when a weight is above the scale's capacity: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
 - EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built and tested and the order-copy create of EP-19 calls it; the manifest and tag saves of EP-21 and the lead routing of EP-28 do not call it yet (FU-071)
