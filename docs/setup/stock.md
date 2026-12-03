@@ -37,7 +37,7 @@ All four are staff and owner (`shopFloor`), not audited.
 - "With QC" counts `draft`, `with_owner` and `stopped` (`WITH_QC_STATES`, Q1: the planner's recommendation, reversible; FU-EP22-01 asks the owner to confirm).
 - A piece stays sellable while an edit proposal is open (A4, BR-22-6).
 - The ageing alert is EP-32 (G5, FU-057); the drawer shows days in stock only.
-- The "N inclusions" line of the weight breakdown is not shown: there is no `piece_inclusions` table (FU-062). EP-22-S5 is Partial on that clause.
+- The "N inclusions" line of the weight breakdown is not shown: nothing writes or reads `piece_inclusions` yet (FU-EP15-02). EP-22-S5 is Partial on that clause.
 - The migration runner has no down migrations; EP-22-S1 AC4 "can be rolled back" is by restore (EP-38).
 ## Acceptance map
 api tests are in `packages/api/test/`, shared in `packages/shared/test/`, web in `packages/web/src/`.

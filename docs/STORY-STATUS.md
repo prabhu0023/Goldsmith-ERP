@@ -20,8 +20,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-12](stories/EP-12-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 7 | 5 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
-| [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
-| [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
+| [EP-15](stories/EP-15-stories.md) | 12 | 6 | 6 | 0 | 0 | 0 |
+| [EP-16](stories/EP-16-stories.md) | 13 | 8 | 5 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 336 | 97 | 106 | 8 | 39 |
+| Total | 586 | 340 | 96 | 103 | 8 | 39 |
 
 ## Partial stories
 
@@ -80,8 +80,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-15-S6 System can generate the next tag number in the decided format without duplicates: Reserve Next tag number is built in the decided format TAG-MMYY-NNNN; AC1 (the number filled on `parcel-tag`) waits for EP-21 (FU-071), and a retried reserve with one idempotency key gets a new number (FU-064)
 - EP-15-S7 System can reject a tag number used on another piece: the check, the normalisation and the index mapping are built and tested; the tag save of EP-21 does not call them yet (FU-071)
 - EP-15-S8 System can check HUID format and uniqueness: Check HUID and the shared rule are built (HUID unique per shop, empty allowed); AC5 (the check when leaving the field on `parcel-tag`) and the check on tag save wait for EP-21 (FU-071); the rule is in shared code, not a `huid_rule` table (FU-065)
-- EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 `specialties` list is not built) (FU-028, EP-15).
-- EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
+- EP-15-S9 System can record an inclusion's unit as grams or carats: the table, the unit checks and the ordered read are built and tested; the tag save of EP-21 and the piece read of EP-22 do not call them yet (FU-EP15-02); carats are typed beside grams, with no conversion (open question)
 - EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) needs the EP-18 ledger; only open jobs block a deactivation today (FU-029, EP-18).
 - EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
 - EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
@@ -106,7 +105,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-21-S8 Staff can run the three quality checks: a parcel made on the server reaches `parcel-qc` only through the prototype `parcel-match` until EP-23 (FU-EP21-07, user decision). AC4: `assertEveryPieceChecked` is exported; the release that calls it is EP-23 (FU-EP21-04).
 - EP-21-S9 Staff can send a tag back for re-tag: the send-back is on `parcel-qc`, which a parcel made on the server reaches only through the prototype `parcel-match` until EP-23 (FU-EP21-07). No notice goes to the named tagger; it shows on screen only (FU-EP21-08).
 - EP-21-S11 Staff can see another staff member's saved tag live: AC5 the event carries tag number and piece version only; the kind and tagger come from the `readParcel` refetch (FU-EP21-03). AC4 catch-up is a refetch on reconnect, because the hub does not replay `parcel:<code>` events (FU-EP21-11).
-- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
+- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for the tag save to write `piece_inclusions` and `readPiece` to read them (FU-EP15-02). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - EP-23-S5 Staff can release a last-digit match with an audit entry: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
