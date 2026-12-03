@@ -416,6 +416,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-2', name: 'Audit scale 2', readability_units: 10, capacity_units: 2_000_000 });
     return () => h.asOwner('updateScaleStatus', { scaleId: 'SC-AUD-2', version: 1, status: 'retired' });
   },
+  async updateScaleAssignment(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-3', name: 'Audit scale 3', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScaleAssignment', { scaleId: 'SC-AUD-3', version: 1, counterKey: 'Counter 2' });
+  },
   async createDesign(h) {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });
     await addEntry(h.pool, h.shop, 'styles', { code: 'STY-601', name: 'Audit Style 601' });

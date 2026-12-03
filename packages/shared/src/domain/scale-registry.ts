@@ -22,8 +22,11 @@ export const SCALE_MESSAGES = {
   capacity: 'Enter the heaviest load the scale can take, in grams.',
   capacityDecimals: 'The heaviest load can have at most four decimals, for example 600.',
   retired: 'Reactivate the scale before changing it.',
+  counter: 'Name the counter this scale sits at, or clear the assignment.',
+  counterLong: 'Use a counter name of 40 characters or fewer.',
 } as const;
 export const SCALE_NAME_MAX = 80;
+export const COUNTER_NAME_MAX = 40;
 export type ScaleField = 'name' | 'readability' | 'capacity';
 /** What the owner types: the name and the two weights as grams text ("0.001", "200"). */
 export interface ScaleFields {
@@ -55,6 +58,14 @@ export function parseScaleFields(fields: ScaleFields): ScaleFieldsOutcome {
   const capacity = positiveUnits(fields.capacity, SCALE_MESSAGES.capacity, SCALE_MESSAGES.capacityDecimals);
   if (!capacity.ok) return { ok: false, field: 'capacity', message: capacity.message };
   return { ok: true, name, readabilityUnits: readability.units, capacityUnits: capacity.units };
+}
+/** The counter as typed: trimmed text, or null to clear. Blank text is not a counter (EP-14-S8 AC4). */
+export function parseCounter(text: string | null): { ok: true; counterKey: string | null } | { ok: false; message: string } {
+  if (text === null) return { ok: true, counterKey: null };
+  const counter = text.trim();
+  if (counter === '') return { ok: false, message: SCALE_MESSAGES.counter };
+  if (counter.length > COUNTER_NAME_MAX) return { ok: false, message: SCALE_MESSAGES.counterLong };
+  return { ok: true, counterKey: counter };
 }
 /** The most open parcels a refusal names; the rest are counted. */
 const NAMED_PARCELS = 5;

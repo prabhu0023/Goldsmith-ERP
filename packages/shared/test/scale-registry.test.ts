@@ -8,6 +8,7 @@ import {
   capacityWarningUnits,
   ceilingFromRegistry,
   halfStepsToGrams,
+  parseCounter,
   parseScaleFields,
   pickerDefault,
   type RegistryScale,
@@ -223,6 +224,15 @@ describe('scale registry rules (EP-14)', () => {
       expect(scaleInUseSentence('Bench balance', ['B-1', 'B-2', 'B-3', 'B-4', 'B-5', 'B-6'], 'retire')).toBe(
         'Bench balance is used by open parcels B-1, B-2, B-3, B-4, B-5 and 1 more. Retire it once they are released.',
       );
+    });
+  });
+  describe('the counter a scale sits at (EP-14-S8)', () => {
+    it('trims text, keeps null to clear, and refuses blank or over 40 characters', () => {
+      expect(parseCounter('  Counter 2 ')).toEqual({ ok: true, counterKey: 'Counter 2' });
+      expect(parseCounter(null)).toEqual({ ok: true, counterKey: null });
+      expect(parseCounter('  ')).toEqual({ ok: false, message: SCALE_MESSAGES.counter });
+      expect(parseCounter('x'.repeat(41))).toEqual({ ok: false, message: SCALE_MESSAGES.counterLong });
+      expect(parseCounter('x'.repeat(40)).ok).toBe(true);
     });
   });
 });

@@ -14,12 +14,13 @@ describeDb('only the owner changes the scales (EP-14-S4)', () => {
     createScale: { name: 'Counter 2 balance', readability: '0.001', capacity: '200' },
     updateScale: { scaleId: 'SC-BENCH', version: 1, name: 'Bench balance', readability: '0.001', capacity: '600' },
     updateScaleStatus: { scaleId: 'SC-BENCH', version: 1, status: 'retired' },
+    updateScaleAssignment: { scaleId: 'SC-BENCH', version: 1, counterKey: 'Counter 2' },
   } as const;
   const roles = (): Array<[string, string]> => [
     ['staff', h.session],
     ['karigar', h.karigarSession],
   ];
-  it.each(['createScale', 'updateScale', 'updateScaleStatus'] as const)('AC1, AC3: %s is refused for staff and for a karigar', async (op) => {
+  it.each(['createScale', 'updateScale', 'updateScaleStatus', 'updateScaleAssignment'] as const)('AC1, AC3: %s is refused for staff and for a karigar', async (op) => {
     for (const [, session] of roles()) {
       const res = await h.call(op, valid[op], { session });
       expect(res.status).toBe(403);
@@ -41,10 +42,11 @@ describeDb('only the owner changes the scales (EP-14-S4)', () => {
       expect(await h.call('createScale', { name: '', readability: '0', capacity: '' }, { session })).toEqual(OWNER_ONLY);
       expect(await h.call('updateScale', {}, { session })).toEqual(OWNER_ONLY);
       expect(await h.call('updateScaleStatus', { scaleId: 'SC-NONE', version: 1, status: 'sold' }, { session })).toEqual(OWNER_ONLY);
+      expect(await h.call('updateScaleAssignment', { scaleId: 'SC-NONE', counterKey: ' ' }, { session })).toEqual(OWNER_ONLY);
     }
   });
   it('AC5: a refused request leaves no audit entry and no change to the scales', async () => {
-    for (const op of ['createScale', 'updateScale', 'updateScaleStatus'] as const) {
+    for (const op of ['createScale', 'updateScale', 'updateScaleStatus', 'updateScaleAssignment'] as const) {
       for (const [, session] of roles()) await h.call(op, valid[op], { session });
     }
     expect(await scaleAudit(h)).toEqual([]);

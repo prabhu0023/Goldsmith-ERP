@@ -5,7 +5,7 @@ import { createQueryClient } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import type { ScaleItem } from '../parcels/scale-queries';
-import { allScalesQuery, createScaleAction, formErrors, formOf, scaleLine, updateScaleAction, updateScaleStatusAction } from './scale-admin';
+import { allScalesQuery, createScaleAction, formErrors, formOf, scaleLine, counterValue, updateScaleAction, updateScaleAssignmentAction, updateScaleStatusAction } from './scale-admin';
 import { ScaleForm, ScalesRules } from './ScalesRules';
 const scale = (over: Partial<ScaleItem> & Pick<ScaleItem, 'id' | 'name' | 'readabilityUnits' | 'capacityUnits'>): ScaleItem => ({
   readabilityG: '',
@@ -15,7 +15,7 @@ const scale = (over: Partial<ScaleItem> & Pick<ScaleItem, 'id' | 'name' | 'reada
   version: 1,
   ...over,
 });
-const BENCH = scale({ id: 'SC-BENCH', name: 'Bench balance', readabilityUnits: 1, readabilityG: '0.0001', capacityUnits: 6_000_000, capacityG: '600.0000' });
+const BENCH = scale({ counterKey: 'Counter 2', id: 'SC-BENCH', name: 'Bench balance', readabilityUnits: 1, readabilityG: '0.0001', capacityUnits: 6_000_000, capacityG: '600.0000' });
 const PLAT = scale({ id: 'SC-PLAT', name: 'Platform scale', readabilityUnits: 100, readabilityG: '0.0100', capacityUnits: 300_000_000, capacityG: '30000.0000' });
 const OLD = scale({ id: 'SC-OLD', name: 'Old balance', readabilityUnits: 10, readabilityG: '0.0010', capacityUnits: 2_000_000, capacityG: '200.0000', status: 'retired', version: 3 });
 async function cacheWith(items: ScaleItem[] = [BENCH, PLAT, OLD]) {
@@ -137,5 +137,29 @@ describe('the scale actions (EP-14-S3, S5, S7)', () => {
     const controller = createActionController({ def: updateScaleStatusAction, api: fake.api, queries, newKey: () => 'k-1' });
     await controller.run({ scaleId: 'SC-OLD', version: 3, status: 'active' });
     expect(fake.callsOf('updateScaleStatus')[0].input).toEqual({ scaleId: 'SC-OLD', version: 3, status: 'active' });
+  });
+  it('S8: the counter shows beside the scale and the owner gets a field to set or clear it; staff do not', async () => {
+    const { queries } = await cacheWith([BENCH, PLAT]);
+    const owner = renderAs('Sanjay Seth', 'owner', <ScalesRules />, { queries });
+    expect(owner).toContain('· at Counter 2');
+    expect(owner).toContain('value="Counter 2"');
+    expect(owner.match(/Save counter/g)).toHaveLength(2);
+    const staff = renderAs('Rajesh Verma', 'staff', <ScalesRules />, { queries });
+    expect(staff).toContain('· at Counter 2');
+    expect(staff).not.toContain('Save counter');
+  });
+  it('S8: an empty counter field clears the assignment; text is trimmed', () => {
+    expect(counterValue('')).toBeNull();
+    expect(counterValue('  ')).toBeNull();
+    expect(counterValue(' Counter 2 ')).toBe('Counter 2');
+  });
+  it('S8: saving sends the version read and reads the scales again', async () => {
+    const { fake, queries } = await cacheWith();
+    fake.on('updateScaleAssignment', () => ok({ ok: true }));
+    const before = fake.callsOf('listScales').length;
+    const controller = createActionController({ def: updateScaleAssignmentAction, api: fake.api, queries, newKey: () => 'k-1' });
+    expect(await controller.run({ scaleId: 'SC-BENCH', version: 1, counterKey: 'Counter 2' })).toMatchObject({ ok: true });
+    expect(fake.callsOf('updateScaleAssignment')[0].input).toEqual({ scaleId: 'SC-BENCH', version: 1, counterKey: 'Counter 2' });
+    expect(fake.callsOf('listScales').length).toBeGreaterThan(before);
   });
 });

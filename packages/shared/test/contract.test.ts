@@ -109,6 +109,14 @@ describe('operation contract (EP-03-S1)', () => {
     expect(contract.updateScaleStatus.input.safeParse({ scaleId: 'SC-001', version: 1, status: 'retired' }).success).toBe(true);
     expect(contract.updateScaleStatus.input.safeParse({ scaleId: 'SC-001', version: 1, status: 'sold' }).success).toBe(false);
   });
+  it('EP-14-S8: the assignment takes a scale, a version and a counter or null, and nothing else', () => {
+    expect(contract.updateScaleAssignment.kind).toBe('command');
+    const ok = { scaleId: 'SC-001', version: 1, counterKey: 'Counter 2' };
+    expect(contract.updateScaleAssignment.input.safeParse(ok).success).toBe(true);
+    expect(contract.updateScaleAssignment.input.safeParse({ ...ok, counterKey: null }).success).toBe(true);
+    expect(contract.updateScaleAssignment.input.safeParse({ scaleId: 'SC-001', version: 1 }).success).toBe(false);
+    expect(contract.updateScaleAssignment.input.safeParse({ ...ok, branch: 'B1' }).success).toBe(false);
+  });
   it('does not expose prototype-only actions such as rememberScale (EP-03-S3)', () => {
     expect('rememberScale' in contract).toBe(false);
   });

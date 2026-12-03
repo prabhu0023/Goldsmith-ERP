@@ -5,7 +5,8 @@
  * Readability and capacity are integers of 0.0001 g with their four-decimal gram strings beside
  * them. The owner types them as grams text (`readability`, `capacity`, "0.001", "200") and the
  * server parses them, so an empty or zero field gets the scale's own sentence (SCALE_MESSAGES).
- * Assigning a scale to a counter is EP-14-S8 (`upsertScale` stays planned: it is the prototype's name).
+ * `updateScaleAssignment` (S8) names the counter a scale sits at as the owner typed it, or null.
+ * `upsertScale` stays planned: it is the prototype's name.
  */
 import { z } from 'zod';
 import { createdResult, okResult, pageInput, pageResult } from './contract-fields.js';
@@ -82,6 +83,14 @@ export const scaleOperations = {
     name: 'updateScaleStatus',
     kind: 'command',
     input: z.object({ scaleId, version, status: z.enum(['active', 'retired']) }).strict(),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /** Owner only: say which counter a scale sits at, or clear it with null (EP-14-S8). */
+  updateScaleAssignment: defineOperation({
+    name: 'updateScaleAssignment',
+    kind: 'command',
+    input: z.object({ scaleId, version, counterKey: z.string().max(200).nullable() }).strict(),
     result: okResult,
     errors: ERROR_CODES,
   }),

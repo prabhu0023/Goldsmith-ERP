@@ -139,7 +139,7 @@ describe('permission list (EP-05-S1)', () => {
     expect(PLANNED_OPERATIONS).toContain('upsertScale');
   });
   it('EP-14-S4: only the owner registers, edits and retires a scale, with the owner-only sentence', () => {
-    for (const op of ['createScale', 'updateScale', 'updateScaleStatus']) {
+    for (const op of ['createScale', 'updateScale', 'updateScaleStatus', 'updateScaleAssignment']) {
       expect(roleMay('owner', op), op).toBe(true);
       expect(roleMay('staff', op), op).toBe(false);
       expect(roleMay('karigar', op), op).toBe(false);

@@ -135,7 +135,7 @@ export const OPERATION_RULES = {
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
   // Scale registry (EP-14): picker, session memory and ceiling; the owner changes the scales
-  // (S3–S7, below; assignment is S8). upsertScale stays planned: it is the prototype's name.
+  // (S3–S8, below). upsertScale stays planned: it is the prototype's name.
   listScales: shopFloor,
   readMyLastScale: shopFloor,
   setMyLastScale: shopFloor,
@@ -253,6 +253,7 @@ export const OPERATION_RULES = {
   createScale: ownerOnly(SCALES_REFUSED),
   updateScale: ownerOnly(SCALES_REFUSED),
   updateScaleStatus: ownerOnly(SCALES_REFUSED),
+  updateScaleAssignment: ownerOnly(SCALES_REFUSED),
   readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },
   setSetting: ownerOnly(RULES_REFUSED),
   listSettingChanges: ownerOnly('Only the owner can see the history of the shop rules.'),

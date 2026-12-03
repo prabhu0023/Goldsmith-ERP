@@ -166,6 +166,7 @@ export const OPERATION_AUDIT_KINDS = {
   createScale: ['scale_added'],
   updateScale: ['scale_edited'],
   updateScaleStatus: ['scale_retired', 'scale_reactivated'],
+  updateScaleAssignment: ['scale_assigned'],
   readMyLastScale: null,
   setMyLastScale: null,
   computeCeiling: null,

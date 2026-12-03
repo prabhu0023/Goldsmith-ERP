@@ -15,7 +15,9 @@ import {
   isScaleField,
   type ScaleForm as Form,
   scaleLine,
+  counterValue,
   updateScaleAction,
+  updateScaleAssignmentAction,
   updateScaleStatusAction,
 } from './scale-admin';
 /** The add and edit form (EP-14-S3, S5). The same checks as the server, so the owner sees the sentence before sending. */
@@ -71,6 +73,28 @@ export function ScaleForm({ scale, onDone }: { scale?: ScaleItem; onDone: () => 
     </form>
   );
 }
+/** The counter a scale sits at: the owner types it, and empty clears it (EP-14-S8). */
+function CounterField({ scale }: { scale: ScaleItem }) {
+  const assign = useAction(updateScaleAssignmentAction);
+  const [text, setText] = useState(scale.counterKey ?? '');
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void assign.run({ scaleId: scale.id, version: scale.version, counterKey: counterValue(text) });
+  };
+  return (
+    <form onSubmit={save} className="mt-2 flex flex-wrap items-end gap-2">
+      <Field label="Counter" hint="Where this scale sits. Leave empty for none." className="min-w-[10rem] flex-1">
+        <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Counter 2" />
+      </Field>
+      <ActionButton type="submit" size="sm" busy={assign.busy}>
+        Save counter
+      </ActionButton>
+      <div className="w-full">
+        <ActionError refusal={assign.refusal} maybeNotSaved={assign.maybeNotSaved} onRetry={() => void assign.retry()} busy={assign.busy} />
+      </div>
+    </form>
+  );
+}
 /** One scale in the list: its name and figures, and for the owner Edit and Retire or Reactivate (EP-14-S5, S7). */
 function ScaleRow({ scale, owner, editing, onEdit }: { scale: ScaleItem; owner: boolean; editing: boolean; onEdit: (open: boolean) => void }) {
   const status = useAction(updateScaleStatusAction);
@@ -85,6 +109,7 @@ function ScaleRow({ scale, owner, editing, onEdit }: { scale: ScaleItem; owner: 
           </p>
           <p className="text-sm text-ink-3">
             {scaleLine(scale)} <span className="font-mono">· ½ step = {halfStep(scale)} g</span>
+            {scale.counterKey && <span> · at {scale.counterKey}</span>}
           </p>
         </div>
         {owner && !retired && (
@@ -101,6 +126,7 @@ function ScaleRow({ scale, owner, editing, onEdit }: { scale: ScaleItem; owner: 
       <div className="mt-2">
         <ActionError refusal={status.refusal} maybeNotSaved={status.maybeNotSaved} onRetry={() => void status.retry()} busy={status.busy} />
       </div>
+      {owner && !retired && <CounterField key={`${scale.id}-${scale.version}`} scale={scale} />}
       {editing && !retired && <ScaleForm key={`${scale.id}-${scale.version}`} scale={scale} onDone={() => onEdit(false)} />}
     </li>
   );

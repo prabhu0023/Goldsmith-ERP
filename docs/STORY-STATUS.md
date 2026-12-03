@@ -19,7 +19,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
 | [EP-12](stories/EP-12-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 7 | 5 | 0 | 2 | 0 |
-| [EP-14](stories/EP-14-stories.md) | 12 | 7 | 4 | 1 | 0 | 0 |
+| [EP-14](stories/EP-14-stories.md) | 12 | 9 | 3 | 0 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 340 | 99 | 100 | 8 | 39 |
+| Total | 586 | 342 | 98 | 99 | 8 | 39 |
 
 ## Partial stories
 
@@ -73,10 +73,9 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
 - EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert counts pieces past the threshold, or shows none when it is empty) wait for EP-32; Read Settings returns the number or null (FU-057).
 - EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
-- EP-14-S4 System can refuse scale changes from anyone but the owner: the owner-only rule covers Create Scale, Update Scale and Update Scale status; the fourth operation, Update Scale assignment, comes with S8 (FU-EP14-02).
+- EP-14-S8 Owner can assign a scale to a counter: the owner assigns and clears a scale's counter (AC1, AC4, AC5) as typed text; AC2 (the picker lists the caller's counter's scales first) and the rule that the counter is one used for staff wait for a staff counter (FU-EP14-02).
 - EP-14-S9 Staff can have their last scale remembered for the session: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
 - EP-14-S11 Staff can see a warning when a weight is above the scale's capacity: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
-- EP-14-S12 System can audit every scale change: AC3's `scale_assigned` entry waits for S8; the kind is declared and in the database check (FU-EP14-02).
 - EP-15-S4 System can reject a stored value that is not an active list entry: the shared check is built and tested and the order-copy create of EP-19 calls it; the manifest and tag saves of EP-21 and the lead routing of EP-28 do not call it yet (FU-071)
 - EP-15-S5 Staff can pick categories, styles and purities from server lists on every form: the pickers are used on `karigar-new`, the karigar edit drawer and `order-copy` (EP-19); `parcel-arrival`, `parcel-tag` and `lead-create` get them with EP-21 and EP-28 (FU-071)
 - EP-15-S6 System can generate the next tag number in the decided format without duplicates: Reserve Next tag number is built in the decided format TAG-MMYY-NNNN; AC1 (the number filled on `parcel-tag`) waits for EP-21 (FU-071), and a retried reserve with one idempotency key gets a new number (FU-064)

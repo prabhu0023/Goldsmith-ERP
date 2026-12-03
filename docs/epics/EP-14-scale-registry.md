@@ -13,7 +13,7 @@ remembers each staff member's last scale, and gives the server one ceiling funct
 
 - Layer: B · Master data
 - Milestone: M2 Masters
-- Prototype status: Partial. `Scale {id, name, readabilityG, capacityG}`, owner-only `upsertScale`, `rememberScale` / `lastScaleId`, the `scales` screen and `computeCeiling` exist; there is no counter assignment, no retire, no capacity check on weighings, and editing a scale silently changes the ceilings of open parcels. (Built since: the server registry, ceiling, picker memory, capacity warning, and the owner's register, edit and retire with audit. Counter assignment is not built, FU-EP14-02.)
+- Prototype status: Partial. `Scale {id, name, readabilityG, capacityG}`, owner-only `upsertScale`, `rememberScale` / `lastScaleId`, the `scales` screen and `computeCeiling` exist; there is no counter assignment, no retire, no capacity check on weighings, and editing a scale silently changes the ceilings of open parcels. (Built since: the server registry, ceiling, picker memory, capacity warning, and the owner's register, edit and retire with audit. The owner assigns a counter to a scale as typed text; the picker does not use it yet, FU-EP14-02.)
 
 ## 3. Roles involved
 
@@ -158,7 +158,7 @@ None. Scale changes are rare owner actions. A changed readability affects ceilin
 - D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? Decided (user, 2026-12-01): typed by hand for now; reading from the balance comes later in EP-36, once a weighing scale API is found. The registry stores no model, port or serial number.
 - When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one? Decided (user, this session): neither. The edit is refused while the scale is in use: an Update Scale that changes readability on a scale with open parcels (not yet released) that have weighings on it is refused with a sentence naming the open parcels, with no schema change and no audit entry on refusal. Retiring a scale follows the same rule (EP-14-S7). The alternative, (a) keep the old readability on each weighing (`readability_at_weighing` on weighings and pieces, filled at save time), is a possible later change: FU-EP14-01. See docs/setup/scales.md.
 - Should the registry hold calibration dates and block a scale past its calibration date?
-- Is a scale tied to one counter, or can any staff use any scale?
+- Is a scale tied to one counter, or can any staff use any scale? Open; any staff member may still pick any active scale. Decided (user, this session): S8 is built owner-side only (the owner types a counter on a scale; staff have no counter yet), so the picker keeps name order until staff have one (FU-EP14-02).
 
 ## 18. Candidate stories
 

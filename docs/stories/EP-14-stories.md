@@ -85,7 +85,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S4: System can refuse scale changes from anyone but the owner
 
 - **Story ID:** EP-14-S4
-- **Status:** Partial: the owner-only rule covers Create Scale, Update Scale and Update Scale status; the fourth operation, Update Scale assignment, comes with S8 (FU-EP14-02).
+- **Status:** Done
 - **Title:** System can refuse scale changes from anyone but the owner
 - **As a:** System
 - **I want:** Create Scale, Update Scale, Update Scale status and Update Scale assignment to check the caller's role on the server before validation, and refuse every role other than owner with "Only the owner can change the scales."
@@ -185,7 +185,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S8: Owner can assign a scale to a counter
 
 - **Story ID:** EP-14-S8
-- **Status:** Not started
+- **Status:** Partial: the owner assigns and clears a scale's counter (AC1, AC4, AC5) as typed text; AC2 (the picker lists the caller's counter's scales first) and the rule that the counter is one used for staff wait for a staff counter (FU-EP14-02).
 - **Title:** Owner can assign a scale to a counter
 - **As a:** Owner
 - **I want:** to set which counter a scale sits at, through Update Scale assignment
@@ -196,7 +196,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
   3. Given a staff member with no counter set, when they open the picker, then all active scales are listed in name order.
   4. Given Sanjay clears the assignment, when he saves, then `counter_key` is null and the scale is listed with the others for everyone.
   5. Given one shop and no branches (D7), when Sanjay assigns a scale, then no branch is asked for or stored.
-- **Rules enforced on the server:** Owner only (EP-14-S4). The counter value must be one of the counter values used for staff (the counter part of "Which counter / branch", EP-05-S4), or null. The picker order is computed by List Scales on the server from the caller's counter. Assignment does not stop any staff member from picking any active scale until the open question is answered.
+- **Rules enforced on the server:** Owner only (EP-14-S4). The counter value must be one of the counter values used for staff (the counter part of "Which counter / branch", EP-05-S4), or null. The picker order is computed by List Scales on the server from the caller's counter. Assignment does not stop any staff member from picking any active scale until the open question is answered. Decided (user, this session): build the owner side only. The counter is the text the owner typed, trimmed, at most 40 characters, null to clear; a blank text is refused; a retired scale is reactivated first; a stale version is a conflict; saving the stored value writes nothing. The picker order does not use it yet and any staff member may still pick any active scale (FU-EP14-02).
 - **Live events emitted / consumed:** None
 - **Audit entry written:** Yes: actor, time, entity (scale id), action (`scale_assigned`), before and after counter. Written through EP-14-S12.
 - **Data changes:** Updates `scales.counter_key`. If one scale may serve several counters, a migration creates `scale_assignments` (scale id, counter key, from, to) instead.
@@ -286,7 +286,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S12: System can audit every scale change
 
 - **Story ID:** EP-14-S12
-- **Status:** Partial: AC3's `scale_assigned` entry waits for S8; the kind is declared and in the database check (FU-EP14-02).
+- **Status:** Done
 - **Title:** System can audit every scale change
 - **As a:** System
 - **I want:** every committed add, edit, retire, reactivate and assignment of a scale to write an audit entry in the same transaction, with actor, time, scale id, action and before and after values
@@ -319,4 +319,4 @@ Copied from the epic's section 17. Not answered here.
 - D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? (EP-14-S1) Decided (user, 2026-12-01): typed by hand for now; reading from the balance comes later in EP-36. The registry stores no model, port or serial number.
 - When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one? Decided (user, this session): neither. The edit is refused while the scale is in use: an Update Scale that changes readability on a scale with open parcels (not yet released) that have weighings on it is refused with a sentence naming the open parcels, with no schema change and no audit entry on refusal. Retiring a scale follows the same rule (EP-14-S7). The alternative, (a) keep the old readability on each weighing (`readability_at_weighing` on weighings and pieces, filled at save time), is a possible later change: FU-EP14-01. (EP-14-S5, S6, S7) See docs/setup/scales.md. (EP-14-S5, S6, S7)
 - Should the registry hold calibration dates and block a scale past its calibration date? (EP-14-S1, S7)
-- Is a scale tied to one counter, or can any staff use any scale? (EP-14-S8, S9)
+- Is a scale tied to one counter, or can any staff use any scale? (EP-14-S8, S9) Open; any staff member may still pick any active scale. Decided (user, this session): S8 is built owner-side only (the owner types a counter on a scale; staff have no counter yet), so the picker keeps name order until staff have one (FU-EP14-02).

@@ -193,6 +193,7 @@ const MANIFEST: Record<string, Row> = {
   createScale: row('scales/create-scale.test.ts', 'scales/create-scale.test.ts', { na: 'no business rule beyond validation; a repeated key answers the first result (scales/create-scale.test.ts)' }, 'scales/scale-owner-only.test.ts'),
   updateScale: row('scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/scale-owner-only.test.ts'),
   updateScaleStatus: row('scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/scale-owner-only.test.ts'),
+  updateScaleAssignment: row('scales/update-scale-assignment.test.ts', 'scales/update-scale-assignment.test.ts', 'scales/update-scale-assignment.test.ts', 'scales/scale-owner-only.test.ts'),
   setMyLastScale: row('scales/last-scale.test.ts', 'scales/last-scale.test.ts', 'scales/last-scale.test.ts'),
   computeCeiling: row('scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts'),
   // Settings and audit
