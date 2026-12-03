@@ -7,8 +7,8 @@
  * Order: refuse an empty list, a blank reference and a blank invoice number; check the seller
  * (absent means the signed-in person); resolve the tags (one row each, case-insensitive) and lock
  * the pieces in tag order; refuse the first piece that is not sellable, before anything is written;
- * store the stock-out; move the pieces to billed through updatePieceState (EP-22); call the
- * open-edits seam (S8); add to the seller's sale count; write the stock_out audit entry.
+ * store the stock-out; move the pieces to billed through updatePieceState (EP-22, which also voids
+ * the open edit proposals of the pieces, EP-25-S11: S8); add to the seller's sale count; write the stock_out audit entry.
  */
 import { checkPieceTransition, type contract, DomainError, type PieceState } from '@goldsmith/shared';
 import { appendAudit } from '../audit/audit-writer.js';
@@ -17,7 +17,6 @@ import { insertScoped } from '../db/shop-context.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { updatePieceState } from './update-piece-state.js';
-import { voidOpenEditsForSale } from './void-open-edits-for-sale.js';
 const STOCK_OUT_MESSAGES = {
   noPieces: 'Add the pieces that are leaving.',
   noReference: 'Enter the reference number.',
@@ -90,7 +89,6 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     await insertScoped(tx.client, ctx.shop, 'stock_out_pieces', { stock_out_id: header.id, piece_id: piece.id, position });
   }
   await updatePieceState(tx, ctx, { tagNos, to: 'billed', operation: 'stock_out', stockOutId: header.id });
-  await voidOpenEditsForSale(tx, ctx, { tagNos, stockOutCode: code });
   await tx.client.query(
     `insert into seller_sales_counts (shop_id, user_id, sales_count) values ($1, $2, $3)
      on conflict (shop_id, user_id) do update set sales_count = seller_sales_counts.sales_count + excluded.sales_count`,
