@@ -108,7 +108,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-38-S5: Operator can receive an alert when a backup fails
 
 - **Story ID:** EP-38-S5
-- **Status:** Partial: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-37 to name the recipient (FU-018).
+- **Status:** Partial: the continuous-log alarm (AC3) is cloud work (FU-018). A failed backup reaches a person through the EP-37 alert route (`backup_failed`, emailed to `ALERT_EMAIL`).
 - **Title:** Operator can receive an alert when a backup fails
 - **As a:** Developer
 - **I want:** an alert through the EP-37 alert route when a daily backup, the continuous log or a file storage backup fails or does not happen
