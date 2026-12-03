@@ -114,6 +114,7 @@ const EXEMPT: Record<string, string> = {
   ownerSendBack: 'the owner exit refuses with its own "Clear the raised problem first." (EP-23-S9)',
   ownerAcceptLoss: 'the owner exit refuses with its own "Clear the raised problem first." (EP-23-S11)',
   ownerRecheckTag: 'on the parcel it refuses with its own "Clear the raised problem first." (EP-23-S10); a stopped piece is GUARDED',
+  requestScrap: 'a stopped piece is not in stock, so the request refuses it with its own "<tag> is not in stock." (EP-27-S3 AC3)',
   updateJobNote: 'the bench note is a message to the desk, not a move of the job (EP-20-S10a)',
   setPieceDesign: 'linking a design changes no state, weight or tag of the piece (EP-15)',
   createReturnEntry: 'a gold return is a pool entry against the job, not a move of the job (EP-18)',
