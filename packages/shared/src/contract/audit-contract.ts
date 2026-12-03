@@ -209,6 +209,15 @@ export const OPERATION_AUDIT_KINDS = {
   // The owner's wish senders and messages (EP-33-S13 AC3); a new message version is registered with EP-12.
   updateWishSenders: ['wish_sender_changed'],
   updateWishTemplate: ['wish_template_changed', 'whatsapp_template_registered'],
+  // Broadcasts (EP-34): counts, templates, the piece picker, drafts and the preview write nothing;
+  // draft edits are not audited (S5). Sends, schedules and showcases add their kinds in later stories.
+  countAudience: null,
+  listBroadcastTemplates: null,
+  listShareablePieces: null,
+  createBroadcastDraft: null,
+  updateBroadcastDraft: null,
+  readBroadcastDraft: null,
+  readBroadcastPreview: null,
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached; a send for a lead line (EP-30) also writes line_routed_make.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached', 'line_routed_make'],
   readJob: null,
@@ -289,6 +298,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  createBroadcastDraft: 'a draft sends nothing and is not audited; the send and the schedule are (EP-34-S5)',
+  updateBroadcastDraft: 'a draft edit sends nothing and is not audited; the send and the schedule are (EP-34-S5)',
   createClientErrorReport: 'operational telemetry, not a business change (EP-37 epic section 9)',
   createClientTiming: 'operational telemetry, not a business change (EP-37 epic section 9)',
   setMyLastScale:

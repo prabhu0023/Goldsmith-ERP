@@ -226,6 +226,14 @@ const MANIFEST: Record<string, Row> = {
   updateWishTemplate: row('wishes/wish-templates.test.ts', MATRIX_VALIDATION, 'wishes/wish-templates.test.ts', 'wishes/wish-templates.test.ts'),
   readWishPreview: row('wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts', 'wishes/wish-preview.test.ts'),
   listSentWishes: row('wishes/sent-wishes.test.ts', MATRIX_VALIDATION, { na: 'a read with no input and no business rule: a day with no wishes answers todayCount 0 (wishes/sent-wishes.test.ts)' }, 'wishes/sent-wishes.test.ts'),
+  // Broadcasts (EP-34): the audience count, the fixed templates, the piece picker, drafts and the preview.
+  countAudience: row('broadcast/audience.test.ts', 'broadcast/audience.test.ts', { na: 'a read with no business rule: an audience outside the stored groups is the validation refusal (broadcast/audience.test.ts)' }, 'broadcast/audience.test.ts'),
+  listBroadcastTemplates: row('broadcast/templates.test.ts', { na: ok }, { na: 'a read with no input and no business rule: a template that is not approved is listed as not selectable, not refused (broadcast/templates.test.ts)' }, 'broadcast/templates.test.ts'),
+  listShareablePieces: row('broadcast/drafts.test.ts', 'broadcast/drafts.test.ts', { na: 'a list with no business rule: a piece that is not in stock is left out, not refused (broadcast/drafts.test.ts)' }, 'broadcast/drafts.test.ts'),
+  createBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
+  updateBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
+  readBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
+  readBroadcastPreview: row('broadcast/preview.test.ts', MATRIX_VALIDATION, 'broadcast/preview.test.ts', 'broadcast/preview.test.ts'),
   // Client telemetry (EP-37)
   createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
   createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),

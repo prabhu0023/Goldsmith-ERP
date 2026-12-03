@@ -34,6 +34,8 @@ const B_EVIDENCE = 'wamid.shop-b-7731';
 const B_DELETION = 'DR-001';
 const B_DELETION_REASON = 'Shop B deletion reason 4410';
 const B_REVIEW = 'AR-001';
+const B_BROADCAST = 'BC-2026-0B01';
+const B_BROADCAST_TEXT = 'Shop B broadcast text 7731';
 const B_PROBLEM = 'PR-0B01';
 const B_PROBLEM_TEXT = 'Shop B problem text 7731';
 const B_TABLES = [
@@ -55,6 +57,7 @@ const B_TABLES = [
   'whatsapp_outbound_messages',
   'parcels',
   'problems',
+  'broadcasts',
 ];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
@@ -188,6 +191,16 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
        values ($1, $2, now(), now(), $3, 7, 3)`,
       [shopB.shopId, B_REVIEW, userB],
     );
+    // Shop B's broadcast draft (EP-34) with a shop B piece attached.
+    const broadcastB = await h.pool.query<{ id: string }>(
+      `insert into broadcasts (shop_id, code, audience, message, status) values ($1, $2, 'All', $3, 'draft') returning id`,
+      [shopB.shopId, B_BROADCAST, B_BROADCAST_TEXT],
+    );
+    await h.pool.query('insert into broadcast_pieces (shop_id, broadcast_id, piece_id, position) values ($1, $2, $3, 0)', [
+      shopB.shopId,
+      broadcastB.rows[0].id,
+      pieceB,
+    ]);
     bAuditId = (
       await h.pool.query<{ id: string }>(
         `insert into audit_entries (shop_id, at, actor_id, actor_name, actor_role, kind, entity_type, entity_id, summary)
@@ -212,6 +225,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       B_PARCEL_PO,
       B_PROBLEM,
       B_PROBLEM_TEXT,
+      B_BROADCAST,
+      B_BROADCAST_TEXT,
       '555.1234',
       bAuditId,
       'Shop B run failure',
@@ -256,6 +271,12 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readWishSetup', () => ({}), () => owner],
     ['listSentWishes', () => ({}), () => owner],
     ['readWishPreview', () => ({ customerId: B_CUSTOMER, occasion: 'birthday' }), () => owner],
+    ['countAudience', () => ({ audience: 'All' }), () => owner],
+    ['listBroadcastTemplates', () => ({}), () => owner],
+    ['listShareablePieces', () => ({}), () => owner],
+    ['readBroadcastDraft', () => ({ broadcastId: B_BROADCAST }), () => owner],
+    ['readBroadcastPreview', () => ({ broadcastId: B_BROADCAST }), () => owner],
+    ['updateBroadcastDraft', () => ({ broadcastId: B_BROADCAST, version: 1, audience: 'Regular' }), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
@@ -310,6 +331,10 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     expect((await h.call('readLead', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
     expect((await h.call('markLeadNotAnOrder', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
     expect((await h.call('readWhatsAppMessageStatus', { id: B_WA_MESSAGE }, { session: owner })).status).toBe(404);
+    for (const op of ['readBroadcastDraft', 'readBroadcastPreview']) {
+      expect((await h.call(op, { broadcastId: B_BROADCAST }, { session: owner })).status, op).toBe(404);
+    }
+    expect((await h.call('updateBroadcastDraft', { broadcastId: B_BROADCAST, version: 1, audience: 'Regular' }, { session: owner })).status).toBe(404);
     expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
     expect(
       (await h.call('decideDeletionRequest', { requestId: B_DELETION, version: 1, decision: 'refuse', reason: 'x' }, { session: owner }))

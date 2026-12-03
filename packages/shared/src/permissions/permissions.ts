@@ -161,6 +161,14 @@ export const OPERATION_RULES = {
   // The wish message and the wish senders are shop rules (EP-33-S7 AC3, S8 AC5).
   updateWishTemplate: ownerOnly(RULES_REFUSED),
   updateWishSenders: ownerOnly(RULES_REFUSED),
+  // Broadcasts (EP-34): staff and owner; a karigar never sees a customer.
+  countAudience: shopFloor,
+  listBroadcastTemplates: shopFloor,
+  listShareablePieces: shopFloor,
+  createBroadcastDraft: shopFloor,
+  updateBroadcastDraft: shopFloor,
+  readBroadcastDraft: shopFloor,
+  readBroadcastPreview: shopFloor,
   sendBroadcast: shopFloor,
   // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
   readWhatsAppMessageStatus: shopFloor,
