@@ -43,6 +43,7 @@ export * from './domain/edits.js';
 export * from './domain/job-timers.js';
 export * from './domain/karigar-jobs.js';
 export * from './domain/karigars.js';
+export * from './domain/lead-routing.js';
 export * from './domain/leads.js';
 export * from './domain/log-redaction.js';
 export * from './domain/match.js';
