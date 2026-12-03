@@ -8,11 +8,12 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
 import { addEntry } from '../reference/reference-test-helpers.js';
 import { type Harness, startHarness } from '../support/api-harness.js';
-import { expectExactlyOne, releaseTogether } from '../support/concurrency.js';
+import { expectExactlyOne, raceRuns, releaseTogether } from '../support/concurrency.js';
 import {
   addDraftPiece,
   addDraftPieces,
   addHandedParcel,
+  addStaff,
   KINDS,
   type ParcelShop,
   newParcelShop,
@@ -101,6 +102,22 @@ describeDb('EP-21-S5 the tagging rules on the server', () => {
     expect(expectExactlyOne(twoParcels).losers).toEqual([{ ...used, body: { ...used.body, message: 'TAG-9301 is already used on another piece.' } }]);
     expect(await pieces(s)).toBe(2);
     expect(await tagSaves(s)).toBe(2);
+  });
+  it('EP-40-S8 AC2: Rajesh and Deepak save two different tags on one parcel at once; both answer 200, the count rises by 2, two tag_saved entries', async () => {
+    for (let run = 0; run < raceRuns(); run++) {
+      const s = await newParcelShop(h);
+      await weighedParcel(h, s);
+      const deepak = await addStaff(h, s);
+      const first = (await h.call('reserveTagNumber', {}, { session: s.staff })).body.tagNo as string;
+      const second = (await h.call('reserveTagNumber', {}, { session: deepak.session })).body.tagNo as string;
+      expect(first).toMatch(/^TAG-\d{4}-\d{4}$/);
+      expect(second).toMatch(/^TAG-\d{4}-\d{4}$/);
+      expect(second).not.toBe(first);
+      const answers = await releaseTogether([() => saveTag(h, s, { tagNo: first }), () => saveTag(h, s, { tagNo: second }, deepak.session)]);
+      expect(answers.map((a) => a.status)).toEqual([200, 200]);
+      expect(await pieces(s)).toBe(2);
+      expect(await tagSaves(s)).toBe(2);
+    }
   });
   it('S5 AC5: stones above gross, gross 0, no name, no tag number or no scale each answer their sentence', async () => {
     const s = await newParcelShop(h);

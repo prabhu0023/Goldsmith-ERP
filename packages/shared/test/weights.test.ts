@@ -65,6 +65,11 @@ describe('stored weight units (0.0001 g, EP-02-S2)', () => {
     expect(unitsToGrams(units('146.3632'))).toBe('146.3632');
     expect(unitsToGrams(units('30000'))).toBe('30000.0000');
   });
+  it('S2 AC1: 41.5900 g is 415900 units and reads back as 41.5900', () => {
+    expect(units('41.5900')).toBe(415900);
+    expect(units('41.59')).toBe(415900);
+    expect(unitsToGrams(415900)).toBe('41.5900');
+  });
   it('rejects text that is not an exact four-decimal gram figure', () => {
     for (const bad of ['12.34567', '12,3a', '', '1.', '.5', '+1']) {
       expect(gramsToUnits(bad).ok).toBe(false);

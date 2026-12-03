@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
 import { SERVER_NOW } from '../support/api-harness.js';
-import { expectExactlyOne, releaseTogether } from '../support/concurrency.js';
+import { expectExactlyOne, raceRuns, releaseTogether } from '../support/concurrency.js';
 import {
   outboxOf,
   pieceRow,
@@ -36,26 +36,30 @@ describeDb('one sale of a piece wins (EP-22-S6)', () => {
     );
 
   it('S6 AC1, AC2: Rajesh and Deepak sell TAG-8841 at once; one bills it, the other is "already taken" and stores nothing', async () => {
-    await seedPiece(h, 'TAG-8841');
-    const before = await pieceRow(h, 'TAG-8841');
-    const outsBefore = await stockOuts();
-    const answers = await releaseTogether([() => sell('TAG-8841', h.session), () => sell('TAG-8841', h.deepak.session)]);
-    const { winner, losers } = expectExactlyOne(answers);
-    expect(losers).toEqual([refused(TAKEN('TAG-8841'))]);
-    const after = await pieceRow(h, 'TAG-8841');
-    expect(after).toMatchObject({ status: 'billed', sold_at: SERVER_NOW, version: before.version + 1 });
-    expect(winner.body).toMatchObject({ ok: true, version: after.version });
-    // Only the winner's stock-out, transition row and audit entry exist, and they name it.
-    expect(await stockOuts()).toEqual([...outsBefore, winner.body.stockOutId]);
-    const { rows } = await h.pool.query('select code from stock_outs where id = $1', [after.stock_out_id]);
-    expect(rows[0].code).toBe(winner.body.stockOutId);
-    expect(await transitionsOf(h, 'TAG-8841')).toEqual([
-      expect.objectContaining({ from_status: 'in_stock', to_status: 'billed', operation: 'stock_out', stock_out_id: after.stock_out_id }),
-    ]);
-    expect(await stateAuditOf(h, 'TAG-8841')).toHaveLength(1);
-    // A later sale changes nothing either: sold_at and the stock-out stay the winner's.
-    expect(await sell('TAG-8841', h.session)).toEqual(refused(TAKEN('TAG-8841')));
-    expect(await pieceRow(h, 'TAG-8841')).toEqual(after);
+    for (let run = 0; run < raceRuns(); run++) {
+      // Run 0 is the recorded case; later runs use fresh pieces.
+      const tag = run === 0 ? 'TAG-8841' : `TAG-8841${run}`;
+      await seedPiece(h, tag);
+      const before = await pieceRow(h, tag);
+      const outsBefore = await stockOuts();
+      const answers = await releaseTogether([() => sell(tag, h.session), () => sell(tag, h.deepak.session)]);
+      const { winner, losers } = expectExactlyOne(answers);
+      expect(losers).toEqual([refused(TAKEN(tag))]);
+      const after = await pieceRow(h, tag);
+      expect(after).toMatchObject({ status: 'billed', sold_at: SERVER_NOW, version: before.version + 1 });
+      expect(winner.body).toMatchObject({ ok: true, version: after.version });
+      // Only the winner's stock-out, transition row and audit entry exist, and they name it.
+      expect(await stockOuts()).toEqual([...outsBefore, winner.body.stockOutId]);
+      const { rows } = await h.pool.query('select code from stock_outs where id = $1', [after.stock_out_id]);
+      expect(rows[0].code).toBe(winner.body.stockOutId);
+      expect(await transitionsOf(h, tag)).toEqual([
+        expect.objectContaining({ from_status: 'in_stock', to_status: 'billed', operation: 'stock_out', stock_out_id: after.stock_out_id }),
+      ]);
+      expect(await stateAuditOf(h, tag)).toHaveLength(1);
+      // A later sale changes nothing either: sold_at and the stock-out stay the winner's.
+      expect(await sell(tag, h.session)).toEqual(refused(TAKEN(tag)));
+      expect(await pieceRow(h, tag)).toEqual(after);
+    }
   });
 
   it('S6 AC3: a piece linked to a lead line still sells to a walk-in; a link reserves nothing', async () => {

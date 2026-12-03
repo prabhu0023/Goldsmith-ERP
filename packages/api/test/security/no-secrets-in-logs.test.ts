@@ -7,7 +7,8 @@
  * mailbox is the one place a link token is allowed (it is the email) and is not scanned.
  * A WhatsApp flow sends an owner edit code (EP-12-S11) and fails one send whose provider error
  * echoes it; the stored WhatsApp messages are scanned too (S11 AC4). S11 AC3: the structured log
- * lines (EP-37-S1, redacted by EP-37-S2) are scanned too.
+ * lines (EP-37-S1, redacted by EP-37-S2) are scanned too. The owner's applyEdit with a wrong-typed
+ * version and the six digits in the body is one more flow (EP-40-S11 AC3).
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
@@ -21,6 +22,7 @@ const ACTIVATION_PASSWORD = 'Meena-sets-2026';
 const RESET_PASSWORD = 'Meena-resets-2027';
 const REJECTED_PASSWORD = 'bad-body-pass-1';
 const EDIT_CODE = '480913';
+const APPLY_CODE = '271828';
 const MEENA = { name: 'Meena Iyer', phone: '+91 98410 66666', email: 'meena.iyer@example.com', role: 'staff' };
 interface Flow {
   name: string;
@@ -77,6 +79,12 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
     const badSignIn = await h.auth('signIn', { phone: '', password: REJECTED_PASSWORD });
     expect(badSignIn.status).toBe(400);
     flow('validation failure with a password in the body', [REJECTED_PASSWORD], bad, badSignIn);
+    // The owner applies an edit with the six digits in a body that fails validation (S11 AC3).
+    const wrongVersion = await h.asOwner('applyEdit', { editId: 'EDT-2026-001', version: 'one', token: APPLY_CODE });
+    expect(wrongVersion.status).toBe(400);
+    const wrongToken = await h.asOwner('applyEdit', { editId: 'EDT-2026-001', version: 1, token: `${APPLY_CODE}3` });
+    expect(wrongToken.status).toBe(400);
+    flow('applyEdit refused for its shape with the six digits in the body', [APPLY_CODE, `${APPLY_CODE.slice(0, 3)} ${APPLY_CODE.slice(3)}`], wrongVersion, wrongToken);
     // Her access changes: the outbox gets an access event, which must carry no secret.
     const meena = (await h.pool.query<{ id: string }>('select id from users where shop_id = $1 and email = $2', [h.shop.shopId, MEENA.email])).rows[0].id;
     const deactivated = await h.asOwner('deactivateUser', { userId: meena, version: (await userRow(h, meena)).version, reason: 'Left the shop' });
@@ -133,6 +141,7 @@ describeDb('no secrets in logs, error reports or stored messages (EP-40-S11)', (
       'create and activate',
       'forgot and reset',
       'validation failure with a password in the body',
+      'applyEdit refused for its shape with the six digits in the body',
       'deactivate',
       'whatsapp edit code',
     ]);

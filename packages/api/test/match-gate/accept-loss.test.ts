@@ -7,7 +7,8 @@ import { MATCH_MESSAGES } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
 import { auditOf, newParcelShop, type ParcelShop, refused, setParcelStatus } from '../parcels/parcel-test-helpers.js';
-import { type Harness, SERVER_NOW, startHarness } from '../support/api-harness.js';
+import { type Harness, newSession, SERVER_NOW, startHarness } from '../support/api-harness.js';
+import { expectExactlyOne, raceRuns, releaseTogether } from '../support/concurrency.js';
 import {
   atVersion,
   entriesOf,
@@ -117,5 +118,24 @@ describeDb('EP-23-S11 the owner accepts the loss with a reason', () => {
     const s = await newParcelShop(h);
     await twelveTagged(h, s);
     expect(await acceptLoss(s)).toEqual(refused(MATCH_MESSAGES.onlyStoppedLoss));
+  });
+  it('EP-40-S7 AC4 concurrency: the owner on two sessions accepts the loss of a stopped parcel at one version; one wins, the other is a conflict or refused as no longer stopped, one loss_accepted entry', async () => {
+    for (let run = 0; run < raceRuns(); run++) {
+      const s = await newParcelShop(h);
+      const parcelId = await stoppedParcel(h, s);
+      // A shop has one live owner (users_one_live_owner), so the second call is the owner's second session.
+      const { rows } = await h.pool.query<{ id: string }>(`select id from users where shop_id = $1 and role = 'owner'`, [s.shop.shopId]);
+      const secondOwner = await newSession(h.pool, s.shop, rows[0].id);
+      const version = (await storedParcel(h, s)).version;
+      const accept = (session: string) => h.call('ownerAcceptLoss', { parcelId: PARCEL, version, reason: REASON }, { session });
+      const { losers } = expectExactlyOne(await releaseTogether([() => accept(s.owner), () => accept(secondOwner)]));
+      expect(losers).toHaveLength(1);
+      if (losers[0].status === 409) expect(losers[0].body).toMatchObject({ code: 'conflict' });
+      // The loser sees the released parcel: it is no longer stopped, so the stopped-only sentence (or, if the gate has no loss left, the no-loss one).
+      else expect([refused(MATCH_MESSAGES.onlyStoppedLoss), refused(MATCH_MESSAGES.noLossToAccept)]).toContainEqual(losers[0]);
+      expect((await auditOf(h, s, PARCEL)).filter((e) => e.kind === 'loss_accepted')).toHaveLength(1);
+      expect(await releaseRow(h, s)).toMatchObject({ status: 'released', resolution: 'loss_accepted', loss_units: 1380 });
+      expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('in_stock'));
+    }
   });
 });

@@ -157,6 +157,12 @@ describeDb('EP-23-S4, S5, S6 release a parcel into stock', () => {
     expect(await release(s)).toEqual(refused(MATCH_MESSAGES.stopped));
     expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('draft'));
   });
+  it('EP-40-S3 AC5: the owner is refused too when the parcel is stopped on a raised problem; all 12 pieces stay draft', async () => {
+    const { s, parcelId } = await checked();
+    await openProblem(h, s);
+    expect(await release(s, s.owner)).toEqual(refused(MATCH_MESSAGES.stopped));
+    expect(await pieceStatuses(h, s, parcelId)).toEqual(Array(12).fill('draft'));
+  });
   it('a release at an old version is refused with conflict and nothing changes', async () => {
     const { s, parcelId } = await checked();
     const version = (await storedParcel(h, s)).version;
