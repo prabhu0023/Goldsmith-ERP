@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
-import { expectExactlyOne, releaseTogether } from '../support/concurrency.js';
+import { expectExactlyOne, raceRuns, releaseTogether } from '../support/concurrency.js';
 import { SALE } from '../stock/stock-out-test-helpers.js';
 import { addKindPiece, addLineLead, lineAudit, lineState, pieceSnapshot, refusedWith, routeLineToPiece } from './lead-routing-helpers.js';
 import { type LeadsHarness, leadAlerts, leadRow, startLeadsHarness } from './lead-test-helpers.js';
@@ -19,15 +19,21 @@ describeDb('link races (EP-30)', () => {
   const link = (as: 'staff' | 'deepak', leadId: string, lineNo: number, tagNo: string) =>
     (as === 'staff' ? h.asStaff : h.asDeepak)('linkLeadLineToStock', { leadId, lineNo, tagNo });
   it('S4: two staff link different pieces to one line at once: one wins, the other is "That line has already been routed."', async () => {
-    await addLineLead(h, 'LD-2026-901', [{ name: 'Kundan Choker' }]);
-    await addKindPiece(h, 'TAG-9011');
-    await addKindPiece(h, 'TAG-9012');
-    const { losers } = expectExactlyOne(await releaseTogether([() => link('staff', 'LD-2026-901', 0, 'TAG-9011'), () => link('deepak', 'LD-2026-901', 0, 'TAG-9012')]));
-    expect(losers).toEqual([refusedWith('That line has already been routed.')]);
-    expect(await lineAudit(h, 'LD-2026-901')).toHaveLength(1);
-    expect(await leadAlerts(h, 'LD-2026-901')).toHaveLength(1);
-    expect((await leadRow(h, 'LD-2026-901'))?.state).toBe('converted');
-    expect(await lineState(h, 'LD-2026-901', 0)).toMatchObject({ route_kind: 'stock' });
+    for (let run = 0; run < raceRuns(); run++) {
+      // Run 0 is the recorded case; later runs use a fresh lead and pieces.
+      const lead = `LD-2026-9${run}1`;
+      const first = `TAG-9${run}11`;
+      const second = `TAG-9${run}12`;
+      await addLineLead(h, lead, [{ name: 'Kundan Choker' }]);
+      await addKindPiece(h, first);
+      await addKindPiece(h, second);
+      const { losers } = expectExactlyOne(await releaseTogether([() => link('staff', lead, 0, first), () => link('deepak', lead, 0, second)]));
+      expect(losers).toEqual([refusedWith('That line has already been routed.')]);
+      expect(await lineAudit(h, lead)).toHaveLength(1);
+      expect(await leadAlerts(h, lead)).toHaveLength(1);
+      expect((await leadRow(h, lead))?.state).toBe('converted');
+      expect(await lineState(h, lead, 0)).toMatchObject({ route_kind: 'stock' });
+    }
   });
   it('S2: two staff route the last two lines at once: both commit in turn and the lead is converted once', async () => {
     await addLineLead(h, 'LD-2026-902', [{ name: 'Ring' }, { name: 'Bangle' }, { name: 'Choker' }], 'being_worked', h.userId);

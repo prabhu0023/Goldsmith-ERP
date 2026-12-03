@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails when a test file under packages/* holds a focused test (.only, fit, fdescribe), so a
+// Fails when a test file (*.test.ts, *.test.tsx, or a Playwright *.e2e.ts) under packages/* holds a focused test (.only, fit, fdescribe), so a
 // commit cannot silently skip the rest of a suite (EP-40-S1 AC4). Vitest ignores .only only
 // when CI is set, so this check covers local commits too.
 //
@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url)));
-const TEST_FILE = /\.test\.tsx?$/;
+const TEST_FILE = /\.(test|e2e)\.tsx?$/;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'build']);
 const FOCUSED = /\.only\s*[(`]|\.only\s*\.each|(?<![\w.$])(?:fit|fdescribe)\s*[(.]/;
 function files(dir) {
