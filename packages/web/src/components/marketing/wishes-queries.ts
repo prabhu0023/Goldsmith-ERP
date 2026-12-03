@@ -17,7 +17,7 @@ export const sentQuery = defineQuery({ op: 'listSentWishes', input: {} });
 export const previewQuery = (input: OperationInput<'readWishPreview'>) => defineQuery({ op: 'readWishPreview', input });
 export const sendWishesAction = defineAction({
   op: 'sendWishes',
-  affects: () => [{ op: 'listWishesQueue' }, { op: 'listSentWishes' }],
+  affects: () => [{ op: 'listWishesQueue' }, { op: 'listSentWishes' }, { op: 'listWishesDueToday' }],
 });
 export const updateWishTemplateAction = defineAction({
   op: 'updateWishTemplate',

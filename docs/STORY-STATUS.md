@@ -31,12 +31,12 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-23](stories/EP-23-stories.md) | 14 | 9 | 4 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
-| [EP-26](stories/EP-26-stories.md) | 13 | 11 | 2 | 0 | 0 | 0 |
+| [EP-26](stories/EP-26-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
 | [EP-30](stories/EP-30-stories.md) | 9 | 7 | 2 | 0 | 0 | 0 |
-| [EP-31](stories/EP-31-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
+| [EP-31](stories/EP-31-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 316 | 94 | 129 | 8 | 39 |
+| Total | 586 | 328 | 94 | 117 | 8 | 39 |
 
 ## Partial stories
 
@@ -114,15 +114,15 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-23-S7 System can stop a mismatched parcel and notify the owner: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - EP-24-S8 Owner can see open problems as blocking cards: the Decisions card shows on the prototype decisions screen; the wired route is EP-32 (FU-EP24-06)
 - EP-25-S4 Owner can see open proposals with old value, new value and reason: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue); the Decisions card on `decisions` waits for EP-32 (FU-EP25-03). Tests: docs/setup/edits.md, acceptance map.
-- EP-26-S8 System can void open edits on sold pieces: the call point is built and tested (AC3, AC4); AC1 and AC2 (the proposal becomes void) wait for EP-25-S11 and S14, FU-EP26-01
-- EP-26-S10 System can freeze a billed piece's weights against every role: the database freeze (AC4) and the drawer line (AC2) are built; AC1 and AC3 (propose, apply, problem and scrap request) wait for EP-25-S2, EP-25-S7, EP-24-S7 and EP-27, FU-EP26-02
+- EP-26-S10 System can freeze a billed piece's weights against every role: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 waits for EP-27, FU-EP26-05
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
 - EP-29-S1 System can store inbound messages with channel, sender and attachments: no ParseRun table or confidence score; no AI parser (user decision 2026-12-02).
 - EP-30-S4 Staff can link a line to an in-stock piece without reserving it: the link takes no Idempotency-Key (a repeat is refused as already routed, plan decision, FU-EP30-02)
 - EP-30-S5 Staff can send a line to make through an order copy: the return to `lead-convert` with `sent` after a send runs on a click and no test covers it (the notice and line texts and the refetch are tested)
-- EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions` and dropping wished customers from "SAY HAPPY BIRTHDAY" on `today`) waits for the EP-32-S7 and EP-31-S9 home cards; `listSentWishes.todayCount` and the per-row wish state are built (FU-EP33-01).
+- EP-31-S6 Staff can see leads near or past the SLA: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
+- EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions`) waits for the EP-32-S7 home card; `listSentWishes.todayCount` and the per-row wish state are built, and the EP-31-S9 "SAY HAPPY BIRTHDAY" list on `today` drops wished customers through `listWishesDueToday` (FU-EP33-01).
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).

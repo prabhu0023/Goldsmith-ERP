@@ -139,8 +139,9 @@ export const OPERATION_AUDIT_KINDS = {
   readEditProposal: null,
   listPieceEditHistory: null,
   refuseEdit: ['edit_refused'],
-  // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22).
-  stockOut: ['stock_out', 'piece_state_changed'],
+  // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22) and one
+  // edit_voided per open edit proposal on a piece sold (EP-25-S11, EP-26-S8).
+  stockOut: ['stock_out', 'piece_state_changed', 'edit_voided'],
   listSellers: null,
   listStockOuts: null,
   readStockOut: null,
@@ -239,6 +240,11 @@ export const OPERATION_AUDIT_KINDS = {
   clearProblem: ['problem_cleared', 'piece_state_changed'],
   listOpenProblems: null,
   readProblemsOn: null,
+  // Staff Today home (EP-31): reads, not audited.
+  readTodayCards: null,
+  readShowcaseFigures: null,
+  listWishesDueToday: null,
+  findPieceByTerm: null,
   // Exact-match gate (EP-23).
   readParcelVerdict: null,
   // A release writes one piece_state_changed per piece, parcel_last_digit for a last-digit gap and

@@ -34,15 +34,15 @@ One transaction (`packages/api/src/stock/stock-out.ts`):
 4. Lock the piece rows `for update` in ascending tag order and check each; nothing is written yet, so a refusal leaves everything as it was (S3 AC2).
 5. Insert `stock_outs` (`seller_user_id`, `actor_user_id`, `billing_ref`, `invoice_no`, `at = ctx.at`) and `stock_out_pieces` in entered order.
 6. `updatePieceState(..., to: 'billed', operation: 'stock_out', stockOutId)`: status, `sold_at`, `stock_out_id`, transitions, `piece_state_changed` audit and the `piece.billed` outbox events.
-7. `voidOpenEditsForSale` (S8 seam, a documented no-op today).
+7. (Inside step 6) `updatePieceState` voids every open edit proposal on the pieces (EP-25-S11, reason `sold`, actor the person recording the sale), burns its token and writes one `edit_voided` entry each; `stockOut` declares `edit_voided` as an audit kind it may write.
 8. Add the number of pieces to the seller's sale count (atomic upsert).
 9. Append the `stock_out` audit entry: summary "<n> pieces out · <invoice>", detail with seller, reference, invoice and tags, before `in_stock`, after `billed`. No weights, no amount.
 Any failure after step 5 rolls everything back, including the outbox events.
 ## Seller and `seller_sales_counts`
 The seller is a `users` row (`seller_user_id`), not a `staff_members` row: sessions, `listUsers` and EP-05 work on `users`, and no api code reads `staff_members`. The sale count lives in its own table, `seller_sales_counts (shop_id, user_id, sales_count)`, bumped with `sales_count = sales_count + n`. A counter on `users` would fire the `bump_version` trigger and make an owner's open edit of that person fail with `conflict`. The migration copies the legacy `staff_members.sales_count` in.
 ## Seams and follow-ups
-- **S8 void open edits: Partial.** `voidOpenEditsForSale(tx, ctx, { tagNos, stockOutCode })` is called once, after the pieces are `billed` and inside the transaction. It does nothing until EP-25-S11 and S14 land (FU-EP26-01). Tested: the call, its order, its rollback, and that an open edit on an untouched piece stays as it was (AC3, AC4). Not built: AC1, AC2 (the proposal becomes `void`).
-- **S10 freeze a billed piece: Partial.** A `before update` trigger on `pieces` (`pieces_refuse_billed_change`) refuses a change to weights, purity, HUID, name, tag number or status of a billed piece with `23514` "Billed pieces are frozen."; note, design, photos and version stay writable. EP-22's `assertPieceWritable` is the application guard. Not built: AC1 (propose or apply) and AC3 (problem or scrap request on a billed piece), because those operations are on other branches (FU-EP26-02).
+- **S8 void open edits: Done.** The EP-26 seam was removed: EP-25's `updatePieceState` already voids open proposals when a piece goes `billed`, in the sale's transaction. Tested in `stock/stock-out-void-edits.test.ts` (AC1 to AC4, a piece with an open edit is still sellable).
+- **S10 freeze a billed piece: Partial.** A `before update` trigger on `pieces` (`pieces_refuse_billed_change`) refuses a change to weights, purity, HUID, name, tag number or status of a billed piece with `23514` "Billed pieces are frozen."; note, design, photos and version stay writable. EP-22's `assertPieceWritable` is the application guard. After a real sale, the owner and staff are refused on propose ("<tag> is not in stock, so it cannot be edited."), on apply ("<tag> is billed. Its weights are locked.", also with the token rule off) and on raise problem ("A closed piece cannot be stopped."); nothing is stored, audited or published. Built wording is "locked", the story's "frozen" is open for the owner (FU-EP22-02). Not built: the scrap request on a billed piece (AC3), because EP-27 is not on main (FU-EP26-05).
 ## Web
 `stock-out` (`components/stock/StockOut.tsx`, reads in `stock-out-queries.ts`) runs on the data layer, no `useStore`:
 - A typed or scanned tag (trimmed, upper case, Enter) is read with `readPiece` and added only when found and `in_stock`. A repeat of a listed tag clears the field silently. The route param `pieceId` (from the drawer's "Add to a sale") preloads one row.
@@ -74,10 +74,11 @@ api tests are in `packages/api/test/`, web in `packages/web/src/`.
 | S6 | AC2–AC5 (server) | `stock/stock-out.test.ts` |
 | S7 reference, invoice, take out | AC1, AC5 | `components/stock/stock-out-screen.test.tsx` |
 | S7 | AC2–AC5 | `stock/stock-out.test.ts` |
-| S8 void open edits | AC3, AC4 and the call point (AC1, AC2 not built) | `stock/stock-out.test.ts`, `stock/double-sell.test.ts` |
+| S8 void open edits | AC1–AC4 | `stock/stock-out-void-edits.test.ts`, `stock/double-sell.test.ts` (A4) |
 | S9 sale count | AC1–AC3 | `stock/stock-out.test.ts` |
 | S9 | AC4 | `stock/stock-out-concurrency.test.ts` |
 | S10 freeze | AC4 | `stock/billed-freeze.test.ts` |
+| S10 | AC1, AC3 (problem; scrap request waits for EP-27) | `stock/stock-out-void-edits.test.ts` |
 | S10 | AC2 | `components/stock/stock-screens.test.tsx` |
 | S11 live | AC1–AC4 | `stock/stock-out-live.test.ts`, lane-f run |
 | S11 | AC2, AC3 | `components/stock/stock-out-screen.test.tsx` |

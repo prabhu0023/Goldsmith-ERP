@@ -64,6 +64,7 @@ describe('event to query map (S8 AC2)', () => {
       'readStockTotals',
       'listSoldOutDesigns',
       'readTodayCards',
+      'readShowcaseFigures',
       'listStockOuts',
       'readStockOut',
       'readStockOutToday',
@@ -90,7 +91,7 @@ describe('event to query map (S8 AC2)', () => {
       expect.arrayContaining(['listParcels', 'readParcel']),
     );
     expect(opsOf('parcel.stopped')).toContain('listPieces');
-    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory', 'listLeadLineMatches', 'readRailBadges']);
+    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory', 'listLeadLineMatches', 'readShowcaseFigures', 'readRailBadges']);
   });
 
   it('EP-30-S3, S6, S8: a sale, scrap, stop, clear and release refetch the lead lines and their matches; a lead state change and a job status change refetch the lines', () => {
@@ -134,7 +135,7 @@ describe('event to query map (S8 AC2)', () => {
       expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
     );
     expect(opsOf('parcel.handed_over')).toEqual(expect.arrayContaining(['listParcels', 'readTodayCards']));
-    expect(opsOf('tag.saved')).toEqual(['readParcel', 'readParcelVerdict']);
+    expect(opsOf('tag.saved')).toEqual(['readParcel', 'readParcelVerdict', 'readTodayCards', 'readShowcaseFigures']);
     expect(opsOf('metal_pool.changed')).toEqual(['readPoolBalance', 'listPoolEntries', 'readCustodySummary', 'readGoldWithKarigar', 'listKarigars', 'readKarigarScorecard']);
   });
 
@@ -160,6 +161,7 @@ describe('event to query map (S8 AC2)', () => {
       'readProblemsOn',
       'listDecisions',
       'readTodayCards',
+      'readShowcaseFigures',
       'readRailBadges',
     ]);
   });
@@ -191,6 +193,22 @@ describe('event to query map (S8 AC2)', () => {
   });
 
   it('EP-13-S14 AC1/AC5, EP-33-S3: setting changed refetches the shop rules, their history, the lead inbox and the wishes queue', () => {
-    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual(['readSettings', 'listSettingChanges', 'listLeads', 'listWishesQueue']);
+    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual(['readSettings', 'listSettingChanges', 'listLeads', 'listWishesQueue', 'readTodayCards']);
+  });
+  it('EP-31-S11: the Today reads are real, the cards and figures follow the events that move them, and the wishes read follows its own send', () => {
+    for (const op of ['readTodayCards', 'readShowcaseFigures', 'listWishesDueToday', 'findPieceByTerm'] as const) {
+      expect(REAL_READS).toContain(op);
+      expect(PLANNED_READS as readonly string[]).not.toContain(op);
+    }
+    for (const topic of ['piece.billed', 'edit.applied', 'parcel.released', 'piece.scrapped', 'problem.raised', 'problem.cleared', 'parcel.stopped', 'parcel.problem_cleared', 'tag.saved'] as const) {
+      expect(opsOf(topic), topic).toContain('readShowcaseFigures');
+    }
+    for (const topic of ['karigar_job.status_changed', 'settings.changed', 'tag.saved', 'parcel.handed_over', 'lead.alert'] as const) {
+      expect(opsOf(topic), topic).toContain('readTodayCards');
+    }
+    // The figures do not follow a lead, a hand-over or a job (nothing there moves a count or a weight).
+    for (const topic of ['lead.alert', 'parcel.handed_over', 'karigar_job.status_changed'] as const) {
+      expect(opsOf(topic), topic).not.toContain('readShowcaseFigures');
+    }
   });
 });

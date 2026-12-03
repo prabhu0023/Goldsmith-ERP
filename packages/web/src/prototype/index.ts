@@ -7,7 +7,6 @@
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
 import { OwnerDecisions } from '../components/home/OwnerDecisions';
-import { StaffToday } from '../components/home/StaffToday';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -15,7 +14,6 @@ import { ScrapDecision } from '../components/stock/ScrapDecision';
 
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
-  today: StaffToday,
   decisions: OwnerDecisions,
   'scrap-decision': ScrapDecision,
   scales: ScalesRules,
