@@ -76,8 +76,8 @@ describe('AppShell (EP-08-S13, S14)', () => {
     expect(renderToStaticMarkup(<PrototypeNotice />)).toBe('');
     expect(prototypeScreens).toEqual({});
   });
-  it('S19: a prototype screen carries the demo notice in dev', () => {
-    expect(shell('staff')).toContain('Prototype screen: demo data, not the shop&#x27;s data.');
+  it('S19: a prototype screen (Stock-out until EP-26-S4) carries the demo notice in dev', () => {
+    expect(shell('staff', '/stock-out')).toContain('Prototype screen: demo data, not the shop&#x27;s data.');
   });
   it('S11 AC1, S10: the connection banner shows offline in both layouts', () => {
     expect(shell('owner', '/', offline())).toContain(OFFLINE_TEXT);
