@@ -53,7 +53,7 @@ describeDb('EP-32-S6 late leads and overdue jobs under Running late', () => {
       block: 'late',
       title: '2 karigar jobs past their agreed date',
       detail: 'Mahesh Soni 3 days over · Lakshmi Devi 1 day over · both reminded automatically',
-      action: { label: 'See tracker', route: 'karigars', params: {} },
+      action: { label: 'See tracker', route: 'job-tracker', params: {} },
     });
   });
 

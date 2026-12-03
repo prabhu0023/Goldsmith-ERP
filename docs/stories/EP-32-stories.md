@@ -9,7 +9,7 @@ Role note: stories where the server builds, counts or computes on its own use "S
 ## EP-32-S1: System can build the owner's exception queue on the server
 
 - **Story ID:** EP-32-S1
-- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map). AC2 route list: the story says `karigars` for "See tracker"; the built behaviour opens `job-tracker` (Overdue lane) per EP-19-S10 AC2, so `job-tracker` is in the list (FU-EP32-06)
 - **Title:** System can build the owner's exception queue on the server
 - **As a:** System
 - **I want:** one Read Owner exception queue operation that returns, in one call, the "blocking" cards (mismatched parcels, open raised problems, one edits card, one scrap card) and the "running late" cards (one late-leads card, one overdue-jobs card), each with a stable key, a kind, a block, a title, a detail line and one action (label, route id and parameters), plus the counts per block and the total
@@ -134,7 +134,7 @@ Role note: stories where the server builds, counts or computes on its own use "S
 ## EP-32-S6: Owner can see late leads and overdue jobs under Running late
 
 - **Story ID:** EP-32-S6
-- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map). AC2: the story says "See tracker" opens `karigars`; the built behaviour opens the job tracker's Overdue lane per EP-19-S10 AC2 (FU-EP32-06)
 - **Title:** Owner can see late leads and overdue jobs under Running late
 - **As a:** Owner
 - **I want:** a "RUNNING LATE · THE CLOCK TOLD ME, NOT A PERSON" block with one card for leads past their SLA, naming each lead and hours waiting with "See leads", and one card for karigar jobs past their agreed date, naming each karigar and days over with "See tracker"

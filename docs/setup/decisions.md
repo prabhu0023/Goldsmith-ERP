@@ -16,7 +16,7 @@ All five are reads, owner only (`ownerOnly`, sentence "Only the owner can see th
 | `readAgeingAlert` | `{ ok, alert }`; `alert` is null when no threshold is set or nothing is older |
 Clearing a problem, saving a rule and every other write uses the operation that already owns it (`clearProblem`, `setSetting`); the screen adds no write.
 ## Cards and order
-A card is `{ key, kind, block, title, detail, note, action: { label, route, params }, problemId }`. `note` is a second line or null. `problemId` is set only on `problem` cards (the "Clear it and start again" button). `route` is one of `parcel-clear`, `edit-apply`, `scrap-decision`, `leads`, `karigars`, `stock`.
+A card is `{ key, kind, block, title, detail, note, action: { label, route, params }, problemId }`. `note` is a second line or null. `problemId` is set only on `problem` cards (the "Clear it and start again" button). `route` is one of `parcel-clear`, `edit-apply`, `scrap-decision`, `leads`, `karigars`, `job-tracker`, `stock`. "See tracker" opens `job-tracker`, whose Overdue lane shows the late jobs (EP-19-S10 AC2); the EP-32 stories say `karigars` (FU-EP32-06).
 | Order | Kind | Block | One card per | Key | Button opens |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `parcel_mismatch` | blocking | stopped parcel with a mismatch, no resolution and no open problem of its own | parcel code | `parcel-clear` `{ parcelId }` |

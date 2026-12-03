@@ -123,7 +123,7 @@ export const readOwnerQueue: Handler<typeof contract.readOwnerQueue> = async (tx
       title: overdueJobsTitle(overdueJobs.count),
       detail: overdueJobsDetail(overdueJobs.jobs.map((j) => ({ karigarName: j.karigar.name, overdueDays: j.overdueDays, reminded: j.reminded }))),
       note: null,
-      action: { label: 'See tracker', route: 'karigars', params: {} },
+      action: { label: 'See tracker', route: 'job-tracker', params: {} },
       problemId: null,
     });
   }

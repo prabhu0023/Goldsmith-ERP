@@ -18,7 +18,7 @@ export type OwnerQueueKind = (typeof OWNER_QUEUE_KINDS)[number];
 export const OWNER_QUEUE_BLOCKS = ['blocking', 'late'] as const;
 export type OwnerQueueBlock = (typeof OWNER_QUEUE_BLOCKS)[number];
 /** The screens a queue card can open (S1 AC2). */
-export const OWNER_ACTION_ROUTES = ['parcel-clear', 'edit-apply', 'scrap-decision', 'leads', 'karigars', 'stock'] as const;
+export const OWNER_ACTION_ROUTES = ['parcel-clear', 'edit-apply', 'scrap-decision', 'leads', 'karigars', 'job-tracker', 'stock'] as const;
 export type OwnerActionRoute = (typeof OWNER_ACTION_ROUTES)[number];
 /** How many proposals or scrap requests a card names before "and N more" (S5 AC2). */
 export const EDITS_CARD_NAMED = 3;
