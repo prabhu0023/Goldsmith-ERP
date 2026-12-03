@@ -10,6 +10,7 @@ import { okResult, pageInput, pageResult } from './contract-fields.js';
 import { customerOperations } from './customers-contract.js';
 import { deletionRequestOperations } from './deletion-requests-contract.js';
 import { leadOperations } from './leads-contract.js';
+import { leadRoutingOperations } from './lead-routing-contract.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 import { settingsOperations } from './settings-contract.js';
@@ -85,6 +86,7 @@ export const contract = {
   ...userOperations,
   ...customerOperations,
   ...leadOperations,
+  ...leadRoutingOperations,
   ...deletionRequestOperations,
   ...accessReviewOperations,
   ...karigarOperations,

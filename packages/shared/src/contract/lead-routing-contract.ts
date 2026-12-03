@@ -1,0 +1,85 @@
+/**
+ * The lead routing operations (EP-30). Spread into `contract`. `leadId` is the lead code
+ * ("LD-2026-208"); a line is addressed by `lineNo`, its zero-based position in the lead. A link to
+ * stock is a reference only: it never holds or changes the piece (BR-30-1). Weights cross as
+ * four-decimal gram strings; no money field exists (pricing is off). Times are UTC ISO strings and
+ * `neededBy` a shop date.
+ */
+import { z } from 'zod';
+import { pageInput, pageResult } from './contract-fields.js';
+import { defineOperation } from './define-operation.js';
+import { ERROR_CODES } from './error-codes.js';
+const leadId = z.string().trim().min(1);
+const lineNo = z.number().int().min(0);
+const state = z.enum(['needs_glance', 'opened', 'being_worked', 'converted', 'lost']);
+const pieceStatus = z.enum(['draft', 'with_owner', 'stopped', 'in_stock', 'billed', 'scrapped']);
+/** The piece a stock line is linked to, as the convert screen shows it. */
+const linkedPiece = z.object({
+  tagNo: z.string(),
+  name: z.string(),
+  kind: z.string().nullable(),
+  grossG: z.string(),
+  pureGoldG: z.string(),
+  status: pieceStatus,
+  /** Derived at read time: `sold` for a billed piece, `scrapped` for a scrapped one, else null (a stopped piece is not gone). */
+  gone: z.enum(['sold', 'scrapped']).nullable(),
+});
+const routedBy = { routedAt: z.string().nullable(), routedByName: z.string().nullable() };
+const lineRoute = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece }),
+  z.object({
+    kind: z.literal('make'),
+    ...routedBy,
+    job: z.object({ jobId: z.string(), status: z.string(), karigarName: z.string().nullable() }),
+  }),
+]);
+export const leadRoutingOperations = {
+  readLeadRouting: defineOperation({
+    name: 'readLeadRouting',
+    kind: 'read',
+    input: z.object({ leadId }),
+    result: z.object({
+      ok: z.literal(true),
+      lead: z.object({
+        leadId: z.string(),
+        title: z.string(),
+        customerName: z.string().nullable(),
+        /** Shop date, YYYY-MM-DD. */
+        neededBy: z.string().nullable(),
+        state,
+        version: z.number().int(),
+        lineCount: z.number().int(),
+        routedCount: z.number().int(),
+        /** In position order; `route` is null while the line is unrouted. */
+        lines: z.array(
+          z.object({
+            lineNo: z.number().int(),
+            name: z.string().nullable(),
+            style: z.string().nullable(),
+            qty: z.number().int().nullable(),
+            approxWeightG: z.string().nullable(),
+            route: lineRoute.nullable(),
+          }),
+        ),
+      }),
+    }),
+    errors: ERROR_CODES,
+  }),
+  listLeadLineMatches: defineOperation({
+    name: 'listLeadLineMatches',
+    kind: 'list',
+    input: z.object({ leadId, lineNo, ...pageInput }),
+    /** In-stock pieces that look like the line, nearest in weight first, then by tag. */
+    result: pageResult(
+      z.object({
+        tagNo: z.string(),
+        name: z.string(),
+        kind: z.string().nullable(),
+        purity: z.string().nullable(),
+        grossG: z.string(),
+        pureGoldG: z.string(),
+      }),
+    ),
+    errors: ERROR_CODES,
+  }),
+} as const;

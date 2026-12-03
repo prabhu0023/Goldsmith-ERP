@@ -78,6 +78,9 @@ export const OPERATION_RULES = {
   listLeads: shopFloor,
   readLead: shopFloor,
   readLateLeads: shopFloor,
+  // Lead conversion (EP-30): the routes of a lead's lines and the stock that matches a line.
+  readLeadRouting: shopFloor,
+  listLeadLineMatches: shopFloor,
   routeLeadItemToStock: shopFloor,
   releaseHold: shopFloor,
   createOrderCopyAndJob: shopFloor,

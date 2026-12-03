@@ -84,6 +84,9 @@ export const OPERATION_AUDIT_KINDS = {
   readLead: null,
   startWorkingLead: ['lead_work_started'],
   readLateLeads: null,
+  // EP-30: reading a lead's routes and matches writes nothing.
+  readLeadRouting: null,
+  listLeadLineMatches: null,
   // EP-29: keeping a lead and closing it as not an order.
   confirmLead: ['lead_confirmed'],
   markLeadNotAnOrder: ['lead_not_an_order'],

@@ -10,9 +10,11 @@ import type { contract } from '@goldsmith/shared';
 import type { Handlers } from '../pipeline/registry.js';
 import { confirmLead } from './confirm-lead.js';
 import { createLead } from './create-lead.js';
+import { listLeadLineMatches } from './list-line-matches.js';
 import { listLeads } from './list-leads.js';
 import { markLeadNotAnOrder } from './not-an-order.js';
 import { readLateLeads } from './read-late-leads.js';
+import { readLeadRouting } from './read-lead-routing.js';
 import { readLead } from './read-lead.js';
 import { startWorkingLead } from './start-working-lead.js';
 export { type InboundMessageInput, type IntakeResult, intakeContentHash, intakeInboundMessage } from './intake.js';
@@ -25,4 +27,6 @@ export const leadHandlers: Handlers<typeof contract> = {
   readLateLeads,
   confirmLead,
   markLeadNotAnOrder,
+  readLeadRouting,
+  listLeadLineMatches,
 };

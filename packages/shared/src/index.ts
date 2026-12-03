@@ -15,6 +15,7 @@ export * from './contract/edits-contract.js';
 export * from './contract/pool-contract.js';
 export * from './contract/users-contract.js';
 export * from './contract/customers-contract.js';
+export * from './contract/lead-routing-contract.js';
 export * from './contract/leads-contract.js';
 export * from './contract/deletion-requests-contract.js';
 export * from './contract/access-review-contract.js';

@@ -48,6 +48,9 @@ const MANIFEST: Record<string, Row> = {
   confirmLead: row('leads/confirm-lead.test.ts', MATRIX_VALIDATION, 'leads/confirm-lead.test.ts', 'leads/confirm-lead.test.ts'),
   markLeadNotAnOrder: row('leads/not-an-order.test.ts', MATRIX_VALIDATION, 'leads/not-an-order.test.ts', 'leads/not-an-order.test.ts'),
   readLateLeads: row('leads/inbox.test.ts', { na: ok }, { na: 'no business rule: no late lead answers count 0 and sentence null (leads/inbox.test.ts)' }, 'leads/inbox.test.ts'),
+  // EP-30: the routes of a lead's lines and the stock that matches a line.
+  readLeadRouting: row('leads/lead-routing-reads.test.ts', MATRIX_VALIDATION, 'leads/lead-routing-reads.test.ts', 'leads/lead-routing-reads.test.ts'),
+  listLeadLineMatches: row('leads/lead-routing-reads.test.ts', MATRIX_VALIDATION, 'leads/lead-routing-reads.test.ts', 'leads/lead-routing-reads.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   // Users
