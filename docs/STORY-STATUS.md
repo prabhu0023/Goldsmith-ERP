@@ -31,7 +31,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-23](stories/EP-23-stories.md) | 14 | 9 | 4 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
-| [EP-26](stories/EP-26-stories.md) | 13 | 11 | 2 | 0 | 0 | 0 |
+| [EP-26](stories/EP-26-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 320 | 93 | 126 | 8 | 39 |
+| Total | 586 | 321 | 92 | 126 | 8 | 39 |
 
 ## Partial stories
 
@@ -114,8 +114,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-23-S7 System can stop a mismatched parcel and notify the owner: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - EP-24-S8 Owner can see open problems as blocking cards: the Decisions card shows on the prototype decisions screen; the wired route is EP-32 (FU-EP24-06)
 - EP-25-S4 Owner can see open proposals with old value, new value and reason: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue); the Decisions card on `decisions` waits for EP-32 (FU-EP25-03). Tests: docs/setup/edits.md, acceptance map.
-- EP-26-S8 System can void open edits on sold pieces: the call point is built and tested (AC3, AC4); AC1 and AC2 (the proposal becomes void) wait for EP-25-S11 and S14, FU-EP26-01
-- EP-26-S10 System can freeze a billed piece's weights against every role: the database freeze (AC4) and the drawer line (AC2) are built; AC1 and AC3 (propose, apply, problem and scrap request) wait for EP-25-S2, EP-25-S7, EP-24-S7 and EP-27, FU-EP26-02
+- EP-26-S10 System can freeze a billed piece's weights against every role: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 waits for EP-27, FU-EP26-05
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
