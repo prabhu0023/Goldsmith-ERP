@@ -12,19 +12,13 @@ import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
-import { EditApply } from '../components/stock/EditApply';
-import { EditPropose } from '../components/stock/EditPropose';
 import { ScrapDecision } from '../components/stock/ScrapDecision';
-import { StockOut } from '../components/stock/StockOut';
 
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   decisions: OwnerDecisions,
   'lead-convert': ConvertLead,
   'order-copy': OrderCopyBuilder,
-  'stock-out': StockOut,
-  'edit-propose': EditPropose,
-  'edit-apply': EditApply,
   'scrap-decision': ScrapDecision,
   scales: ScalesRules,
   broadcast: Broadcast,

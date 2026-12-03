@@ -57,7 +57,7 @@ Test files: api `packages/api/test/...`, shared `packages/shared/test/...`, web 
 | S9 | AC1, AC2 | api `set-setting.test.ts` "EP-13-S9 AC1", "AC2"; web `shop-settings.test.tsx` "EP-13-S9 AC1", "EP-13-S9" (sockets dark) |
 | S9 | AC3 | web `components/shell/AppShell.test.tsx` "S14 AC3" and `scripts/check-production-bundle.mjs` (no "Dev · pricing") |
 | S9 | AC4 | `ValueSlot` is the only part that changes with the flag; the piece cards are untouched |
-| S10 | AC2, AC4; AC3 n/a (G18) | api `set-setting.test.ts` "EP-13-S10 AC2", "AC4". AC5 waits for EP-25 (FU-058) |
+| S10 | AC2, AC4; AC3 n/a (G18) | api `set-setting.test.ts` "EP-13-S10 AC2", "AC4". AC5 by EP-25: `packages/api/test/edits/apply-edit.test.ts` (rule off), docs/setup/edits.md |
 | S11 | Deferred | A2 answered clock hours |
 | S12 | Deferred | D7 |
 | S13 | AC1 to AC5, staff and karigar channels | web `shop-settings.test.tsx` "EP-13-S13 AC1" to "AC5" and "EP-13-S13: staff and karigar channels"; `AppShell.test.tsx` "EP-13-S13 AC4"; api `set-setting.test.ts` "EP-13-S13: all three staffNotifyChannels / karigarNotifyChannels off" |

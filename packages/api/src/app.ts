@@ -15,6 +15,7 @@ import { passwordHasher } from './auth/password-hash.js';
 import { matrixPermissionCheck } from './auth/permission-check.js';
 import type { Config } from './config.js';
 import { createEmailWebhookRouter, type EmailIntakeAppDeps } from './email-intake/email-webhook-router.js';
+import { disabledEditTokenSender, type EditTokenSender } from './edits/index.js';
 import { createFileHandlers } from './files/file-handlers.js';
 import { createFilesRouter, type FilesDeps } from './files/files-router.js';
 import { checkDatabase, withTimeout } from './health-check.js';
@@ -81,6 +82,8 @@ export interface AppDeps {
   whatsapp: WhatsAppAppDeps;
   /** The SES email webhook (EP-29-S2); given only when EMAIL_INTAKE_MODE=ses. */
   emailIntake?: EmailIntakeAppDeps;
+  /** How edit tokens reach the owner (EP-25-S5); unset = every send fails. */
+  editTokens?: EditTokenSender;
 }
 
 /** The sign-in dependencies from config, with `overrides` on top. */
@@ -124,6 +127,10 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
       release: config.releaseVersion,
       accessReviewIntervalDays: config.accessReviewIntervalDays,
       whatsappProvider: deps.whatsapp?.provider,
+      pool,
+      editTokenSecret: config.sessionSecret,
+      editTokenLimits: config.editTokenLimits,
+      editTokenSender: deps.editTokens ?? disabledEditTokenSender,
     }),
     // The file operations (EP-09) are served only when object storage is configured.
     ...(deps.files ? createFileHandlers(deps.files) : {}),

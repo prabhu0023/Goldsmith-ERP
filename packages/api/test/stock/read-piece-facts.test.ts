@@ -71,6 +71,7 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
       before_units: 486_000,
       after_units: 486_500,
       status: 'applied',
+      decided_by_id: h.userId,
       proposed_at: new Date('2026-11-09T05:00:00Z'),
       decided_at: new Date('2026-11-09T06:00:00Z'),
     });
@@ -79,6 +80,7 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
       before_text: '9X82K0',
       after_text: '9X82K1',
       status: 'applied',
+      decided_by_id: h.userId,
       proposed_by_name: 'Deepak Rao',
       proposed_at: new Date('2026-11-10T05:00:00Z'),
       decided_at: new Date('2026-11-10T06:00:00Z'),
@@ -143,6 +145,7 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
       designId: null,
       reorderCount: null,
       soldBy: null,
+      stockOut: null,
       photoFileIds: [],
       edits: [],
       history: [],
@@ -181,11 +184,37 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
         status: 'billed',
         soldAt: SERVER_NOW.toISOString(),
         soldBy: 'Deepak Rao',
+        stockOut: { id: 'SO-2026-001', invoiceNo: 'INV-SO-2026-001' },
         daysInStock: 20,
         history: [{ from: 'in_stock', to: 'billed', by: 'Deepak Rao', at: SERVER_NOW.toISOString(), reason: null }],
       });
     } finally {
       clock.set(SERVER_NOW);
     }
+  });
+  it('EP-26-S4: a lower-case or mixed-case tag resolves to the piece, as typed at the counter', async () => {
+    for (const typed of ['tag-8841', 'Tag-8841']) expect((await read(typed)).tagNo).toBe('TAG-8841');
+  });
+  it('EP-26-S11: the seller of the stock-out is who sold it when seller and recorder differ; the invoice number comes with it, no amount', async () => {
+    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7915' });
+    const sold = await h.call('sellPiece', { pieceId: 'TAG-7915' }, { session: h.deepak.session });
+    expect(sold.status).toBe(200);
+    // Deepak recorded it, Rajesh is the seller.
+    await h.pool.query(
+      `update stock_outs set seller_user_id = $2 where shop_id = $1 and code = $3`,
+      [h.shop.shopId, h.userId, sold.body.stockOutId],
+    );
+    const piece = await read('tag-7915');
+    expect(piece).toMatchObject({
+      status: 'billed',
+      soldBy: 'Rajesh Verma',
+      stockOut: { id: sold.body.stockOutId, invoiceNo: `INV-${String(sold.body.stockOutId)}` },
+      history: [expect.objectContaining({ to: 'billed', by: 'Deepak Rao' })],
+    });
+    expect(Object.keys(piece.stockOut as object).sort()).toEqual(['id', 'invoiceNo']);
+  });
+  it('EP-26-S10: a piece that is not billed has no stock-out, even one that left stock before', async () => {
+    expect((await read('TAG-8860')).stockOut).toBeNull();
+    expect((await read('TAG-8841')).stockOut).toBeNull();
   });
 });

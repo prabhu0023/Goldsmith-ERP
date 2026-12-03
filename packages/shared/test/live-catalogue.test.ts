@@ -48,7 +48,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
     expect(audiences).toEqual([
       ['Piece billed by one staff member', { channels: [STAFF, OWNER], exceptUserId: 'u-actor' }],
       ['Parcel stopped (mismatch or raised problem)', { channels: [OWNER, 'parcel:BATCH-2026-044'] }],
-      ['Edit proposed / token sent', { channels: [OWNER] }],
+      ['Edit proposed / token sent', { channels: [OWNER, userChannel('u-proposer')] }],
       ['Edit applied', { channels: [userChannel('u-proposer'), STAFF] }],
       ['Lead arrived / passed its SLA', { channels: [STAFF, OWNER] }],
       ['Karigar job status changed', { channels: [STAFF, OWNER, userChannel('u-karigar')] }],
@@ -73,6 +73,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
     // Without a linked karigar user or a proposer, the role channels remain.
     expect(liveAudienceFor('karigar_job.status_changed', { karigarUserId: null })).toEqual({ channels: [STAFF, OWNER] });
     expect(liveAudienceFor('edit.applied', { proposerUserId: null })).toEqual({ channels: [STAFF] });
+    expect(liveAudienceFor('edit.proposed', { proposerUserId: null })).toEqual({ channels: [OWNER] });
   });
 
   it('S11 AC1: entity read permissions come from the one permission list', () => {

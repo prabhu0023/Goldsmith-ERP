@@ -99,6 +99,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
       specialties: 7,
       staff_members: 3,
       users: 6,
+      seller_sales_counts: 3,
       customers: 8,
       consent_events: state.customers.filter((c) => c.optedIn).length,
       customer_history: childCount(state.customers, (c) => c.history),
@@ -134,6 +135,35 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(counts.karigar_jobs).toBe(state.jobs.length);
   });
 
+  it('EP-26-S1 AC5: joins every billed seed piece to its SO- row, with the seller as a user, and continues at SO-109', async () => {
+    const billed = await codes(
+      `select p.tag_no, s.code, u.name as seller, a.name as actor from pieces p
+         join stock_outs s on s.id = p.stock_out_id
+         join users u on u.id = s.seller_user_id
+         join users a on a.id = s.actor_user_id
+        where p.status = 'billed' order by p.tag_no`,
+    );
+    expect(billed.length).toBe(state.pieces.filter((p) => p.status === 'billed').length);
+    for (const row of billed) expect(row.code).toMatch(/^SO-1\d\d$/);
+    for (const so of state.stockOuts) {
+      const stored = await codes(`select u.name as seller from stock_outs s join users u on u.id = s.seller_user_id where s.code = '${so.id}'`);
+      expect(stored).toEqual([{ seller: so.sellerName }]);
+    }
+    const counted = await codes(
+      `select u.name, c.sales_count from seller_sales_counts c join users u on u.id = c.user_id`,
+    );
+    const byName = (a: [string, unknown], b: [string, unknown]) => (a[0] < b[0] ? -1 : 1);
+    expect(counted.map((r): [string, unknown] => [r.name, r.sales_count]).sort(byName)).toEqual(
+      state.staff.map((st): [string, unknown] => [st.name, st.salesCount]).sort(byName),
+    );
+    const client = await pool.connect();
+    try {
+      const ctx = await loadShopContext(client, (await codes('select id from shops'))[0].id);
+      expect(await nextCode(client, ctx, { table: 'stock_outs', prefix: 'SO', pad: 3 })).toBe('SO-109');
+    } finally {
+      client.release();
+    }
+  });
   const names = async (table: string) =>
     (await codes(`select code, name, status from ${table} order by sort_order`)).map((r) => {
       expect(r.status).toBe('active');
@@ -320,13 +350,24 @@ describeDb('prototype seed (EP-02-S13)', () => {
   it('stores HUIDs, holds and tokens the way the schema expects', async () => {
     const [row] = await codes(`select
       (select count(*) from pieces where huid = '') as empty_huids,
-      (select count(*) from piece_edits where token_ref is not null) as tokens`);
+      (select count(*) from edit_tokens) as tokens`);
     expect(row).toEqual({ empty_huids: 0, tokens: 0 });
     const users = await codes('select role, status, email from users order by email');
     expect(users.every((u) => u.status === 'pending_activation')).toBe(true);
     expect(users.filter((u) => u.role === 'karigar')).toHaveLength(3);
   });
 
+  it('EP-25-S1 AC5: ED-101 and ED-102 are seeded as proposals with their proposer and values', async () => {
+    expect(
+      await codes(`select e.code, e.field, e.before_units, e.after_units, e.before_count, e.after_count, e.status,
+                          u.name as proposer, e.proposed_by_name
+                     from piece_edits e left join users u on u.shop_id = e.shop_id and u.id = e.proposed_by_id
+                    order by e.code`),
+    ).toEqual([
+      { code: 'ED-101', field: 'stoneCount', before_units: null, after_units: null, before_count: 4, after_count: 5, status: 'proposed', proposer: 'Deepak Rao', proposed_by_name: 'Deepak Rao' },
+      { code: 'ED-102', field: 'grossG', before_units: 486500, after_units: 486100, before_count: null, after_count: null, status: 'proposed', proposer: 'Rajesh Verma', proposed_by_name: 'Rajesh Verma' },
+    ]);
+  });
   it('EP-22-S1 AC4: the held TAG-8802 is stored in stock with no link to the lead, every other piece keeps its state, and only a stopped piece keeps a prevStatus', async () => {
     const held = state.pieces.filter((p) => p.heldForLeadId);
     expect(held.map((p) => p.id)).toEqual(['TAG-8802']);

@@ -159,7 +159,7 @@ Role note: stories where the server builds, ranks or computes on its own use "Sy
 ## EP-31-S7: Staff can start a sale, a parcel or a customer from the tiles
 
 - **Story ID:** EP-31-S7
-- **Status:** Partial: "Sell a piece" opens stock-out, still on the prototype store until EP-26-S4 (FU-EP31-02)
+- **Status:** Done (tests: docs/setup/today.md, acceptance map)
 - **Title:** Staff can start a sale, a parcel or a customer from the tiles
 - **As a:** Staff
 - **I want:** three start tiles under "START SOMETHING": "Sell a piece" opening `stock-out`, "Receive a parcel" opening `parcel-arrival`, and "Add a customer" opening `customer-new`

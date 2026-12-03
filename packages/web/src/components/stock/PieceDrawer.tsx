@@ -1,12 +1,12 @@
 import { fmtAuditTime, PIECE_MESSAGES } from '@goldsmith/shared';
-import type { EditableField } from '@goldsmith/shared';
 import type { ReactNode } from 'react';
 import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { StopTheLine } from '../problems/StopTheLine';
-import { DetailDrawer, DrawerSection, Notice, QueryBoundary, StatusChip } from '../ui';
-import { fieldWords, isWeightField } from './edit-words';
+import { Button, DetailDrawer, DrawerSection, Notice, QueryBoundary, StatusChip } from '../ui';
+import { decidedWhen, type EditHistoryPage, historyLine, type OpenEdit, openLine, pieceEditHistoryQuery } from './edit-queries';
 import { daysText, JUST_NOW_MS, linksById, photoLinksQuery, pieceQuery, stateWord, type PieceFacts } from './stock-queries';
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -16,10 +16,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
-/** "weight on the scale" for a known field, else the field's own name. */
-const wordsFor = (field: string): string => fieldWords[field as EditableField] ?? field;
-/** An edit's value as the server sent it: grams already to four decimals for a weight. */
-const editValue = (field: string, v: string): string => (isWeightField(field) ? `${v} g` : v || 'empty');
 /** The chip at the top of the drawer: "In showcase · 13 days old", "Billed · locked", or the state word. */
 export function headerWord(p: Pick<PieceFacts, 'status' | 'daysInStock'>): string {
   if (p.status === 'in_stock') return p.daysInStock === null ? stateWord(p.status) : `${stateWord(p.status)} · ${daysText(p.daysInStock)} old`;
@@ -34,9 +30,11 @@ export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: nu
   return serverNow - at < JUST_NOW_MS ? `${who} just now` : `${who} on ${fmtAuditTime(at)}`;
 }
 /**
- * The piece drawer (EP-22-S5, S7 AC2, S8), read from the server by tag: the pure gold first, the
- * facts, the edit and state history, and the photos. "Add to a sale", "Edit tag" and "Share" open
- * flows of EP-26, EP-25 and EP-34 and are not shown until those ship.
+ * The piece drawer (EP-22-S5, S7 AC2, S8; EP-26-S4 AC4, S10 AC2), read from the server by tag: the
+ * pure gold first, the facts, the edit and state history, and the photos. "Edit tag" opens
+ * `edit-propose` (EP-25-S2). "Add to a sale" is shown for an in-stock piece and opens the stock-out
+ * screen with the tag on the list; a billed piece shows "Billed · locked" and its tax invoice
+ * number. "Share" opens a flow of EP-34 and is not shown until that ships.
  */
 export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => void }) {
   const read = useQuery(pieceQuery(tagNo));
@@ -65,18 +63,27 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
 }
 function PieceBody({ piece }: { piece: PieceFacts }) {
   const { serverNow, role } = useSession();
+  const { go } = useNavigation();
   const sold = soldLine(piece, serverNow());
+  const edits = useQuery(pieceEditHistoryQuery(piece.tagNo));
+  const count = edits.data?.items.length;
   // A billed or scrapped piece is closed and cannot be stopped (EP-24-S7 AC4).
   const canStop = role !== 'karigar' && piece.status !== 'billed' && piece.status !== 'scrapped';
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusChip kind="piece" value={piece.status} label={headerWord(piece)} />
+        {piece.status === 'in_stock' && (
+          <Button variant="primary" size="sm" onClick={() => go('stock-out', { pieceId: piece.tagNo })}>
+            Add to a sale
+          </Button>
+        )}
       </div>
       <div className="mb-4 space-y-2">
         {piece.status === 'billed' && (
           <Notice tone="wait">
-            {sold && <>{sold}. Sale date {fmtAuditTime(piece.soldAt ?? '')}. </>}Its weights are locked.
+            {sold && <>{sold}. Sale date {fmtAuditTime(piece.soldAt ?? '')}. </>}
+            {piece.stockOut && <>Tax invoice {piece.stockOut.invoiceNo}. </>}Its weights are locked.
           </Notice>
         )}
         {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}
@@ -84,6 +91,7 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
         <ProblemBanner targetKind="piece" targetId={piece.tagNo} />
         {canStop && <StopTheLine targetKind="piece" targetId={piece.tagNo} />}
       </div>
+      {piece.status === 'in_stock' && <EditTag tagNo={piece.tagNo} open={edits.data?.open ?? null} />}
       <DrawerSection title="The facts" defaultOpen>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           <Fact label="Tag">
@@ -116,8 +124,10 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
           </Fact>
         </dl>
       </DrawerSection>
-      <DrawerSection title={`Edit history · ${piece.edits.length} ${piece.edits.length === 1 ? 'entry' : 'entries'}`}>
-        <EditHistory edits={piece.edits} />
+      <DrawerSection title={count === undefined ? 'Edit history' : `Edit history · ${count} ${count === 1 ? 'entry' : 'entries'}`}>
+        <QueryBoundary label="edit history" query={edits}>
+          {edits.data && <EditHistory page={edits.data} />}
+        </QueryBoundary>
       </DrawerSection>
       <DrawerSection title={`State history · ${piece.history.length} ${piece.history.length === 1 ? 'move' : 'moves'}`}>
         <StateHistory history={piece.history} />
@@ -129,17 +139,48 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
     </>
   );
 }
-/** Applied edits, oldest first: old and new value, who asked and when. */
-export function EditHistory({ edits }: { edits: PieceFacts['edits'] }) {
-  if (edits.length === 0) return <p>No edits. The weights are as tagged.</p>;
+/**
+ * "Edit tag" for an in-stock piece (EP-25-S2 AC5, S12 AC3): disabled while a proposal waits for the
+ * owner; the owner may open that proposal from here.
+ */
+function EditTag({ tagNo, open }: { tagNo: string; open: OpenEdit | null }) {
+  const { go } = useNavigation();
+  const { can } = useSession();
+  if (!can('proposeEdit')) return null;
+  return (
+    <div className="mb-4 space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={open !== null} onClick={() => go('edit-propose', { pieceId: tagNo })}>
+          Edit tag
+        </Button>
+        {open && <span className="text-sm font-medium text-ink-2">An edit is already waiting for the owner</span>}
+      </div>
+      <p className="text-sm text-ink-3">Editing a tag needs the owner's WhatsApp code.</p>
+      {open && (
+        <Notice tone="wait">
+          Waiting for the owner · {openLine(open, tagNo)}
+          {can('listEditProposals') && (
+            <>
+              {' '}
+              <button type="button" className="font-bold underline" onClick={() => go('edit-apply', { editId: open.editId })}>
+                Open it
+              </button>
+            </>
+          )}
+        </Notice>
+      )}
+    </div>
+  );
+}
+/** Decided edits, newest first (EP-25-S13): old and new value, who asked, the decision and when. */
+export function EditHistory({ page }: { page: Pick<EditHistoryPage, 'items'> }) {
+  if (page.items.length === 0) return <p>No edits. The weights are as tagged.</p>;
   return (
     <ul className="space-y-3">
-      {edits.map((e) => (
-        <li key={`${e.field}|${e.at}|${e.before}|${e.after}`}>
-          <p className="font-semibold text-ink">
-            {wordsFor(e.field)}: {editValue(e.field, e.before)} → {editValue(e.field, e.after)}
-          </p>
-          <p className="text-ink-3">{[e.askedBy ?? 'not recorded', e.at ? fmtAuditTime(e.at) : null].filter(Boolean).join(' · ')}</p>
+      {page.items.map((e) => (
+        <li key={e.editId}>
+          <p className="font-semibold text-ink">{historyLine(e)}</p>
+          <p className="text-ink-3">{[e.editId, decidedWhen(e), e.refuseReason].filter(Boolean).join(' · ')}</p>
         </li>
       ))}
     </ul>

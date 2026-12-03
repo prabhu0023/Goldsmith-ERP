@@ -22,11 +22,12 @@ describeDb('edit token sweep (EP-10-S8)', () => {
     await pool.end();
   });
 
-  const expiredAt = async (shop: TestShop, id: string): Promise<Date | null> =>
+  /** The expiry the sweep wrote on the edit's token row (EP-25-S6: tokens live in edit_tokens). */
+  const expiredAt = async (shop: TestShop, editId: string): Promise<Date | null> =>
     (
-      await pool.query<{ expired_at: Date | null }>('select expired_at from piece_edits where shop_id = $1 and id = $2', [
+      await pool.query<{ expired_at: Date | null }>('select expired_at from edit_tokens where shop_id = $1 and edit_id = $2', [
         shop.shopId,
-        id,
+        editId,
       ])
     ).rows[0].expired_at;
   const sweep = (shop: TestShop) => makeScheduler(pool, manualClock(new Date(NOW)), shop, [editTokenExpiryJob]).tick();
@@ -63,8 +64,11 @@ describeDb('edit token sweep (EP-10-S8)', () => {
     const shop = await newJobsShop(pool);
     const id = await addPieceEdit(pool, shop, { code: 'ED-104', status: 'applied', tokenIssuedAt: ago(11 * MIN) });
     await sweep(shop);
-    const row = await pool.query('select status, expired_at from piece_edits where id = $1', [id]);
-    expect(row.rows[0]).toEqual({ status: 'applied', expired_at: null });
+    const row = await pool.query(
+      `select e.status, t.used_reason, t.expired_at from piece_edits e join edit_tokens t on t.edit_id = e.id where e.id = $1`,
+      [id],
+    );
+    expect(row.rows[0]).toEqual({ status: 'applied', used_reason: 'applied', expired_at: null });
   });
 
   it('S8 AC5: at 10 min 30 s, before any sweep, the check at use refuses the token', async () => {

@@ -52,7 +52,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     const { deepak, lakshmi, mahesh } = people;
     await h.emit('piece.billed', { entityId: 'TAG-8841', entityVersion: 8, actorUserId: deepak.id });
     await h.emit('parcel.stopped', { entityId: PARCEL, parcelId: PARCEL, entityVersion: 3 });
-    await h.emit('edit.proposed', { entityId: 'ED-0001', entityVersion: 1 });
+    await h.emit('edit.proposed', { entityId: 'ED-0001', entityVersion: 1, proposerUserId: null });
     await h.emit('edit.applied', { entityId: 'TAG-8841', entityVersion: 9, proposerUserId: deepak.id });
     await h.emit('lead.alert', { entityId: 'LD-2026-213', entityVersion: 2 });
     await h.emit('karigar_job.status_changed', { entityId: 'JOB-0001', entityVersion: 2, karigarUserId: lakshmi.id });

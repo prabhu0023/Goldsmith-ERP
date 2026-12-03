@@ -17,8 +17,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
-| [EP-12](stories/EP-12-stories.md) | 12 | 8 | 4 | 0 | 0 | 0 |
-| [EP-13](stories/EP-13-stories.md) | 14 | 6 | 6 | 0 | 2 | 0 |
+| [EP-12](stories/EP-12-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
+| [EP-13](stories/EP-13-stories.md) | 14 | 7 | 5 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
@@ -30,13 +30,13 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-22](stories/EP-22-stories.md) | 11 | 10 | 1 | 0 | 0 | 0 |
 | [EP-23](stories/EP-23-stories.md) | 14 | 9 | 4 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
-| [EP-25](stories/EP-25-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
-| [EP-26](stories/EP-26-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
+| [EP-25](stories/EP-25-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
+| [EP-26](stories/EP-26-stories.md) | 13 | 11 | 2 | 0 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
 | [EP-30](stories/EP-30-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| [EP-31](stories/EP-31-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
+| [EP-31](stories/EP-31-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 292 | 94 | 153 | 8 | 39 |
+| Total | 586 | 320 | 93 | 126 | 8 | 39 |
 
 ## Partial stories
 
@@ -66,15 +66,12 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S8 Karigar can get notified about changes and reminders on their own jobs: AC1 and AC5 need the desk and karigar status changes of EP-19 and EP-20 (the actor in the event payload); the rule is built and tested with emitted events (FU-050).
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and read error on the screen) waits for the notification centre screen and route (G21, FU-051); the operations are built.
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the grouped list is built; the screen that shows it waits for G21 (FU-051), and the scrap request producer is EP-27 (FU-050).
-- EP-12-S3 System can send an approved template message with variables: AC1 and AC2 are triggered by EP-25's apply of a proposed edit; the send is built and tested at the send function with the `edit_token` template and a token reference (FU-EP12-02).
 - EP-12-S5 System can refuse a customer message when consent is off: the broadcast queue (EP-34) that calls the send is not built; the wishes send (EP-33) calls it (FU-035).
 - EP-12-S8 System can store inbound media through file storage: AC2 (opening the original image from `leads`) needs the leads screen and EP-29 to create the lead and attach the stored file; the file is stored and its id handed to lead intake (FU-EP12-03).
-- EP-12-S11 System can keep owner edit codes and other secret values out of logs and stored messages: AC4 (the edit-token send audit entry holds the token reference only) is written by EP-25; stored messages, logs and provider errors are covered (FU-EP12-02).
 - EP-13-S1 System can store shop settings with seed defaults: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
 - EP-13-S6 Owner can switch notification channels on and off: AC3 (the edit-token message still goes out with WhatsApp off) waits for EP-25 (FU-050). AC2 is met by the EP-11 channel router (`notification-store.test.ts` "AC2: once he switches email on, the next notice also gets an email row"); the parcel stop producer is EP-23 and EP-24 (FU-050). AC4 is decided: one channel must stay on.
 - EP-13-S8 Owner can set the ageing threshold for gold sitting too long (G5): AC2 and AC3 (the ageing alert counts pieces past the threshold, or shows none when it is empty) wait for EP-32; Read Settings returns the number or null (FU-057).
-- EP-13-S10 Owner can set the edit-token rule (after G18 is answered): AC5 (edit-apply reads `requireEditToken` from the server) waits for EP-25. G18 is answered "the owner may switch it off", so AC3 does not apply (FU-058).
 - EP-13-S14 System can push a changed setting to open screens live: AC1 (the lead inbox recomputes lateness) waits for the EP-28 lead inbox; the web already refetches `listLeads` on "Setting changed" (FU-056). The event carries the key and the row version but not the new value (the EP-07 envelope is strict), so screens refetch `readSettings` (FU-056).
 - EP-14-S9 Staff can have their last scale remembered for the session: AC3 defaults to the first active scale in name order, because counter assignment (S8) is not built; saving a weighing does not yet update the remembered scale (EP-21) (FU-054).
 - EP-14-S11 Staff can see a warning when a weight is above the scale's capacity: AC4 is built as `checkWeighingScale` and tested directly; the weighing save that returns the warning is EP-21 (FU-054).
@@ -110,18 +107,20 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-21-S8 Staff can run the three quality checks: a parcel made on the server reaches `parcel-qc` only through the prototype `parcel-match` until EP-23 (FU-EP21-07, user decision). AC4: `assertEveryPieceChecked` is exported; the release that calls it is EP-23 (FU-EP21-04).
 - EP-21-S9 Staff can send a tag back for re-tag: the send-back is on `parcel-qc`, which a parcel made on the server reaches only through the prototype `parcel-match` until EP-23 (FU-EP21-07). No notice goes to the named tagger; it shows on screen only (FU-EP21-08).
 - EP-21-S11 Staff can see another staff member's saved tag live: AC5 the event carries tag number and piece version only; the kind and tagger come from the `readParcel` refetch (FU-EP21-03). AC4 catch-up is a refetch on reconnect, because the hub does not replay `parcel:<code>` events (FU-EP21-11).
-- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Add to a sale" and "Edit tag" belong to EP-26 and EP-25 and are not shown, by design. Tests: docs/setup/stock.md.
+- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - EP-23-S5 Staff can release a last-digit match with an audit entry: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
 - EP-23-S7 System can stop a mismatched parcel and notify the owner: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - EP-24-S8 Owner can see open problems as blocking cards: the Decisions card shows on the prototype decisions screen; the wired route is EP-32 (FU-EP24-06)
+- EP-25-S4 Owner can see open proposals with old value, new value and reason: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue); the Decisions card on `decisions` waits for EP-32 (FU-EP25-03). Tests: docs/setup/edits.md, acceptance map.
+- EP-26-S8 System can void open edits on sold pieces: the call point is built and tested (AC3, AC4); AC1 and AC2 (the proposal becomes void) wait for EP-25-S11 and S14, FU-EP26-01
+- EP-26-S10 System can freeze a billed piece's weights against every role: the database freeze (AC4) and the drawer line (AC2) are built; AC1 and AC3 (propose, apply, problem and scrap request) wait for EP-25-S2, EP-25-S7, EP-24-S7 and EP-27, FU-EP26-02
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
 - EP-29-S1 System can store inbound messages with channel, sender and attachments: no ParseRun table or confidence score; no AI parser (user decision 2026-12-02).
 - EP-31-S6 Staff can see leads near or past the SLA: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
-- EP-31-S7 Staff can start a sale, a parcel or a customer from the tiles: "Sell a piece" opens stock-out, still on the prototype store until EP-26-S4 (FU-EP31-02)
 - EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions`) waits for the EP-32-S7 home card; `listSentWishes.todayCount` and the per-row wish state are built, and the EP-31-S9 "SAY HAPPY BIRTHDAY" list on `today` drops wished customers through `listWishesDueToday` (FU-EP33-01).
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).

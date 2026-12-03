@@ -23,11 +23,6 @@ export const PLANNED_OPERATIONS = [
   'confirmDueDate',
   'addBenchPhoto',
   'clearMismatch',
-  'proposeEdit',
-  'ownerAgreeEdit',
-  'applyEdit',
-  'refuseEdit',
-  'stockOut',
   'requestScrap',
   'ownerScrap',
   'ownerDeclineScrap',
@@ -108,7 +103,11 @@ export const OPERATION_RULES = {
   // Exact-match gate (EP-23).
   readParcelVerdict: shopFloor,
   releaseParcel: shopFloor,
+  // Edit proposals (EP-25): propose, and read one's own proposal or a piece's edit history; the
+  // handler answers not_found to staff for a proposal they did not make.
   proposeEdit: shopFloor,
+  readEditProposal: shopFloor,
+  listPieceEditHistory: shopFloor,
   stockOut: shopFloor,
   // A permission-checked read of one piece, for the web's live entity cache (EP-08, FU-013).
   readPiece: shopFloor,
@@ -120,6 +119,12 @@ export const OPERATION_RULES = {
   readShowcaseFigures: shopFloor,
   listWishesDueToday: shopFloor,
   findPieceByTerm: shopFloor,
+  // Stock-out (EP-26-S6): the seller picker, active staff and the owner.
+  listSellers: shopFloor,
+  // Stock-out reads (EP-26-S4, S11, S13).
+  listStockOuts: shopFloor,
+  readStockOut: shopFloor,
+  readStockOutToday: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
@@ -217,7 +222,8 @@ export const OPERATION_RULES = {
   ownerAcceptLoss: ownerOnly('Only the owner can accept a loss.'),
   readKarigarRecentGaps: ownerOnly("Only the owner can see a karigar's recent gaps."),
   clearProblem: ownerOnly('Only the owner can clear a problem.'),
-  ownerAgreeEdit: ownerOnly('Only the owner can agree to an edit.'),
+  listEditProposals: ownerOnly('Only the owner can see the edits waiting for him.'),
+  ownerAgreeEdit: ownerOnly('Only the owner can approve a tag edit.'),
   applyEdit: ownerOnly('Only the owner can apply an edit.'),
   refuseEdit: ownerOnly('Only the owner can refuse an edit.'),
   ownerScrap: ownerOnly('Only the owner can mark a piece as scrap.'),

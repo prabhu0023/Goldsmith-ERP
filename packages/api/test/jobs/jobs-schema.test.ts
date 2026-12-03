@@ -61,7 +61,8 @@ describeDb('EP-10 background jobs schema', () => {
       sla_breach_notified: { type: 'boolean', nullable: false },
     });
     expect(await columnsOf(pool, 'karigar_jobs')).toMatchObject({ overdue_since: tz, last_reminder_at: tz });
-    expect(await columnsOf(pool, 'piece_edits')).toMatchObject({ expired_at: tz });
+    // EP-25 moved the token's expiry from piece_edits to edit_tokens.
+    expect(await columnsOf(pool, 'edit_tokens')).toMatchObject({ expired_at: tz });
     expect(await columnsOf(pool, 'settings')).toMatchObject({ lead_sla_counting: { type: 'text', nullable: false } });
     expect(await columnsOf(pool, 'audit_entries')).toMatchObject({
       actor_id: { nullable: true },

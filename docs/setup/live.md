@@ -53,9 +53,9 @@ Each stream joins `user:<userId>` and `role:<role>` (owner, staff, karigar). The
 
 | Topic | Name | Entity | Audience | Badge refresh |
 | --- | --- | --- | --- | --- |
-| `piece.billed` | Piece billed by one staff member | piece | `role:staff` + `role:owner` except the actor (EP-22-S7, S10) | yes |
+| `piece.billed` | Piece billed by one staff member | piece | `role:staff` + `role:owner` except the actor (EP-22-S7, S10); also sent by `stockOut`, one per piece (EP-26-S11) | yes |
 | `parcel.stopped` | Parcel stopped (mismatch or raised problem) | parcel | `role:owner` + `parcel:<code>` (EP-21-S13: the staff with the parcel open on the tag or check form, param `parcelId`) | yes |
-| `edit.proposed` | Edit proposed / token sent | piece_edit | `role:owner` | yes |
+| `edit.proposed` | Edit proposed / token sent / refused / void (EP-25, payload `{ actorUserId, status }`) | piece_edit | `role:owner` + `user:<proposer>` (param `proposerUserId`; owner only when null) | yes |
 | `edit.applied` | Edit applied | piece | `user:<proposer>` + `role:staff` | yes |
 | `lead.alert` | Lead arrived / passed its SLA | lead | `role:staff` + `role:owner` | yes |
 | `karigar_job.status_changed` | Karigar job status changed | karigar_job | `role:staff` + `role:owner` + `user:<karigar user>` | no |

@@ -56,11 +56,14 @@ export const LIVE_CATALOGUE = {
     audience: ({ parcelId }) => ({ channels: [OWNER, entityChannel('parcel', parcelId)] }),
     refreshesBadges: true,
   }),
-  'edit.proposed': entry<NoParams>({
+  // EP-25: also to the proposer's own channel, so their open proposal refreshes on agree, refuse and void.
+  'edit.proposed': entry<{ proposerUserId: string | null }>({
     topic: 'edit.proposed',
     name: 'Edit proposed / token sent',
     entityType: 'piece_edit',
-    audience: () => ({ channels: [OWNER] }),
+    audience: ({ proposerUserId }) => ({
+      channels: proposerUserId === null ? [OWNER] : [OWNER, userChannel(proposerUserId)],
+    }),
     refreshesBadges: true,
   }),
   'edit.applied': entry<{ proposerUserId: string | null }>({

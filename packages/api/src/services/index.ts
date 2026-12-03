@@ -7,6 +7,7 @@ import { customerHandlers } from '../customers/index.js';
 import { listAuditEntries } from '../audit/list-audit-entries.js';
 import { readAuditEntry } from '../audit/read-audit-entry.js';
 import { createDesignHandlers } from '../designs/index.js';
+import { createEditHandlers, type EditHandlerDeps } from '../edits/index.js';
 import { createJobHandlers } from '../karigar-jobs/index.js';
 import { createKarigarHandlers } from '../karigars/index.js';
 import { karigarPortalHandlers } from '../karigar-portal/index.js';
@@ -78,7 +79,7 @@ export const handlers: Handlers<typeof contract> = {
   readNotificationDelivery,
 };
 
-export interface ServiceHandlerDeps extends UserHandlerDeps {
+export interface ServiceHandlerDeps extends UserHandlerDeps, EditHandlerDeps {
   /** The WhatsApp provider for template registration (EP-12-S2); unset when WhatsApp is disabled. */
   whatsappProvider?: WhatsAppProvider;
   /** Where client error reports are written (EP-37-S3); defaults to stdout JSON lines. */
@@ -89,7 +90,8 @@ export interface ServiceHandlerDeps extends UserHandlerDeps {
 /**
  * Every production handler, including the user operations, which need the account mailer (EP-05),
  * the live channel's operations (EP-07), the WhatsApp template operations (EP-12) and the client
- * reports, which need the logger and release (EP-37).
+ * reports, which need the logger and release (EP-37), and the edit token steps, which need the
+ * pool, the token key, the limits and the token sender (EP-25).
  */
 export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof contract> {
   const reports = createClientReportHandlers({ logger: deps.logger ?? defaultLogger, release: deps.release ?? DEFAULT_RELEASE_VERSION });
@@ -104,6 +106,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...problemHandlers,
     ...todayHandlers,
     ...stockHandlers,
+    ...createEditHandlers(deps),
     ...customerHandlers,
     ...leadHandlers,
     ...privacyHandlers,

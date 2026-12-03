@@ -3,7 +3,7 @@
  * tag or status checks the locked row with `assertPieceWritable` first. A billed piece's gross,
  * stones, tag and status are locked for good and a scrapped piece's too, with no owner override;
  * a stopped piece's weights wait for the owner to clear the problem. Edit apply (EP-25) calls the
- * same check (FU-EP22-03).
+ * same check.
  */
 import { DomainError, PIECE_MESSAGES } from '@goldsmith/shared';
 

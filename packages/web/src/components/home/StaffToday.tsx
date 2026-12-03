@@ -1,7 +1,7 @@
 import { Gift, PackagePlus, ReceiptText, Search, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useContext, useEffect, useState } from 'react';
-import { plural, shopGreeting, shopLongDate } from '@goldsmith/shared';
+import { shopGreeting, shopLongDate } from '@goldsmith/shared';
 import { LiveContext } from '../../live/use-live';
 import type { RouteId } from '../../nav';
 import { useOptionalQuery } from '../../query/QueryProvider';
@@ -11,6 +11,7 @@ import { useSession } from '../../shell/session-context';
 import { followParcelChannel, useRefetchWhenBack } from '../parcels/use-parcel-live';
 import { groupGrams } from '../stock/stock-queries';
 import { ActionButton, AttentionCard, Button, Card, Input, QueryBoundary, SectionLabel } from '../ui';
+import { GoldOutToday, piecesOutWords, useOutToday } from './out-today';
 import { MISS_LINE, START_TILES, cardsQuery, figuresQuery, parcelsToFollow, searchOutcome, searchStep, wishesDueQuery } from './today-queries';
 import type { TodayCard } from './today-queries';
 const TILE_ICONS: Partial<Record<RouteId, ReactNode>> = {
@@ -53,6 +54,7 @@ export function StaffToday() {
   const api = useOptionalQuery()?.api;
   const cards = useQuery(cardsQuery);
   const figures = useQuery(figuresQuery);
+  const outToday = useOutToday();
   const wishes = useQuery(wishesDueQuery);
   const client = useContext(LiveContext);
   const [box, setBox] = useState('');
@@ -127,19 +129,13 @@ export function StaffToday() {
         {miss && <p className="w-full text-sm font-semibold text-stop">{MISS_LINE}</p>}
         {searchError && <p className="w-full text-sm font-semibold text-stop">{searchError}</p>}
       </form>
-      <QueryBoundary label="gold out today" query={figures}>
-        {figures.data && (
-          <Card className="mb-8 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <SectionLabel>Gold out today</SectionLabel>
-              <p className="mt-1 text-sm text-ink-3">Pure gold in the {plural(figures.data.piecesOutTodayCount, 'piece')} billed today.</p>
-            </div>
-            <p className="text-3xl font-semibold text-ink">
-              <span className="font-mono tabular">{groupGrams(figures.data.goldOutTodayG)}</span> <span className="text-base font-normal text-ink-3">g</span>
-            </p>
-          </Card>
-        )}
-      </QueryBoundary>
+      <Card className="mb-8 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <SectionLabel>Gold out today</SectionLabel>
+          <p className="mt-1 text-sm text-ink-3">Pure gold in the {piecesOutWords(outToday)} billed today.</p>
+        </div>
+        <GoldOutToday today={outToday} />
+      </Card>
       <section className="mb-8">
         <SectionLabel className="mb-3">Needs you now{cardList ? ` · ${cardList.length}` : ''}</SectionLabel>
         <QueryBoundary label="cards that need you" query={cards}>
@@ -176,9 +172,9 @@ export function StaffToday() {
                 </Stat>
                 <Stat label="Pieces you can sell today">{figures.data.sellableCount}</Stat>
                 <Stat label="Held back from the floor">{figures.data.heldBackCount}</Stat>
-                <Stat label="Pieces out today">{figures.data.piecesOutTodayCount}</Stat>
+                <Stat label="Pieces out today">{outToday?.piecesOut ?? '–'}</Stat>
               </div>
-              <p className="mt-2 text-[13px] text-ink-3">Pieces out today carry {groupGrams(figures.data.goldOutTodayG)} g of pure gold.</p>
+              <p className="mt-2 text-[13px] text-ink-3">Pieces out today carry {outToday?.pureGoldG ?? '–'} g of pure gold.</p>
             </>
           )}
         </QueryBoundary>

@@ -97,6 +97,13 @@ const GUARDED: Record<string, Guarded[]> = {
   markJobReady: [jobCall('markJobReady')],
   handOver: [jobCall('handOver')],
   cancelJob: [jobCall('cancelJob', { reason: 'Customer changed the design' }, 'staff')],
+  proposeEdit: [
+    {
+      kind: 'piece',
+      stop: 'stockPiece',
+      call: (h, { s, id }) => h.call('proposeEdit', { tagNo: id, field: 'name', to: 'Kundan Choker', reason: 'The name on the tag is wrong' }, { session: s.staff }),
+    },
+  ],
   'sale (updatePieceState to billed, EP-26)': [{ kind: 'piece', stop: 'stockPiece', call: (h, t) => movePiece(h.pool, t.s.shop, rajesh(t.s), t.id, 'billed') }],
   'scrap (updatePieceState to scrapped, EP-27)': [{ kind: 'piece', stop: 'stockPiece', call: (h, t) => movePiece(h.pool, t.s.shop, rajesh(t.s), t.id, 'scrapped') }],
 };

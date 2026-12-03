@@ -74,7 +74,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(103);
+    expect(AUDIT_ACTIONS).toHaveLength(105);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -90,7 +90,8 @@ describe('audit groups', () => {
     expect(AUDIT_GROUPS.map((g) => g.id)).toEqual([...AUDIT_GROUP_IDS]);
     const seen = AUDIT_GROUPS.filter((g) => g.id !== 'all').flatMap((g) => g.kinds);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(kindsOfGroup('edits')).toEqual(['edit_applied', 'edit_refused']);
+    // EP-25: every step of a tag edit is under Tag edits.
+    expect(kindsOfGroup('edits')).toEqual(['edit_proposed', 'edit_token_sent', 'edit_applied', 'edit_refused', 'edit_voided', 'edit_token_expired']);
     expect(kindsOfGroup('rules')).toEqual(['setting_changed']);
     expect(kindsOfGroup('all')).toEqual(AUDIT_ACTIONS);
     // EP-28-S14 AC5: the "Leads" group holds the four lead kinds.

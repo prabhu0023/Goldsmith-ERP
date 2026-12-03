@@ -40,8 +40,8 @@ The stories leave these open. They were chosen so existing behaviour keeps worki
 
 ## Seams
 - **Lead "Work it" (S6, FU-EP31-01).** The route is the one constant `LEAD_WORK_ROUTE`, now `leads` with `leadId`: the inbox opens that lead's drawer. EP-30-S3 sets it to `lead-convert` when that screen reads server leads. "Check it" for a lead that needs a glance opens `lead-review`.
-- **Sell a piece tile (S7, FU-EP31-02).** The tile opens `stock-out`, which is still the prototype screen until EP-26-S4. The other two tiles (`parcel-arrival`, `customer-new`) are wired.
-- **Gold out today (S8, FU-EP31-04).** "Out today" is `pieces.status = 'billed'` with `sold_at` from midnight in Asia/Kolkata to the server's now. It lives in `pieces-out-today.ts`; when EP-26-S13's summary lands the file should point at it or be checked against it.
+- **Sell a piece tile (S7).** The tile opens `stock-out`, the real EP-26 screen. The other two tiles (`parcel-arrival`, `customer-new`) are wired.
+- **Gold out today (S8, FU-EP31-04).** "Out today" is `pieces.status = 'billed'` with `sold_at` from midnight in Asia/Kolkata to the server's now. It lives in `pieces-out-today.ts` and feeds two fields of `readShowcaseFigures`. The screen shows EP-26-S13's `readStockOutToday` for the gold-out card and the "Pieces out today" stat (a dash until it answers); the two reads are not yet checked against each other.
 - **S6 AC5 wording.** The story says a lead with 3 hours left at an 8 h limit "now shows as past the limit" when the limit becomes 6 h. The timer counts clock hours, so that lead (5 hours old) has 1 hour left at 6 h and gets a "close to the 6 h limit" card. A lead 7 hours old is past the limit at 6 h. `cards-leads.test.ts` asserts the real behaviour.
 - **S11 AC3 numbers.** The story's "9 to 8 pieces untagged" is 5, 4, 3 in the live test, because the seeded kit is 7 of 12 tagged.
 

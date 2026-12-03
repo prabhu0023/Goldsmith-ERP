@@ -94,7 +94,7 @@ async function emitDev(tx: Tx, shop: ShopContext, actorUserId: string, event: De
     }
     case 'edit.proposed': {
       const e = await versionOf(tx, 'select version from piece_edits where shop_id = $1 and code = $2', [s, id], 'Edit', id);
-      return emitLiveEvent(tx, shop, event, { entityId: id, entityVersion: e.version, at });
+      return emitLiveEvent(tx, shop, event, { entityId: id, entityVersion: e.version, at, proposerUserId: null });
     }
     case 'lead.alert': {
       const l = await versionOf(tx, 'select version from leads where shop_id = $1 and code = $2', [s, id], 'Lead', id);

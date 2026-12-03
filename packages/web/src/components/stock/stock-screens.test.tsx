@@ -4,8 +4,10 @@ import { canOpenRoute } from '../../nav';
 import { queriesForEvent } from '../../query/event-query-map';
 import { createQueryClient, defineQuery, type QueryClient } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
+import { ed102Applied, historyPage } from '../../test-support/edit-items';
 import { renderAs } from '../../test-support/render-as';
 import { isPrototypeRoute, screenFor } from '../registry';
+import { pieceEditHistoryQuery } from './edit-queries';
 import { problemsOnQuery } from '../problems/problem-queries';
 import { problem } from '../problems/problem-test-support';
 import { EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
@@ -63,6 +65,7 @@ const facts = (over: Record<string, unknown> = {}) => ({
     ],
     history: [{ from: 'draft' as const, to: 'in_stock' as const, by: 'Sanjay Seth', at: '2026-09-18T05:00:00.000Z', reason: null }],
     note: null,
+    stockOut: null,
     ...over,
   },
 });
@@ -182,8 +185,10 @@ describe('sold-out designs (EP-22-S9)', () => {
   });
 });
 describe('piece drawer (EP-22-S5, S7, S8)', () => {
-  const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) => cacheWith({ readPiece: (_i, n) => answer(n) }, [pieceQuery('TAG-8841')]);
-  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; no sale, edit or share button', async () => {
+  const TWO_EDITS = historyPage([ed102Applied(), ed102Applied({ editId: 'ED-090', field: 'huid', from: '', to: '9X82K1', deltaG: null, netBeforeG: null, netAfterG: null, proposedBy: { name: 'Deepak Rao' } })]);
+  const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) =>
+    cacheWith({ readPiece: (_i, n) => answer(n), listPieceEditHistory: () => ok(TWO_EDITS) }, [pieceQuery('TAG-8841'), pieceEditHistoryQuery('TAG-8841')]);
+  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25) and Add to a sale (EP-26) but no share button', async () => {
     const { queries } = await drawerCache(() => ok(facts()));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
     for (const text of [
@@ -206,14 +211,21 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     ]) {
       expect(html).toContain(text);
     }
-    expect(html).not.toMatch(/Add to a sale|Edit tag|Share|Value|₹/);
+    expect(html).toContain('>Edit tag</button>');
+    expect(html).not.toMatch(/Share|Value|₹/);
   });
-  it('S5 AC3: each edit shows the old and new value, who asked and when; the state history names each move', () => {
-    const { edits, history } = facts().piece;
-    const html = renderAs('Rajesh Verma', 'staff', <EditHistory edits={edits} />);
-    expect(html).toContain('weight on the scale: 48.7000 g → 48.6500 g');
-    expect(html).toContain('Rajesh Verma · 20 Sep 2026, 11:30 IST');
-    expect(html).toContain('HUID: empty → 9X82K1');
+  it('EP-26-S4 AC4, S10 AC2: an in-stock piece offers "Add to a sale", which opens stock-out with the tag', async () => {
+    const { queries } = await drawerCache(() => ok(facts()));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Add to a sale');
+    expect(html).not.toContain('Billed · locked');
+  });
+  it('S5 AC3: each edit shows the old and new value, who asked and the decision; the state history names each move', () => {
+    const { history } = facts().piece;
+    const html = renderAs('Rajesh Verma', 'staff', <EditHistory page={TWO_EDITS} />);
+    expect(html).toContain('Gross 48.6500 → 48.6100 g · Rajesh Verma · Applied by Sanjay Seth');
+    expect(html).toContain('ED-102 · 1 Oct 2026, 11:30 IST');
+    expect(html).toContain('HUID empty → 9X82K1 · Deepak Rao');
     const moves = renderAs('Rajesh Verma', 'staff', <StateHistory history={history} />);
     expect(moves).toContain('Draft → In showcase');
     expect(moves).toContain('Sanjay Seth · 18 Sep 2026, 10:30 IST');
@@ -227,6 +239,18 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     expect(html).toContain('Sold by Deepak Rao just now');
     expect(html).toContain('Sale date 2 Oct 2026, 00:09 IST');
     expect(html).not.toMatch(/Add to a sale|Edit tag|In showcase/);
+  });
+  it('EP-26-S10 AC2: a billed piece shows "Billed · locked" and its tax invoice number, and no "Add to a sale"', async () => {
+    const billed = facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z', soldBy: 'Deepak Rao', stockOut: { id: 'SO-109', invoiceNo: 'INV-2026-0855' } });
+    const { queries } = await drawerCache(() => ok(billed));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Billed · locked');
+    expect(html).toContain('Tax invoice INV-2026-0855.');
+    expect(html).not.toMatch(/Add to a sale|Edit tag/);
+  });
+  it('a billed piece with no stock-out record shows no invoice line', async () => {
+    const { queries } = await drawerCache(() => ok(facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z' })));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).not.toContain('Tax invoice');
   });
   it('S5 AC5: a piece billed earlier gives the shop time of the sale', async () => {
     const billed = facts({ status: 'billed', soldAt: '2026-09-25T06:00:00.000Z', soldBy: 'Deepak Rao' });

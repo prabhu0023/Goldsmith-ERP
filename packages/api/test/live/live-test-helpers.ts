@@ -12,6 +12,7 @@ import { createApp } from '../../src/app.js';
 import { createSessionResolver } from '../../src/auth/session-store.js';
 import { loadConfig } from '../../src/config.js';
 import { loadShopContext } from '../../src/db/shop-context.js';
+import type { EditTokenSender } from '../../src/edits/index.js';
 import { emitLiveEvent, type LiveEmit } from '../../src/live/emit-live-event.js';
 import { createLiveChannel, type LiveChannel, type LiveChannelOptions } from '../../src/live/live-channel.js';
 import { type LivePublisher, type LivePublisherOptions, type LiveRow, createLivePublisher } from '../../src/live/publisher.js';
@@ -255,13 +256,15 @@ export interface LiveHarnessOptions extends Partial<Omit<LiveChannelOptions, 'po
   start?: boolean;
   appEnv?: 'development' | 'production';
   catalogue?: LiveCatalogue;
+  /** How edit tokens are sent (EP-25), e.g. a FakeEditTokenSender; unset = every send fails. */
+  editTokens?: EditTokenSender;
 }
 
 export const LIVE_APP_URL = 'http://localhost:3000';
 
 /** The real app with the production handlers and a live channel on port 0, with fast live timings. */
 export async function startLiveHarness(opts: LiveHarnessOptions = {}): Promise<LiveHarness> {
-  const { start = true, appEnv = 'development', ...liveOpts } = opts;
+  const { start = true, appEnv = 'development', editTokens, ...liveOpts } = opts;
   const pool = testPool(10);
   const shop = await newShop(pool, 'Live harness shop');
   const clock = mutableClock(SERVER_NOW);
@@ -296,6 +299,7 @@ export async function startLiveHarness(opts: LiveHarnessOptions = {}): Promise<L
     log,
     logger: silentLogger,
     live,
+    editTokens,
     auth: {
       installationShop: async () => shop.shopId,
       passwords: testPasswords,

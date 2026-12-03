@@ -80,7 +80,7 @@ export function assertDraftOfParcel(piece: PieceRow | null, parcel: LockedParcel
   }
 }
 /** Refuse a stopped piece (EP-24-S2 AC3): "This piece is stopped. Only the owner can start it again.". */
-export function assertPieceNotStopped(piece: PieceRow | null): void {
+export function assertPieceNotStopped(piece: Pick<PieceRow, 'status'> | null): void {
   if (piece?.status === 'stopped') throw new DomainError(PROBLEM_MESSAGES.stopped.piece);
 }
 export function assertPieceVersion(piece: PieceRow, expectedVersion: number): void {

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appendAudit, holdSecrets } from '../../src/audit/audit-writer.js';
 import { withTransaction } from '../../src/db/transaction.js';
 import { describeDb } from '../db/db-test-helpers.js';
-import { addPieceEdit } from '../jobs/job-test-helpers.js';
+import { addPieceEdit, editTokenIdOf } from '../jobs/job-test-helpers.js';
 import { SERVER_NOW } from '../support/api-harness.js';
 import { activationToken, PASSWORD, signIn, startUsersHarness, type UsersHarness } from '../users/user-test-helpers.js';
 
@@ -42,9 +42,8 @@ describeDb('token references instead of token values (EP-39-S10)', () => {
     expect((await h.auth('resetPassword', { token: reset, password: RESET_PASSWORD })).status).toBe(200);
     expect((await signIn(h, MEENA.phone, RESET_PASSWORD)).status).toBe(200);
 
-    const editId = await addPieceEdit(h.pool, h.shop, { code: 'ED-102', tagNo: 'TAG-8841', tokenRef: 'tokref-ed102' });
-    editTokenRef = (await h.pool.query<{ token_ref: string }>('select token_ref from piece_edits where id = $1', [editId]))
-      .rows[0].token_ref;
+    const editId = await addPieceEdit(h.pool, h.shop, { code: 'ED-102', tagNo: 'TAG-8841' });
+    editTokenRef = await editTokenIdOf(h.pool, editId);
     editEntryId = await withTransaction(h.pool, async (client) => {
       holdSecrets(client, [EDIT_CODE]);
       const { id } = await appendAudit(client, {

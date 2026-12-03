@@ -13,6 +13,7 @@ import {
   addKarigarJob,
   addLead,
   addPieceEdit,
+  editTokenIdOf,
   makeScheduler,
   manualClock,
   newJobsShop,
@@ -93,7 +94,8 @@ describeDb('System actor audit (EP-10-S12)', () => {
   it('S12 AC3: an expired token is audited with its reference, never its value', async () => {
     const shop = await newJobsShop(pool);
     const now = Date.parse('2026-11-01T10:00:00Z');
-    await addPieceEdit(pool, shop, { code: 'ED-101', tokenRef: 'tokref-7f3a', tokenIssuedAt: new Date(now - 11 * MIN) });
+    const editId = await addPieceEdit(pool, shop, { code: 'ED-101', tokenIssuedAt: new Date(now - 11 * MIN) });
+    const tokenId = await editTokenIdOf(pool, editId);
     await makeScheduler(pool, manualClock(new Date(now)), shop, [editTokenExpiryJob]).tick();
     const rows = await auditOf(shop);
     expect(rows).toEqual([
@@ -102,7 +104,7 @@ describeDb('System actor audit (EP-10-S12)', () => {
         actor_name: 'System (token sweep)',
         kind: 'edit_token_expired',
         reference: 'ED-101',
-        detail: 'token ref tokref-7f3a',
+        detail: `token ref ${tokenId}`,
       }),
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/\b\d{3} ?\d{3}\b/);

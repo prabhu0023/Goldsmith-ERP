@@ -8,6 +8,7 @@ import { NavigationProvider } from '../../shell/navigation';
 import { SessionProvider } from '../../shell/session-context';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { renderAs, sessionFor } from '../../test-support/render-as';
+import { stockOutTodayQuery } from '../stock/stock-out-queries';
 import { StaffToday } from './StaffToday';
 import {
   PARCEL_FOLLOW_LIMIT,
@@ -47,6 +48,7 @@ const arjun = { customerId: 'CU-002', name: 'Arjun & Kavya', group: 'High net wo
 interface Answers {
   cards?: unknown;
   figures?: unknown;
+  outToday?: unknown;
   wishes?: unknown;
 }
 const answer = (v: unknown) => (v === 'fail' ? networkFail() : ok(v));
@@ -63,6 +65,10 @@ async function seeded(a: Answers) {
     fake.on('readShowcaseFigures', () => answer(a.figures));
     queries.subscribe(figuresQuery, () => {});
   }
+  if (a.outToday !== undefined) {
+    fake.on('readStockOutToday', () => answer(a.outToday));
+    queries.subscribe(stockOutTodayQuery, () => {});
+  }
   if (a.wishes !== undefined) {
     fake.on('listWishesDueToday', () => answer(a.wishes));
     queries.subscribe(wishesDueQuery, () => {});
@@ -70,7 +76,7 @@ async function seeded(a: Answers) {
   await flush();
   return queries;
 }
-const allSeeded = (over: Answers = {}) => seeded({ cards: { ok: true, cards: [] }, figures: figures(), wishes: wishes([]), ...over });
+const allSeeded = (over: Answers = {}) => seeded({ cards: { ok: true, cards: [] }, figures: figures(), outToday: { ok: true, piecesOut: 11, pureGoldG: '212.4000' }, wishes: wishes([]), ...over });
 /** Today as Rajesh at a server time (the fixture session's clock is 18:40 UTC on 1 October). */
 function renderAt(serverTime: string, queries: Awaited<ReturnType<typeof seeded>>): string {
   const session = sessionFor('Rajesh Verma', 'staff', { serverTime });

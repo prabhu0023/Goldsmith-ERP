@@ -46,6 +46,12 @@ export const REAL_READS = [
   'listLeads',
   'readLead',
   'readLateLeads',
+  'listEditProposals',
+  'readEditProposal',
+  'listPieceEditHistory',
+  'listStockOuts',
+  'readStockOut',
+  'readStockOutToday',
   'listOpenProblems',
   'readProblemsOn',
   'readTodayCards',
@@ -59,7 +65,6 @@ export const REAL_READS = [
  * comment. Rename here if the operation gets another name.
  */
 export const PLANNED_READS = [
-  'listSales', // EP-26 stock-out
   'listSuggestions', // EP-31
   'listDecisions', // EP-32 owner Decisions home
 ] as const;
@@ -87,8 +92,13 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listSoldOutDesigns,
     R.readTodayCards,
     R.readShowcaseFigures,
-    R.listSales,
+    R.listStockOuts,
+    R.readStockOut,
+    R.readStockOutToday,
     R.listSuggestions,
+    R.listEditProposals,
+    R.readEditProposal,
+    R.listPieceEditHistory,
     R.readRailBadges,
   ],
   // A stopped parcel's pieces count under With QC (EP-22-S8 AC5). A raised stop (EP-24-S11) adds
@@ -105,8 +115,18 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
-  'edit.proposed': () => [R.listDecisions, R.readPiece, R.readRailBadges],
-  'edit.applied': (e) => [thePiece(e), R.listPieces, R.readStockTotals, R.readShowcaseFigures, R.readRailBadges],
+  // EP-25: a proposal, token, refusal or void changes the owner's queue, the proposal and the piece's edit history.
+  'edit.proposed': () => [R.listEditProposals, R.readEditProposal, R.listPieceEditHistory, R.listDecisions, R.readPiece, R.readRailBadges],
+  'edit.applied': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.listEditProposals,
+    R.readEditProposal,
+    R.listPieceEditHistory,
+    R.readShowcaseFigures,
+    R.readRailBadges,
+  ],
   'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
   'karigar_job.status_changed': () => [
     R.readJob,
@@ -150,12 +170,16 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
+  // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11).
   'piece.scrapped': (e) => [
     thePiece(e),
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
     R.listDecisions,
+    R.listEditProposals,
+    R.readEditProposal,
+    R.listPieceEditHistory,
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
