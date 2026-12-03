@@ -42,7 +42,7 @@ Any failure after step 5 rolls everything back, including the outbox events.
 The seller is a `users` row (`seller_user_id`), not a `staff_members` row: sessions, `listUsers` and EP-05 work on `users`, and no api code reads `staff_members`. The sale count lives in its own table, `seller_sales_counts (shop_id, user_id, sales_count)`, bumped with `sales_count = sales_count + n`. A counter on `users` would fire the `bump_version` trigger and make an owner's open edit of that person fail with `conflict`. The migration copies the legacy `staff_members.sales_count` in.
 ## Seams and follow-ups
 - **S8 void open edits: Partial.** `voidOpenEditsForSale(tx, ctx, { tagNos, stockOutCode })` is called once, after the pieces are `billed` and inside the transaction. It does nothing until EP-25-S11 and S14 land (FU-EP26-01). Tested: the call, its order, its rollback, and that an open edit on an untouched piece stays as it was (AC3, AC4). Not built: AC1, AC2 (the proposal becomes `void`).
-- **S10 freeze a billed piece: Partial.** A `before update` trigger on `pieces` (`pieces_refuse_billed_change`) refuses a change to weights, purity, HUID, name, tag number or status of a billed piece with `23514` "Billed pieces are frozen."; note, design, photos and version stay writable. EP-22's `assertPieceWritable` is the application guard. Not built: AC1 (propose or apply) and AC3 (problem or scrap request on a billed piece), because those operations are on other branches (FU-EP26-02).
+- **S10 freeze a billed piece: Partial.** A `before update` trigger on `pieces` (`pieces_refuse_billed_change`) refuses a change to weights, purity, HUID, name, tag number or status of a billed piece with `23514` "Billed pieces are frozen."; note, design, photos and version stay writable. EP-22's `assertPieceWritable` is the application guard. AC3 for a scrap request on a billed piece is tested by EP-27: `test/scrap/request-scrap.test.ts` (S3 AC1) answers "<tag> is not in stock." and writes nothing. Not built here: AC1 (propose or apply) and the problem part of AC3 (FU-EP26-02).
 ## Web
 `stock-out` (`components/stock/StockOut.tsx`, reads in `stock-out-queries.ts`) runs on the data layer, no `useStore`:
 - A typed or scanned tag (trimmed, upper case, Enter) is read with `readPiece` and added only when found and `in_stock`. A repeat of a listed tag clears the field silently. The route param `pieceId` (from the drawer's "Add to a sale") preloads one row.
@@ -79,6 +79,7 @@ api tests are in `packages/api/test/`, web in `packages/web/src/`.
 | S9 | AC4 | `stock/stock-out-concurrency.test.ts` |
 | S10 freeze | AC4 | `stock/billed-freeze.test.ts` |
 | S10 | AC2 | `components/stock/stock-screens.test.tsx` |
+| S10 | AC3 (scrap request on a billed piece) | `scrap/request-scrap.test.ts` |
 | S11 live | AC1–AC4 | `stock/stock-out-live.test.ts`, lane-f run |
 | S11 | AC2, AC3 | `components/stock/stock-out-screen.test.tsx` |
 | S12 audit | AC1–AC5 | `stock/stock-out.test.ts`, `audit/every-operation-audits.test.ts` |

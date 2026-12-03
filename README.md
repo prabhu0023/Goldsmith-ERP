@@ -55,6 +55,7 @@ Parcel intake and tagging (EP-21): arrival, trays, tags, photos, checks, send-ba
 Stock and piece lifecycle (EP-22): the six states, the one transition function, the stock screen, live stock events and the acceptance map are in [docs/setup/stock.md](docs/setup/stock.md).
 
 Edit proposals (EP-25): propose, agree with a WhatsApp token, apply or refuse, the token limits, void on sale or scrap and the acceptance map are in [docs/setup/edits.md](docs/setup/edits.md).
+Scrap (EP-27): the scrap request, the owner's mark-as-scrap and decline, the gold back in the pool, the aged-piece pick list, the scrap screens and the acceptance map are in [docs/setup/scrap.md](docs/setup/scrap.md).
 Stock-out (EP-26): the sale operation and its transaction, the seller count, the stock-out screen, the seams and the acceptance map are in [docs/setup/stock-out.md](docs/setup/stock-out.md).
 Exact-match gate and owner clearance (EP-23): the verdict, release, send-back, re-check, accept-loss and the karigar's recent gaps, with the acceptance map, are in [docs/setup/match-gate.md](docs/setup/match-gate.md).
 Stop the line (EP-24): raising and clearing a problem on a parcel, job or piece, the freeze and restore rules, live events, audit and the acceptance map are in [docs/setup/problems.md](docs/setup/problems.md).

@@ -78,7 +78,7 @@ Api tests are under `packages/api/test/edits/` unless named otherwise; web tests
 | S8 wrong, expired, reused token | `checkEnteredToken` | `token-checks.test.ts` (AC1 to AC5, two applies at once) |
 | S9 rate limits | `edit-token-rate-limit.ts`, attempts on the token row | `token-checks.test.ts` (AC1); `token-rate-limit.test.ts` (AC2 to AC4); `packages/api/test/config.test.ts` |
 | S10 refuse | `refuse-edit.ts` | `refuse-edit.test.ts` (AC1 to AC4); `edit-screens.test.tsx` (AC1 drawer line) |
-| S11 void on sale or scrap | `void-open-edits.ts` from `updatePieceState` | `void-open-edits.test.ts` (AC1 to AC5); `packages/api/test/stock/double-sell.test.ts` (A4) |
+| S11 void on sale or scrap | `void-open-edits.ts` from `updatePieceState` | `void-open-edits.test.ts` (AC1 to AC5); `packages/api/test/stock/double-sell.test.ts` (A4); through `ownerScrap`: `packages/api/test/scrap/owner-scrap.test.ts` (EP-27-S8) |
 | S12 live on stock screens | `edit.applied` and the event map | `edit-screens.test.tsx` (AC1 to AC3 via `queriesForEvent` and the refetch); `query/event-query-map.test.ts`; `live-edits.test.ts` (AC1, AC4, AC5 server side: two signed-in browsers, the karigar left out, catch-up after a cut) |
 | S13 edit history | `list-piece-edit-history.ts`, `PieceDrawer.tsx` | `edit-history.test.ts` (AC1 to AC5); `edit-screens.test.tsx` (AC1 to AC3, AC5) |
 | S14 audit without the token | `writeEditAudit`, `holdSecrets` | `edit-audit.test.ts` (AC1 to AC5); `packages/api/test/audit/every-operation-audits.test.ts` |

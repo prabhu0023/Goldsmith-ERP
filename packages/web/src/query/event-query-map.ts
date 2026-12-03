@@ -54,6 +54,9 @@ export const REAL_READS = [
   'readStockOutToday',
   'listOpenProblems',
   'readProblemsOn',
+  'readScrapRequest',
+  'listPendingScrapRequests',
+  'listAgedPieces',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -161,13 +164,18 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readTodayCards,
     R.readRailBadges,
   ],
-  // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11).
+  // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11). A scrap also
+  // closes the scrap request and puts the gold back in the pool (EP-27-S10); a request and a decline
+  // push no event yet (Q1).
   'piece.scrapped': (e) => [
     thePiece(e),
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
     R.listDecisions,
+    R.readScrapRequest,
+    R.listPendingScrapRequests,
+    R.listAgedPieces,
     R.listEditProposals,
     R.readEditProposal,
     R.listPieceEditHistory,
