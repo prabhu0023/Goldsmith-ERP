@@ -39,6 +39,8 @@ const MANIFEST: Record<keyof typeof LIVE_CATALOGUE, Row> = {
   'settings.changed': row('live/settings-changed.test.ts'),
   'parcel.released': row('match-gate/release.test.ts', 'stock/live-stock.test.ts'),
   'piece.scrapped': row('scrap/scrap-live.test.ts'),
+  'scrap.requested': row('scrap/scrap-live.test.ts'),
+  'scrap.declined': row('scrap/scrap-live.test.ts'),
   'problem.raised': row('problems/clear-live.test.ts'),
   'problem.cleared': row('problems/clear-live.test.ts'),
   'parcel.problem_cleared': row('problems/clear-live.test.ts'),

@@ -20,8 +20,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-12](stories/EP-12-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 7 | 5 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
-| [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
-| [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
+| [EP-15](stories/EP-15-stories.md) | 12 | 6 | 6 | 0 | 0 | 0 |
+| [EP-16](stories/EP-16-stories.md) | 13 | 8 | 5 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
 | [EP-18](stories/EP-18-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 347 | 99 | 93 | 8 | 39 |
+| Total | 586 | 351 | 98 | 90 | 8 | 39 |
 
 ## Partial stories
 
@@ -80,8 +80,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-15-S6 System can generate the next tag number in the decided format without duplicates: Reserve Next tag number is built in the decided format TAG-MMYY-NNNN; AC1 (the number filled on `parcel-tag`) waits for EP-21 (FU-071), and a retried reserve with one idempotency key gets a new number (FU-064)
 - EP-15-S7 System can reject a tag number used on another piece: the check, the normalisation and the index mapping are built and tested; the tag save of EP-21 does not call them yet (FU-071)
 - EP-15-S8 System can check HUID format and uniqueness: Check HUID and the shared rule are built (HUID unique per shop, empty allowed); AC5 (the check when leaving the field on `parcel-tag`) and the check on tag save wait for EP-21 (FU-071); the rule is in shared code, not a `huid_rule` table (FU-065)
-- EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 `specialties` list is not built) (FU-028, EP-15).
-- EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
+- EP-15-S9 System can record an inclusion's unit as grams or carats: the table, the unit checks and the ordered read are built and tested; the tag save of EP-21 and the piece read of EP-22 do not call them yet (FU-EP15-02); carats are typed beside grams, with no conversion (open question)
 - EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) is not met: the EP-18 ledger is on `main` but `update-karigar-status.ts` does not read it; only open jobs block a deactivation today (FU-029, EP-18).
 - EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
 - EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
@@ -106,7 +105,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-21-S8 Staff can run the three quality checks: a parcel made on the server reaches `parcel-qc` only through the prototype `parcel-match` until EP-23 (FU-EP21-07, user decision). AC4: `assertEveryPieceChecked` is exported; the release that calls it is EP-23 (FU-EP21-04).
 - EP-21-S9 Staff can send a tag back for re-tag: the send-back is on `parcel-qc`, which a parcel made on the server reaches only through the prototype `parcel-match` until EP-23 (FU-EP21-07). No notice goes to the named tagger; it shows on screen only (FU-EP21-08).
 - EP-21-S11 Staff can see another staff member's saved tag live: AC5 the event carries tag number and piece version only; the kind and tagger come from the `readParcel` refetch (FU-EP21-03). AC4 catch-up is a refetch on reconnect, because the hub does not replay `parcel:<code>` events (FU-EP21-11).
-- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for `piece_inclusions` (FU-062). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
+- EP-22-S5 Staff can open a piece and see its facts and history: the "N inclusions" count of the weight breakdown (AC3) waits for the tag save to write `piece_inclusions` and `readPiece` to read them (FU-EP15-02). "Edit tag" belongs to EP-25 and is not shown, by design; "Add to a sale" is shown since EP-26. Tests: docs/setup/stock.md.
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - EP-23-S5 Staff can release a last-digit match with an audit entry: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
@@ -117,7 +116,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-27-S4 System can park a requested piece with the owner: AC1 asks for `prevStatus` `in_stock`; the database check allows it only on a stopped piece, so it stays empty and the earlier state is the transition's `from_status` (FU-EP27-01). The rest is built. Tests: docs/setup/scrap.md, acceptance map.
 - EP-27-S5 Owner can see pending scrap requests with days in stock and pure gold: the detail, the pending list and the owner's reads are built; the card on `decisions` waits for EP-32 (FU-EP27-04). Tests: docs/setup/scrap.md, acceptance map.
 - EP-27-S9 Owner can start a scrap from the "Melt and remake" action on the ageing alert: the aged list, the pick list and one request per piece are built; the "Melt and remake" button and the ageing alert are EP-32, so AC5 waits for it (FU-EP27-04, FU-057). Tests: docs/setup/scrap.md, acceptance map.
-- EP-27-S10 System can push scrap requests and decisions live: the push of a scrap and the web refetch are built; the request and decline pushes (AC1, and the request and decline parts of AC2 and AC3) wait for the owner's answer on G26 (Q1, FU-EP27-05). Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S10 System can push scrap requests and decisions live: the pushes of a request, a decline and a scrap and the web refetch are built (AC2 to AC5 are met); AC1 names the card "1 piece to be marked as scrap" on `decisions`, which is EP-32 (FU-EP27-04): the owner's `decisions` reads refetch on "Scrap requested" but no card draws it yet. Tests: docs/setup/scrap.md, acceptance map.
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).

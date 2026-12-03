@@ -5,12 +5,13 @@
  * already parked and scrapped pieces alike); then a reason under three characters once trimmed is
  * refused with "Say why it should be scrapped."; then the piece moves to with_owner through
  * updatePieceState (EP-22), the request is stored as pending and one scrap_requested entry is
- * written. No live event is emitted (open question Q1).
+ * written. "Scrap requested" (scrap.requested) is queued for staff and the owner (G26, EP-27-S10).
  */
 import { type contract, DomainError, netUnits, SCRAP_MESSAGES, SCRAP_REASON_MIN, type PieceState } from '@goldsmith/shared';
 import { appendAudit } from '../audit/audit-writer.js';
 import { nextCode } from '../db/codes.js';
 import { insertScoped } from '../db/shop-context.js';
+import { emitLiveEvent } from '../live/emit-live-event.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { updatePieceState } from '../stock/update-piece-state.js';
@@ -36,7 +37,7 @@ export const requestScrap: Handler<typeof contract.requestScrap> = async (tx, ct
   const reason = input.reason.trim();
   if (reason.length < SCRAP_REASON_MIN) throw new DomainError(SCRAP_MESSAGES.sayWhy);
   const code = await nextCode(tx.client, ctx.shop, { table: 'scrap_requests', prefix: 'SR', pad: 3 });
-  await updatePieceState(tx, ctx, { tagNos: [piece.tag_no], to: 'with_owner', operation: 'scrap_requested', reason });
+  const versions = await updatePieceState(tx, ctx, { tagNos: [piece.tag_no], to: 'with_owner', operation: 'scrap_requested', reason });
   await insertScoped(tx.client, ctx.shop, 'scrap_requests', {
     code,
     piece_id: piece.id,
@@ -56,6 +57,12 @@ export const requestScrap: Handler<typeof contract.requestScrap> = async (tx, ct
     summary: `Scrap requested for ${piece.tag_no}`,
     reason,
     after: { status: 'pending', netG: netUnits(Number(piece.gross_units), Number(piece.stone_units)) },
+  });
+  await emitLiveEvent(tx, ctx.shop, 'scrap.requested', {
+    entityId: piece.tag_no,
+    entityVersion: versions[piece.tag_no],
+    at: ctx.at,
+    payload: { requestId: code },
   });
   return { ok: true, id: code };
 };

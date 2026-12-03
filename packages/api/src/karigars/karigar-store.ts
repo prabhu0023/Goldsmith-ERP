@@ -3,7 +3,7 @@
  * linked user takes the shop lock first (lockShopForUsers, as every user write does), then the
  * karigar row `for update`, so the order is the same everywhere and two writes cannot deadlock.
  */
-import { KARIGAR_MESSAGES } from '@goldsmith/shared';
+import { KARIGAR_MESSAGES, REFERENCE_MESSAGES, REFERENCE_NOUN } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { ShopContext } from '../db/shop-context.js';
 import { StaleWriteError } from '../db/versioned.js';
@@ -49,17 +49,49 @@ export async function readSpecialties(client: pg.Pool | pg.PoolClient, karigarId
   return rows.map((r) => r.specialty);
 }
 
-/** Replace the karigar's specialties with `names`, in that order. */
-export async function replaceSpecialties(tx: Tx, shop: ShopContext, karigarId: string, names: readonly string[]): Promise<void> {
+/** A specialty list entry: its uuid and the name the list holds. */
+export interface SpecialtyEntry {
+  id: string;
+  name: string;
+}
+/** Replace the karigar's specialties with `entries`, in that order; each row keeps the list entry it came from. */
+export async function replaceSpecialties(tx: Tx, shop: ShopContext, karigarId: string, entries: readonly SpecialtyEntry[]): Promise<void> {
   await tx.client.query('delete from karigar_specialties where shop_id = $1 and karigar_id = $2', [shop.shopId, karigarId]);
-  for (const [position, specialty] of names.entries()) {
+  for (const [position, entry] of entries.entries()) {
     await tx.client.query(
-      'insert into karigar_specialties (shop_id, karigar_id, specialty, position) values ($1, $2, $3, $4)',
-      [shop.shopId, karigarId, specialty, position],
+      'insert into karigar_specialties (shop_id, karigar_id, specialty, specialty_id, position) values ($1, $2, $3, $4, $5)',
+      [shop.shopId, karigarId, entry.name, entry.id, position],
     );
   }
 }
-
+/**
+ * Each typed specialty must be an entry of the EP-15 specialty list, matched ignoring case and
+ * outer spaces (EP-16-S1 AC3, S3, FU-028). The list's own spelling is what is stored. A retired
+ * entry is accepted only when the karigar already holds it (`current`), like every retired value
+ * on an existing record (EP-15-S4). Entries come back in the order given, once each.
+ */
+export async function resolveSpecialties(
+  tx: Tx,
+  shop: ShopContext,
+  names: readonly string[],
+  current: readonly string[] = [],
+): Promise<SpecialtyEntry[]> {
+  const held = new Set(current.map((n) => n.trim().toLowerCase()));
+  const entries = new Map<string, SpecialtyEntry>();
+  for (const typed of names) {
+    const { rows } = await tx.client.query<{ id: string; name: string; status: string }>(
+      'select id, name, status from specialties where shop_id = $1 and lower(btrim(name)) = lower(btrim($2)) for share',
+      [shop.shopId, typed],
+    );
+    const row = rows[0];
+    if (!row) throw new ValidationError('specialties', REFERENCE_MESSAGES.unknown(REFERENCE_NOUN.specialties));
+    if (row.status !== 'active' && !held.has(row.name.trim().toLowerCase())) {
+      throw new ValidationError('specialties', REFERENCE_MESSAGES.retired(row.name, REFERENCE_NOUN.specialties));
+    }
+    entries.set(row.id, { id: row.id, name: row.name });
+  }
+  return [...entries.values()];
+}
 /** The trimmed name; an empty one is the owner's sentence, not a generic validation message. */
 export function cleanName(name: string): string {
   const trimmed = name.trim();

@@ -327,6 +327,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       h.asOwner('decideDeletionRequest', { requestId: recorded.body.id, version: 1, decision: 'refuse', reason: 'Order still open' });
   },
   async onboardKarigar(h) {
+    await addEntry(h.pool, h.shop, 'specialties', { code: 'SPC-601', name: 'Temple' });
     return () =>
       h.asOwner('onboardKarigar', {
         name: 'Ravi Achari',
@@ -337,6 +338,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       });
   },
   async updateKarigarDetails(h) {
+    await addEntry(h.pool, h.shop, 'specialties', { code: 'SPC-602', name: 'Meenakari' });
     await addKarigar(h.pool, h.shop, 'KG-71');
     return () =>
       h.asOwner('updateKarigarDetails', {
@@ -404,6 +406,13 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       [h.shop.shopId, karigarId],
     );
     return () => h.asOwner('createReturnEntry', { jobId: 'MO-2026-603', amountG: '2.5000' });
+  },
+  async createReferenceEntry(h) {
+    return () => h.asOwner('createReferenceEntry', { list: 'categories', name: 'Audit Vanki 604' });
+  },
+  async updateReferenceEntry(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-605', name: 'Audit Kada 605' });
+    return () => h.asOwner('updateReferenceEntry', { list: 'categories', entryId: 'CAT-605', version: 1, name: 'Audit Kada pair 605' });
   },
   async createDesign(h) {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });

@@ -3,6 +3,7 @@
  * from one declaration.
  */
 import { z } from 'zod';
+import { caratsToThousandths } from '../domain/inclusions.js';
 import { gramsToUnits } from '../domain/weights.js';
 
 /**
@@ -55,6 +56,19 @@ export function nonNegativeWeightG(negativeMessage: string) {
 export const isNonNegativeWeightG = (schema: unknown): boolean =>
   typeof schema === 'object' && schema !== null && nonNegativeWeights.has(schema as z.ZodType);
 
+/**
+ * A carat figure sent as a decimal string ("3.100"). The handler receives integer thousandths of a
+ * carat. More than three decimals, a sign, stray characters or a JSON number are refused, never
+ * rounded (EP-15-S9). Only the inclusion rows use it.
+ */
+export const caratsField = z.string().transform((text, ctx) => {
+  const parsed = caratsToThousandths(text);
+  if (!parsed.ok) {
+    ctx.addIssue({ code: 'custom', message: parsed.error });
+    return z.NEVER;
+  }
+  return parsed.units;
+});
 /** Money socket: nullable rupees. No EP-03 operation uses it. */
 export const moneyINR = z.number().nullable();
 

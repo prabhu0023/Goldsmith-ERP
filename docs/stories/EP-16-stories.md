@@ -9,7 +9,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S1: System can store karigar records with code, phone, location, specialties, language and allowance
 
 - **Story ID:** EP-16-S1
-- **Status:** Partial: AC3 (specialties are stored as names; the reference to the EP-15 `specialties` list is not built) (FU-028, EP-15).
+- **Status:** Done (specialties are saved by name, checked against the EP-15 list, and each row keeps `specialty_id`; FU-028 closed)
 - **Title:** System can store karigar records with code, phone, location, specialties, language and allowance
 - **As a:** System
 - **I want:** the `karigars` table from EP-02-S4 extended with workshop location, status (`active` or `deactivated`), deactivated at, wastage allowance as an integer in basis points, language with default `English`, open since and version, a `karigar_specialties` child table so one karigar can hold several specialties, and a counter that hands out the next `KG-NN` code
@@ -61,7 +61,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S3: Owner can add a karigar with the 0.6% to 1.2% allowance check
 
 - **Story ID:** EP-16-S3
-- **Status:** Partial: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
+- **Status:** Done (each specialty must be an active entry of the EP-15 list; FU-028 closed)
 - **Title:** Owner can add a karigar with the 0.6% to 1.2% allowance check
 - **As a:** Owner
 - **I want:** to add a karigar on `karigar-new` with name, phone, email, workshop location, one or more specialties and a wastage allowance, through a Create Karigar operation that assigns the next `KG-NN` code and returns it
