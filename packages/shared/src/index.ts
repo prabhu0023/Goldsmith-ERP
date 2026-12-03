@@ -42,6 +42,7 @@ export * from './domain/consent-rules.js';
 export * from './domain/customer-rules.js';
 export * from './domain/domain-error.js';
 export * from './domain/edits.js';
+export * from './domain/inclusions.js';
 export * from './domain/job-timers.js';
 export * from './domain/karigar-jobs.js';
 export * from './domain/karigars.js';

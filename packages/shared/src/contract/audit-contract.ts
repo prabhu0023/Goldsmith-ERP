@@ -184,6 +184,8 @@ export const OPERATION_AUDIT_KINDS = {
   listReference: null,
   reserveTagNumber: null,
   checkHuid: null,
+  createReferenceEntry: ['reference_entry_added'],
+  updateReferenceEntry: ['reference_entry_renamed', 'reference_entry_reordered', 'reference_entry_retired', 'reference_entry_reactivated'],
   createDesign: ['design_added'],
   updateDesign: ['design_edited', 'design_retired'],
   setPieceDesign: ['piece_design_set'],

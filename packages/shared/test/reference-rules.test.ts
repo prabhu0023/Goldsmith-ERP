@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  caratsToThousandths,
   categoryCode,
   checkHuidFormat,
   contract,
   designCode,
+  formatInclusion,
   formatTagNumber,
   huidUsedMessage,
   normaliseTagNumber,
@@ -11,6 +13,7 @@ import {
   purityOptionLabel,
   REFERENCE_MESSAGES,
   shopDateTime,
+  thousandthsToCarats,
   styleCode,
   tagNumberNumber,
   tagUsedMessage,
@@ -70,5 +73,19 @@ describe('reference lists (EP-15-S1, S4, S5)', () => {
   });
   it('gives a design no weight field (BR-15-1)', () => {
     expect(Object.keys(contract.readDesign.result.shape.design.shape).filter((k) => /G$|weight/i.test(k))).toEqual([]);
+  });
+});
+describe('inclusion figures (EP-15-S9)', () => {
+  it('carats are exact thousandths with up to three decimals, never rounded', () => {
+    expect(caratsToThousandths('3.100')).toEqual({ ok: true, units: 3100 });
+    expect(caratsToThousandths('2.4')).toEqual({ ok: true, units: 2400 });
+    expect(caratsToThousandths('0')).toEqual({ ok: true, units: 0 });
+    for (const bad of ['3.1000', '-1', '1,5', '.5', '1.', 'abc', '']) expect(caratsToThousandths(bad).ok, bad).toBe(false);
+    expect(thousandthsToCarats(3100)).toBe('3.100');
+    expect(thousandthsToCarats(5)).toBe('0.005');
+  });
+  it('a row reads "Emerald 3.100 cts · 0.6200 g" in carats and "Lac and foil 1.1500 g" in grams', () => {
+    expect(formatInclusion({ label: 'Emerald', weightUnits: 6200, caratUnits: 3100 })).toBe('Emerald 3.100 cts · 0.6200 g');
+    expect(formatInclusion({ label: 'Lac and foil', weightUnits: 11500, caratUnits: null })).toBe('Lac and foil 1.1500 g');
   });
 });
