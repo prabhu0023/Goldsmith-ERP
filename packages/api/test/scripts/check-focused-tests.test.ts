@@ -59,4 +59,20 @@ describe('focused test check (EP-40-S1 AC4)', () => {
     expect(res.stderr).toContain('packages/web/test/c.test.tsx:3');
     expect(res.stderr).not.toContain('a.test.ts:1:');
   });
+  it('scans Playwright .e2e.ts files: a focused test fails, test.fixme and test.skip do not', () => {
+    const res = check(
+      tree({
+        'packages/web/e2e/a.e2e.ts': `test.fixme('later', async () => {});\ntest.skip('not now', async () => {});\ntest('fine', async () => {});`,
+        'packages/web/e2e/b.e2e.ts': `test('fine', async () => {});\ntest${ONLY}('alone', async () => {});`,
+      }),
+    );
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('packages/web/e2e/b.e2e.ts:2');
+    expect(res.stderr).not.toContain('a.e2e.ts');
+  });
+  it('passes an .e2e.ts file that holds only fixme and skip', () => {
+    const res = check(tree({ 'packages/web/e2e/a.e2e.ts': `test.fixme('later', async () => {});\ntest.skip('not now', async () => {});` }));
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('focused test check: ok (1 test files');
+  });
 });
