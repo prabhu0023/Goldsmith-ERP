@@ -51,6 +51,8 @@ const MANIFEST: Record<string, Row> = {
   // EP-30: the routes of a lead's lines and the stock that matches a line.
   readLeadRouting: row('leads/lead-routing-reads.test.ts', MATRIX_VALIDATION, 'leads/lead-routing-reads.test.ts', 'leads/lead-routing-reads.test.ts'),
   listLeadLineMatches: row('leads/lead-routing-reads.test.ts', MATRIX_VALIDATION, 'leads/lead-routing-reads.test.ts', 'leads/lead-routing-reads.test.ts'),
+  linkLeadLineToStock: row('leads/link-line.test.ts', MATRIX_VALIDATION, 'leads/link-line.test.ts', 'leads/link-line.test.ts'),
+  unlinkLeadLine: row('leads/unlink-line.test.ts', MATRIX_VALIDATION, 'leads/unlink-line.test.ts', 'leads/unlink-line.test.ts'),
   listJobRuns: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   retryJobRun: row('services/job-runs.test.ts', MATRIX_VALIDATION, 'services/job-runs.test.ts'),
   // Users

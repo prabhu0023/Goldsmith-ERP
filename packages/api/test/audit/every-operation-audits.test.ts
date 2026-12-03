@@ -175,6 +175,26 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addLead(h.pool, h.shop, { code: 'LD-2026-631', state: 'needs_glance', arrivedAt: '2026-11-21T09:00:00Z' });
     return () => h.call('markLeadNotAnOrder', { leadId: 'LD-2026-631' }, { session: h.session });
   },
+  async linkLeadLineToStock(h) {
+    const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-641', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
+    await insertScoped(h.pool, h.shop, 'lead_items', { lead_id: leadId, position: 0, name: 'Kundan Choker', qty: 1 });
+    await addPiece(h.pool, h.shop, 'TAG-8841');
+    return () => h.call('linkLeadLineToStock', { leadId: 'LD-2026-641', lineNo: 0, tagNo: 'TAG-8841' }, { session: h.session });
+  },
+  async unlinkLeadLine(h) {
+    const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-651', state: 'converted', arrivedAt: '2026-11-21T09:00:00Z' });
+    const pieceId = await addPiece(h.pool, h.shop, 'TAG-8842');
+    await insertScoped(h.pool, h.shop, 'lead_items', {
+      lead_id: leadId,
+      position: 0,
+      name: 'Kundan Choker',
+      qty: 1,
+      route_kind: 'stock',
+      route_piece_id: pieceId,
+      routed_at: new Date('2026-11-21T10:00:00Z'),
+    });
+    return () => h.call('unlinkLeadLine', { leadId: 'LD-2026-651', lineNo: 0 }, { session: h.session });
+  },
   async retryJobRun(h) {
     await h.pool.query(
       `insert into job_runs (shop_id, code, job_name, scheduled_at, started_at, finished_at, attempts, result, error_text)

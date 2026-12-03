@@ -87,6 +87,9 @@ export const OPERATION_AUDIT_KINDS = {
   // EP-30: reading a lead's routes and matches writes nothing.
   readLeadRouting: null,
   listLeadLineMatches: null,
+  // EP-30-S9: a link and an unlink each write one line entry (the make route is on createOrderCopyAndJob).
+  linkLeadLineToStock: ['line_linked_stock'],
+  unlinkLeadLine: ['line_unlinked'],
   // EP-29: keeping a lead and closing it as not an order.
   confirmLead: ['lead_confirmed'],
   markLeadNotAnOrder: ['lead_not_an_order'],

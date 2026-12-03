@@ -33,6 +33,15 @@ const lineRoute = z.discriminatedUnion('kind', [
     job: z.object({ jobId: z.string(), status: z.string(), karigarName: z.string().nullable() }),
   }),
 ]);
+/** The lead as a routing command leaves it: its state and version, and how many of its lines have a route. */
+const leadAfterRoute = z.object({
+  leadId: z.string(),
+  state,
+  version: z.number().int(),
+  routedCount: z.number().int(),
+  lineCount: z.number().int(),
+});
+const routeResult = z.object({ ok: z.literal(true), lead: leadAfterRoute });
 export const leadRoutingOperations = {
   readLeadRouting: defineOperation({
     name: 'readLeadRouting',
@@ -80,6 +89,26 @@ export const leadRoutingOperations = {
         pureGoldG: z.string(),
       }),
     ),
+    errors: ERROR_CODES,
+  }),
+  linkLeadLineToStock: defineOperation({
+    name: 'linkLeadLineToStock',
+    kind: 'command',
+    /**
+     * Link one line to one in-stock piece by its tag (EP-30-S4). A reference only: the piece is not held,
+     * locked or changed. The server reads the lead version itself under the lead row lock, so a screen
+     * loaded earlier is refused with "That line has already been routed." instead of a conflict.
+     */
+    input: z.object({ leadId, lineNo, tagNo: z.string().trim().min(1) }),
+    result: routeResult,
+    errors: ERROR_CODES,
+  }),
+  unlinkLeadLine: defineOperation({
+    name: 'unlinkLeadLine',
+    kind: 'command',
+    /** Clear the stock route of one line (EP-30-S7); a converted lead goes back to being worked. */
+    input: z.object({ leadId, lineNo }),
+    result: routeResult,
     errors: ERROR_CODES,
   }),
 } as const;
