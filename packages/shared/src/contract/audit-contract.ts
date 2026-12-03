@@ -139,6 +139,10 @@ export const OPERATION_AUDIT_KINDS = {
   requestScrap: ['scrap_requested', 'piece_state_changed'],
   readScrapRequest: null,
   listPendingScrapRequests: null,
+  // EP-27: scrapping writes its own entry, the piece's move (EP-22) and one edit_voided per open edit it voids; a decline writes its entry and the move back.
+  ownerScrap: ['scrap_marked', 'piece_state_changed', 'edit_voided'],
+  ownerDeclineScrap: ['scrap_declined', 'piece_state_changed'],
+  listAgedPieces: null,
   listSellers: null,
   listStockOuts: null,
   readStockOut: null,

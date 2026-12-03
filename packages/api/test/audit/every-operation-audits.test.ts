@@ -230,6 +230,16 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-9202');
     return () => h.call('requestScrap', { tagNo: 'TAG-9202', reason: '108 days unsold.' }, { session: h.session });
   },
+  async ownerScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9203');
+    const request = await h.call('requestScrap', { tagNo: 'TAG-9203', reason: '108 days unsold.' }, { session: h.session });
+    return () => h.asOwner('ownerScrap', { requestId: request.body.id as string });
+  },
+  async ownerDeclineScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9204');
+    const request = await h.call('requestScrap', { tagNo: 'TAG-9204', reason: '108 days unsold.' }, { session: h.session });
+    return () => h.asOwner('ownerDeclineScrap', { requestId: request.body.id as string });
+  },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
   },

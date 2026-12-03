@@ -7,6 +7,8 @@ import { type contract, shopDaysBetween, unitsToGrams } from '@goldsmith/shared'
 import type { z } from 'zod';
 import type pg from 'pg';
 import type { ShopContext } from '../db/shop-context.js';
+import { NotFoundError } from '../pipeline/api-errors.js';
+import type { Tx } from '../pipeline/operation-transaction.js';
 import { decodeCursor, encodeCursor, INVALID_CURSOR_MESSAGE } from '../pipeline/paging.js';
 import { ValidationError } from '../pipeline/api-errors.js';
 
@@ -112,4 +114,25 @@ export async function pageOfPendingScrap(client: Queryable, shop: ShopContext, n
   const last = page.at(-1);
   const nextCursor = rows.length > pageSize && last?.page_sort ? encodeCursor([last.page_sort, last.id]) : null;
   return { items: page.map((row) => withoutRequesterId(toScrapItem(row, now))), nextCursor };
+}
+
+export interface LockedScrapRequest {
+  id: string;
+  code: string;
+  status: 'pending' | 'scrapped' | 'declined';
+  reason: string;
+  requested_by_name: string | null;
+  tag_no: string;
+}
+/** The request with this code, locked for update with its piece's tag; not found when the shop has none. */
+export async function lockScrapRequest(tx: Tx, shop: ShopContext, code: string): Promise<LockedScrapRequest> {
+  const { rows } = await tx.client.query<LockedScrapRequest>(
+    `select sr.id, sr.code, sr.status, coalesce(sr.reason, '') as reason, sr.requested_by_name, p.tag_no
+       from scrap_requests sr join pieces p on p.shop_id = sr.shop_id and p.id = sr.piece_id
+      where sr.shop_id = $1 and sr.code = $2
+        for update of sr`,
+    [shop.shopId, code],
+  );
+  if (!rows[0]) throw new NotFoundError('Scrap request', code);
+  return rows[0];
 }

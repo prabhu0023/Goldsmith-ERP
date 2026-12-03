@@ -3,7 +3,7 @@
  * Deepak Rao (staff), Sanjay Seth (owner, `h.owner`) and a karigar, a metal pool of 812.5800 g
  * and TAG-7701 (Temple Haram: gross 84.5000 g, stones 6.1000 g, net 78.4000 g, 108 days in stock).
  */
-import { SERVER_NOW } from '../support/api-harness.js';
+import { type Harness, type HarnessOptions, SERVER_NOW } from '../support/api-harness.js';
 import { addLedgerEntry } from '../pool/pool-api-helpers.js';
 import { addStockPiece } from '../stock/stock-test-helpers.js';
 import { type StockOutHarness, startStockOutHarness } from '../stock/stock-out-test-helpers.js';
@@ -13,14 +13,14 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const POOL_UNITS = 8_125_800;
 export const NET_UNITS = 784_000;
 
-export async function startScrapHarness(): Promise<StockOutHarness> {
-  const h = await startStockOutHarness();
+export async function startScrapHarness(options: HarnessOptions = {}): Promise<StockOutHarness> {
+  const h = await startStockOutHarness(options);
   await addLedgerEntry(h.pool, h.shop, { kind: 'opening', deltaUnits: POOL_UNITS, note: 'Opening balance' });
   return h;
 }
 
 /** TAG-7701 (or another tag) with the epic's weights, in `status`, 108 days after it entered stock. */
-export const addScrapPiece = (h: StockOutHarness, tagNo = 'TAG-7701', status: PieceState = 'in_stock') =>
+export const addScrapPiece = (h: Harness, tagNo = 'TAG-7701', status: PieceState = 'in_stock') =>
   addStockPiece(h.pool, h.shop, {
     tagNo,
     name: 'Temple Haram',
@@ -45,7 +45,7 @@ export interface SeedRequest {
 }
 
 /** A scrap request row written straight to the table (the way the seed does). */
-export async function seedScrapRequest(h: StockOutHarness, r: SeedRequest): Promise<void> {
+export async function seedScrapRequest(h: Harness, r: SeedRequest): Promise<void> {
   await h.pool.query(
     `insert into scrap_requests
        (shop_id, code, piece_id, reason, requested_by_id, requested_by_name, requested_at, status, decided_by_id, decided_by_name, decided_at)
@@ -81,7 +81,7 @@ export interface ScrapRow {
 }
 
 /** The shop's scrap requests, by code; of one tag when given. */
-export async function scrapRows(h: StockOutHarness, tagNo?: string): Promise<ScrapRow[]> {
+export async function scrapRows(h: Harness, tagNo?: string): Promise<ScrapRow[]> {
   const { rows } = await h.pool.query<ScrapRow>(
     `select sr.code, p.tag_no, sr.status, sr.reason, sr.requested_by_id, sr.requested_by_name, sr.requested_at,
             sr.decided_by_id, sr.decided_by_name, sr.decided_at, sr.pool_entry_code
@@ -93,7 +93,7 @@ export async function scrapRows(h: StockOutHarness, tagNo?: string): Promise<Scr
 }
 
 /** The audit entries of one kind, oldest first. */
-export async function auditOfKind(h: StockOutHarness, kind: string) {
+export async function auditOfKind(h: Harness, kind: string) {
   const { rows } = await h.pool.query<{
     actor_id: string | null;
     actor_name: string;
@@ -114,9 +114,42 @@ export async function auditOfKind(h: StockOutHarness, kind: string) {
 }
 
 /** How many live events the shop's outbox holds, for "nothing was queued". */
-export async function outboxCount(h: StockOutHarness): Promise<number> {
+export async function outboxCount(h: Harness): Promise<number> {
   return Number((await h.pool.query('select count(*) from outbox_events where shop_id = $1', [h.shop.shopId])).rows[0].count);
 }
 
-export const requestScrapOn = (h: StockOutHarness, tagNo: string, reason: string, session = h.session, key?: string) =>
+export const requestScrapOn = (h: Harness, tagNo: string, reason: string, session = h.session, key?: string) =>
   h.call('requestScrap', { tagNo, reason }, { session, idempotencyKey: key });
+
+export const ownerScrapOn = (h: StockOutHarness, requestId: string, session = h.owner) =>
+  h.call('ownerScrap', { requestId }, { session });
+export const declineOn = (h: StockOutHarness, requestId: string, session = h.owner) =>
+  h.call('ownerDeclineScrap', { requestId }, { session });
+/** A parked piece (with_owner, 108 days in stock) and its pending request, as the seed holds TAG-7701 and SR-101. */
+export async function parkedWithRequest(h: Harness, code: string, tagNo: string, requestedAt?: Date): Promise<void> {
+  await addScrapPiece(h, tagNo, 'with_owner');
+  await seedScrapRequest(h, { code, tagNo, requestedAt });
+}
+/** The shop's recovered pool entries, oldest first. */
+export async function recoveredEntries(h: Harness) {
+  const { rows } = await h.pool.query<{ code: string; delta_units: number; note: string | null; ref_type: string | null; ref_id: string | null }>(
+    `select code, delta_units::int as delta_units, note, ref_type, ref_id from pool_entries
+      where shop_id = $1 and kind = 'recovered' order by code`,
+    [h.shop.shopId],
+  );
+  return rows;
+}
+/** The pool balance in units. */
+export async function poolUnits(h: Harness): Promise<number> {
+  return Number((await h.pool.query('select balance_units from metal_pools where shop_id = $1', [h.shop.shopId])).rows[0].balance_units);
+}
+/** The shop's pool entries (all kinds), by code. */
+export async function poolEntryCodes(h: Harness): Promise<string[]> {
+  return (await h.pool.query<{ code: string }>('select code from pool_entries where shop_id = $1 order by code', [h.shop.shopId])).rows.map((r) => r.code);
+}
+/** The operation context of the owner at the harness's server time, for calling a module inside a transaction. */
+export const ownerCtx = (h: StockOutHarness) => ({
+  by: { id: h.ownerId, name: 'Sanjay Seth', role: 'owner' as const },
+  at: SERVER_NOW,
+  shop: h.shop,
+});
