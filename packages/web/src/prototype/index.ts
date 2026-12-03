@@ -9,7 +9,6 @@ import type { RouteId } from '../nav';
 import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { StaffToday } from '../components/home/StaffToday';
 import { ConvertLead } from '../components/leads/ConvertLead';
-import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
@@ -20,7 +19,6 @@ export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   today: StaffToday,
   decisions: OwnerDecisions,
   'lead-convert': ConvertLead,
-  'order-copy': OrderCopyBuilder,
   'scrap-decision': ScrapDecision,
   scales: ScalesRules,
   broadcast: Broadcast,

@@ -1,4 +1,4 @@
-import { PrototypeNotice, prototypeScreens } from '@prototype';
+import { prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
 import { JobTracker } from './jobs/JobTracker';
@@ -28,24 +28,6 @@ import { StockOut } from './stock/StockOut';
 import { SecurityLog } from './settings/SecurityLog';
 import { ShopSettings } from './settings/ShopSettings';
 import { NotWiredYet } from './shell/NotWiredYet';
-import { useNavigation } from '../shell/navigation';
-/**
- * `order-copy` (EP-19-S3): from a lead (a `leadId` param) it is still the prototype builder until
- * EP-30 wires the lead path; without a lead, or with a `designId` for a reorder, the wired screen.
- */
-export function OrderCopyRoute() {
-  const { route } = useNavigation();
-  if (route.params?.leadId) {
-    const Prototype = prototypeScreens['order-copy'] ?? NotWiredYet;
-    return (
-      <>
-        <PrototypeNotice />
-        <Prototype />
-      </>
-    );
-  }
-  return <OrderCopyPage />;
-}
 /** Screens that read the server (EP-08 S18). The rest run on the prototype store until their epic wires them. */
 const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   customers: Customers,
@@ -60,7 +42,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   leads: LeadInbox,
   'lead-create': LeadCreate,
   'lead-review': LeadReview,
-  'order-copy': OrderCopyRoute,
+  'order-copy': OrderCopyPage,
   'job-tracker': JobTracker,
   stock: ShowroomStock,
   'edit-propose': EditPropose,
