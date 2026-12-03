@@ -25,11 +25,14 @@ describeDb('pieces, photos and edits (EP-02-S5)', () => {
     values: { field?: string; status?: string; beforeUnits?: number | null; afterUnits?: number | null } & {
       beforeText?: string | null;
       afterText?: string | null;
+      beforeCount?: number | null;
+      afterCount?: number | null;
     },
   ) =>
     pool.query<{ id: string }>(
-      `insert into piece_edits (shop_id, code, piece_id, field, before_units, after_units, before_text, after_text, status)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+      `insert into piece_edits (shop_id, code, piece_id, field, before_units, after_units, before_text, after_text, status,
+                                before_count, after_count)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
       [
         shopId,
         `ED-${randomUUID().slice(0, 8)}`,
@@ -40,6 +43,8 @@ describeDb('pieces, photos and edits (EP-02-S5)', () => {
         values.beforeText ?? null,
         values.afterText ?? null,
         values.status ?? 'proposed',
+        values.beforeCount ?? null,
+        values.afterCount ?? null,
       ],
     );
 
@@ -91,7 +96,8 @@ describeDb('pieces, photos and edits (EP-02-S5)', () => {
       edit.rows[0].id,
     ]);
     expect(rows[0]).toEqual({ before_units: 486100, after_units: 486500, version: 1 });
-    await addEdit(shop.shopId, id, { field: 'stoneCount', beforeText: '4', afterText: '5' });
+    await addEdit(shop.shopId, id, { field: 'stoneCount', beforeCount: 4, afterCount: 5 });
+    await expectPgError(addEdit(shop.shopId, id, { field: 'stoneCount', beforeText: '4', afterText: '5' }), '23514');
     await expectPgError(addEdit(shop.shopId, id, { field: 'grossG', beforeText: '1', afterText: '2' }), '23514');
     await expectPgError(addEdit(shop.shopId, id, { field: 'huid', beforeUnits: 1, afterUnits: 2 }), '23514');
   });

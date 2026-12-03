@@ -45,6 +45,8 @@ interface EditRow {
   after_units: string | null;
   before_text: string | null;
   after_text: string | null;
+  before_count: number | null;
+  after_count: number | null;
   proposed_by_name: string | null;
   at: Date | null;
 }
@@ -55,8 +57,9 @@ interface MoveRow {
   at: Date;
   reason: string | null;
 }
-/** An edit's old or new value: grams for a weight field, else the text. */
-const editValue = (units: string | null, text: string | null) => (units !== null ? unitsToGrams(Number(units)) : (text ?? ''));
+/** An edit's old or new value: grams for a weight field, the count for stone count, else the text. */
+const editValue = (units: string | null, count: number | null, text: string | null) =>
+  units !== null ? unitsToGrams(Number(units)) : count !== null ? String(count) : (text ?? '');
 export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const { rows } = await tx.client.query<PieceRow>(
@@ -85,7 +88,7 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
   if (!row) throw new NotFoundError('Piece', input.tagNo);
   const edits = await tx.client.query<EditRow>(
     `select field, before_units::text as before_units, after_units::text as after_units, before_text, after_text,
-            proposed_by_name, coalesce(decided_at, proposed_at) as at
+            before_count, after_count, proposed_by_name, coalesce(decided_at, proposed_at) as at
        from piece_edits where shop_id = $1 and piece_id = $2 and status = 'applied'
       order by coalesce(decided_at, proposed_at) nulls first, id`,
     [shopId, row.id],
@@ -136,8 +139,8 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       photoFileIds: row.photo_file_ids,
       edits: edits.rows.map((e) => ({
         field: e.field,
-        before: editValue(e.before_units, e.before_text),
-        after: editValue(e.after_units, e.after_text),
+        before: editValue(e.before_units, e.before_count, e.before_text),
+        after: editValue(e.after_units, e.after_count, e.after_text),
         askedBy: e.proposed_by_name,
         at: e.at?.toISOString() ?? null,
       })),

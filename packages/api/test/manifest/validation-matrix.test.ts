@@ -26,6 +26,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listCustomers',
     'listDeletionRequests',
     'listDesigns',
+    'listEditProposals',
     'listJobRuns',
     'listKarigarPicker',
     'listKarigars',

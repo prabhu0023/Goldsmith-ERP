@@ -125,6 +125,14 @@ export const OPERATION_AUDIT_KINDS = {
   readPiece: null,
   listPieces: null,
   readStockTotals: null,
+  // Edit proposals (EP-25-S14): propose, agree, apply and refuse write one entry each; the reads write none.
+  proposeEdit: ['edit_proposed'],
+  ownerAgreeEdit: ['edit_token_sent'],
+  applyEdit: ['edit_applied'],
+  listEditProposals: null,
+  readEditProposal: null,
+  listPieceEditHistory: null,
+  refuseEdit: ['edit_refused'],
   // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22).
   stockOut: ['stock_out', 'piece_state_changed'],
   listSellers: null,

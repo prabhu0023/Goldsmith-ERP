@@ -350,13 +350,24 @@ describeDb('prototype seed (EP-02-S13)', () => {
   it('stores HUIDs, holds and tokens the way the schema expects', async () => {
     const [row] = await codes(`select
       (select count(*) from pieces where huid = '') as empty_huids,
-      (select count(*) from piece_edits where token_ref is not null) as tokens`);
+      (select count(*) from edit_tokens) as tokens`);
     expect(row).toEqual({ empty_huids: 0, tokens: 0 });
     const users = await codes('select role, status, email from users order by email');
     expect(users.every((u) => u.status === 'pending_activation')).toBe(true);
     expect(users.filter((u) => u.role === 'karigar')).toHaveLength(3);
   });
 
+  it('EP-25-S1 AC5: ED-101 and ED-102 are seeded as proposals with their proposer and values', async () => {
+    expect(
+      await codes(`select e.code, e.field, e.before_units, e.after_units, e.before_count, e.after_count, e.status,
+                          u.name as proposer, e.proposed_by_name
+                     from piece_edits e left join users u on u.shop_id = e.shop_id and u.id = e.proposed_by_id
+                    order by e.code`),
+    ).toEqual([
+      { code: 'ED-101', field: 'stoneCount', before_units: null, after_units: null, before_count: 4, after_count: 5, status: 'proposed', proposer: 'Deepak Rao', proposed_by_name: 'Deepak Rao' },
+      { code: 'ED-102', field: 'grossG', before_units: 486500, after_units: 486100, before_count: null, after_count: null, status: 'proposed', proposer: 'Rajesh Verma', proposed_by_name: 'Rajesh Verma' },
+    ]);
+  });
   it('EP-22-S1 AC4: the held TAG-8802 is stored in stock with no link to the lead, every other piece keeps its state, and only a stopped piece keeps a prevStatus', async () => {
     const held = state.pieces.filter((p) => p.heldForLeadId);
     expect(held.map((p) => p.id)).toEqual(['TAG-8802']);

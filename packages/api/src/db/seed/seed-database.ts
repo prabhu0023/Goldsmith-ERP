@@ -439,17 +439,21 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
 
     for (const e of state.edits) {
       const weight = e.field === 'grossG' || e.field === 'stoneG';
+      const count = e.field === 'stoneCount';
+      const text = !weight && !count;
       await ins('piece_edits', {
         code: e.id,
         piece_id: ref('piece', e.pieceId),
         field: e.field,
         before_units: weight ? units(Number(e.from), `edit ${e.id} from`) : null,
         after_units: weight ? units(Number(e.to), `edit ${e.id} to`) : null,
-        before_text: weight ? null : String(e.from),
-        after_text: weight ? null : String(e.to),
+        before_count: count ? Number(e.from) : null,
+        after_count: count ? Number(e.to) : null,
+        before_text: text ? String(e.from) : null,
+        after_text: text ? String(e.to) : null,
         reason: e.reason,
         status: e.status,
-        token_issued_at: time(e.tokenIssuedAt),
+        proposed_by_id: userByName.get(e.proposedBy) ?? null,
         proposed_by_name: e.proposedBy,
         proposed_at: time(e.proposedAt),
         decided_at: time(e.decidedAt),

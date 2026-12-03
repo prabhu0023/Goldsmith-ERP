@@ -33,9 +33,11 @@ import { addLedgerEntry } from '../pool/pool-api-helpers.js';
 import { addEntry, addPurity } from '../reference/reference-test-helpers.js';
 import { newSession, newUser, newUserWithPassword } from '../support/api-harness.js';
 import { activationToken, PASSWORD, startUsersHarness, type UsersHarness, userRow } from '../users/user-test-helpers.js';
+import { FakeEditTokenSender } from '../edits/fake-edit-token-sender.js';
 import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 import { addSenders } from '../whatsapp/whatsapp-test-helpers.js';
 
+const editTokens = new FakeEditTokenSender();
 type Kinds = Readonly<Record<string, readonly string[] | null>>;
 
 interface Ctx extends UsersHarness {
@@ -395,6 +397,44 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-6031');
     return () => h.call('setPieceDesign', { tagNo: 'TAG-6031', designId: 'DS-603', version: 1 }, { session: h.session });
   },
+  // Edit proposals (EP-25-S14).
+  async proposeEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6041');
+    return () =>
+      h.call('proposeEdit', { tagNo: 'TAG-6041', field: 'name', to: 'Audit choker', reason: 'Typo on the tag.' }, { session: h.session });
+  },
+  async refuseEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6042');
+    const res = await h.call(
+      'proposeEdit',
+      { tagNo: 'TAG-6042', field: 'grossG', to: '48.6100', reason: 'Re-weighed this morning.' },
+      { session: h.session },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return () => h.asOwner('refuseEdit', { editId: res.body.id, reason: 'The tag weight is right.' });
+  },
+  async ownerAgreeEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6043');
+    const res = await h.call(
+      'proposeEdit',
+      { tagNo: 'TAG-6043', field: 'name', to: 'Agree choker', reason: 'Typo on the tag.' },
+      { session: h.session },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return () => h.asOwner('ownerAgreeEdit', { editId: res.body.id });
+  },
+  async applyEdit(h) {
+    await addPiece(h.pool, h.shop, 'TAG-6044');
+    const res = await h.call(
+      'proposeEdit',
+      { tagNo: 'TAG-6044', field: 'name', to: 'Apply choker', reason: 'Typo on the tag.' },
+      { session: h.session },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await h.asOwner('ownerAgreeEdit', { editId: res.body.id })).status).toBe(200);
+    const token = editTokens.digitsFor(res.body.id as string);
+    return () => h.asOwner('applyEdit', { editId: res.body.id, token });
+  },
   async createOrderCopyAndJob(h) {
     const shop = await jobShop(h, 'KG-91');
     return () => h.call('createOrderCopyAndJob', jobSend('KG-91'), { session: shop });
@@ -580,6 +620,7 @@ describeDb('every state-changing operation audits (EP-06-S7 AC6)', () => {
     const users = await startUsersHarness({
       auth: { installationShop: async () => installation.shopId },
       whatsapp: { provider: new FakeWhatsAppProvider() },
+      editTokens,
     });
     installation.shopId = users.shop.shopId;
     h = Object.assign(users, { shops: [users.shop.shopId], installation });
@@ -695,7 +736,7 @@ describeDb('production jobs audit their changes (EP-06-S6, EP-10-S12)', () => {
   it('edit-token-expiry', async () => {
     const shop = await newJobsShop(pool);
     const now = Date.parse('2026-11-01T10:00:00Z');
-    await addPieceEdit(pool, shop, { code: 'ED-602', tokenRef: 'tokref-602', tokenIssuedAt: new Date(now - 11 * MIN) });
+    await addPieceEdit(pool, shop, { code: 'ED-602', tokenIssuedAt: new Date(now - 11 * MIN) });
     await makeScheduler(pool, manualClock(new Date(now)), shop, [editTokenExpiryJob]).tick();
     const kinds = await kindsIn(shop.shopId);
     expect(kinds.length).toBeGreaterThan(0);

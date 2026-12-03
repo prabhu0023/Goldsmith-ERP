@@ -1,84 +1,137 @@
 import { useState } from 'react';
-import { fmtG, netOf } from '@goldsmith/shared';
-import { useStore } from '../../store/StoreProvider';
-import type { PieceEdit } from '@goldsmith/shared';
-import { Button, Card, Notice, OtpPanel, PageHeader, SectionLabel, StatusChip } from '../ui';
-import { fieldWords, showValue } from './edit-words';
-
-/** Screen 05, right side: the owner reads the request, takes a token from his own WhatsApp, and applies it. */
+import { EDIT_MESSAGES } from '@goldsmith/shared';
+import { useAction } from '../../query/use-action';
+import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
+import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { settingsQuery } from '../settings/settings-queries';
+import { ActionButton, ActionError, Button, Card, Notice, OtpPanel, PageHeader, QueryBoundary, SectionLabel, StatusChip } from '../ui';
+import {
+  agoText,
+  applyEditAction,
+  askLine,
+  cardLine,
+  decidedWhen,
+  decisionWords,
+  EDIT_QUEUE_INPUT,
+  type EditItem,
+  editProposalQuery,
+  firstName,
+  netLine,
+  ownerAgreeEditAction,
+  queueNotice,
+  refuseEditAction,
+} from './edit-queries';
+/**
+ * Screen 05, right side (EP-25-S4, S5, S7, S10): the owner reads the request, takes a token from
+ * his own WhatsApp and applies it, or refuses. Without an `editId` param it is the owner's queue
+ * ("STAFF WANTS A CODE"). The token digits never reach the browser; whether a token is needed is
+ * shown from `readSettings`, and the server decides.
+ */
 export function EditApply() {
-  const { state, route, go } = useStore();
-  const edit = state.edits.find((e) => e.id === route.params?.editId);
-  if (!edit) {
-    const pending = state.edits.filter((e) => e.status === 'proposed' || e.status === 'token_sent');
+  const { route } = useNavigation();
+  const editId = route.params?.editId;
+  return editId ? <ApplyFor key={editId} editId={editId} /> : <EditQueue />;
+}
+function EditQueue() {
+  const { can } = useSession();
+  return (
+    <div>
+      <PageHeader title="Apply a proposed change" subtitle="Changes staff have asked for, waiting on the owner." />
+      {can('listEditProposals') ? (
+        <QueueList />
+      ) : (
+        <Card>
+          <p className="text-[15px] text-ink-2">Only the owner sees the edits waiting for him. Open a piece in Showroom stock to see its edits.</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+export function QueueList() {
+  const list = usePagedQuery({ op: 'listEditProposals', input: EDIT_QUEUE_INPUT });
+  const notice = queueNotice(list.items);
+  return (
+    <QueryBoundary label="edits waiting for you" query={pagedBoundaryQuery(list)}>
+      {list.items.length === 0 ? (
+        <Card>
+          <p className="text-[15px] text-ink-2">Nothing is waiting. No staff member has asked for a change.</p>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {notice && <Notice tone="wait">{notice}</Notice>}
+          <SectionLabel>STAFF WANTS A CODE</SectionLabel>
+          <ul className="space-y-3">
+            {list.items.map((e) => (
+              <li key={e.editId}>
+                <QueueCard edit={e} />
+              </li>
+            ))}
+          </ul>
+          {list.hasMore && (
+            <Button onClick={list.loadMore} disabled={list.loadingMore}>
+              Show more
+            </Button>
+          )}
+        </div>
+      )}
+    </QueryBoundary>
+  );
+}
+function QueueCard({ edit }: { edit: EditItem }) {
+  const { go } = useNavigation();
+  const { serverNow } = useSession();
+  const agree = useAction(ownerAgreeEditAction);
+  const refuse = useAction(refuseEditAction);
+  const open = () => go('edit-apply', { editId: edit.editId });
+  return (
+    <Card className="border-l-4 border-l-wait">
+      <p className="text-[15px] font-semibold text-ink">{cardLine(edit, serverNow())}</p>
+      {edit.reason && <p className="mt-1 text-[15px] text-ink-2">“{edit.reason}”</p>}
+      <div className="mt-3 flex flex-wrap gap-3">
+        <ActionButton variant="primary" busy={agree.busy} onClick={() => void agree.run({ editId: edit.editId, version: edit.version }).then((a) => a.ok && open())}>
+          Send the code
+        </ActionButton>
+        <ActionButton variant="danger" busy={refuse.busy} onClick={() => void refuse.run({ editId: edit.editId, version: edit.version })}>
+          Refuse
+        </ActionButton>
+        <Button variant="quiet" onClick={open}>
+          Open
+        </Button>
+      </div>
+      <ActionError refusal={agree.refusal ?? refuse.refusal} maybeNotSaved={agree.maybeNotSaved || refuse.maybeNotSaved} />
+    </Card>
+  );
+}
+/** One proposal by its code: the panel, or the server's not-found sentence. */
+export function ApplyFor({ editId }: { editId: string }) {
+  const { go } = useNavigation();
+  const read = useQuery(editProposalQuery(editId));
+  if (read.error?.code === 'not_found') {
     return (
       <div>
-        <PageHeader title="Apply a proposed change" subtitle="Changes staff have asked for, waiting on the owner." />
-        <Card>
-          {pending.length === 0 ? (
-            <p className="text-[15px] text-ink-2">Nothing is waiting. No staff member has asked for a change.</p>
-          ) : (
-            <ul className="space-y-3">
-              {pending.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-[14rem] flex-1 text-[15px] text-ink">
-                    <span className="font-mono font-semibold">{e.pieceId}</span> · {fieldWords[e.field]} · {showValue(e.field, e.from)} → {showValue(e.field, e.to)}
-                    <span className="block text-sm text-ink-3">asked by {e.proposedBy}</span>
-                  </span>
-                  <Button variant="primary" onClick={() => go('edit-apply', { editId: e.id })}>
-                    Open
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <PageHeader title="Apply a proposed change" />
+        <Notice tone="wait">{read.error.message}</Notice>
+        <Button variant="quiet" onClick={() => go('edit-apply')}>
+          All waiting edits
+        </Button>
       </div>
     );
   }
-  return <Apply key={edit.id} edit={edit} />;
+  const edit = read.data?.edit;
+  return (
+    <QueryBoundary label="edit" query={read}>
+      {edit && <EditPanel edit={edit} />}
+    </QueryBoundary>
+  );
 }
-
-function Apply({ edit }: { edit: PieceEdit }) {
-  const { state, actions, go, role, identity } = useStore();
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const owner = role === 'owner';
-  const needToken = state.settings.requireEditToken;
-  const piece = state.pieces.find((p) => p.id === edit.pieceId);
-  const decided = edit.status === 'applied' || edit.status === 'refused' || edit.status === 'void';
-
-  const weight = edit.field === 'grossG' || edit.field === 'stoneG';
-  const after =
-    piece && weight
-      ? netOf({ grossG: edit.field === 'grossG' ? Number(edit.to) : piece.grossG, stoneG: edit.field === 'stoneG' ? Number(edit.to) : piece.stoneG })
-      : null;
-  // before an edit lands the piece still has the old figures; afterwards it already shows the new ones
-  const beforeNet =
-    piece && weight
-      ? edit.status === 'applied'
-        ? netOf({ grossG: edit.field === 'grossG' ? Number(edit.from) : piece.grossG, stoneG: edit.field === 'stoneG' ? Number(edit.from) : piece.stoneG })
-        : netOf(piece)
-      : null;
-  const first = identity.name.split(' ')[0];
-
-  const agree = () => {
-    setError(null);
-    const r = actions.ownerAgreeEdit({ editId: edit.id });
-    if (!r.ok) setError(r.error ?? 'Could not send a token.');
-  };
-  const refuse = () => {
-    setError(null);
-    const r = actions.refuseEdit({ editId: edit.id });
-    if (!r.ok) return setError(r.error ?? 'Could not refuse it.');
-    go('stock');
-  };
-  const apply = () => {
-    setError(null);
-    const r = actions.applyEdit({ editId: edit.id, token: code });
-    if (!r.ok) setError(r.error ?? 'Could not apply it.');
-  };
-
+export function EditPanel({ edit }: { edit: EditItem }) {
+  const { go } = useNavigation();
+  const { can } = useSession();
+  const open = edit.status === 'proposed' || edit.status === 'token_sent';
+  const net = netLine(edit);
+  const when = decidedWhen(edit);
   return (
     <div>
       <PageHeader
@@ -88,96 +141,107 @@ function Apply({ edit }: { edit: PieceEdit }) {
       />
       <div className="max-w-2xl space-y-5">
         <Card className="border-l-4 border-l-wait">
-          <SectionLabel className="mb-2">{edit.proposedBy.split(' ')[0]} asks</SectionLabel>
-          <p className="text-[15px] font-semibold text-ink">
-            <span className="font-mono">{edit.pieceId}</span> {fieldWords[edit.field]} · <span className="font-mono tabular">{showValue(edit.field, edit.from)}</span> →{' '}
-            <span className="font-mono tabular">{showValue(edit.field, edit.to)}</span>
-          </p>
-          <p className="mt-1 text-[15px] text-ink-2">“{edit.reason}”</p>
-          {beforeNet !== null && after !== null && (
-            <p className="mt-2 text-sm text-ink-2">
-              Pure gold would go <span className="font-mono tabular">{fmtG(beforeNet)}</span> → <span className="font-mono tabular">{fmtG(after)}</span> g
-            </p>
-          )}
+          <p className="text-[15px] font-semibold text-ink">{askLine(edit)}</p>
+          <p className="text-sm text-ink-3">{edit.pieceName}</p>
+          {edit.reason && <p className="mt-1 text-[15px] text-ink-2">“{edit.reason}”</p>}
+          {net && <p className="mt-2 text-sm text-ink-2">{net}</p>}
         </Card>
-
-        {!owner && !decided && <Notice tone="wait">Waiting for the owner. Only he can agree to this and apply it.</Notice>}
-
-        {edit.status === 'applied' && (
-          <Notice tone="live">
-            Applied. Pure gold is now {after !== null ? `${fmtG(after)} g` : 'unchanged'}. The change is kept against {edit.proposedBy.split(' ')[0]}'s name, the token and the old and new values.
+        {!open && (
+          <Notice tone={edit.status === 'applied' ? 'live' : 'wait'}>
+            {[decisionWords(edit), when].filter(Boolean).join(' · ')}.
+            {edit.status === 'refused' && <> The tag is as it was.{edit.refuseReason && <> “{edit.refuseReason}”</>}</>}
+            {edit.status === 'void' && <> The piece left stock before this was decided.</>}
           </Notice>
         )}
-        {edit.status === 'refused' && <Notice tone="wait">Refused. The tag is as it was.</Notice>}
-        {edit.status === 'void' && <Notice tone="wait">The piece left stock before this was decided, so the request is void.</Notice>}
-
-        {owner && !decided && (
-          <>
-            <Card>
-              <SectionLabel className="mb-3">1 · Do you agree with the change?</SectionLabel>
-              <div className="flex flex-wrap gap-3">
-                <Button variant="primary" onClick={agree} disabled={needToken && edit.status === 'token_sent'}>
-                  {needToken ? 'Yes, send me a token' : 'Yes, I agree'}
-                </Button>
-                {needToken && edit.status === 'token_sent' && <Button onClick={agree}>Send a new token</Button>}
-                <Button variant="danger" onClick={refuse}>
-                  Refuse
-                </Button>
-              </div>
-            </Card>
-
-            {needToken && (
-              <Card className={edit.status === 'token_sent' ? '' : 'opacity-60'}>
-                <SectionLabel className="mb-3">2 · Enter the token sent to your WhatsApp</SectionLabel>
-                {edit.status === 'token_sent' ? (
-                  <OtpPanel
-                    recipient={first}
-                    context={`JGD: confirm edit to ${edit.pieceId}.`}
-                    token={edit.token}
-                    value={code}
-                    onChange={(v) => {
-                      setCode(v);
-                      setError(null);
-                    }}
-                    error={error ?? undefined}
-                  />
-                ) : (
-                  <p className="text-sm text-ink-3">Agree first, and a token is sent to your phone.</p>
-                )}
-              </Card>
-            )}
-
-            <Card className={!needToken || edit.status === 'token_sent' ? '' : 'opacity-60'}>
-              <SectionLabel className="mb-3">{needToken ? '3' : '2'} · Apply it</SectionLabel>
-              <p className="mb-3 text-sm text-ink-2">
-                {after !== null ? `Pure gold becomes ${fmtG(after)} g. ` : ''}The change is kept against {edit.proposedBy.split(' ')[0]}'s name, your token, and the old and new values.
-              </p>
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={needToken ? edit.status !== 'token_sent' || code.length !== 6 : false}
-                onClick={apply}
-              >
-                Apply the change
-              </Button>
-              {!needToken && error && (
-                <div className="mt-3">
-                  <Notice tone="stop">{error}</Notice>
-                </div>
-              )}
-              {needToken && error && edit.status !== 'token_sent' && (
-                <div className="mt-3">
-                  <Notice tone="stop">{error}</Notice>
-                </div>
-              )}
-            </Card>
-          </>
+        {open && !can('ownerAgreeEdit') && (
+          <Notice tone="wait">{edit.status === 'token_sent' ? "Waiting for the owner's code." : 'Waiting for the owner. Only he can agree to this and apply it.'}</Notice>
         )}
-
-        <Button variant="quiet" onClick={() => go('stock', { pieceId: edit.pieceId })}>
+        {open && can('ownerAgreeEdit') && <OwnerSteps edit={edit} />}
+        <Button variant="quiet" onClick={() => go('stock', { pieceId: edit.tagNo })}>
           Back to the piece
         </Button>
       </div>
     </div>
+  );
+}
+function OwnerSteps({ edit }: { edit: EditItem }) {
+  const { user, serverNow } = useSession();
+  const settings = useQuery(settingsQuery);
+  const agree = useAction(ownerAgreeEditAction);
+  const apply = useAction(applyEditAction);
+  const refuse = useAction(refuseEditAction);
+  const [code, setCode] = useState('');
+  const [sendNote, setSendNote] = useState<string | null>(null);
+  // Until the rule is read the token is asked for; the server decides either way.
+  const needToken = settings.data?.settings.requireEditToken ?? true;
+  const tokenSent = edit.status === 'token_sent';
+  const failedSend = sendNote ?? (edit.token && !edit.token.sent ? EDIT_MESSAGES.sendFailed : null);
+  const proposer = firstName(edit.proposedBy.name);
+  const askToken = async () => {
+    setSendNote(null);
+    setCode('');
+    const a = await agree.run({ editId: edit.editId, version: edit.version });
+    if (a.ok && !a.data.sent) setSendNote(a.data.message ?? EDIT_MESSAGES.sendFailed);
+  };
+  const runApply = () => void apply.run({ editId: edit.editId, version: edit.version, ...(needToken ? { token: code } : {}) });
+  return (
+    <>
+      <Card>
+        <SectionLabel className="mb-3">1 · Do you agree with the change?</SectionLabel>
+        <div className="flex flex-wrap gap-3">
+          {needToken && (
+            <ActionButton variant="primary" busy={agree.busy} onClick={() => void askToken()}>
+              {tokenSent ? 'Send a new token' : 'Yes, send me a token'}
+            </ActionButton>
+          )}
+          <ActionButton variant="danger" busy={refuse.busy} onClick={() => void refuse.run({ editId: edit.editId, version: edit.version })}>
+            Refuse
+          </ActionButton>
+        </div>
+        {!needToken && <p className="mt-2 text-sm text-ink-2">The shop rule asks for no token. Apply the change below, or refuse it.</p>}
+        <div className="mt-3 space-y-2">
+          <ActionError refusal={agree.refusal} maybeNotSaved={agree.maybeNotSaved} onRetry={() => void agree.retry()} busy={agree.busy} />
+          <ActionError refusal={refuse.refusal} maybeNotSaved={refuse.maybeNotSaved} onRetry={() => void refuse.retry()} busy={refuse.busy} />
+        </div>
+      </Card>
+      {needToken && (
+        <Card className={tokenSent ? '' : 'opacity-60'}>
+          <SectionLabel className="mb-3">2 · Enter the token sent to your WhatsApp</SectionLabel>
+          {tokenSent ? (
+            <div className="space-y-3">
+              {edit.token && edit.token.sent && !sendNote && (
+                <p className="text-sm text-ink-3">
+                  To {firstName(user.name)}'s phone · {agoText(edit.token.issuedAt, serverNow()) === 'just now' ? 'now' : agoText(edit.token.issuedAt, serverNow())}
+                </p>
+              )}
+              {failedSend && <Notice tone="stop">{failedSend}</Notice>}
+              <OtpPanel recipient={firstName(user.name)} context={`JGD: confirm edit to ${edit.tagNo}.`} token={null} value={code} onChange={setCode} error={apply.refusal?.message} />
+            </div>
+          ) : (
+            <p className="text-sm text-ink-3">Agree first, and a token is sent to your phone.</p>
+          )}
+        </Card>
+      )}
+      <Card className={!needToken || tokenSent ? '' : 'opacity-60'}>
+        <SectionLabel className="mb-3">{needToken ? '3' : '2'} · Apply it</SectionLabel>
+        <p className="mb-3 text-sm text-ink-2">
+          {edit.netAfterG !== null ? `Pure gold becomes ${edit.netAfterG} g. ` : ''}The change is kept against {proposer}'s name{needToken ? ', your token,' : ''} and the old and new values.
+          Staff see it update in stock.
+        </p>
+        <ActionButton variant="primary" size="lg" busy={apply.busy} disabled={needToken && (!tokenSent || code.length !== 6)} onClick={runApply}>
+          Apply the change
+        </ActionButton>
+        {(!needToken || !tokenSent) && (
+          <div className="mt-3">
+            <ActionError refusal={apply.refusal} maybeNotSaved={apply.maybeNotSaved} onRetry={() => void apply.retry()} busy={apply.busy} />
+          </div>
+        )}
+        {needToken && tokenSent && apply.maybeNotSaved && (
+          <div className="mt-3">
+            <ActionError refusal={null} maybeNotSaved onRetry={() => void apply.retry()} busy={apply.busy} />
+          </div>
+        )}
+      </Card>
+    </>
   );
 }

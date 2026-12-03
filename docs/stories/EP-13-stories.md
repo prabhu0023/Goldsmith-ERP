@@ -232,7 +232,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S10: Owner can set the edit-token rule (after G18 is answered)
 
 - **Story ID:** EP-13-S10
-- **Status:** Partial: AC5 (edit-apply reads `requireEditToken` from the server) waits for EP-25. G18 is answered "the owner may switch it off", so AC3 does not apply (FU-058).
+- **Status:** Done. AC5 is met by EP-25: `applyEdit` reads `requireEditToken` with `readShopSettings` inside its transaction (`packages/api/test/edits/apply-edit.test.ts`, rule off; docs/setup/edits.md). G18 is answered "the owner may switch it off", so AC3 does not apply.
 - **Title:** Owner can set the edit-token rule (after G18 is answered)
 - **As a:** Owner
 - **I want:** the "YOUR RULE · Code before a tag edit" switch to set `requireEditToken`, within whatever limit the G18 answer sets

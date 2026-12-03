@@ -160,7 +160,7 @@ describeDb('karigar scope (EP-05-S3)', () => {
     const shopFloor = PLANNED_OPERATIONS.filter((op) =>
       /Lead|Customer|stock|Stock|Parcel|Tag|qcTick|Hold|Wishes|Broadcast|Scrap|Edit|Report/.test(op),
     );
-    expect(shopFloor.length).toBeGreaterThan(10);
+    expect(shopFloor.length).toBeGreaterThan(5);
     for (const op of shopFloor) expect(roleMay('karigar', op), op).toBe(false);
   });
 

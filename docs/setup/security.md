@@ -19,9 +19,11 @@ All counters live in one table, `rate_limit_counters (shop_id, bucket, window_st
 | --- | --- | --- | --- |
 | Sign-in | `sign_in:phone:<hmac>`, `sign_in:device:<hmac>` | 10 per phone, 30 per address, per 15 min | `AUTH_RATE_WINDOW_MINUTES`, `AUTH_SIGN_IN_PER_PHONE`, `AUTH_SIGN_IN_PER_DEVICE` |
 | Password reset | `reset:phone:<hmac>`, `reset:device:<hmac>` | 3 per phone, 10 per address, per 15 min | `AUTH_RESET_PER_PHONE`, `AUTH_RESET_PER_DEVICE` |
+| Edit-token requests (EP-25-S9) | `edit_token:proposal:<edit uuid>`, `edit_token:owner:<user uuid>` | 3 per proposal, 10 per owner, per 15 min | `EDIT_TOKEN_WINDOW_MINUTES`, `EDIT_TOKEN_PER_PROPOSAL`, `EDIT_TOKEN_PER_OWNER` |
+| Edit-token wrong codes (EP-25-S9) | `edit_tokens.attempts` on the token row (not a window) | 3 per token, then it is burnt | `EDIT_TOKEN_MAX_ATTEMPTS` |
 | General API | `general:user:<userId>`, `general:address:<hmac>` | 300 per user, 1,200 per address, per 60 s (provisional) | `API_RATE_WINDOW_SECONDS`, `API_RATE_PER_USER`, `API_RATE_PER_ADDRESS` |
 
-The general limit counts every call of the rate-limit hook, `GET /api/contract-version` (`readContractVersion`) and unknown operations (`unknownOperation`) included, and never `/health` (`readHealth`). A refusal is 429 `rate_limited` with `Retry-After: <seconds>` and "Too many requests. Try again in N seconds.". The HMACs are keyed on `SESSION_SECRET`. The edit-token entry limit belongs to EP-25 (FU-100); the api behind a proxy needs `trust proxy` (FU-006). Until it is set, every caller behind the proxy (signed file reads included) shares one per-address bucket of 1,200 per minute, so one client can get the whole shop refused: FU-006 and FU-108 block production.
+The general limit counts every call of the rate-limit hook, `GET /api/contract-version` (`readContractVersion`) and unknown operations (`unknownOperation`) included, and never `/health` (`readHealth`). A refusal is 429 `rate_limited` with `Retry-After: <seconds>` and "Too many requests. Try again in N seconds.". The HMACs are keyed on `SESSION_SECRET`. The edit-token limits are EP-25's ([edits.md](edits.md), FU-100); the api behind a proxy needs `trust proxy` (FU-006). Until it is set, every caller behind the proxy (signed file reads included) shares one per-address bucket of 1,200 per minute, so one client can get the whole shop refused: FU-006 and FU-108 block production.
 
 ## Consent (S1, S4, S5, S6)
 
@@ -44,7 +46,7 @@ Audit entries of the flow hold codes and counts, never the customer's name or ph
 
 ## Audit secret guard (S10)
 
-A flow that holds a plain secret calls `holdSecrets(client, values)` on its transaction client. `appendAudit` on that client then refuses, before the insert, any entry whose summary, detail, reason, reference, token reference or stored before or after value contains one of them: it throws "An audit entry must not hold a secret" and the transaction rolls back. Values shorter than 6 characters are not held. `withTransaction` forgets the held values when the transaction ends, so a pooled connection never carries them into the next one. Activation and reset hold the link token, and issuing a link holds its token. Passwords are not held: sign-in entries carry the user's name and the caller's device label, and a password that happens to be part of either would make the guard roll back the failure count and the `sign_in_failed` entry (or refuse a new password that is part of the user's name). The entries never take a password by construction, and `token-references.test.ts` scans the stored rows for one (AC3). The edit-token flow of EP-25 must hold its code too (FU-103).
+A flow that holds a plain secret calls `holdSecrets(client, values)` on its transaction client. `appendAudit` on that client then refuses, before the insert, any entry whose summary, detail, reason, reference, token reference or stored before or after value contains one of them: it throws "An audit entry must not hold a secret" and the transaction rolls back. Values shorter than 6 characters are not held. `withTransaction` forgets the held values when the transaction ends, so a pooled connection never carries them into the next one. Activation and reset hold the link token, and issuing a link holds its token. Passwords are not held: sign-in entries carry the user's name and the caller's device label, and a password that happens to be part of either would make the guard roll back the failure count and the `sign_in_failed` entry (or refuse a new password that is part of the user's name). The entries never take a password by construction, and `token-references.test.ts` scans the stored rows for one (AC3). The edit-token flow of EP-25 holds its 6 digits on agree and apply (FU-103, [edits.md](edits.md)).
 
 ## Owner-only settings (S11)
 
@@ -60,7 +62,7 @@ Every key of `SETTING_KEYS` is owner-only (`setSetting: ownerOnly`), the G12 pla
 These were sent to the owner "unless you say otherwise" and no objection came. They are not decisions: each stays open in the epic and in the named follow-up.
 
 - General API limit (S3): 300 per user and 1,200 per address per minute, `readHealth` exempt (answered by the owner; tune in staging, FU-108). Access review every 90 days (answered by the owner).
-- Sign-in and reset limits (S2): the EP-04 values above. The edit-token entry limit is set by EP-25 (FU-100).
+- Sign-in and reset limits (S2): the EP-04 values above. The edit-token limits are EP-25's: 3 wrong codes per token, 3 requests per proposal and 10 per owner per 15 minutes (FU-100, FU-EP25-02).
 - Opt-out words (S5): `STOP` only (FU-101).
 - The consent box stays unticked by default (S4, EP-17 decision 6); the server records only the value submitted.
 - G22 (S9): earlier audit entries are never touched; new entries hold no personal values (FU-107).

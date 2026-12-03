@@ -196,6 +196,34 @@ describe('permission list (EP-05-S1)', () => {
       expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
     }
   });
+  it('EP-25: the shop floor proposes edits and reads one proposal and a piece\'s history; the owner alone lists, refuses, agrees and applies', () => {
+    for (const op of ['proposeEdit', 'readEditProposal', 'listPieceEditHistory']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(true);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('A karigar can only work on their own jobs.');
+    }
+    for (const op of ['listEditProposals', 'refuseEdit', 'ownerAgreeEdit', 'applyEdit']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+    }
+    expect(refusalFor('listEditProposals')).toBe('Only the owner can see the edits waiting for him.');
+    expect(refusalFor('refuseEdit')).toBe('Only the owner can refuse an edit.');
+    expect(refusalFor('ownerAgreeEdit')).toBe('Only the owner can approve a tag edit.');
+    expect(refusalFor('applyEdit')).toBe('Only the owner can apply an edit.');
+    for (const op of [
+      'proposeEdit',
+      'refuseEdit',
+      'listEditProposals',
+      'readEditProposal',
+      'listPieceEditHistory',
+      'ownerAgreeEdit',
+      'applyEdit',
+    ]) {
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+    }
+  });
   it('EP-23: the shop floor releases and reads the verdict; only the owner clears a stop or reads the recent gaps', () => {
     for (const op of ['releaseParcel', 'readParcelVerdict']) {
       expect(roleMay('owner', op), op).toBe(true);

@@ -3,7 +3,19 @@
  * Test names never print a token value; a failed assertion shows the comparison only.
  */
 import { describe, expect, it } from 'vitest';
-import { checkToken, formatToken, makeToken, type PieceEdit, TOKEN_TTL_MS, tokenValid } from '../src/index.js';
+import {
+  checkEditAgainstPiece,
+  checkToken,
+  EDIT_MESSAGES,
+  editDeltaUnits,
+  formatToken,
+  makeToken,
+  netAfterUnits,
+  type PieceEdit,
+  parseEditValue,
+  TOKEN_TTL_MS,
+  tokenValid,
+} from '../src/index.js';
 const ISSUED_AT = 1_700_000_000_000;
 const SECOND = 1000;
 function edit(token: string | null, tokenIssuedAt: number | null = ISSUED_AT): PieceEdit {
@@ -73,5 +85,48 @@ describe('checkToken (ten-minute life)', () => {
     expect(spaced).not.toBe(token);
     expect(checkToken(edit(token), spaced, ISSUED_AT + SECOND)).toBe('ok');
     expect(checkToken(edit(token), ` ${token.slice(0, 2)}  ${token.slice(2)} `, ISSUED_AT + SECOND)).toBe('ok');
+  });
+});
+describe('parseEditValue (EP-25-S3)', () => {
+  it('S3 AC2: a weight with five decimals is refused; four decimals is kept in units', () => {
+    expect(parseEditValue('grossG', '48.61005')).toEqual({ ok: false, message: 'Type the new weight in grams, up to four decimals.' });
+    expect(parseEditValue('grossG', ' 48.61 ')).toEqual({ ok: true, value: { units: 486100 } });
+    expect(parseEditValue('grossG', '0')).toEqual({ ok: false, message: EDIT_MESSAGES.weightFormat });
+    expect(parseEditValue('stoneG', '0')).toEqual({ ok: true, value: { units: 0 } });
+    expect(parseEditValue('stoneG', '-1')).toEqual({ ok: false, message: EDIT_MESSAGES.weightFormat });
+  });
+  it('S3 AC3: a stone count of 4.5 or -1 is refused', () => {
+    for (const raw of ['4.5', '-1']) {
+      expect(parseEditValue('stoneCount', raw)).toEqual({ ok: false, message: 'Stone count must be a whole number.' });
+    }
+    expect(parseEditValue('stoneCount', '5')).toEqual({ ok: true, value: { count: 5 } });
+  });
+  it('normalises a HUID to upper case and checks its format', () => {
+    expect(parseEditValue('huid', ' 9x82k1 ')).toEqual({ ok: true, value: { text: '9X82K1' } });
+    expect(parseEditValue('huid', '9X8')).toEqual({ ok: false, message: 'A HUID is 6 letters and digits, like 9X82K1.' });
+  });
+  it('asks for a value when nothing is typed', () => {
+    for (const field of ['grossG', 'stoneCount', 'huid', 'name', 'purity'] as const) {
+      expect(parseEditValue(field, '  ')).toEqual({ ok: false, message: 'Type the new value.' });
+    }
+    expect(parseEditValue('name', ' Kundan Choker ')).toEqual({ ok: true, value: { text: 'Kundan Choker' } });
+  });
+});
+describe('checkEditAgainstPiece (EP-25-S3)', () => {
+  const piece = (current: { units: number } | { count: number } | { text: string }) => ({ grossUnits: 486500, stoneUnits: 70600, current });
+  it('refuses the value the piece already has', () => {
+    expect(checkEditAgainstPiece('grossG', { units: 486500 }, piece({ units: 486500 }))).toBe('That is already the gross weight.');
+    expect(checkEditAgainstPiece('stoneCount', { count: 4 }, piece({ count: 4 }))).toBe('That is already the stone count.');
+    expect(checkEditAgainstPiece('huid', { text: '9X82K1' }, piece({ text: '9X82K1' }))).toBe('That is already the HUID.');
+  });
+  it('refuses stones that would weigh more than the piece', () => {
+    expect(checkEditAgainstPiece('stoneG', { units: 486501 }, piece({ units: 70600 }))).toBe('Stones cannot weigh more than the piece.');
+    expect(checkEditAgainstPiece('grossG', { units: 70500 }, piece({ units: 486500 }))).toBe('Stones cannot weigh more than the piece.');
+    expect(checkEditAgainstPiece('grossG', { units: 486100 }, piece({ units: 486500 }))).toBeNull();
+  });
+  it('gives the signed change and the net after a weight edit', () => {
+    expect(editDeltaUnits(486500, 486100)).toBe(-400);
+    expect(netAfterUnits('grossG', 486100, { grossUnits: 486500, stoneUnits: 70600 })).toBe(415500);
+    expect(netAfterUnits('stoneG', 70000, { grossUnits: 486500, stoneUnits: 70600 })).toBe(416500);
   });
 });

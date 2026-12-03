@@ -215,13 +215,20 @@ describeDb('EP-11 event consumer and recipient rules', () => {
           [shop.shopId, shop.locationId, tagNo],
         )
       ).rows[0].id;
+      const edit = (
+        await pool.query<{ id: string }>(
+          `insert into piece_edits (shop_id, code, piece_id, field, before_units, after_units, before_count, after_count, reason, status,
+             proposed_by_name, proposed_at)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, 'Re-weighed', 'token_sent', $9, now()) returning id`,
+          field === 'grossG'
+            ? [shop.shopId, code, piece, field, 486500, 486100, null, null, 'Rajesh Verma']
+            : [shop.shopId, code, piece, field, null, null, 12, 11, 'Deepak Rao'],
+        )
+      ).rows[0].id;
+      // The token row holds the test's secret marker; no notice may carry it.
       await pool.query(
-        `insert into piece_edits (shop_id, code, piece_id, field, before_units, after_units, before_text, after_text, reason, status,
-           token_ref, proposed_by_name, proposed_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, 'Re-weighed', 'token_sent', $9, $10, now())`,
-        field === 'grossG'
-          ? [shop.shopId, code, piece, field, 486500, 486100, null, null, token, 'Rajesh Verma']
-          : [shop.shopId, code, piece, field, null, null, '12', '11', token, 'Deepak Rao'],
+        `insert into edit_tokens (shop_id, edit_id, token_hash, issued_at, expires_at) values ($1, $2, $3, now(), now() + interval '10 minutes')`,
+        [shop.shopId, edit, token],
       );
     }
 
@@ -229,8 +236,8 @@ describeDb('EP-11 event consumer and recipient rules', () => {
       const { shop, consumer } = await setup();
       await addEdit(shop, 'ED-2026-001', 'TAG-8841', 'grossG', 'tok-SECRET-8841');
       await addEdit(shop, 'ED-2026-002', 'TAG-9012', 'stoneCount', 'tok-SECRET-9012');
-      await emitLive(pool, shop, 'edit.proposed', { entityId: 'ED-2026-001', entityVersion: 1, at: new Date(NOW), payload: { actorUserId: shop.rajesh.id } });
-      await emitLive(pool, shop, 'edit.proposed', { entityId: 'ED-2026-002', entityVersion: 1, at: new Date(NOW), payload: { actorUserId: shop.deepak.id } });
+      await emitLive(pool, shop, 'edit.proposed', { entityId: 'ED-2026-001', entityVersion: 1, at: new Date(NOW), payload: { actorUserId: shop.rajesh.id }, proposerUserId: shop.rajesh.id });
+      await emitLive(pool, shop, 'edit.proposed', { entityId: 'ED-2026-002', entityVersion: 1, at: new Date(NOW), payload: { actorUserId: shop.deepak.id }, proposerUserId: shop.deepak.id });
       await consumer.drain();
       const rows = await notificationsOf(pool, shop, 'edit_proposed');
       expect(whoGot(rows, shop)).toEqual(['Sanjay Seth app', 'Sanjay Seth app', 'Sanjay Seth whatsapp', 'Sanjay Seth whatsapp']);
@@ -241,6 +248,21 @@ describeDb('EP-11 event consumer and recipient rules', () => {
       ]);
       expect(JSON.stringify(rows)).not.toContain('SECRET');
       for (const r of rows) expect(r.entity_type).toBe('piece_edit');
+    });
+    it('EP-25: edit.proposed for a token sent, a refusal or a void makes no notice', async () => {
+      const { shop, consumer } = await setup();
+      await addEdit(shop, 'ED-2026-003', 'TAG-8842', 'grossG', 'tok-SECRET-8842');
+      for (const [n, status] of ['token_sent', 'refused', 'void'].entries()) {
+        await emitLive(pool, shop, 'edit.proposed', {
+          entityId: 'ED-2026-003',
+          entityVersion: n + 2,
+          at: new Date(NOW),
+          payload: { actorUserId: shop.sanjay.id, status },
+          proposerUserId: shop.rajesh.id,
+        });
+      }
+      await consumer.drain();
+      expect(await notificationsOf(pool, shop, 'edit_proposed')).toEqual([]);
     });
   });
 

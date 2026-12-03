@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { appendAudit } from '../../src/audit/audit-writer.js';
 import { withTransaction } from '../../src/db/transaction.js';
 import { describeDb } from '../db/db-test-helpers.js';
-import { addPieceEdit } from '../jobs/job-test-helpers.js';
+import { addPieceEdit, editTokenIdOf } from '../jobs/job-test-helpers.js';
 import { SERVER_NOW } from '../support/api-harness.js';
 import { activationToken, PASSWORD, signIn, startUsersHarness, type UsersHarness } from '../users/user-test-helpers.js';
 
@@ -49,9 +49,8 @@ describeDb('no secrets in the audit log (EP-06-S4)', () => {
     secrets.push(reset);
     expect((await h.auth('resetPassword', { token: reset, password: RESET_PASSWORD })).status).toBe(200);
     // An edit applied with its code: the entry holds the token's record id, never the code.
-    const editId = await addPieceEdit(h.pool, h.shop, { code: 'ED-301', tagNo: 'TAG-8841', tokenRef: 'tokref-ed301' });
-    editTokenRef = (await h.pool.query<{ token_ref: string }>('select token_ref from piece_edits where id = $1', [editId]))
-      .rows[0].token_ref;
+    const editId = await addPieceEdit(h.pool, h.shop, { code: 'ED-301', tagNo: 'TAG-8841' });
+    editTokenRef = await editTokenIdOf(h.pool, editId);
     await withTransaction(h.pool, (client) =>
       appendAudit(client, {
         shopId: h.shop.shopId,
@@ -110,7 +109,8 @@ describeDb('no secrets in the audit log (EP-06-S4)', () => {
         after_value: { grossG: 486100 },
       }),
     ]);
-    const text = JSON.stringify(rows[0]).replaceAll('486500', '').replaceAll('486100', '');
+    // The token reference is a uuid, whose hex groups may hold six digits in a row.
+    const text = JSON.stringify(rows[0]).replaceAll(editTokenRef, '').replaceAll('486500', '').replaceAll('486100', '');
     expect(text).not.toMatch(/\d{6}/);
   });
 });

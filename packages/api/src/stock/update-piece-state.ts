@@ -13,7 +13,10 @@
  *      problem keeps the old one, S8 AC4); sold_at and stock_out_id on entering billed;
  *      prev_status on entering stopped, cleared on leaving it;
  *   4. insert one piece_state_transitions row and one piece_state_changed audit entry per piece;
- *   5. record the live events in the outbox (published after commit): piece.billed, piece.scrapped,
+ *   5. void the piece's open edit proposals when it enters billed (`sold`) or scrapped (EP-25-S11,
+ *      decision A4: a piece with an open proposal stays sellable), audited `edit_voided`; callers
+ *      moving pieces there declare that kind;
+ *   6. record the live events in the outbox (published after commit): piece.billed, piece.scrapped,
  *      problem.raised, problem.cleared per piece, and parcel.released once per parcel whose pieces
  *      enter in_stock from draft or with_owner. A piece with no parcel releases no parcel event.
  * Any refusal throws before a write; a failure after one rolls the whole call back with the caller.
@@ -22,6 +25,7 @@ import { checkPieceTransition, DomainError, PIECE_STATE_WORDS, type PieceState }
 import { type AuditActor, appendAudit } from '../audit/audit-writer.js';
 import { maskContactsInText } from '../auth/mask.js';
 import { StaleWriteError } from '../db/versioned.js';
+import { voidOpenEdits } from '../edits/void-open-edits.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
@@ -142,6 +146,12 @@ export async function updatePieceState(tx: Tx, ctx: OperationCtx, change: PieceS
     if (to === 'in_stock' && (from === 'draft' || from === 'with_owner') && piece.parcel_id !== null) released.add(piece.parcel_id);
   }
 
+  if (to === 'billed' || to === 'scrapped') {
+    for (const tag of tags) {
+      const piece = byTag.get(tag) as LockedPiece;
+      await voidOpenEdits(tx, ctx, { pieceId: piece.id, tagNo: tag, reason: to === 'billed' ? 'sold' : 'scrapped', actor });
+    }
+  }
   const base = (tag: string) => ({ entityId: tag, entityVersion: versions[tag], at: ctx.at });
   for (const tag of tags) {
     const from = (byTag.get(tag) as LockedPiece).status;

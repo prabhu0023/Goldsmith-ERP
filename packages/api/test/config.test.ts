@@ -118,6 +118,26 @@ describe('loadConfig', () => {
       }
     },
   );
+  it('defaults the edit-token limits (EP-25-S9) to 3 tries, 3 per proposal, 10 per owner in 15 minutes and reads set values', () => {
+    expect(loadConfig(valid).editTokenLimits).toEqual({ maxAttempts: 3, perProposal: 3, perOwner: 10, windowMinutes: 15 });
+    expect(
+      loadConfig({
+        ...valid,
+        EDIT_TOKEN_MAX_ATTEMPTS: '5',
+        EDIT_TOKEN_PER_PROPOSAL: '2',
+        EDIT_TOKEN_PER_OWNER: '4',
+        EDIT_TOKEN_WINDOW_MINUTES: '30',
+      }).editTokenLimits,
+    ).toEqual({ maxAttempts: 5, perProposal: 2, perOwner: 4, windowMinutes: 30 });
+  });
+  it.each(['EDIT_TOKEN_MAX_ATTEMPTS', 'EDIT_TOKEN_PER_PROPOSAL', 'EDIT_TOKEN_PER_OWNER', 'EDIT_TOKEN_WINDOW_MINUTES'])(
+    'names %s when it is not a positive integer',
+    (name) => {
+      for (const bad of ['0', '-1', '2.5', 'many']) {
+        expect(() => loadConfig({ ...valid, [name]: bad })).toThrow(`${name} must be a positive integer`);
+      }
+    },
+  );
   it('defaults the access review interval (EP-39-S12) to 90 days and refuses a non-positive value', () => {
     expect(loadConfig(valid).accessReviewIntervalDays).toBe(90);
     expect(loadConfig({ ...valid, ACCESS_REVIEW_INTERVAL_DAYS: '30' }).accessReviewIntervalDays).toBe(30);

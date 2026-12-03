@@ -137,6 +137,14 @@ const MANIFEST: Record<string, Row> = {
   // Stock (EP-22)
   listPieces: row('stock/list-pieces.test.ts', 'stock/list-pieces.test.ts', { na: 'no business rule; a search that matches nothing answers an empty page with the chip counts (stock/list-pieces.test.ts)' }, 'stock/list-pieces.test.ts'),
   readStockTotals: row('stock/stock-totals.test.ts', { na: ok }, { na: 'no business rule; an empty floor answers 0 pieces and 0.0000 g (stock/stock-totals.test.ts)' }, 'stock/stock-totals.test.ts'),
+  // Edit proposals (EP-25)
+  proposeEdit: row('edits/propose-edit.test.ts', 'edits/propose-edit.test.ts', 'edits/propose-edit.test.ts', 'edits/propose-edit.test.ts'),
+  listEditProposals: row('edits/edit-reads.test.ts', 'edits/edit-reads.test.ts', { na: 'no business rule; a decided proposal leaves the list, an empty queue answers items: [] (edits/edit-reads.test.ts)' }, 'edits/edit-reads.test.ts'),
+  readEditProposal: row('edits/edit-reads.test.ts', MATRIX_VALIDATION, 'edits/edit-reads.test.ts', 'edits/edit-reads.test.ts'),
+  listPieceEditHistory: row('edits/edit-history.test.ts', 'edits/edit-history.test.ts', 'edits/edit-history.test.ts', 'edits/edit-history.test.ts'),
+  ownerAgreeEdit: row('edits/owner-agree-edit.test.ts', MATRIX_VALIDATION, 'edits/owner-agree-edit.test.ts'),
+  applyEdit: row('edits/apply-edit.test.ts', 'edits/token-checks.test.ts', 'edits/token-checks.test.ts'),
+  refuseEdit: row('edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts', 'edits/refuse-edit.test.ts'),
   // Stock-out (EP-26)
   stockOut: row('stock/stock-out.test.ts', 'stock/stock-out.test.ts', 'stock/stock-out.test.ts', 'stock/stock-out.test.ts'),
   listStockOuts: row('stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', { na: 'no business rule; a shop with no stock-outs answers an empty page (stock/stock-out-reads.test.ts)' }, 'stock/stock-out-reads.test.ts'),

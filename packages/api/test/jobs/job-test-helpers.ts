@@ -2,6 +2,7 @@
  * Helpers for the EP-10 job tests: a clock the test moves, rows the jobs act on, and a scheduler
  * scoped to the test's own shop (test files run in parallel on one database).
  */
+import { TOKEN_TTL_MS } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { JobDefinition } from '../../src/jobs/job-definition.js';
 import { createScheduler, type Scheduler, type SchedulerOptions } from '../../src/jobs/scheduler.js';
@@ -81,29 +82,57 @@ export async function addKarigarJob(
   return res.rows[0].id;
 }
 
-/** Insert a piece and an edit proposal on its name, by default with a token sent; returns the edit id. */
+const USED_REASON: Record<string, string> = { applied: 'applied', refused: 'refused', void: 'voided' };
+/**
+ * Insert a piece and an edit proposal on its name, by default with a token sent (one edit_tokens
+ * row issued at `tokenIssuedAt`, default now); returns the edit id. A decided edit gets an owner as
+ * its decider and its token marked used. `proposed` adds no token.
+ */
 export async function addPieceEdit(
   client: Queryable,
   shop: TestShop,
-  values: { code: string; status?: string; tokenRef?: string | null; tokenIssuedAt?: Date | string | null; tagNo?: string },
+  values: { code: string; status?: string; tokenIssuedAt?: Date | string | null; tagNo?: string },
 ): Promise<string> {
+  const status = values.status ?? 'token_sent';
   const pieceId = await addPiece(client, shop, values.tagNo ?? `TAG-${values.code}`);
+  const issued = values.tokenIssuedAt ? new Date(values.tokenIssuedAt) : new Date();
+  const decided = status === 'applied' || status === 'refused';
+  const deciderId = decided
+    ? (
+        await client.query<{ id: string }>(
+          `insert into users (shop_id, name, phone, email, role) values ($1, 'Sanjay Seth', $2, $3, 'owner') returning id`,
+          [shop.shopId, `+91 9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`, `owner-${values.code}-${Date.now()}@example.com`],
+        )
+      ).rows[0].id
+    : null;
   const res = await client.query<{ id: string }>(
     `insert into piece_edits (shop_id, code, piece_id, field, before_text, after_text, reason, status,
-                              token_ref, token_issued_at, proposed_by_name, proposed_at)
-     values ($1, $2, $3, 'name', 'Old name', 'New name', 'Typo', $4, $5, $6, 'Rajesh Verma', $6) returning id`,
-    [
-      shop.shopId,
-      values.code,
-      pieceId,
-      values.status ?? 'token_sent',
-      values.tokenRef === undefined ? `tok-${values.code}` : values.tokenRef,
-      values.tokenIssuedAt ? new Date(values.tokenIssuedAt) : null,
-    ],
+                              proposed_by_name, proposed_at, decided_by_id, decided_at, void_reason)
+     values ($1, $2, $3, 'name', 'Old name', 'New name', 'Typo', $4, 'Rajesh Verma', $5, $6,
+             case when $4 in ('applied', 'refused', 'void') then $5::timestamptz end,
+             case when $4 = 'void' then 'sold' end) returning id`,
+    [shop.shopId, values.code, pieceId, status, issued, deciderId],
+  );
+  const editId = res.rows[0].id;
+  if (status !== 'proposed') {
+    const used = USED_REASON[status] ?? null;
+    await client.query(
+      `insert into edit_tokens (shop_id, edit_id, token_hash, issued_at, expires_at, used_at, used_reason)
+       values ($1, $2, 'test-hash', $3, $3::timestamptz + $4::integer * interval '1 millisecond',
+               case when $5::text is not null then $3::timestamptz end, $5)`,
+      [shop.shopId, editId, issued, TOKEN_TTL_MS, used],
+    );
+  }
+  return editId;
+}
+/** The id of an edit's latest token: the reference audit entries name. */
+export async function editTokenIdOf(client: Queryable, editId: string): Promise<string> {
+  const res = await client.query<{ id: string }>(
+    'select id from edit_tokens where edit_id = $1 order by issued_at desc limit 1',
+    [editId],
   );
   return res.rows[0].id;
 }
-
 /** Insert a customer; returns its id. */
 export async function addCustomer(
   client: Queryable,

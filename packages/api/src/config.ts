@@ -77,6 +77,10 @@ export const ENV_VARS = [
   { name: 'API_RATE_WINDOW_SECONDS', required: false },
   { name: 'API_RATE_PER_USER', required: false },
   { name: 'API_RATE_PER_ADDRESS', required: false },
+  { name: 'EDIT_TOKEN_MAX_ATTEMPTS', required: false },
+  { name: 'EDIT_TOKEN_PER_PROPOSAL', required: false },
+  { name: 'EDIT_TOKEN_PER_OWNER', required: false },
+  { name: 'EDIT_TOKEN_WINDOW_MINUTES', required: false },
   { name: 'ACCESS_REVIEW_INTERVAL_DAYS', required: false },
 ] as const satisfies readonly EnvVarSpec[];
 
@@ -110,6 +114,11 @@ export const DEFAULT_AUTH_LIMITS: AuthLimitsConfig = {
  * 300 requests per signed-in user and 1200 per client address per 60 s.
  */
 export const DEFAULT_API_RATE_LIMITS: ApiRateLimitsConfig = { windowSeconds: 60, perUser: 300, perAddress: 1200 };
+/**
+ * Edit-token limits (EP-25-S9, user decision; EP-39 tunes them in staging, FU-EP25-02): 3 wrong
+ * tries burn a token, and 3 tokens per proposal and 10 per owner may be sent in 15 minutes.
+ */
+export const DEFAULT_EDIT_TOKEN_LIMITS: EditTokenLimitsConfig = { maxAttempts: 3, perProposal: 3, perOwner: 10, windowMinutes: 15 };
 /** Object storage region when STORAGE_REGION is unset (S3-compatible stores accept any name). */
 export const DEFAULT_STORAGE_REGION = 'us-east-1';
 /** Largest uploaded file (EP-09, open item): 10 MB. */
@@ -222,6 +231,15 @@ export interface ApiRateLimitsConfig {
   perUser: number;
   perAddress: number;
 }
+export interface EditTokenLimitsConfig {
+  /** Wrong tries after which a token is burnt (A). */
+  maxAttempts: number;
+  /** Tokens one proposal may have sent per window (R). */
+  perProposal: number;
+  /** Tokens one owner may have sent per window, across proposals (O). */
+  perOwner: number;
+  windowMinutes: number;
+}
 export interface Config {
   appEnv: AppEnv;
   appUrl: string;
@@ -300,6 +318,8 @@ export interface Config {
   logRetentionDays: number;
   /** Fixed-window general limit on every request per signed-in user and per client address. */
   apiRateLimits: ApiRateLimitsConfig;
+  /** Wrong tries per edit token and tokens sent per proposal and per owner in a fixed window (EP-25-S9). */
+  editTokenLimits: EditTokenLimitsConfig;
   /** Days from one access review to the next, and from the reminder job's first run to the first (EP-39-S12). */
   accessReviewIntervalDays: number;
 }
@@ -404,6 +424,12 @@ export function loadConfig(env: Env = process.env): Config {
     windowSeconds: positive('API_RATE_WINDOW_SECONDS', DEFAULT_API_RATE_LIMITS.windowSeconds, 'seconds'),
     perUser: positive('API_RATE_PER_USER', DEFAULT_API_RATE_LIMITS.perUser, 'requests'),
     perAddress: positive('API_RATE_PER_ADDRESS', DEFAULT_API_RATE_LIMITS.perAddress, 'requests'),
+  };
+  const editTokenLimits: EditTokenLimitsConfig = {
+    maxAttempts: positive('EDIT_TOKEN_MAX_ATTEMPTS', DEFAULT_EDIT_TOKEN_LIMITS.maxAttempts, 'attempts'),
+    perProposal: positive('EDIT_TOKEN_PER_PROPOSAL', DEFAULT_EDIT_TOKEN_LIMITS.perProposal, 'tokens'),
+    perOwner: positive('EDIT_TOKEN_PER_OWNER', DEFAULT_EDIT_TOKEN_LIMITS.perOwner, 'tokens'),
+    windowMinutes: positive('EDIT_TOKEN_WINDOW_MINUTES', DEFAULT_EDIT_TOKEN_LIMITS.windowMinutes, 'minutes'),
   };
   const accessReviewIntervalDays = positive('ACCESS_REVIEW_INTERVAL_DAYS', DEFAULT_ACCESS_REVIEW_INTERVAL_DAYS, 'days');
   const optOutText = read('WHATSAPP_OPT_OUT_WORDS');
@@ -558,6 +584,7 @@ export function loadConfig(env: Env = process.env): Config {
     alertGroupMinutes,
     logRetentionDays,
     apiRateLimits,
+    editTokenLimits,
     accessReviewIntervalDays,
   };
 }

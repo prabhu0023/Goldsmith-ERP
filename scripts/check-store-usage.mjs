@@ -34,8 +34,6 @@ const ALLOWED = [
   'components/marketing/CatalogueShare.tsx',
   'components/parcels/util.ts',
   'components/settings/ScalesRules.tsx',
-  'components/stock/EditApply.tsx',
-  'components/stock/EditPropose.tsx',
   'components/stock/ScrapDecision.tsx',
 ];
 const allowed = (rel) => ALLOWED.some((a) => (a.endsWith('/') ? rel.startsWith(a) : rel === a));
