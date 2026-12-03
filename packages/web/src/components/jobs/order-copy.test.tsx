@@ -5,12 +5,15 @@ import { createConnectionStore } from '../../query/connection';
 import { createQueryClient, defineQuery, type QueryClient } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
+import { leadRoutingQuery } from '../leads/lead-routing-queries';
 import { poolBalanceQuery } from '../pool/pool-queries';
 import { referenceQuery } from '../reference/ReferencePicker';
 import { createOrderCopyAndJob, reorderDraftQuery, suggestedGoldQuery } from './job-queries';
 import {
   EMPTY_ORDER_COPY,
   gramsOnBlur,
+  LeadOrderCopy,
+  leadOrderCopySubtitle,
   OrderCopyForm,
   OrderCopyPage,
   orderCopyErrors,
@@ -21,6 +24,7 @@ import {
   suggestionInput,
   valuesAfterSend,
   valuesFromDraft,
+  valuesFromLeadLine,
 } from './OrderCopyPage';
 import type { OrderCopyValues } from './OrderCopyPage';
 const pickerRows = [
@@ -241,6 +245,118 @@ describe('reorder draft (EP-19-S13)', () => {
       q.subscribe(reorderDraftQuery('DS-014'), () => {});
     });
     expect(renderAs('Rajesh Verma', 'staff', <ReorderDraftForm designId="DS-014" />, { queries })).toContain('Peacock Ruby Pendant still has pieces in stock.');
+  });
+});
+describe('order copy from a lead line (EP-30-S5)', () => {
+  const line = (over: Record<string, unknown> = {}) => ({
+    lineNo: 0,
+    name: 'Kundan Choker',
+    style: 'Kundan',
+    qty: 2,
+    approxWeightG: '45.0000',
+    route: null,
+    ...over,
+  });
+  const routing = (lines: unknown[]) => ({
+    ok: true,
+    lead: {
+      leadId: 'LD-2026-208',
+      title: 'Sharma · haram',
+      customerName: 'Ramesh Sharma',
+      neededBy: '2026-12-20',
+      state: 'opened',
+      version: 1,
+      lineCount: lines.length,
+      routedCount: 0,
+      lines,
+    },
+  });
+  const seeded = (lines: unknown[]) =>
+    cache((fake, queries) => {
+      fake.on('readLeadRouting', () => ok(routing(lines)));
+      fake.on('readLead', () => ok({ ok: true, lead: { leadId: 'LD-2026-208', attachmentFileIds: ['FILE-1'] } }));
+      fake.on('readFileLinks', () => ok({ ok: true, links: [{ fileId: 'FILE-1', url: 'https://files.test/FILE-1.jpg' }] }));
+      queries.subscribe(leadRoutingQuery('LD-2026-208'), () => {});
+      queries.subscribe(defineQuery({ op: 'readLead', input: { leadId: 'LD-2026-208' } }), () => {});
+      queries.subscribe(defineQuery({ op: 'readFileLinks', input: { files: [{ fileId: 'FILE-1', size: 'thumbnail' }] } }), () => {});
+    });
+  const leadHead = { neededBy: '2026-12-20' };
+  it('AC1: the form starts from the line: title, brief, quantity, weight, due date three days before it is needed', () => {
+    const values = valuesFromLeadLine(leadHead, line());
+    expect(values).toMatchObject({
+      title: 'Kundan Choker',
+      brief: 'Kundan Choker · Kundan. ',
+      qty: '2',
+      targetGrossG: '45.0000',
+      dueDate: '2026-12-17',
+    });
+    for (const f of ['targetNetG', 'toleranceG', 'goldIssuedG', 'karigarId', 'purityId'] as const) expect(values[f], f).toBe('');
+    expect(valuesFromLeadLine({ neededBy: '2026-12-02' }, line()).dueDate).toBe('2026-11-29');
+    expect(valuesFromLeadLine({ neededBy: null }, line({ style: '', approxWeightG: null })).dueDate).toBe('');
+    expect(valuesFromLeadLine({ neededBy: null }, line({ style: '', approxWeightG: null }))).toMatchObject({ brief: 'Kundan Choker. ', targetGrossG: '' });
+  });
+  it('AC1: the screen shows the subtitle, the prefilled fields and the lead photos', async () => {
+    expect(leadOrderCopySubtitle({ title: 'Sharma · haram' }, line())).toBe(
+      'From the Sharma lead · 2 × Kundan Choker, Kundan · this becomes a job on the karigar’s phone',
+    );
+    const { queries } = await seeded([line()]);
+    const html = renderAs('Rajesh Verma', 'staff', <LeadOrderCopy leadId="LD-2026-208" lineNo={0} />, { queries });
+    expect(html).toContain('From the Sharma lead · 2 × Kundan Choker, Kundan · this becomes a job on the karigar’s phone');
+    expect(valueUnder(html, 'What it is')).toBe('Kundan Choker');
+    expect(valueUnder(html, 'Finished piece should weigh (g)')).toBe('45.0000');
+    expect(valueUnder(html, 'Due date')).toBe('2026-12-17');
+    expect(html).toContain('Kundan Choker · Kundan. ');
+    expect(html).toContain('https://files.test/FILE-1.jpg');
+    expect(html).toContain('Send the order copy');
+  });
+  it('AC2: the send carries the lead, the line and the lead photos; without a lead it carries none', async () => {
+    const lead = { leadId: 'LD-2026-208', lineNo: 1, referenceImageFileIds: ['FILE-1'] };
+    expect(orderCopyInput(filled, lead)).toMatchObject({ leadId: 'LD-2026-208', lineNo: 1, referenceImageFileIds: ['FILE-1'] });
+    expect(orderCopyInput(filled, { leadId: 'LD-2026-208', lineNo: 0 })).not.toHaveProperty('referenceImageFileIds');
+    expect(orderCopyInput(filled)).not.toHaveProperty('lineNo');
+  });
+  it('AC3: a sent order copy refreshes the lead, its routing, the lead list and the rail badges', async () => {
+    const { queries, fake } = await seeded([line()]);
+    fake.on('listLeads', () => ok({ ok: true, items: [], nextCursor: null, pageSize: 50 }));
+    fake.on('readRailBadges', () => ok({ ok: true, badges: {} }));
+    queries.subscribe(defineQuery({ op: 'listLeads', input: { tab: 'all' } }), () => {});
+    queries.subscribe(defineQuery({ op: 'readRailBadges', input: {} }), () => {});
+    await flush();
+    fake.on('createOrderCopyAndJob', () => ok({ ok: true, id: 'MO-2026-119' }));
+    const controller = createActionController({ def: createOrderCopyAndJob, api: fake.api, queries, newKey: () => 'key-1' });
+    const answer = await controller.run(orderCopyInput(filled, { leadId: 'LD-2026-208', lineNo: 0 }));
+    expect(answer.ok && answer.data.id).toBe('MO-2026-119');
+    await flush();
+    for (const op of ['readLeadRouting', 'readLead', 'listLeads', 'readRailBadges']) expect(fake.callsOf(op), op).toHaveLength(2);
+  });
+  it('AC4: a line already routed shows "That line has already been routed." with a way back, and no form', async () => {
+    const route = { kind: 'make', routedAt: '2026-11-21T10:00:00.000Z', routedByName: 'Rajesh Verma', job: { jobId: 'MO-2026-118', status: 'sent', karigarName: 'Lakshmi Devi' } };
+    const { queries } = await seeded([line({ route })]);
+    const html = renderAs('Rajesh Verma', 'staff', <LeadOrderCopy leadId="LD-2026-208" lineNo={0} />, { queries });
+    expect(html).toContain('That line has already been routed.');
+    expect(html).toContain('Back to the lead');
+    expect(html).not.toContain('Send the order copy');
+  });
+  it('AC4: a send refused because the line was routed meanwhile shows the sentence beside the button', async () => {
+    const { queries, fake } = await seeded([line()]);
+    fake.on('createOrderCopyAndJob', () => fail('rule_refused', 'That line has already been routed.'));
+    const controller = createActionController({ def: createOrderCopyAndJob, api: fake.api, queries, newKey: () => 'key-1' });
+    expect((await controller.run(orderCopyInput(filled, { leadId: 'LD-2026-208', lineNo: 0 }))).ok).toBe(false);
+    expect(orderCopyRefusal(controller.getSnapshot().refusal)).toEqual({ notice: 'That line has already been routed.' });
+  });
+  it('AC5: a lead that needs a glance is refused with the sentence beside the button', async () => {
+    const { queries, fake } = await seeded([line()]);
+    fake.on('createOrderCopyAndJob', () => fail('rule_refused', 'Check and keep this lead before converting it.'));
+    const controller = createActionController({ def: createOrderCopyAndJob, api: fake.api, queries, newKey: () => 'key-1' });
+    expect((await controller.run(orderCopyInput(filled, { leadId: 'LD-2026-208', lineNo: 0 }))).ok).toBe(false);
+    expect(orderCopyRefusal(controller.getSnapshot().refusal)).toEqual({ notice: 'Check and keep this lead before converting it.' });
+  });
+  it('a missing line asks for one and goes back to the lead', async () => {
+    const { queries } = await seeded([line()]);
+    const html = renderAs('Rajesh Verma', 'staff', <LeadOrderCopy leadId="LD-2026-208" lineNo={7} />, { queries });
+    expect(html).toContain('Choose the line of the lead to make first.');
+    expect(html).toContain('Back to the lead');
+    expect(html).not.toContain('Send the order copy');
   });
 });
 describe('no prototype store on the wired job screens', () => {

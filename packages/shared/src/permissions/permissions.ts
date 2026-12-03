@@ -18,7 +18,6 @@ export const ROLE_IDS = ['owner', 'staff', 'karigar'] as const satisfies readonl
  * feature epic that ports one into the contract deletes it from here; its rule stays.
  */
 export const PLANNED_OPERATIONS = [
-  'routeLeadItemToStock',
   'releaseHold',
   'confirmDueDate',
   'addBenchPhoto',
@@ -75,8 +74,12 @@ export const OPERATION_RULES = {
   listLeads: shopFloor,
   readLead: shopFloor,
   readLateLeads: shopFloor,
-  routeLeadItemToStock: shopFloor,
+  // Lead conversion (EP-30): the routes of a lead's lines and the stock that matches a line.
+  readLeadRouting: shopFloor,
+  listLeadLineMatches: shopFloor,
   releaseHold: shopFloor,
+  linkLeadLineToStock: shopFloor,
+  unlinkLeadLine: shopFloor,
   createOrderCopyAndJob: shopFloor,
   // The desk's job read and the gold hint (EP-19-S4, S5).
   readJob: shopFloor,

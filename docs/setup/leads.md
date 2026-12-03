@@ -84,9 +84,9 @@ Existing kinds, no kind migration: `lead_created`, `lead_work_started` (the stor
 5. **Not-kept attachment note** uses EP-12's existing sentence `inboundNotKeptNote(reason)` ("The attachment was not kept: …") for both channels; the story wording was marked "proposed".
 6. **Email message text** is the `text/plain` part, else the HTML part with tags removed. The email title is the subject, else "Email from <sender>" (S2 AC5). Customer name is the From display name, else the address; phone null (no parser, so S7 AC3 does not apply).
 7. **Arrival time:** WhatsApp `whatsapp_inbound_messages.received_at` (passed in the handoff); email the SES `mail.timestamp`.
-8. **Keep** sentences are the S9 ones ("Add at least one item the customer wants.", "The needed-by date is not a valid date."), separate from EP-28's create sentences. After a keep the screen returns to `leads` (the prototype `lead-convert` cannot read a server lead; EP-30).
+8. **Keep** sentences are the S9 ones ("Add at least one item the customer wants.", "The needed-by date is not a valid date."), separate from EP-28's create sentences. After a keep the screen returns to `leads`; the drawer's "Convert this lead" button opens `lead-convert` (EP-30, below).
 9. **Read Lead for review** is `readLead` extended (message, sender, received time, fields, copies), not a second read: `lead.alert` already refetches `readLead`, and the drawer keeps working.
-10. **Convert guard (S9 AC4, epic AC4):** shared `assertCanConvert(state)` with "Check and keep this lead before converting it."; EP-30 calls it (no convert operation exists yet).
+10. **Convert guard (S9 AC4, epic AC4):** shared `assertCanConvert(state)` with "Check and keep this lead before converting it."; EP-30's `assertCanRoute` calls it before a link or a make send, so the same sentence reaches both.
 11. **Email parsing library:** `postal-mime` (no dependencies, ships its own types, ESM) in `packages/api`; chosen over `mailparser`, which needs `@types/mailparser` and pulls several packages.
 12. **Email ids:** `provider_message_id` is SES's message id and the `Message-ID` header is kept in `email_message_id`. S1 AC2 calls the email message id the provider id, but S1 AC3's unique key would then block the second row S12 AC1 requires; SES is the provider, so its id is the provider id and a repeated header is always a duplicate.
 13. **SES S3 read** uses the AWS SDK default credential chain (`@aws-sdk/client-s3`, already a dependency) in `EMAIL_INTAKE_REGION` (default `ap-south-1`); no access key variable is added.
@@ -123,5 +123,64 @@ Then set `EMAIL_INTAKE_MODE=ses` and the `EMAIL_INTAKE_*` variables (`.env.examp
 | S12 | AC1 email twice same Message-ID → `email-intake-job.test.ts`; AC2 same text 3 min apart linked, no timer; AC3 other sender / outside window new lead; AC5 two workers one lead, same caption on two different files is two leads → `leads/intake-duplicates.test.ts`; AC4 "Sent 2 times" → `read-lead-review.test.ts` + web test |
 | S14 | AC1, AC2 `lead_confirmed` before/after date and units → `confirm-lead.test.ts`; AC3 `lead_not_an_order` → `not-an-order.test.ts`; AC4 `lead_created` System (WhatsApp intake) → `intake-whatsapp.test.ts`; AC5 rollback writes nothing and the "Leads" group → `confirm-lead.test.ts`, `audit/audit-log-reads.test.ts`, `packages/shared/test/audit-log.test.ts` |
 | S5, S13 | Deferred (no AI parser) |
+## EP-30 lead conversion
+A lead is converted when every line has a route: a link to an in-stock piece (a reference only, no hold) or a make job from an order copy. Billing stays EP-26 `stockOut`, unchanged. No story creates or links a customer at conversion (the customer is linked at intake by phone, G7), and nothing is sent to the customer. Contract: `packages/shared/src/contract/lead-routing-contract.ts`; shared rules `packages/shared/src/domain/lead-routing.ts`; handlers `packages/api/src/leads/`; screens `LeadConvert.tsx` (route `lead-convert`) and `packages/web/src/components/jobs/OrderCopyPage.tsx` (route `order-copy` with a lead line). Migration: `packages/api/migrations/20261203T0459_ep30_lead_routes.sql`.
+### Operations
+All four use the rule `shopFloor` (a karigar is refused `forbidden` and gets no lead or piece data). The make route is not a separate operation: `createOrderCopyAndJob` takes an optional `leadId` and `lineNo`.
+| Operation | Kind | Input → answer |
+| --- | --- | --- |
+| `readLeadRouting` | read | `{ leadId }` → title, customerName, neededBy (shop date), state, version, lineCount, routedCount and `lines`: `{ lineNo, name, style, qty, approxWeightG (four decimals), route }`. A route is `null`, a stock route `{ routedAt, routedByName, piece: { tagNo, name, kind, grossG, pureGoldG, status, gone } }` (`gone` is `sold` for a billed piece, `scrapped` for a scrapped one, else null; a stopped piece is not gone) or a make route `{ routedAt, routedByName, job: { jobId, status, karigarName } }`. A lost lead still reads. |
+| `listLeadLineMatches` | read, paged | `{ leadId, lineNo, cursor?, pageSize? }` → `{ tagNo, name, kind, purity, grossG, pureGoldG }`, closest to the line weight first, then by tag; no value field. |
+| `linkLeadLineToStock` | command | `{ leadId, lineNo, tagNo }` → `{ ok, lead: { leadId, state, version, routedCount, lineCount } }`. Records the piece on the line; the piece row is read, never locked or written. |
+| `unlinkLeadLine` | command | `{ leadId, lineNo }` → the same answer. Clears the route of a stock line; no piece row is written. |
+| `createOrderCopyAndJob` | command (create) | With `leadId` (lead code) and `lineNo`, the same transaction routes the line to make with the new job (details in [api.md](api.md#lead-conversion-ep-30) and [order-copy.md](order-copy.md)). |
+### Line id
+A line is addressed by the lead code and `lineNo`, the zero-based `lead_items.position` (unique per lead; `confirmLead` rewrites lines only for a `needs_glance` lead, so the position holds once a lead is opened). `lead_items.code` is null for real leads, so it cannot be the id. The order copy route carries it as `{ leadId, lineNo }` with `lineNo` as a string.
+### Rules
+- One server function, `settleLeadState` (`packages/api/src/leads/settle-lead-state.ts`), runs in every link, unlink and make send, under the lead row lock, through the shared `settledLeadState`. `opened` becomes `being_worked` on the first routed line (`takenBy` set to the caller only when empty, `takenAt` the server time, the SLA timer cancelled on the move out of `opened`); every line routed makes `converted`; an unlink of a converted lead gives `being_worked`; a lead with no lines never converts. It writes and emits nothing when the state does not change, and refuses a stale lead version.
+- `assertCanRoute`: `needs_glance` is refused with "Check and keep this lead before converting it." (EP-29-S9 guard) and `lost` with "This lead is closed.".
+- Link: the line must be unrouted ("That line has already been routed."), quantity 1 and the piece `in_stock`. Link and unlink take no lead version from the screen and no `Idempotency-Key`: the loser of two calls gets the already-routed sentence from the row lock (FU-EP30-02).
+- Matching is computed on the server: `pieces.status = 'in_stock'`, the integer window `5 × |weight − approx| ≤ approx` against pure gold or gross (a line with no weight matches on kind alone), and the shared kind rule `lineKindMatches` (case-insensitive containment either way, or every word of three letters or more of the line name found in the piece kind). A piece with no kind matches nothing. A piece linked to another lead's line is still listed.
+- Lock order of a make send: lead row, then metal pool, then karigar. Any refusal rolls back the order copy, job, pool entry and line. The karigar's job payload carries no lead id, customer name or phone.
+- A stock line's gone mark is derived on the server at read time, so a reload or reconnect shows it, not only a missed event.
+### Sentences
+| Case | Sentence |
+| --- | --- |
+| Line already routed | "That line has already been routed." |
+| Lead lost (proposed) | "This lead is closed." |
+| Piece not in stock | "TAG-8841 is not in stock." |
+| Line quantity above 1 | "A link covers one piece. This line asks for 2, so make it." |
+| Unlink, line not routed | "That line is not linked to stock." |
+| Unlink, make line (proposed) | "Only a line linked to stock can be unlinked." |
+| After a link (proposed) | "Not reserved. Anyone can still sell TAG-8841." |
+| Piece sold, scrapped, stopped (proposed) | "TAG-8841 has been sold. Pick another piece or make it." / "… has been scrapped. Pick another piece or make it." / "TAG-8841 is stopped and cannot be sold right now." |
+| Make send with one of lead and line (proposed) | "Say which line of the lead this is." |
+The convert screen shows the heading "{title before the first ·} · what happens to this lead?" and the subtitle "{customer} · 2 Temple Harams and 1 Kundan Choker · needed by 20 Nov". The plural rule is plain: a line name gets an "s" when its quantity is above 1 and it does not already end in "s". The wording the stories mark "proposed", the plural rule and the screen texts not in the stories are listed for owner review in FU-EP30-02.
+### The five open questions
+Epic section 17 is not decided. The interim behaviour the stories give is built and no answer is chosen (FU-EP30-03):
+| Question | Built now |
+| --- | --- |
+| Is the customer told when a made piece is ready (D8)? | Nothing is sent to the customer; no notification rule, no WhatsApp call. |
+| Does a line whose piece was sold stay routed? | It keeps its route and counts toward converted (`settledLeadState` counts any line with a route). |
+| Can a quantity 2 line be split? | No: a link on a line above 1 is refused; make it. |
+| Can one line link several pieces? | No: one `route_piece_id` per line. |
+| A4: a piece with an open edit proposal? | No check: matching and linking read `status = 'in_stock'` only, so it can be listed and linked. |
+### Audit kinds
+`line_linked_stock`, `line_unlinked` and `line_routed_make` (the "Leads" group of the security log). Each entry has entity `lead` and the lead code as entity id, the reference is the tag (the job code for a make route), `detail` is `{"lineNo":n}`, and before and after hold `{ state, pieceId }` (or `jobId`) with ids as codes, never a name or phone. The make send also keeps `order_copy_job_created` (the story's `order_copy_sent`), whose `after.leadId` is now the lead code. A refused call writes no entry. `routeLeadItemToStock` in `TRANSITION_AUDIT_KINDS` points at `line_linked_stock`; the older kind `lead_item_routed_to_stock` stays in the list.
+### Live behaviour
+No new topic. A change of lead state emits `lead.alert` (staff and owner, never a karigar) once, and nothing when the state stays the same. A link or unlink emits no piece event. The convert screen refetches `readLeadRouting` and `listLeadLineMatches` on `piece.billed`, `piece.scrapped`, `problem.raised`, `problem.cleared`, `parcel.released`, `lead.alert` and `karigar_job.status_changed` (routing only), and on `edit.applied` (matches only); see [live.md](live.md).
+### Acceptance map (EP-30)
+Paths are under `packages/api/test/` unless named.
+| Story | AC → test |
+| --- | --- |
+| S1 route columns | AC1, AC2, AC3, AC5 `db/lead-tables.test.ts`; AC4 `db/seed.test.ts` |
+| S2 derive state | AC1, AC2 (last line), AC4, AC5 `leads/link-line.test.ts`; AC2 (make) `karigar-jobs/create-order-copy-lead.test.ts`; AC3 `leads/unlink-line.test.ts`; rules `packages/shared/test/lead-routing.test.ts`; one event per change `leads/lead-routing-live.test.ts`; two staff on the last two lines `leads/link-line-concurrency.test.ts` |
+| S3 matches | AC1, AC2 data `leads/lead-routing-reads.test.ts`, texts `packages/web/src/components/leads/lead-convert.test.tsx`; AC3, AC4 `lead-routing-reads.test.ts`, window `shared/test/lead-routing.test.ts`; AC5 `lead-routing-reads.test.ts`; load under 2 s on the seed `lead-routing-reads.test.ts` |
+| S4 link | AC1-AC5 `leads/link-line.test.ts`; web button states and sentences `lead-convert.test.tsx`; the race with `stockOut` `leads/link-line-concurrency.test.ts`. Partial: no `Idempotency-Key` (FU-EP30-02) |
+| S5 make | AC2, AC4, AC5 and the lock order `karigar-jobs/create-order-copy-lead.test.ts`; AC1, AC4, AC5 web and the refetch after a send `packages/web/src/components/jobs/order-copy.test.tsx`; AC3 notice and line texts `lead-convert.test.tsx`. Partial: the return to `lead-convert` with `sent` after a send runs on a button click and is not covered by the static-markup web tests |
+| S6 convert view | AC1, AC2, AC4, AC5 `lead-convert.test.tsx` (AC4 server half `services/mark-lead-lost.test.ts`); AC3 `lead.alert` on the state change `leads/lead-routing-live.test.ts`, refetch of the screen `packages/web/src/query/event-query-map.test.ts`, inbox rows EP-28-S13 (`lead-live.test.ts`); the 1 s figure is the EP-07 channel timing, not measured here |
+| S7 unlink | AC1-AC5 `leads/unlink-line.test.ts`; web `lead-convert.test.tsx` |
+| S8 sold piece | AC1 sale succeeds `leads/link-line-concurrency.test.ts`, refetch `event-query-map.test.ts`, sentence `lead-convert.test.tsx`; AC2, AC3, AC5 `lead-convert.test.tsx`; AC4, AC5 server `leads/lead-routing-reads.test.ts` |
+| S9 audit | AC1, AC4, AC5 `leads/link-line.test.ts`; AC2 `karigar-jobs/create-order-copy-lead.test.ts`; AC3 `leads/unlink-line.test.ts`; kinds `packages/shared/test/audit-log.test.ts`, `audit/every-operation-audits.test.ts` |
 ## Open items
-FU-EP28-01 to FU-EP28-07 (FU-EP28-04 closed by EP-29), FU-EP29-01, FU-EP29-03 and FU-EP29-04 (FU-EP29-02 closed) in [../followups.md](../followups.md). Reading choices without a product rule: the drawer "Open" replaces the prototype `lead-review` / `lead-convert` links; an unsure `needs_glance` row shows "Fields to confirm"; the form allows one photo; phone match fires on blur with 10+ digits and fills only an empty name.
+FU-EP28-01 to FU-EP28-07 (FU-EP28-04 closed by EP-29), FU-EP29-01, FU-EP29-03 and FU-EP29-04 (FU-EP29-02 closed) in [../followups.md](../followups.md). EP-30: FU-EP30-01 to FU-EP30-03. Reading choices without a product rule: the drawer "Open" replaces the prototype `lead-review` link and "Convert this lead" replaces the `lead-convert` one; an unsure `needs_glance` row shows "Fields to confirm"; the form allows one photo; phone match fires on blur with 10+ digits and fills only an empty name.

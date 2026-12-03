@@ -84,6 +84,12 @@ export const OPERATION_AUDIT_KINDS = {
   readLead: null,
   startWorkingLead: ['lead_work_started'],
   readLateLeads: null,
+  // EP-30: reading a lead's routes and matches writes nothing.
+  readLeadRouting: null,
+  listLeadLineMatches: null,
+  // EP-30-S9: a link and an unlink each write one line entry (the make route is on createOrderCopyAndJob).
+  linkLeadLineToStock: ['line_linked_stock'],
+  unlinkLeadLine: ['line_unlinked'],
   // EP-29: keeping a lead and closing it as not an order.
   confirmLead: ['lead_confirmed'],
   markLeadNotAnOrder: ['lead_not_an_order'],
@@ -203,8 +209,8 @@ export const OPERATION_AUDIT_KINDS = {
   // The owner's wish senders and messages (EP-33-S13 AC3); a new message version is registered with EP-12.
   updateWishSenders: ['wish_sender_changed'],
   updateWishTemplate: ['wish_template_changed', 'whatsapp_template_registered'],
-  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
-  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
+  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached; a send for a lead line (EP-30) also writes line_routed_make.
+  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached', 'line_routed_make'],
   readJob: null,
   readSuggestedGold: null,
   acceptJob: ['job_accepted'],

@@ -72,6 +72,8 @@ describe('event to query map (S8 AC2)', () => {
       'listEditProposals',
       'readEditProposal',
       'listPieceEditHistory',
+      'readLeadRouting',
+      'listLeadLineMatches',
       'readRailBadges',
     ]);
     expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
@@ -89,9 +91,21 @@ describe('event to query map (S8 AC2)', () => {
       expect.arrayContaining(['listParcels', 'readParcel']),
     );
     expect(opsOf('parcel.stopped')).toContain('listPieces');
-    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory', 'readShowcaseFigures', 'readRailBadges']);
+    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory', 'listLeadLineMatches', 'readShowcaseFigures', 'readRailBadges']);
   });
 
+  it('EP-30-S3, S6, S8: a sale, scrap, stop, clear and release refetch the lead lines and their matches; a lead state change and a job status change refetch the lines', () => {
+    for (const op of ['readLeadRouting', 'listLeadLineMatches'] as const) expect(REAL_READS).toContain(op);
+    for (const topic of ['piece.billed', 'piece.scrapped', 'problem.raised', 'problem.cleared', 'parcel.released'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['readLeadRouting', 'listLeadLineMatches']));
+    }
+    expect(opsOf('edit.applied')).toContain('listLeadLineMatches');
+    expect(opsOf('edit.applied')).not.toContain('readLeadRouting');
+    for (const topic of ['lead.alert', 'karigar_job.status_changed'] as const) {
+      expect(opsOf(topic), topic).toContain('readLeadRouting');
+      expect(opsOf(topic), topic).not.toContain('listLeadLineMatches');
+    }
+  });
   it('S16 AC2: exactly the topics that refresh badges name readRailBadges', () => {
     for (const topic of topics) {
       expect(opsOf(topic).includes('readRailBadges'), topic).toBe(LIVE_CATALOGUE[topic].refreshesBadges);

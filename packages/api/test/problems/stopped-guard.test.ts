@@ -118,6 +118,7 @@ const EXEMPT: Record<string, string> = {
   updateJobNote: 'the bench note is a message to the desk, not a move of the job (EP-20-S10a)',
   setPieceDesign: 'linking a design changes no state, weight or tag of the piece (EP-15)',
   createReturnEntry: 'a gold return is a pool entry against the job, not a move of the job (EP-18)',
+  linkLeadLineToStock: 'a link only reads the piece and refuses one that is not in stock, so a stopped piece gets the not-in-stock sentence of its own, tested in link-line.test.ts (EP-30-S4)',
   joinParcelPresence: 'presence only says who has the parcel open; nothing is written to it (EP-21-S11)',
   leaveParcelPresence: 'presence only says who has the parcel open; nothing is written to it (EP-21-S11)',
 };
