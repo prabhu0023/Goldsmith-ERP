@@ -57,6 +57,7 @@ const AUDIT_REFUSED = 'Only the owner can read the security log.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
 const WHATSAPP_TEMPLATES_REFUSED = 'Only the owner can register and list WhatsApp templates.';
 const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
+const DECISIONS_REFUSED = 'Only the owner can see the Decisions screen.';
 
 const everyone = { roles: ['staff', 'owner', 'karigar'], refusal: DEFAULT_REFUSAL } as const;
 const shopFloor = { roles: SHOP_FLOOR, refusal: KARIGAR_REFUSED } as const;
@@ -231,6 +232,11 @@ export const OPERATION_RULES = {
   linkKarigarAccount: karigarAccess,
   listKarigars: ownerOnly('Only the owner can see the karigar directory.'),
   readKarigarScorecard: ownerOnly('Only the owner can see the karigar scorecard.'),
+  readOwnerQueue: ownerOnly(DECISIONS_REFUSED),
+  readWentThroughToday: ownerOnly(DECISIONS_REFUSED),
+  readGoldLocations: ownerOnly(DECISIONS_REFUSED),
+  listKarigarsWorstFirst: ownerOnly(DECISIONS_REFUSED),
+  readAgeingAlert: ownerOnly(DECISIONS_REFUSED),
   // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
   readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
