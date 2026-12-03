@@ -1,6 +1,7 @@
 import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { StaffToday } from './home/StaffToday';
 import { JobTracker } from './jobs/JobTracker';
 import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
@@ -48,6 +49,7 @@ export function OrderCopyRoute() {
 }
 /** Screens that read the server (EP-08 S18). The rest run on the prototype store until their epic wires them. */
 const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
+  today: StaffToday,
   customers: Customers,
   'customer-new': OnboardCustomer,
   'staff-directory': StaffDirectory,
