@@ -696,6 +696,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         piece_id: ref('piece', sr.pieceId),
         reason: sr.reason,
         requested_by_name: sr.requestedBy,
+        requested_by_id: userByName.get(sr.requestedBy) ?? null,
         requested_at: time(sr.requestedAt),
         status: sr.status,
         decided_at: time(sr.decidedAt),

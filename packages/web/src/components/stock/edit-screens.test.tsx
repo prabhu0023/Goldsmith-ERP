@@ -52,6 +52,7 @@ const PIECE: PieceFacts = {
   designId: null,
   reorderCount: null,
   soldBy: null,
+  scrapRequest: null,
   photoFileIds: [],
   edits: [],
   history: [],

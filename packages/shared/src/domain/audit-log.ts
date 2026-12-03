@@ -425,7 +425,7 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
   },
   { id: 'losses', label: 'Parcels and losses', kinds: ['loss_accepted', 'parcel_sent_back', 'parcel_last_digit', 'parcel_stopped'] },
   { id: 'problems', label: 'Problems', kinds: ['problem_raised', 'problem_cleared'] },
-  { id: 'scrap', label: 'Scrap', kinds: ['scrap_marked', 'scrap_declined'] },
+  { id: 'scrap', label: 'Scrap', kinds: ['scrap_requested', 'scrap_marked', 'scrap_declined'] },
   { id: 'stock-out', label: 'Stock-out', kinds: ['stock_out'] },
   { id: 'rules', label: 'Rules', kinds: ['setting_changed'] },
   {

@@ -1,12 +1,15 @@
 import { fmtAuditTime, PIECE_MESSAGES } from '@goldsmith/shared';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import type { ActionSnapshot } from '../../query/action-controller';
+import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { StopTheLine } from '../problems/StopTheLine';
-import { Button, DetailDrawer, DrawerSection, Notice, QueryBoundary, StatusChip } from '../ui';
+import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Modal, Notice, QueryBoundary, StatusChip, Textarea } from '../ui';
 import { decidedWhen, type EditHistoryPage, historyLine, type OpenEdit, openLine, pieceEditHistoryQuery } from './edit-queries';
+import { requestScrapAction } from './scrap-queries';
 import { daysText, JUST_NOW_MS, linksById, photoLinksQuery, pieceQuery, stateWord, type PieceFacts } from './stock-queries';
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -30,11 +33,12 @@ export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: nu
   return serverNow - at < JUST_NOW_MS ? `${who} just now` : `${who} on ${fmtAuditTime(at)}`;
 }
 /**
- * The piece drawer (EP-22-S5, S7 AC2, S8; EP-26-S4 AC4, S10 AC2), read from the server by tag: the
+ * The piece drawer (EP-22-S5, S7 AC2, S8; EP-26-S4 AC4, S10 AC2; EP-27-S2), read from the server by tag: the
  * pure gold first, the facts, the edit and state history, and the photos. "Edit tag" opens
  * `edit-propose` (EP-25-S2). "Add to a sale" is shown for an in-stock piece and opens the stock-out
  * screen with the tag on the list; a billed piece shows "Billed · locked" and its tax invoice
- * number. "Share" opens a flow of EP-34 and is not shown until that ships.
+ * number. "Ask to scrap" opens a dialog for an in-stock piece (staff and owner); a piece parked with the owner
+ * shows who asked. "Share" opens a flow of EP-34 and is not shown until that ships.
  */
 export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => void }) {
   const read = useQuery(pieceQuery(tagNo));
@@ -62,8 +66,9 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
   );
 }
 function PieceBody({ piece }: { piece: PieceFacts }) {
-  const { serverNow, role } = useSession();
+  const { serverNow, role, can } = useSession();
   const { go } = useNavigation();
+  const [asking, setAsking] = useState(false);
   const sold = soldLine(piece, serverNow());
   const edits = useQuery(pieceEditHistoryQuery(piece.tagNo));
   const count = edits.data?.items.length;
@@ -78,7 +83,9 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
             Add to a sale
           </Button>
         )}
+        {piece.status === 'in_stock' && can('requestScrap') && <Button onClick={() => setAsking(true)}>Ask to scrap</Button>}
       </div>
+      {asking && <AskScrapDialog piece={piece} onClose={() => setAsking(false)} />}
       <div className="mb-4 space-y-2">
         {piece.status === 'billed' && (
           <Notice tone="wait">
@@ -88,6 +95,7 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
         )}
         {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}
         {piece.status === 'scrapped' && <Notice tone="stop">{piece.tagNo} is scrapped. Its weights are locked.</Notice>}
+        {piece.status === 'with_owner' && piece.scrapRequest && <ScrapWaiting request={piece.scrapRequest} />}
         <ProblemBanner targetKind="piece" targetId={piece.tagNo} />
         {canStop && <StopTheLine targetKind="piece" targetId={piece.tagNo} />}
       </div>
@@ -137,6 +145,98 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
         <p>{piece.note || 'No description added.'}</p>
       </DrawerSection>
     </>
+  );
+}
+/** "Rajesh Verma asked to scrap this piece. Waiting for the owner. It cannot be sold meanwhile." (EP-27-S2 AC2). */
+export const scrapWaitingLine = (requestedBy: string): string => `${requestedBy} asked to scrap this piece. Waiting for the owner. It cannot be sold meanwhile.`;
+/** The notice on a piece parked with the owner; the owner may open the request from here. */
+function ScrapWaiting({ request }: { request: NonNullable<PieceFacts['scrapRequest']> }) {
+  const { go } = useNavigation();
+  const { can } = useSession();
+  return (
+    <Notice tone="wait">
+      {scrapWaitingLine(request.requestedBy)}
+      {can('ownerScrap') && (
+        <>
+          {' '}
+          <button type="button" className="font-bold underline" onClick={() => go('scrap-decision', { requestId: request.id })}>
+            Decide on the scrap request
+          </button>
+        </>
+      )}
+    </Notice>
+  );
+}
+/** "Ask to scrap" for an in-stock piece (EP-27-S2): the typed reason goes to the owner; the server's refusal stays beside the button. */
+export function AskScrapDialog({ piece, onClose }: { piece: Pick<PieceFacts, 'tagNo' | 'name' | 'pureGoldG'>; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const request = useAction(requestScrapAction);
+  const send = async () => {
+    const answer = await request.run({ tagNo: piece.tagNo, reason });
+    if (answer.ok) onClose();
+  };
+  return (
+    <AskScrapForm
+      piece={piece}
+      reason={reason}
+      onReason={setReason}
+      refusal={request.refusal}
+      maybeNotSaved={request.maybeNotSaved}
+      busy={request.busy}
+      onSend={() => void send()}
+      onRetry={() => void request.retry().then((a) => a.ok && onClose())}
+      onCancel={onClose}
+    />
+  );
+}
+export function AskScrapForm({
+  piece,
+  reason,
+  onReason,
+  refusal,
+  maybeNotSaved,
+  busy,
+  onSend,
+  onRetry,
+  onCancel,
+}: {
+  piece: Pick<PieceFacts, 'tagNo' | 'name' | 'pureGoldG'>;
+  reason: string;
+  onReason: (text: string) => void;
+  refusal: ActionSnapshot['refusal'];
+  maybeNotSaved?: boolean;
+  busy?: boolean;
+  onSend: () => void;
+  onRetry?: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal
+      open
+      onClose={onCancel}
+      title="Ask to scrap this piece"
+      footer={
+        <>
+          <Button onClick={onCancel}>Cancel</Button>
+          <ActionButton variant="primary" busy={busy} onClick={onSend}>
+            Send to the owner
+          </ActionButton>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-[15px] text-ink">
+          {piece.name} <span className="font-mono">{piece.tagNo}</span> comes off the floor while the owner decides.
+        </p>
+        <p className="text-sm text-ink-2">
+          Pure gold in this piece <span className="font-mono tabular">{piece.pureGoldG} g</span>
+        </p>
+        <Field label="Why scrap it">
+          <Textarea value={reason} onChange={(e) => onReason(e.target.value)} placeholder="Unsold for 108 days. Melt and remake in a lighter style." />
+        </Field>
+        <ActionError refusal={refusal} maybeNotSaved={maybeNotSaved} onRetry={onRetry} busy={busy} />
+      </div>
+    </Modal>
   );
 }
 /**

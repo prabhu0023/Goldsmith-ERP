@@ -6,7 +6,7 @@
  * days, how often the design was reordered, photo file codes, applied edits, the state history
  * and who billed it (EP-22-S6 AC4: the seller's name reaches other browsers through this read;
  * EP-26-S4, S10, S11: the tag matches ignoring case, a sold piece names its stock-out's seller and
- * gives the stock-out code and tax invoice number, never an amount).
+ * gives the stock-out code and tax invoice number, never an amount; EP-27: the pending scrap request).
  */
 import { type contract, type PieceState, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
@@ -99,6 +99,13 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       order by at, id`,
     [shopId, row.id],
   );
+  const pending = await tx.client.query<{ code: string; requested_by_name: string | null; requested_at: Date | null }>(
+    `select sr.code, coalesce(sr.requested_by_name, u.name) as requested_by_name, sr.requested_at
+       from scrap_requests sr left join users u on u.shop_id = sr.shop_id and u.id = sr.requested_by_id
+      where sr.shop_id = $1 and sr.piece_id = $2 and sr.status = 'pending'`,
+    [shopId, row.id],
+  );
+  const request = pending.rows[0];
   const history = moves.rows.map((m) => ({ from: m.from_status, to: m.to_status, by: m.actor_name, at: m.at.toISOString(), reason: m.reason }));
   const gross = Number(row.gross_units);
   const stone = Number(row.stone_units);
@@ -135,6 +142,10 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       stockOut:
         row.status === 'billed' && row.stock_out_code !== null && row.stock_out_invoice_no !== null
           ? { id: row.stock_out_code, invoiceNo: row.stock_out_invoice_no }
+          : null,
+      scrapRequest:
+        request?.requested_at
+          ? { id: request.code, requestedBy: request.requested_by_name ?? '', requestedAt: request.requested_at.toISOString() }
           : null,
       photoFileIds: row.photo_file_ids,
       edits: edits.rows.map((e) => ({

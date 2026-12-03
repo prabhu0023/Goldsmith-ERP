@@ -6,7 +6,7 @@
  * Table (proposed from the prototype transitions, to confirm with EP-23, EP-24 and EP-27):
  *   draft      -> with_owner, in_stock, stopped
  *   with_owner -> in_stock, draft, scrapped, stopped (EP-24-S4: a raised problem)
- *   in_stock   -> billed, scrapped, stopped
+ *   in_stock   -> billed, scrapped, stopped, with_owner (EP-27-S4: a scrap request parks the piece)
  *   stopped    -> its prevStatus only (the owner's clear, EP-24); any other move is refused
  *   billed, scrapped -> nothing
  * v1 has no holds, so no state reserves a piece. The sentences are proposed wording (FU-EP22-02).
@@ -30,7 +30,7 @@ export const PIECE_STATE_WORDS: Record<PieceState, string> = {
 export const PIECE_TRANSITIONS: Readonly<Record<PieceState, readonly PieceState[]>> = {
   draft: ['with_owner', 'in_stock', 'stopped'],
   with_owner: ['in_stock', 'draft', 'scrapped', 'stopped'],
-  in_stock: ['billed', 'scrapped', 'stopped'],
+  in_stock: ['billed', 'scrapped', 'stopped', 'with_owner'],
   stopped: [],
   billed: [],
   scrapped: [],

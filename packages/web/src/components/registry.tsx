@@ -24,6 +24,7 @@ import { OnboardStaff } from './people/OnboardStaff';
 import { StaffDirectory } from './people/StaffDirectory';
 import { EditApply } from './stock/EditApply';
 import { EditPropose } from './stock/EditPropose';
+import { ScrapDecision } from './stock/ScrapDecision';
 import { ShowroomStock } from './stock/ShowroomStock';
 import { StockOut } from './stock/StockOut';
 import { SecurityLog } from './settings/SecurityLog';
@@ -67,6 +68,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   stock: ShowroomStock,
   'edit-propose': EditPropose,
   'edit-apply': EditApply,
+  'scrap-decision': ScrapDecision,
   'stock-out': StockOut,
   parcels: ParcelsList,
   'parcel-arrival': ParcelArrival,
