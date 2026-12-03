@@ -45,6 +45,8 @@ export const REAL_READS = [
   'listWishesQueue',
   'listLeads',
   'readLead',
+  'readLeadRouting',
+  'listLeadLineMatches',
   'readLateLeads',
   'listEditProposals',
   'readEditProposal',
@@ -95,6 +97,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listEditProposals,
     R.readEditProposal,
     R.listPieceEditHistory,
+    R.readLeadRouting,
+    R.listLeadLineMatches,
     R.readRailBadges,
   ],
   // A stopped parcel's pieces count under With QC (EP-22-S8 AC5). A raised stop (EP-24-S11) adds
@@ -119,9 +123,10 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listEditProposals,
     R.readEditProposal,
     R.listPieceEditHistory,
+    R.listLeadLineMatches,
     R.readRailBadges,
   ],
-  'lead.alert': () => [R.listLeads, R.readLead, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
+  'lead.alert': () => [R.listLeads, R.readLead, R.readLeadRouting, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
   'karigar_job.status_changed': () => [
     R.readJob,
     R.readJobTracker,
@@ -139,6 +144,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     // EP-24-S11, S12: a job stopped or started again by a problem.
     R.readProblemsOn,
     R.listOpenProblems,
+    // EP-30-S5, S8: a make line shows its job's status.
+    R.readLeadRouting,
   ],
   'parcel.handed_over': () => [R.listParcels, R.readParcel, R.readParcelVerdict, R.readTodayCards, R.readRailBadges],
   'tag.saved': () => [R.readParcel, R.readParcelVerdict],
@@ -159,6 +166,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listParcels,
     R.readParcel,
     R.readTodayCards,
+    R.readLeadRouting,
+    R.listLeadLineMatches,
     R.readRailBadges,
   ],
   // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11).
@@ -171,6 +180,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listEditProposals,
     R.readEditProposal,
     R.listPieceEditHistory,
+    R.readLeadRouting,
+    R.listLeadLineMatches,
     R.readRailBadges,
   ],
   'problem.raised': (e) => [
@@ -182,6 +193,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listOpenProblems,
     R.listDecisions,
     R.readTodayCards,
+    R.readLeadRouting,
+    R.listLeadLineMatches,
     R.readRailBadges,
   ],
   // EP-24-S12: a parcel's problem cleared. The parcel reopens (its pieces leave With QC) or stays
@@ -206,6 +219,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listOpenProblems,
     R.listDecisions,
     R.readTodayCards,
+    R.readLeadRouting,
+    R.listLeadLineMatches,
     R.readRailBadges,
   ],
 };

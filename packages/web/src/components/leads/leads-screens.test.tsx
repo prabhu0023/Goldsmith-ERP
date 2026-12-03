@@ -161,6 +161,14 @@ describe('lead drawer (EP-28-S3 AC5, S4 AC4, S10, S11)', () => {
     expect(body).not.toContain('Start working');
     expect(body).not.toContain('limit passed');
   });
+  it('EP-30: an opened lead and one being worked offer "Convert this lead"; one that needs a glance or is lost does not', () => {
+    for (const state of ['opened', 'being_worked', 'converted'] as const) {
+      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).toContain('Convert this lead');
+    }
+    for (const state of ['needs_glance', 'lost'] as const) {
+      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).not.toContain('Convert this lead');
+    }
+  });
   it('a converted or lost lead offers neither action and a lost one shows its reason', () => {
     expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'converted' })} />)).not.toContain('Mark lost');
     const lost = renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'lost', lostReason: 'bought elsewhere' })} />);
@@ -204,7 +212,7 @@ describe('lead drawer (EP-28-S3 AC5, S4 AC4, S10, S11)', () => {
     await flush();
     expect(fake.callsOf('listLeads')).toHaveLength(2);
     expect(fake.callsOf('readLead')).toHaveLength(2);
-    expect(startWorkingLead.affects?.({ leadId: 'x' }, undefined).map((r) => r.op)).toEqual(['listLeads', 'readLead', 'readRailBadges', 'readLateLeads']);
+    expect(startWorkingLead.affects?.({ leadId: 'x' }, undefined).map((r) => r.op)).toEqual(['listLeads', 'readLead', 'readRailBadges', 'readLateLeads', 'readLeadRouting']);
   });
 });
 const view = (over: Partial<LeadCreateViewProps> = {}): LeadCreateViewProps => ({

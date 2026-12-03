@@ -5,14 +5,15 @@ import { defineAction } from '../../query/action-controller';
 import { defineQuery } from '../../query/query-client';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
+import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
-import { ActionButton, ActionError, DetailDrawer, DrawerSection, Field, Input, Notice, QueryBoundary, StatusChip } from '../ui';
+import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Input, Notice, QueryBoundary, StatusChip } from '../ui';
 import { formatCustomerPhone } from '../people/customer-rows';
-import { canMarkLost, slaLine, weightLabel } from './lead-rows';
+import { canConvert, canMarkLost, slaLine, weightLabel } from './lead-rows';
 import type { LeadDetail } from './lead-rows';
 import { sourceLabel } from './util';
-/** Starting or losing a lead changes the inbox, the drawer, the rail badge and the late-lead list. */
-const affectsReads = () => [{ op: 'listLeads' }, { op: 'readLead' }, { op: 'readRailBadges' }, { op: 'readLateLeads' }];
+/** Starting or losing a lead changes the inbox, the drawer, the rail badge, the late-lead list and the convert screen. */
+const affectsReads = () => [{ op: 'listLeads' }, { op: 'readLead' }, { op: 'readRailBadges' }, { op: 'readLateLeads' }, { op: 'readLeadRouting' }];
 export const startWorkingLead = defineAction({ op: 'startWorkingLead', affects: affectsReads });
 export const markLeadLost = defineAction({ op: 'markLeadLost', affects: affectsReads });
 /** One lead: what they want, the photo, and the two actions (EP-28-S3 AC5, S4 AC4, S10, S11). */
@@ -97,6 +98,7 @@ export function LeadPhotos({ fileIds }: { fileIds: string[] }) {
 }
 function LeadActions({ lead }: { lead: LeadDetail }) {
   const { can } = useSession();
+  const { go } = useNavigation();
   const start = useAction(startWorkingLead);
   return (
     <div className="mt-4 space-y-4">
@@ -109,12 +111,17 @@ function LeadActions({ lead }: { lead: LeadDetail }) {
           <ActionError refusal={start.refusal} maybeNotSaved={start.maybeNotSaved} onRetry={() => void start.retry()} busy={start.busy} />
         </div>
       )}
+      {canConvert(lead.state) && can('readLeadRouting') && (
+        <Button variant={lead.state === 'opened' ? 'secondary' : 'primary'} onClick={() => go('lead-convert', { leadId: lead.leadId })}>
+          Convert this lead
+        </Button>
+      )}
       {canMarkLost(lead.state) && can('markLeadLost') && <MarkLost leadId={lead.leadId} />}
     </div>
   );
 }
 /** "Mark lost" with the reason box (EP-28-S11). The server gives the sentence for an empty reason. */
-function MarkLost({ leadId }: { leadId: string }) {
+export function MarkLost({ leadId }: { leadId: string }) {
   const [reason, setReason] = useState('');
   const lose = useAction(markLeadLost);
   const submit = (e: FormEvent) => {

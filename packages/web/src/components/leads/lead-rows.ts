@@ -33,6 +33,8 @@ export function slaLine(row: Pick<LeadRow, 'sla'>): { label: string; late: boole
 }
 /** "Mark lost" is offered while the lead is still open; a converted or lost lead keeps its state (EP-28-S11). */
 export const canMarkLost = (state: LeadRow['state']): boolean => state !== 'converted' && state !== 'lost';
+/** The convert screen is offered once the lead has been looked at and until it is lost (EP-30-S3). */
+export const canConvert = (state: LeadRow['state']): boolean => state === 'opened' || state === 'being_worked' || state === 'converted';
 /** "45.5000 g" from the server's four-decimal string; empty when no weight was given (EP-28-S3 AC4, AC5). */
 export const weightLabel = (approxWeightG: string | null): string => (approxWeightG === null ? '' : `${approxWeightG} g`);
 /** True once the typed phone has 10 or more digits, the point where the form asks for a known customer (EP-28-S5 AC3). */

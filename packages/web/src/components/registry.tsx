@@ -5,6 +5,7 @@ import { JobTracker } from './jobs/JobTracker';
 import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
+import { LeadConvert } from './leads/LeadConvert';
 import { LeadCreate } from './leads/LeadCreate';
 import { LeadInbox } from './leads/LeadInbox';
 import { LeadReview } from './leads/LeadReview';
@@ -42,6 +43,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   leads: LeadInbox,
   'lead-create': LeadCreate,
   'lead-review': LeadReview,
+  'lead-convert': LeadConvert,
   'order-copy': OrderCopyPage,
   'job-tracker': JobTracker,
   stock: ShowroomStock,
