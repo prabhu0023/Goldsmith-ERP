@@ -13,7 +13,7 @@ remembers each staff member's last scale, and gives the server one ceiling funct
 
 - Layer: B · Master data
 - Milestone: M2 Masters
-- Prototype status: Partial. `Scale {id, name, readabilityG, capacityG}`, owner-only `upsertScale`, `rememberScale` / `lastScaleId`, the `scales` screen and `computeCeiling` exist; there is no counter assignment, no retire, no capacity check on weighings, and editing a scale silently changes the ceilings of open parcels.
+- Prototype status: Partial. `Scale {id, name, readabilityG, capacityG}`, owner-only `upsertScale`, `rememberScale` / `lastScaleId`, the `scales` screen and `computeCeiling` exist; there is no counter assignment, no retire, no capacity check on weighings, and editing a scale silently changes the ceilings of open parcels. (Built since: the server registry, ceiling, picker memory, capacity warning, and the owner's register, edit and retire with audit. The owner assigns a counter to a scale as typed text; the picker does not use it yet, FU-EP14-02.)
 
 ## 3. Roles involved
 
@@ -145,7 +145,7 @@ None. Scale changes are rare owner actions. A changed readability affects ceilin
 
 ## 16. Risks
 
-- Risk: an owner corrects a readability while parcels are open, and their verdicts flip without anyone noticing. Mitigation: decide the open-parcel rule (snapshot readability on each weighing, or block edits while used) and audit every change.
+- Risk: an owner corrects a readability while parcels are open, and their verdicts flip without anyone noticing. Mitigation: decided (user, this session): block edits of the readability, and retiring, while an open parcel has a weighing on the scale; audit every change.
 - Risk: the 0.0001 g integer unit cannot hold 0.00005 g half-steps, so the ceiling is rounded and the mockup's 0.0007 g differs from the true 0.00065 g. Mitigation: settle G10 with EP-02 and EP-23 before building the ceiling.
 - Risk: real shop scales differ from the seed values. Mitigation: collect the real readabilities and capacities before launch (EP-41).
 - Risk: staff pick the wrong scale because the remembered one is stale after moving counters. Mitigation: show the picked scale name beside every weight field and reset the memory at sign-out.
@@ -156,9 +156,9 @@ None. Scale changes are rare owner actions. A changed readability affects ceilin
 - G10: should the stored unit be 0.0001 g as PRODUCTION-SCOPE §5 says, or a finer unit (the prototype uses 0.00001 g), or a doubled half-step unit, so the ceiling is exact? How is 0.00065 g displayed (mockup 14 rounds it to 0.0007 g)? Decided (user, 2026-12-01): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The user chose the exact display over mockup 14's rounded "0.0007 g". See docs/setup/scales.md.
 - What are the exact readabilities and capacities of the real scales in the shop? (SCOPE-ANALYSIS App. E "Still genuinely open")
 - D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? Decided (user, 2026-12-01): typed by hand for now; reading from the balance comes later in EP-36, once a weighing scale API is found. The registry stores no model, port or serial number.
-- When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one?
+- When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one? Decided (user, this session): neither. The edit is refused while the scale is in use: an Update Scale that changes readability on a scale with open parcels (not yet released) that have weighings on it is refused with a sentence naming the open parcels, with no schema change and no audit entry on refusal. Retiring a scale follows the same rule (EP-14-S7). The alternative, (a) keep the old readability on each weighing (`readability_at_weighing` on weighings and pieces, filled at save time), is a possible later change: FU-EP14-01. See docs/setup/scales.md.
 - Should the registry hold calibration dates and block a scale past its calibration date?
-- Is a scale tied to one counter, or can any staff use any scale?
+- Is a scale tied to one counter, or can any staff use any scale? Open; any staff member may still pick any active scale. Decided (user, this session): S8 is built owner-side only (the owner types a counter on a scale; staff have no counter yet), so the picker keeps name order until staff have one (FU-EP14-02).
 
 ## 18. Candidate stories
 

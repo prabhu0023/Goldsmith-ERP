@@ -94,6 +94,29 @@ describe('operation contract (EP-03-S1)', () => {
     expect(contract.computeCeiling.input.safeParse({ weighings: weighings(5001) }).success).toBe(false);
     expect(contract.setMyLastScale.input.safeParse({ scaleId: '  ' }).success).toBe(false);
   });
+  it('EP-14: the owner operations take the typed fields and refuse any the server sets', () => {
+    expect(contract.createScale.kind).toBe('create');
+    expect(contract.updateScale.kind).toBe('command');
+    expect(contract.updateScaleStatus.kind).toBe('command');
+    const fields = { name: 'Counter 2 balance', readability: '0.001', capacity: '200' };
+    expect(contract.createScale.input.safeParse(fields).success).toBe(true);
+    for (const extra of [{ id: 'SC-9' }, { status: 'retired' }, { version: 3 }, { locationId: 'x' }, { shopId: 'x' }]) {
+      expect(contract.createScale.input.safeParse({ ...fields, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(contract.createScale.input.safeParse({ ...fields, capacity: 200 }).success).toBe(false);
+    expect(contract.updateScale.input.safeParse({ ...fields, scaleId: 'SC-001', version: 1 }).success).toBe(true);
+    expect(contract.updateScale.input.safeParse({ ...fields, scaleId: 'SC-001' }).success).toBe(false);
+    expect(contract.updateScaleStatus.input.safeParse({ scaleId: 'SC-001', version: 1, status: 'retired' }).success).toBe(true);
+    expect(contract.updateScaleStatus.input.safeParse({ scaleId: 'SC-001', version: 1, status: 'sold' }).success).toBe(false);
+  });
+  it('EP-14-S8: the assignment takes a scale, a version and a counter or null, and nothing else', () => {
+    expect(contract.updateScaleAssignment.kind).toBe('command');
+    const ok = { scaleId: 'SC-001', version: 1, counterKey: 'Counter 2' };
+    expect(contract.updateScaleAssignment.input.safeParse(ok).success).toBe(true);
+    expect(contract.updateScaleAssignment.input.safeParse({ ...ok, counterKey: null }).success).toBe(true);
+    expect(contract.updateScaleAssignment.input.safeParse({ scaleId: 'SC-001', version: 1 }).success).toBe(false);
+    expect(contract.updateScaleAssignment.input.safeParse({ ...ok, branch: 'B1' }).success).toBe(false);
+  });
   it('does not expose prototype-only actions such as rememberScale (EP-03-S3)', () => {
     expect('rememberScale' in contract).toBe(false);
   });

@@ -182,7 +182,7 @@ Role note: stories where the server stores, freezes, restores, pushes or seriali
 ## EP-24-S8: Owner can see open problems as blocking cards
 
 - **Story ID:** EP-24-S8
-- **Status:** Partial: the Decisions card shows on the prototype decisions screen; the wired route is EP-32 (FU-EP24-06)
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** Owner can see open problems as blocking cards
 - **As a:** Owner
 - **I want:** a List Open problems read, oldest first, with raiser, role, target and text, that feeds one blocking card per open problem in "NOTHING MOVES UNTIL YOU ANSWER" on `decisions`, and a Read Problems on a target that feeds the problem banner on `parcel-match`, `parcel-clear`, `stock` and `k-jobs`

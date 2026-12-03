@@ -209,7 +209,7 @@ Role note: stories where the server stores, times, checks, notifies or audits on
 ## EP-28-S9: System can mark a lead late and notify staff then the owner
 
 - **Story ID:** EP-28-S9
-- **Status:** Partial: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** System can mark a lead late and notify staff then the owner
 - **As a:** System
 - **I want:** the EP-10-S5 breach job to call a Mark lead late service function that re-checks the lead, sets `slaBreachedAt`, writes the audit entry and emits the passed-SLA event, which EP-11 turns into notices for the audience in `settings.lateLeadAudience`
@@ -309,7 +309,7 @@ Role note: stories where the server stores, times, checks, notifies or audits on
 ## EP-28-S13: Staff can see new and late leads arrive live
 
 - **Story ID:** EP-28-S13
-- **Status:** Partial: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** Staff can see new and late leads arrive live
 - **As a:** Staff
 - **I want:** every open `leads` inbox, the `leads` rail badge and the late-leads card on `decisions` to update by themselves when a lead is created, marked late, started or closed by anyone

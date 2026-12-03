@@ -51,7 +51,7 @@ Karigar portal (EP-20): the `k-jobs` phone screen, its operations, sentences and
 Customers (EP-17): operations, consent, phone matching, erase and the acceptance map are in [docs/setup/customers.md](docs/setup/customers.md).
 Leads (EP-28, EP-29): manual intake, automatic WhatsApp and email (SES) intake, review and keep, inbox, SLA, decisions and the acceptance map are in [docs/setup/leads.md](docs/setup/leads.md).
 Lead conversion (EP-30): link a lead line to an in-stock piece or send it to make; the operations, rules and acceptance map are in the EP-30 section of [docs/setup/leads.md](docs/setup/leads.md#ep-30-lead-conversion).
-Scale registry (EP-14): the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
+Scale registry (EP-14): the owner's register, edit and retire of scales with their audit entries, the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
 Parcel intake and tagging (EP-21): arrival, trays, tags, photos, checks, send-back, freeze, live tags and presence, with the acceptance map, are in [docs/setup/parcels.md](docs/setup/parcels.md).
 Stock and piece lifecycle (EP-22): the six states, the one transition function, the stock screen, live stock events and the acceptance map are in [docs/setup/stock.md](docs/setup/stock.md).
 
@@ -68,6 +68,7 @@ Notifications (EP-11: rules per event, channels, templates, Gmail email, the Wha
 WhatsApp (EP-12: Meta WhatsApp Cloud API, `WHATSAPP_*` variables, templates, sends, the signed webhook, opt-out and receipts) is described in [docs/setup/whatsapp.md](docs/setup/whatsapp.md).
 
 Wishes (EP-33: the birthday and anniversary queue, Send now, the 9 am auto-send, senders, message versions, preview and the sent list) are described in [docs/setup/wishes.md](docs/setup/wishes.md).
+Decisions (EP-32: the owner's home with the exception queue, what went through today, the rules panel, where the gold is, karigars worst first, the ageing alert and the live badge) is described in [docs/setup/decisions.md](docs/setup/decisions.md).
 Staff Today home (EP-31: the "needs you now" cards and their order, the start tiles, the showcase figures, today's wishes, piece search, live follow and the acceptance map) is described in [docs/setup/today.md](docs/setup/today.md).
 
 File storage (EP-09): `npm run storage:up && npm run storage:create` starts the local S3-compatible store (SeaweedFS) and creates the lane's buckets; add the `STORAGE_*` lines from [docs/setup/files.md](docs/setup/files.md) to `.env`. Routes, limits, roles and open items are in that file.

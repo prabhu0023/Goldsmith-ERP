@@ -90,7 +90,7 @@ export const LIVE_CATALOGUE = {
     audience: ({ karigarUserId }) => ({
       channels: karigarUserId === null ? [STAFF, OWNER] : [STAFF, OWNER, userChannel(karigarUserId)],
     }),
-    refreshesBadges: false,
+    refreshesBadges: true,
   }),
   'parcel.handed_over': entry<NoParams>({
     topic: 'parcel.handed_over',
@@ -141,7 +141,7 @@ export const LIVE_CATALOGUE = {
     name: 'Setting changed',
     entityType: 'setting',
     audience: () => ({ channels: [STAFF, OWNER] }),
-    refreshesBadges: false,
+    refreshesBadges: true,
   }),
   // G26 accepted (EP-22, Q2): emitted by the piece transition module only. The entity id is the
   // parcel code (parcel version) for a release, else the tag number (piece version).

@@ -162,6 +162,11 @@ export const OPERATION_AUDIT_KINDS = {
   readCustodySummary: null,
   readGoldWithKarigar: null,
   listScales: null,
+  // EP-14: register and edit write one entry each; a retire or a reactivation writes its own kind. A save of the stored values writes none.
+  createScale: ['scale_added'],
+  updateScale: ['scale_edited'],
+  updateScaleStatus: ['scale_retired', 'scale_reactivated'],
+  updateScaleAssignment: ['scale_assigned'],
   readMyLastScale: null,
   setMyLastScale: null,
   computeCeiling: null,
@@ -250,6 +255,11 @@ export const OPERATION_AUDIT_KINDS = {
   clearProblem: ['problem_cleared', 'piece_state_changed'],
   listOpenProblems: null,
   readProblemsOn: null,
+  readOwnerQueue: null,
+  readWentThroughToday: null,
+  readGoldLocations: null,
+  listKarigarsWorstFirst: null,
+  readAgeingAlert: null,
   // Staff Today home (EP-31): reads, not audited.
   readTodayCards: null,
   readShowcaseFigures: null,

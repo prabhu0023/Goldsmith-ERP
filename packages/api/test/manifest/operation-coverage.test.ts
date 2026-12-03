@@ -187,11 +187,21 @@ const MANIFEST: Record<string, Row> = {
   createOpeningEntry: row('pool/opening-entry.test.ts', 'pool/opening-entry.test.ts', 'pool/opening-entry.test.ts', 'pool/opening-entry.test.ts'),
   createReturnEntry: row('pool/return-entry.test.ts', 'pool/return-entry.test.ts', 'pool/return-entry.test.ts', 'pool/return-entry.test.ts'),
   createAdjustmentEntry: row('pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts'),
+  // Decisions home (EP-32)
+  readOwnerQueue: row('decisions/decisions-live.test.ts', { na: ok }, { na: 'no business rule; an empty shop answers no cards (decisions/decisions-live.test.ts)' }, 'decisions/owner-only.test.ts'),
+  readWentThroughToday: row('decisions/went-through.test.ts', { na: ok }, { na: 'no business rule; a quiet day answers zeros (decisions/went-through.test.ts)' }, 'decisions/owner-only.test.ts'),
+  readGoldLocations: row('decisions/gold-locations.test.ts', { na: ok }, { na: 'no business rule; an empty shop answers 0.0000 g in every place (decisions/gold-locations.test.ts)' }, 'decisions/owner-only.test.ts'),
+  listKarigarsWorstFirst: row('decisions/karigars-worst-first.test.ts', { na: ok }, { na: 'no business rule; no measured karigar answers empty groups (decisions/karigars-worst-first.test.ts)' }, 'decisions/owner-only.test.ts'),
+  readAgeingAlert: row('decisions/ageing.test.ts', { na: ok }, { na: 'no business rule; nothing ageing answers no alert (decisions/ageing.test.ts)' }, 'decisions/owner-only.test.ts'),
   readCustodySummary: row('pool/custody.test.ts', { na: ok }, { na: 'no business rule; a staff or karigar refusal is the permission column (pool/custody.test.ts)' }, 'pool/custody.test.ts'),
   readGoldWithKarigar: row('pool/custody.test.ts', 'pool/custody.test.ts', 'pool/custody.test.ts', 'pool/custody.test.ts'),
   // Scale registry
   listScales: row('scales/list-scales.test.ts', 'scales/list-scales.test.ts', { na: 'no business rule; retired scales are filtered, not refused (scales/list-scales.test.ts)' }),
   readMyLastScale: row('scales/last-scale.test.ts', { na: ok }, { na: 'no business rule; an ended session, an expired one or a retired scale answers scaleId: null (scales/last-scale.test.ts)' }),
+  createScale: row('scales/create-scale.test.ts', 'scales/create-scale.test.ts', { na: 'no business rule beyond validation; a repeated key answers the first result (scales/create-scale.test.ts)' }, 'scales/scale-owner-only.test.ts'),
+  updateScale: row('scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/scale-owner-only.test.ts'),
+  updateScaleStatus: row('scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/scale-owner-only.test.ts'),
+  updateScaleAssignment: row('scales/update-scale-assignment.test.ts', 'scales/update-scale-assignment.test.ts', 'scales/update-scale-assignment.test.ts', 'scales/scale-owner-only.test.ts'),
   setMyLastScale: row('scales/last-scale.test.ts', 'scales/last-scale.test.ts', 'scales/last-scale.test.ts'),
   computeCeiling: row('scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts'),
   // Settings and audit

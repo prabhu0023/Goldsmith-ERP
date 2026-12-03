@@ -1,6 +1,7 @@
 import { prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { OwnerDecisions } from './home/OwnerDecisions';
 import { StaffToday } from './home/StaffToday';
 import { JobTracker } from './jobs/JobTracker';
 import { Wishes } from './marketing/Wishes';
@@ -28,6 +29,7 @@ import { EditPropose } from './stock/EditPropose';
 import { ScrapDecision } from './stock/ScrapDecision';
 import { ShowroomStock } from './stock/ShowroomStock';
 import { StockOut } from './stock/StockOut';
+import { ScalesRules } from './settings/ScalesRules';
 import { SecurityLog } from './settings/SecurityLog';
 import { ShopSettings } from './settings/ShopSettings';
 import { NotWiredYet } from './shell/NotWiredYet';
@@ -42,6 +44,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'karigar-new': OnboardKarigar,
   security: SecurityLog,
   'shop-settings': ShopSettings,
+  scales: ScalesRules,
   'metal-pool': MetalPoolPage,
   leads: LeadInbox,
   'lead-create': LeadCreate,
@@ -62,8 +65,11 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
   wishes: Wishes,
+  decisions: OwnerDecisions,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);
+/** Whether a route runs a wired screen (not the prototype and not the not-wired page). */
+export const isWiredRoute = (id: RouteId): boolean => Boolean(wiredScreens[id]);
 /** Route id -> screen: wired first, then the prototype seam, else the not-wired page. */
 export const screenFor = (id: RouteId): ComponentType => wiredScreens[id] ?? prototypeScreens[id] ?? NotWiredYet;
