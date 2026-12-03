@@ -35,7 +35,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
-| [EP-30](stories/EP-30-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
+| [EP-30](stories/EP-30-stories.md) | 9 | 7 | 2 | 0 | 0 | 0 |
 | [EP-31](stories/EP-31-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 309 | 92 | 138 | 8 | 39 |
+| Total | 586 | 316 | 94 | 129 | 8 | 39 |
 
 ## Partial stories
 
@@ -120,6 +120,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).
 - EP-29-S1 System can store inbound messages with channel, sender and attachments: no ParseRun table or confidence score; no AI parser (user decision 2026-12-02).
+- EP-30-S4 Staff can link a line to an in-stock piece without reserving it: the link takes no Idempotency-Key (a repeat is refused as already routed, plan decision, FU-EP30-02)
+- EP-30-S5 Staff can send a line to make through an order copy: the return to `lead-convert` with `sent` after a send runs on a click and no test covers it (the notice and line texts and the refetch are tested)
 - EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions` and dropping wished customers from "SAY HAPPY BIRTHDAY" on `today`) waits for the EP-32-S7 and EP-31-S9 home cards; `listSentWishes.todayCount` and the per-row wish state are built (FU-EP33-01).
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
