@@ -10,12 +10,10 @@ import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { ScalesRules } from '../components/settings/ScalesRules';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
-import { ScrapDecision } from '../components/stock/ScrapDecision';
 
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   decisions: OwnerDecisions,
-  'scrap-decision': ScrapDecision,
   scales: ScalesRules,
   broadcast: Broadcast,
   catalogue: CatalogueShare,

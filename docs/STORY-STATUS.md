@@ -23,7 +23,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
 | [EP-16](stories/EP-16-stories.md) | 13 | 6 | 7 | 0 | 0 | 0 |
 | [EP-17](stories/EP-17-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
-| [EP-18](stories/EP-18-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
+| [EP-18](stories/EP-18-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 5 | 6 | 2 | 2 | 0 |
 | [EP-21](stories/EP-21-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
@@ -32,7 +32,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-24](stories/EP-24-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 13 | 1 | 0 | 0 | 0 |
 | [EP-26](stories/EP-26-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
-| [EP-27](stories/EP-27-stories.md) | 11 | 0 | 0 | 11 | 0 | 0 |
+| [EP-27](stories/EP-27-stories.md) | 11 | 7 | 4 | 0 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 10 | 3 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
 | [EP-30](stories/EP-30-stories.md) | 9 | 7 | 2 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 328 | 94 | 117 | 8 | 39 |
+| Total | 586 | 336 | 97 | 106 | 8 | 39 |
 
 ## Partial stories
 
@@ -89,7 +89,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-16-S12 Karigar can see their own profile: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
-- EP-18-S6 System can post a recovery entry inside a scrap decision: AC1 and AC2 need the scrap decision of EP-27; Post Recovery is built and tested with a test caller (FU-044).
 - EP-19-S3 Staff can build an order copy without a lead: AC2 "Add a photo" is not on the web screen (no web upload client yet); the create takes reference image file codes and attaches them (FU-073). The lead path (`leadId`) stays the prototype builder until EP-30.
 - EP-19-S4 Staff can pick a karigar and due date with suggested gold shown: the hint reads "161.1200 g suggested · 160.0000 g target + 0.7% wastage", without "her", because no gender is stored (FU-076).
 - EP-19-S5 Karigar can receive the sent job: the reminder and new-job notifications are outbox rows only until EP-11 delivers them, and the karigar screen that shows the job is EP-20 (EP-11, EP-20).
@@ -114,7 +113,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-23-S7 System can stop a mismatched parcel and notify the owner: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
 - EP-24-S8 Owner can see open problems as blocking cards: the Decisions card shows on the prototype decisions screen; the wired route is EP-32 (FU-EP24-06)
 - EP-25-S4 Owner can see open proposals with old value, new value and reason: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue); the Decisions card on `decisions` waits for EP-32 (FU-EP25-03). Tests: docs/setup/edits.md, acceptance map.
-- EP-26-S10 System can freeze a billed piece's weights against every role: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 waits for EP-27, FU-EP26-05
+- EP-26-S10 System can freeze a billed piece's weights against every role: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 is refused and tested by EP-27 (docs/setup/scrap.md), the owner and staff test is left, FU-EP26-05
+- EP-27-S4 System can park a requested piece with the owner: AC1 asks for `prevStatus` `in_stock`; the database check allows it only on a stopped piece, so it stays empty and the earlier state is the transition's `from_status` (FU-EP27-01). The rest is built. Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S5 Owner can see pending scrap requests with days in stock and pure gold: the detail, the pending list and the owner's reads are built; the card on `decisions` waits for EP-32 (FU-EP27-04). Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S9 Owner can start a scrap from the "Melt and remake" action on the ageing alert: the aged list, the pick list and one request per piece are built; the "Melt and remake" button and the ageing alert are EP-32, so AC5 waits for it (FU-EP27-04, FU-057). Tests: docs/setup/scrap.md, acceptance map.
+- EP-27-S10 System can push scrap requests and decisions live: the push of a scrap and the web refetch are built; the request and decline pushes (AC1, and the request and decline parts of AC2 and AC3) wait for the owner's answer on G26 (Q1, FU-EP27-05). Tests: docs/setup/scrap.md, acceptance map.
 - EP-28-S8 System can compute the SLA in shop hours on the server: AC5 shop-hours half waits for EP-13-S11 shop hours; the SLA counts clock hours (FU-EP28-02).
 - EP-28-S9 System can mark a lead late and notify staff then the owner: AC5 Decisions card waits for EP-32; `readLateLeads` returns the data (FU-EP28-03).
 - EP-28-S13 Staff can see new and late leads arrive live: AC2 Decisions card count waits for EP-32; the inbox half is built (FU-EP28-03).

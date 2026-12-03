@@ -187,6 +187,18 @@ describe('permission list (EP-05-S1)', () => {
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('createOrderCopyAndJob');
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('handOver');
   });
+  it('EP-27: the scrap decisions are ported out of PLANNED_OPERATIONS; the owner alone decides and reads the queues, a karigar is refused', () => {
+    for (const op of ['ownerScrap', 'ownerDeclineScrap', 'listPendingScrapRequests', 'listAgedPieces']) {
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+      expect(roleMay('owner', op), `owner ${op}`).toBe(true);
+      expect(roleMay('staff', op), `staff ${op}`).toBe(false);
+      expect(roleMay('karigar', op), `karigar ${op}`).toBe(false);
+    }
+    expect(refusalFor('ownerScrap')).toBe('Only the owner can mark a piece as scrap.');
+    expect(refusalFor('ownerDeclineScrap')).toBe('Only the owner can decline a scrap request.');
+    expect(refusalFor('listAgedPieces')).toBe('Only the owner can see the pieces sitting too long.');
+    expect(refusalFor('listPendingScrapRequests')).toBe('Only the owner can see the scrap requests waiting for him.');
+  });
   it('EP-21: the shop floor records arrivals and reads parcels; a karigar is refused', () => {
     for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'listParcels', 'readParcel']) {
       expect(roleMay('owner', op), op).toBe(true);

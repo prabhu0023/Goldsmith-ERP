@@ -142,6 +142,14 @@ export const OPERATION_AUDIT_KINDS = {
   // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22) and one
   // edit_voided per open edit proposal on a piece sold (EP-25-S11, EP-26-S8).
   stockOut: ['stock_out', 'piece_state_changed', 'edit_voided'],
+  // EP-27: a request writes its own entry plus the piece's move to with_owner (EP-22); the reads write none.
+  requestScrap: ['scrap_requested', 'piece_state_changed'],
+  readScrapRequest: null,
+  listPendingScrapRequests: null,
+  // EP-27: scrapping writes its own entry, the piece's move (EP-22) and one edit_voided per open edit it voids; a decline writes its entry and the move back.
+  ownerScrap: ['scrap_marked', 'piece_state_changed', 'edit_voided'],
+  ownerDeclineScrap: ['scrap_declined', 'piece_state_changed'],
+  listAgedPieces: null,
   listSellers: null,
   listStockOuts: null,
   readStockOut: null,

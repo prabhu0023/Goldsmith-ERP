@@ -232,7 +232,7 @@ Role note: stories where the server stores, checks, locks, counts or audits on i
 ## EP-26-S10: System can freeze a billed piece's weights against every role
 
 - **Story ID:** EP-26-S10
-- **Status:** Partial: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 waits for EP-27, FU-EP26-05
+- **Status:** Partial: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 is refused and tested by EP-27 (docs/setup/scrap.md), the owner and staff test is left, FU-EP26-05
 - **Title:** System can freeze a billed piece's weights against every role
 - **As a:** System
 - **I want:** every write path that touches piece weights, purity, HUID, stone count, name or state (edit propose, edit apply, tag save, problem raise, scrap request) to refuse a `billed` piece, with no override for the owner

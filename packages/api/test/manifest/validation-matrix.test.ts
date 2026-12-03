@@ -22,6 +22,7 @@ const NO_REQUIRED_INPUT = [
 it('lists the operations with no required input, so a new required field joins the loop', () => {
   expect(NO_REQUIRED_INPUT).toEqual([
     'countSoldOutDesigns',
+    'listAgedPieces',
     'listAuditEntries',
     'listCustomers',
     'listDeletionRequests',
@@ -34,6 +35,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listMyNotifications',
     'listOpenProblems',
     'listParcels',
+    'listPendingScrapRequests',
     'listPieces',
     'listPoolEntries',
     'listScales',

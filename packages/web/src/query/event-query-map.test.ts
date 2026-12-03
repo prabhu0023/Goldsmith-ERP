@@ -122,6 +122,22 @@ describe('event to query map (S8 AC2)', () => {
       expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listEditProposals', 'readEditProposal', 'listPieceEditHistory']));
     }
   });
+  it('EP-27-S10: a scrap refetches the request, the owner\'s pending list, the aged list, the stock reads, the edit reads and the badges', () => {
+    for (const op of ['readScrapRequest', 'listPendingScrapRequests', 'listAgedPieces'] as const) expect(REAL_READS).toContain(op);
+    expect(opsOf('piece.scrapped')).toEqual(
+      expect.arrayContaining([
+        'readScrapRequest',
+        'listPendingScrapRequests',
+        'listAgedPieces',
+        'listPieces',
+        'readStockTotals',
+        'listEditProposals',
+        'readEditProposal',
+        'listPieceEditHistory',
+        'readRailBadges',
+      ]),
+    );
+  });
   it('edit applied refetches that piece by its tag', () => {
     expect(queriesForEvent(envelope('edit.applied'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
   });

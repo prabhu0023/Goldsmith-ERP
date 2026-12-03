@@ -58,6 +58,7 @@ export * from './domain/problems.js';
 export * from './domain/rail-badge-rules.js';
 export * from './domain/reference-data.js';
 export * from './domain/scale-registry.js';
+export * from './domain/scrap.js';
 export * from './domain/shop-time.js';
 export * from './domain/sign-in-rules.js';
 export * from './domain/tag-rules.js';
