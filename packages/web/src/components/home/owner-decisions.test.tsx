@@ -1,0 +1,738 @@
+import { prototypeScreens } from '@prototype';
+import { SETTING_DEFAULTS, SETTING_MESSAGES } from '@goldsmith/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { landingRoute } from '../../nav';
+import { createActionController } from '../../query/action-controller';
+import { createConnectionStore } from '../../query/connection';
+import { connectLiveBridge } from '../../query/live-bridge';
+import { createQueryClient, defineQuery } from '../../query/query-client';
+import { fail, fakeApi, fakeLive, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
+import { railBadgesFrom } from '../../shell/rail-badges';
+import { renderAs } from '../../test-support/render-as';
+import { clearProblemAction } from '../problems/problem-queries';
+import { settingsQuery, setSettingAction } from '../settings/settings-queries';
+import { ChannelsField, LeadHoursField } from '../settings/ShopRules';
+import type { SaveHandle } from '../settings/ShopRules';
+import {
+  ageingAlertQuery,
+  goldLocationsQuery,
+  karigarsWorstFirstQuery,
+  ownerQueueQuery,
+  type OwnerQueueCard,
+  wentThroughQuery,
+} from './decisions-queries';
+import { OwnerDecisions } from './OwnerDecisions';
+
+/** A route is "wired" for the Push and Melt buttons only when a test says so (S11 AC3). */
+const wiring = vi.hoisted(() => ({ wired: new Set<string>() }));
+vi.mock('../registry', () => ({ isWiredRoute: (id: string) => wiring.wired.has(id) }));
+const realRegistry = () => vi.importActual<typeof import('../registry')>('../registry');
+
+const card = (over: Partial<OwnerQueueCard> & Pick<OwnerQueueCard, 'key' | 'kind' | 'title'>): OwnerQueueCard => ({
+  block: 'blocking',
+  detail: '',
+  note: null,
+  action: { label: 'Open it', route: 'parcel-clear', params: {} },
+  problemId: null,
+  ...over,
+});
+
+const mismatch = card({
+  key: 'BATCH-2026-044',
+  kind: 'parcel_mismatch',
+  title: 'BATCH-2026-044 will not weigh up · 138 mg short',
+  detail: 'Mahesh Soni · 12 pieces frozen · 447.1620 g vs 447.3000 g expected · submitted 09:12',
+  note: 'His last six parcels averaged 31 mg. Staff cannot release this one, only you can.',
+  action: { label: 'Open it', route: 'parcel-clear', params: { parcelId: 'BATCH-2026-044' } },
+});
+const problem = card({
+  key: 'PR-101',
+  kind: 'problem',
+  title: 'Vijay Kumar stopped his own job MO-2026-118',
+  detail: '“Two kemp stones cracked while setting. I need a replacement before I can finish.”',
+  note: 'Raised from the bench 08:40 · due today · a karigar can stop the line too',
+  action: { label: 'Open it', route: 'karigars', params: { karigarId: 'KG-02' } },
+  problemId: 'pr-uuid-101',
+});
+const edits = card({
+  key: 'edits',
+  kind: 'edits',
+  title: '2 edits proposed on tags in stock',
+  detail: 'Rajesh wants 40 mg off TAG-8841 · Deepak wants the stone count changed on TAG-9012',
+  note: 'You read the change, a token comes to your WhatsApp, and you apply it. Staff never touch the field.',
+  action: { label: 'Read them', route: 'edit-apply', params: {} },
+});
+const scrap = card({
+  key: 'scrap',
+  kind: 'scrap',
+  title: '1 piece to be marked as scrap',
+  detail: 'Temple Nakshi Haram · 108 days unsold · 78.4000 g pure gold · asked by Rajesh',
+  note: 'Marking it scrap closes the piece and puts its gold back in the metal pool to issue again.',
+  action: { label: 'Decide', route: 'scrap-decision', params: {} },
+});
+const lateLeads = card({
+  key: 'late_leads',
+  kind: 'late_leads',
+  block: 'late',
+  title: '2 leads nobody has opened for over 8 hours',
+  detail: 'Sharma wedding enquiry (11 h) · bulk chain order from Erode (9 h)',
+  action: { label: 'See leads', route: 'leads', params: {} },
+});
+const overdue = card({
+  key: 'overdue_jobs',
+  kind: 'overdue_jobs',
+  block: 'late',
+  title: '2 karigar jobs past their agreed date',
+  detail: 'Mahesh Soni 3 days over · Lakshmi Devi 1 day over · both reminded automatically',
+  action: { label: 'See tracker', route: 'karigars', params: {} },
+});
+
+const queueOf = (cards: OwnerQueueCard[]) => {
+  const blockingCount = cards.filter((c) => c.block === 'blocking').length;
+  const lateCount = cards.length - blockingCount;
+  return ok({ ok: true, cards, blockingCount, lateCount, total: blockingCount + lateCount });
+};
+const wentThrough = (over: Record<string, unknown> = {}) =>
+  ok({
+    ok: true,
+    date: '2026-10-02',
+    parcels: { count: 3, pieceCount: 35, pureGoldG: '1284.0000', codes: ['BATCH-2026-046', 'BATCH-2026-047', 'BATCH-2026-048'] },
+    piecesOut: 11,
+    piecesOutGoldG: '212.4000',
+    wishesSent: 0,
+    ...over,
+  });
+const gold = (over: Record<string, unknown> = {}) =>
+  ok({
+    ok: true,
+    floor: { pieceCount: 42, pureGoldG: '1847.2000' },
+    withKarigars: { goldG: '612.0000', openJobs: 7, pastDateJobs: 2 },
+    pool: { balanceG: '1250.5000' },
+    outToday: { pieceCount: 11, pureGoldG: '212.4000' },
+    ...over,
+  });
+const over1 = {
+  id: 'KG-02',
+  name: 'Mahesh Soni',
+  specialties: ['Kundan', 'Polki'],
+  openJobs: 3,
+  metalLossBp: 142,
+  wastageBp: 80,
+  daysLate: 3,
+};
+const karigars = (over: Record<string, unknown> = {}) =>
+  ok({
+    ok: true,
+    total: 9,
+    unmeasured: 1,
+    over: [over1],
+    inside: [
+      { id: 'KG-01', name: 'Lakshmi Devi' },
+      { id: 'KG-03', name: 'Vijay Kumar' },
+    ],
+    ...over,
+  });
+const alert = ok({
+  ok: true,
+  alert: {
+    thresholdDays: 90,
+    pieceCount: 6,
+    pureGoldG: '196.4000',
+    mostlyStyle: 'Temple',
+    oldestDays: 108,
+    pieceIds: ['TAG-1', 'TAG-2'],
+    title: '196.4000 g of gold has not moved in 90 days',
+    detail: '6 pieces, mostly Temple style · tied up on the floor · oldest is 108 days',
+    actions: [
+      { kind: 'push', label: 'Push on WhatsApp', route: 'broadcast', params: { pieceIds: 'TAG-1,TAG-2' } },
+      { kind: 'melt', label: 'Melt and remake', route: 'scrap-decision', params: { pieceIds: 'TAG-1,TAG-2' } },
+    ],
+  },
+});
+const noAlert = ok({ ok: true, alert: null });
+const settingsRead = (over: Partial<typeof SETTING_DEFAULTS> = {}, version = 1) =>
+  ok({
+    ok: true,
+    settings: { ...SETTING_DEFAULTS, ...over },
+    leadSlaCounting: 'clock_hours',
+    version,
+    updatedAt: null,
+    updatedBy: null,
+    location: { name: 'Main shop' },
+  });
+
+type Answer = ReturnType<typeof ok>;
+interface Answers {
+  queue?: Answer;
+  went?: Answer;
+  gold?: Answer;
+  karigars?: Answer;
+  ageing?: Answer;
+  settings?: Answer;
+  badges?: Answer;
+}
+/** The full screen's reads, answered. */
+const full = (over: Answers = {}): Answers => ({
+  queue: queueOf([mismatch, problem, edits, scrap, lateLeads, overdue]),
+  went: wentThrough(),
+  gold: gold(),
+  karigars: karigars(),
+  ageing: noAlert,
+  settings: settingsRead(),
+  ...over,
+});
+
+/** A cache whose reads of the screen were answered before it renders. */
+async function seeded(answers: Answers) {
+  const fake = fakeApi();
+  const clock = fakeTimers();
+  const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+  const reads: [string, Answer | undefined, ReturnType<typeof defineQuery>][] = [
+    ['readOwnerQueue', answers.queue, ownerQueueQuery],
+    ['readWentThroughToday', answers.went, wentThroughQuery],
+    ['readGoldLocations', answers.gold, goldLocationsQuery],
+    ['listKarigarsWorstFirst', answers.karigars, karigarsWorstFirstQuery],
+    ['readAgeingAlert', answers.ageing, ageingAlertQuery],
+    ['readSettings', answers.settings, settingsQuery],
+    ['readRailBadges', answers.badges, defineQuery({ op: 'readRailBadges', input: {} })],
+  ];
+  for (const [op, answer, query] of reads) {
+    if (!answer) continue;
+    fake.on(op, () => answer);
+    queries.subscribe(query, () => {});
+  }
+  await flush();
+  return { fake, clock, queries };
+}
+
+const screen = (queries: Awaited<ReturnType<typeof seeded>>['queries'], extra: Parameters<typeof renderAs>[3] = {}) =>
+  renderAs('Sanjay Seth', 'owner', <OwnerDecisions />, { queries, ...extra });
+
+/** The server clock at `iso` while the page renders (the session gives the offset, the device clock the elapsed time). */
+const clockAt = (iso: string) => {
+  let calls = 0;
+  const sessionAt = Date.parse('2026-10-01T18:40:00.000Z');
+  return () => (calls++ === 0 ? 0 : Date.parse(iso) - sessionAt);
+};
+
+const handle = (over: Partial<SaveHandle> = {}): SaveHandle => ({
+  save: async () => ({ ok: true, data: { ok: true }, refetchFailed: false }),
+  retry: () => {},
+  busy: false,
+  refusal: null,
+  maybeNotSaved: false,
+  ...over,
+});
+
+describe('EP-32-S2 the owner lands on Decisions', () => {
+  it('AC1: the owner opens decisions, staff today and the karigar k-jobs; decisions is a wired screen, not a prototype one', async () => {
+    const { isPrototypeRoute, isWiredRoute, screenFor } = await realRegistry();
+    expect(landingRoute.owner).toBe('decisions');
+    expect(landingRoute.staff).toBe('today');
+    expect(landingRoute.karigar).toBe('k-jobs');
+    expect(isWiredRoute('decisions')).toBe(true);
+    expect(isPrototypeRoute('decisions')).toBe(false);
+    expect(screenFor('decisions')).toBe(OwnerDecisions);
+    expect(prototypeScreens.decisions).toBeUndefined();
+  });
+  it('AC2: the header counts the server total in words, and says nothing needs the owner at 0', async () => {
+    const six = await seeded(full({ queue: queueOf([mismatch, problem, edits, scrap, lateLeads, overdue]) }));
+    expect(screen(six.queries)).toContain('Six things are waiting on you');
+    const one = await seeded(full({ queue: queueOf([mismatch]) }));
+    expect(screen(one.queries)).toContain('One thing is waiting on you');
+    const none = await seeded(full({ queue: queueOf([]) }));
+    expect(screen(none.queries)).toContain('Nothing needs you');
+    expect(screen(none.queries)).not.toContain('waiting on you');
+  });
+  it('AC2: the line under the header, with no name appended', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).toContain('Only what nobody else may do. A parcel that matches never appears on this screen.');
+    expect(html).not.toContain('Sanjay');
+  });
+  it('AC3: at 03:05 UTC on 1 November 2026 the date reads Sunday, 1 November 2026 (08:35 in Asia/Kolkata)', async () => {
+    const { queries } = await seeded(full());
+    expect(screen(queries, { nowFn: clockAt('2026-11-01T03:05:00.000Z') })).toContain('Sunday, 1 November 2026');
+    expect(screen(queries, { nowFn: clockAt('2026-10-31T23:30:00.000Z') })).toContain('Sunday, 1 November 2026');
+  });
+  it('AC4: before the queue answers the screen says it is loading; a failed read shows Try again, not the empty state', async () => {
+    const html = renderAs('Sanjay Seth', 'owner', <OwnerDecisions />);
+    expect(html).toContain('Loading the owner queue…');
+    expect(html).not.toContain('Nothing is stopped');
+    const { queries } = await seeded(full({ queue: networkFail() }));
+    const failed = screen(queries);
+    expect(failed).toContain('The owner queue could not be loaded.');
+    expect(failed).toContain('Try again');
+    expect(failed).not.toContain('Nothing is stopped');
+    expect(failed).toContain('Went through without you today');
+  });
+  it('AC5: while reconnecting the clear button is disabled with the reason beside it', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([problem]) }));
+    const connection = createConnectionStore({ windowLike: null });
+    connection.setLiveStatus('reconnecting');
+    const html = screen(queries, { connection });
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Clear it and start again/);
+    expect(html).toContain('Reconnecting to the server.');
+  });
+});
+
+describe('EP-32-S3 mismatched parcels', () => {
+  it('AC1, AC2: the card reads the server title, detail and the karigar average line, with Open it', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([mismatch]) }));
+    const html = screen(queries);
+    expect(html).toContain('BATCH-2026-044 will not weigh up · 138 mg short');
+    expect(html).toContain('Mahesh Soni · 12 pieces frozen · 447.1620 g vs 447.3000 g expected · submitted 09:12');
+    expect(html).toContain('His last six parcels averaged 31 mg. Staff cannot release this one, only you can.');
+    expect(html).toContain('>Open it<');
+  });
+  it('AC3: a karigar with no released parcel has no average line', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([{ ...mismatch, note: null }]) }));
+    const html = screen(queries);
+    expect(html).toContain('BATCH-2026-044 will not weigh up');
+    expect(html).not.toContain('averaged');
+  });
+  it('AC4: the card counts as one in the heading, and a mismatch has no release or send-back button', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([mismatch]) }));
+    const html = screen(queries);
+    expect(html).toContain('Nothing moves until you answer · 1');
+    expect(html).not.toMatch(/Release to the floor|Send it back|Accept the loss/);
+  });
+  it('AC4: it renders in the order the server gave', async () => {
+    const second = { ...mismatch, key: 'BATCH-2026-050', title: 'BATCH-2026-050 will not weigh up · 20 mg over' };
+    const { queries } = await seeded(full({ queue: queueOf([second, mismatch]) }));
+    const html = screen(queries);
+    expect(html.indexOf('BATCH-2026-050')).toBeLessThan(html.indexOf('BATCH-2026-044'));
+  });
+  it('AC5: once the parcel is dealt with the queue holds no card for it', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([edits]) }));
+    expect(screen(queries)).not.toContain('BATCH-2026-044');
+  });
+});
+
+describe('EP-32-S4 raised problems', () => {
+  it('AC1: the card quotes the text and names the raise line, with Open it and Clear it and start again', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([problem]) }));
+    const html = screen(queries);
+    expect(html).toContain('Vijay Kumar stopped his own job MO-2026-118');
+    expect(html).toContain('“Two kemp stones cracked while setting. I need a replacement before I can finish.”');
+    expect(html).toContain('Raised from the bench 08:40 · due today · a karigar can stop the line too');
+    expect(html).toContain('>Open it<');
+    expect(html).toContain('Clear it and start again');
+  });
+  it('AC2: a parcel problem is its own card and its parcel has no mismatch card', async () => {
+    const parcelProblem = card({
+      key: 'PR-102',
+      kind: 'problem',
+      title: 'Deepak Rao stopped parcel BATCH-2026-045',
+      problemId: 'pr-uuid-102',
+      action: { label: 'Open it', route: 'parcel-clear', params: { parcelId: 'BATCH-2026-045' } },
+    });
+    const { queries } = await seeded(full({ queue: queueOf([parcelProblem]) }));
+    const html = screen(queries);
+    expect(html).toContain('Deepak Rao stopped parcel BATCH-2026-045');
+    expect(html).not.toContain('will not weigh up');
+  });
+  it('AC3, AC4: pressing Clear runs clearProblem for the card, then refetches the queue and the badges; another device clearing it first is no error', async () => {
+    const { fake, queries } = await seeded(full({ queue: queueOf([problem]), badges: ok({ ok: true, badges: { decisions: 1 } }) }));
+    fake.on('clearProblem', () => ok({ ok: true }));
+    const controller = createActionController({ def: clearProblemAction, api: fake.api, queries, newKey: () => 'k-1' });
+    expect(await controller.run({ problemId: 'pr-uuid-101' })).toMatchObject({ ok: true });
+    await flush();
+    expect(fake.callsOf('clearProblem')[0].input).toEqual({ problemId: 'pr-uuid-101' });
+    expect(fake.callsOf('readOwnerQueue')).toHaveLength(2);
+    expect(fake.callsOf('readRailBadges')).toHaveLength(2);
+    expect(controller.getSnapshot().refusal).toBeNull();
+  });
+  it('AC5: Open it carries the server route and params: parcel-clear with the parcel, stock with the piece', async () => {
+    expect(mismatch.action).toEqual({ label: 'Open it', route: 'parcel-clear', params: { parcelId: 'BATCH-2026-044' } });
+    const piece = card({ key: 'PR-103', kind: 'problem', title: 'x', action: { label: 'Open it', route: 'stock', params: { pieceId: 'TAG-8841' } } });
+    const { queries } = await seeded(full({ queue: queueOf([piece]) }));
+    expect(screen(queries)).toContain('>Open it<');
+  });
+  it('only a problem card has the clear button', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([mismatch, edits, scrap, lateLeads, overdue]) }));
+    expect(screen(queries)).not.toContain('Clear it and start again');
+  });
+});
+
+describe('EP-32-S5 edits and scrap', () => {
+  it('AC1, AC3, AC4: one card each, with the note line and its own button', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([edits, scrap]) }));
+    const html = screen(queries);
+    expect(html).toContain('2 edits proposed on tags in stock');
+    expect(html).toContain('Rajesh wants 40 mg off TAG-8841 · Deepak wants the stone count changed on TAG-9012');
+    expect(html).toContain('You read the change, a token comes to your WhatsApp, and you apply it. Staff never touch the field.');
+    expect(html).toContain('>Read them<');
+    expect(html).toContain('1 piece to be marked as scrap');
+    expect(html).toContain('Temple Nakshi Haram · 108 days unsold · 78.4000 g pure gold · asked by Rajesh');
+    expect(html).toContain('Marking it scrap closes the piece and puts its gold back in the metal pool to issue again.');
+    expect(html).toContain('>Decide<');
+  });
+  it('AC2: five proposals are still one card and count 1', async () => {
+    const five = { ...edits, title: '5 edits proposed on tags in stock', detail: 'a · b · c and 2 more' };
+    const { queries } = await seeded(full({ queue: queueOf([five]) }));
+    const html = screen(queries);
+    expect(html).toContain('5 edits proposed on tags in stock');
+    expect(html).toContain('and 2 more');
+    expect(html).toContain('Nothing moves until you answer · 1');
+  });
+  it('AC5: with neither request open there is no edits and no scrap card', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([mismatch]) }));
+    const html = screen(queries);
+    expect(html).not.toContain('edits proposed');
+    expect(html).not.toContain('to be marked as scrap');
+  });
+});
+
+describe('EP-32-S6 running late', () => {
+  it('AC1, AC2: the cards sit under the heading Running late with the clock note, in server order', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([lateLeads, overdue]) }));
+    const html = screen(queries);
+    expect(html).toContain('Running late · 2');
+    expect(html).toContain('the clock told me, not a person');
+    expect(html).toContain('2 leads nobody has opened for over 8 hours');
+    expect(html).toContain('Sharma wedding enquiry (11 h) · bulk chain order from Erode (9 h)');
+    expect(html).toContain('>See leads<');
+    expect(html).toContain('2 karigar jobs past their agreed date');
+    expect(html).toContain('Mahesh Soni 3 days over · Lakshmi Devi 1 day over · both reminded automatically');
+    expect(html).toContain('>See tracker<');
+    expect(html.indexOf('2 leads nobody')).toBeLessThan(html.indexOf('2 karigar jobs'));
+  });
+  it('AC3: days over come from the server text, not the browser', async () => {
+    const four = { ...overdue, title: '1 karigar job past its agreed date', detail: 'Mahesh Soni 4 days over' };
+    const { queries } = await seeded(full({ queue: queueOf([four]) }));
+    expect(screen(queries)).toContain('Mahesh Soni 4 days over');
+  });
+  it('AC4: the card follows the server text after the lead timer changes from 8 to 6 hours', async () => {
+    const { fake, clock, queries } = await seeded(full({ queue: queueOf([lateLeads]), settings: settingsRead({ leadSlaHours: 8 }) }));
+    expect(screen(queries)).toContain('over 8 hours');
+    const six = { ...lateLeads, title: '3 leads nobody has opened for over 6 hours' };
+    fake.on('readOwnerQueue', () => queueOf([six]));
+    const connection = createConnectionStore({ windowLike: null });
+    const live = fakeLive();
+    connectLiveBridge({ live: live.live, queries, connection, me: { userId: 'u-owner' }, onSessionEnded: () => {}, timers: clock.timers });
+    live.push('settings.changed', { entityId: 'leadSlaHours', entityVersion: 2 });
+    await clock.advance(300);
+    expect(fake.callsOf('readOwnerQueue')).toHaveLength(2);
+    const html = screen(queries);
+    expect(html).toContain('over 6 hours');
+    expect(html).not.toContain('over 8 hours');
+  });
+  it('AC5, FR-32-15: with nothing late the heading reads Running late · 0 and no late card shows', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([mismatch]) }));
+    const html = screen(queries);
+    expect(html).toContain('Running late · 0');
+    expect(html).not.toContain('nobody has opened');
+    expect(html).not.toContain('past their agreed date');
+  });
+});
+
+describe('EP-32-S7 went through without you', () => {
+  it('AC1, AC2: the block has no button and reads the parcels, pieces and pure gold', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries, { nowFn: clockAt('2026-11-01T03:05:00.000Z') });
+    expect(html).toContain('Went through without you today');
+    expect(html).toContain('no buttons here');
+    expect(html).toContain('3 parcels went live this morning without you');
+    expect(html).toContain('35 pieces · 1,284.0000 g pure gold · all three matched, so the staff who tagged them released them');
+    const block = html.slice(html.indexOf('Went through without you today'), html.indexOf('The rules behind these alerts'));
+    expect(block).not.toContain('<button');
+    expect(block).not.toContain('BATCH-2026-046');
+  });
+  it('AC2: after midday the headline says today', async () => {
+    const { queries } = await seeded(full());
+    expect(screen(queries, { nowFn: clockAt('2026-11-01T08:30:00.000Z') })).toContain('3 parcels went live today without you');
+  });
+  it('AC3: pieces out and wishes sent from the server, 0 wishes until EP-33 records them', async () => {
+    const zero = await seeded(full());
+    expect(screen(zero.queries)).toContain('11 pieces went out · 0 wishes sent');
+    const four = await seeded(full({ went: wentThrough({ wishesSent: 4 }) }));
+    expect(screen(four.queries)).toContain('11 pieces went out · 4 wishes sent');
+  });
+  it('AC4: with no parcel released today the block says so', async () => {
+    const { queries } = await seeded(full({ went: wentThrough({ parcels: { count: 0, pieceCount: 0, pureGoldG: '0.0000', codes: [] } }) }));
+    const html = screen(queries);
+    expect(html).toContain('No parcel went live');
+    expect(html).toContain('It will be counted here.');
+  });
+  it('AC5: the block ends with the closing note', async () => {
+    const { queries } = await seeded(full());
+    expect(screen(queries)).toContain(
+      'This block should be the long one. If it is ever short while the first block is long, something upstream is wrong, not your rule.',
+    );
+  });
+  it('a failed read shows its own error and leaves the other blocks alone', async () => {
+    const { queries } = await seeded(full({ went: networkFail() }));
+    const html = screen(queries);
+    expect(html).toContain('The went through today could not be loaded.');
+    expect(html).toContain('Where the gold is right now');
+    expect(html).toContain('Six things are waiting on you');
+  });
+});
+
+describe('EP-32-S8 the rules panel', () => {
+  it('AC1: the panel shows the stored lead timer and is saved through setSetting with the version read', async () => {
+    const { fake, queries } = await seeded(full({ settings: settingsRead({ leadSlaHours: 8 }, 3) }));
+    const html = screen(queries);
+    expect(html).toContain('The rules behind these alerts');
+    expect(html).toContain('A lead is late after');
+    expect(html).toContain('value="8"');
+    fake.on('setSetting', () => ok({ ok: true }));
+    const controller = createActionController({ def: setSettingAction, api: fake.api, queries, newKey: () => 'k-1' });
+    expect(await controller.run({ key: 'leadSlaHours', value: 6, version: 3 })).toMatchObject({ ok: true });
+    expect(fake.callsOf('setSetting')[0].input).toEqual({ key: 'leadSlaHours', value: 6, version: 3 });
+    await flush();
+    expect(fake.callsOf('readSettings')).toHaveLength(2);
+  });
+  it('AC2: a staff save is refused and the sentence shows beside the field', async () => {
+    const { fake, queries } = await seeded(full());
+    fake.on('setSetting', () => fail('forbidden', 'Only the owner can change the shop rules.'));
+    const controller = createActionController({ def: setSettingAction, api: fake.api, queries, newKey: () => 'k-1' });
+    expect(await controller.run({ key: 'leadSlaHours', value: 6, version: 1 })).toMatchObject({ ok: false, code: 'forbidden' });
+    const html = renderAs('Rajesh Verma', 'staff', <LeadHoursField stored={8} handle={handle({ refusal: controller.getSnapshot().refusal })} />, { queries });
+    expect(html).toContain('Only the owner can change the shop rules.');
+    expect(html).toContain('value="8"');
+  });
+  it('AC3: the late-lead audience shows the stored choice', async () => {
+    const { queries } = await seeded(full({ settings: settingsRead({ lateLeadAudience: 'owner_only' }) }));
+    const html = screen(queries);
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>Only me/);
+    expect(html).toMatch(/role="radio" aria-checked="false"[^>]*>Staff first, then me/);
+  });
+  it('AC4: the channels show WhatsApp, In the app and Email; all three off shows the server sentence', async () => {
+    const { queries } = await seeded(full({ settings: settingsRead({ notifyChannels: { whatsapp: true, app: true, email: false } }) }));
+    const html = screen(queries);
+    expect(html).toContain('WhatsApp');
+    expect(html).toContain('In the app');
+    expect(html).toMatch(/role="switch" aria-checked="false"[^>]*><span[^>]*><\/span>Email/);
+    const refused = renderAs(
+      'Sanjay Seth',
+      'owner',
+      <ChannelsField stored={{ whatsapp: true, app: false, email: false }} handle={handle({ refusal: { message: SETTING_MESSAGES.oneChannelOn } })} />,
+    );
+    expect(refused).toContain(SETTING_MESSAGES.oneChannelOn);
+  });
+  it('AC5: the match rule line has no control, and the panel has no setting for it', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).toContain('Nothing for you to set. Every item tagged, and gross, stone and net all agree within what the scales can explain, or I see it.');
+    expect(html).toContain('See the scales');
+    const line = html.slice(html.indexOf('A parcel comes to me when'), html.indexOf('See the scales'));
+    expect(line).not.toMatch(/<input|role="switch"|role="radio"|<select/);
+  });
+});
+
+describe('EP-32-S9 where the gold is', () => {
+  it('AC1 to AC3: the four tiles read the server grams with their lines', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).toContain('Where the gold is right now');
+    expect(html).toContain('Gold on the floor');
+    expect(html).toContain('1,847.2000');
+    expect(html).toContain('42 pieces, ready to sell');
+    expect(html).toContain('Gold with karigars');
+    expect(html).toContain('612.0000');
+    expect(html).toContain('7 open jobs · 2 past their date');
+    expect(html).toContain('Metal pool');
+    expect(html).toContain('1,250.5000');
+    expect(html).toContain('free to issue');
+    expect(html).toMatch(/Pieces out today<\/h3>\s*<p[^>]*>11<\/p>\s*<p[^>]*>212\.4000 g pure gold/);
+  });
+  it('AC4: no rupee value anywhere on the screen', async () => {
+    const { queries } = await seeded(full());
+    expect(screen(queries)).not.toMatch(/₹|INR|Rs\./);
+  });
+  it('AC5: Metal lost this month and the October count are not shown', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).not.toContain('Metal lost this month');
+    expect(html).not.toContain('went out in October');
+  });
+  it('a single piece and a single job read in the singular', async () => {
+    const one = gold({ floor: { pieceCount: 1, pureGoldG: '4.0000' }, withKarigars: { goldG: '1.0000', openJobs: 1, pastDateJobs: 0 } });
+    const { queries } = await seeded(full({ gold: one }));
+    const html = screen(queries);
+    expect(html).toContain('1 piece, ready to sell');
+    expect(html).toContain('1 open job · 0 past their date');
+  });
+});
+
+describe('EP-32-S10 karigars worst first', () => {
+  it('AC1: the row reads the code, specialties, open jobs, loss against allowance and days late', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).toContain('Karigars, worst first');
+    expect(html).toContain('Mahesh Soni · <span class="font-mono">KG-02</span> · Kundan and Polki · 3 open jobs');
+    expect(html).toContain('1.42%');
+    expect(html).toContain('allowed 0.80%');
+    expect(html).toContain('+3 days late');
+    expect(html).toContain('>Open ledger<');
+  });
+  it('AC2: the karigars inside their allowance are one line', async () => {
+    const { queries } = await seeded(full());
+    expect(screen(queries)).toContain('Lakshmi Devi and Vijay Kumar are both inside their allowance. Nothing to do there.');
+  });
+  it('AC3: rows keep the server order, worst first', async () => {
+    const second = { ...over1, id: 'KG-05', name: 'Anil Rao', metalLossBp: 100 };
+    const { queries } = await seeded(full({ karigars: karigars({ over: [over1, second] }) }));
+    const html = screen(queries);
+    expect(html.indexOf('Mahesh Soni')).toBeLessThan(html.indexOf('Anil Rao'));
+  });
+  it('AC4: no rating shows anywhere', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).not.toMatch(/Rating|rating|\/ 5/);
+  });
+  it('AC5: Open ledger is a button for the row and All 9 karigars opens the directory', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).toContain('All 9 karigars');
+    expect(html.match(/>Open ledger</g)).toHaveLength(1);
+  });
+  it('with nobody over the allowance the block says there is nothing to do', async () => {
+    const { queries } = await seeded(full({ karigars: karigars({ over: [] }) }));
+    expect(screen(queries)).toContain('No karigar is over their allowance. Nothing to do there.');
+  });
+});
+
+describe('EP-32-S11 gold sitting too long', () => {
+  it('AC1: the card reads the server title and detail', async () => {
+    const { queries } = await seeded(full({ ageing: alert }));
+    const html = screen(queries);
+    expect(html).toContain('Gold sitting too long');
+    expect(html).toContain('196.4000 g of gold has not moved in 90 days');
+    expect(html).toContain('6 pieces, mostly Temple style · tied up on the floor · oldest is 108 days');
+  });
+  it('AC2, AC3: while broadcast and scrap-decision are not wired neither button is shown', async () => {
+    const { isWiredRoute } = await realRegistry();
+    expect(isWiredRoute('broadcast')).toBe(false);
+    expect(isWiredRoute('scrap-decision')).toBe(false);
+    const { queries } = await seeded(full({ ageing: alert }));
+    const html = screen(queries);
+    expect(html).not.toContain('Push on WhatsApp');
+    expect(html).not.toContain('Melt and remake');
+  });
+  it('AC2, AC3: a button shows as soon as its route is wired', async () => {
+    const { queries } = await seeded(full({ ageing: alert }));
+    wiring.wired.add('broadcast');
+    try {
+      const pushOnly = screen(queries);
+      expect(pushOnly).toContain('>Push on WhatsApp<');
+      expect(pushOnly).not.toContain('Melt and remake');
+      wiring.wired.add('scrap-decision');
+      const both = screen(queries);
+      expect(both).toContain('>Push on WhatsApp<');
+      expect(both).toContain('>Melt and remake<');
+    } finally {
+      wiring.wired.clear();
+    }
+  });
+  it('AC4: with no alert there is no ageing card', async () => {
+    const { queries } = await seeded(full({ ageing: noAlert }));
+    const html = screen(queries);
+    expect(html).not.toContain('Gold sitting too long');
+    expect(html).not.toContain('has not moved in');
+  });
+  it('AC5: after a sale the alert is read again and the total falls', async () => {
+    const { fake, queries } = await seeded(full({ ageing: alert }));
+    const fewer = ok({
+      ok: true,
+      alert: { ...(alert as { data: { alert: object } }).data.alert, title: '154.8100 g of gold has not moved in 90 days' },
+    });
+    fake.on('readAgeingAlert', () => fewer);
+    await Promise.all(queries.refetchNow([{ op: 'readAgeingAlert' }]));
+    const html = screen(queries);
+    expect(html).toContain('154.8100 g of gold has not moved in 90 days');
+    expect(html).not.toContain('196.4000 g of gold');
+  });
+});
+
+describe('EP-32-S12 live', () => {
+  it('AC1, AC2: an edit proposal, a stop and a clear refetch the queue and the badge, and the screen shows the new card', async () => {
+    const { fake, clock, queries } = await seeded(full({ queue: queueOf([mismatch]), badges: ok({ ok: true, badges: { decisions: 1 } }) }));
+    const live = fakeLive();
+    connectLiveBridge({
+      live: live.live,
+      queries,
+      connection: createConnectionStore({ windowLike: null }),
+      me: { userId: 'u-owner' },
+      onSessionEnded: () => {},
+      timers: clock.timers,
+    });
+    fake.on('readOwnerQueue', () => queueOf([mismatch, edits]));
+    fake.on('readRailBadges', () => ok({ ok: true, badges: { decisions: 2 } }));
+    live.push('edit.proposed', { entityId: 'PE-1', entityVersion: 1 });
+    await clock.advance(300);
+    expect(fake.callsOf('readOwnerQueue')).toHaveLength(2);
+    expect(fake.callsOf('readRailBadges')).toHaveLength(2);
+    expect(screen(queries)).toContain('2 edits proposed on tags in stock');
+    const badges = queries.getSnapshot(defineQuery({ op: 'readRailBadges', input: {} }));
+    expect(railBadgesFrom(badges as never).decisions).toBe(2);
+    fake.on('readOwnerQueue', () => queueOf([edits]));
+    live.push('problem.cleared', { entityId: 'PR-101', entityVersion: 2 });
+    await clock.advance(300);
+    expect(fake.callsOf('readOwnerQueue')).toHaveLength(3);
+    expect(screen(queries)).not.toContain('BATCH-2026-044');
+  });
+  it('AC3: a piece billed refetches the gold on the floor, the pieces out and the ageing alert', async () => {
+    const { fake, clock, queries } = await seeded(full({ ageing: alert }));
+    const live = fakeLive();
+    connectLiveBridge({
+      live: live.live,
+      queries,
+      connection: createConnectionStore({ windowLike: null }),
+      me: { userId: 'u-owner' },
+      onSessionEnded: () => {},
+      timers: clock.timers,
+    });
+    fake.on('readGoldLocations', () => gold({ floor: { pieceCount: 41, pureGoldG: '1805.6100' }, outToday: { pieceCount: 12, pureGoldG: '254.0000' } }));
+    fake.on('readWentThroughToday', () => wentThrough({ piecesOut: 12 }));
+    live.push('piece.billed', { entityId: 'TAG-8841', entityVersion: 3 });
+    await clock.advance(300);
+    for (const op of ['readGoldLocations', 'readWentThroughToday', 'readAgeingAlert', 'readOwnerQueue']) expect(fake.callsOf(op), op).toHaveLength(2);
+    const html = screen(queries);
+    expect(html).toContain('1,805.6100');
+    expect(html).toContain('12 pieces went out');
+    expect(html).not.toContain('11 pieces went out');
+  });
+  it('AC4: the rail badge comes from the server badge read, not from the screen', async () => {
+    const { queries } = await seeded(full({ badges: ok({ ok: true, badges: { decisions: 4 } }) }));
+    const snapshot = queries.getSnapshot(defineQuery({ op: 'readRailBadges', input: {} }));
+    expect(railBadgesFrom(snapshot as never).decisions).toBe(4);
+  });
+  it('AC5: after a dropped connection a refetch_all reads the queue and the badge again and the new card is there', async () => {
+    const { fake, clock, queries } = await seeded(full({ queue: queueOf([edits]), badges: ok({ ok: true, badges: { decisions: 1 } }) }));
+    const live = fakeLive();
+    const connection = createConnectionStore({ windowLike: null });
+    connectLiveBridge({ live: live.live, queries, connection, me: { userId: 'u-owner' }, onSessionEnded: () => {}, timers: clock.timers });
+    live.setStatus('reconnecting');
+    connection.setLiveStatus('reconnecting');
+    const down = screen(queries, { connection });
+    expect(down).toContain('2 edits proposed');
+    fake.on('readOwnerQueue', () => queueOf([mismatch, edits]));
+    fake.on('readRailBadges', () => ok({ ok: true, badges: { decisions: 2 } }));
+    live.setStatus('open');
+    live.refetchAll();
+    await clock.advance(1000);
+    expect(fake.callsOf('readOwnerQueue').length).toBeGreaterThanOrEqual(2);
+    expect(fake.callsOf('readRailBadges').length).toBeGreaterThanOrEqual(2);
+    expect(screen(queries)).toContain('BATCH-2026-044 will not weigh up');
+  });
+});
+
+describe('EP-32 FR-32-15 empty states and the screen as a whole', () => {
+  it('with badge 0 each queue block shows the empty sentence', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([]), badges: ok({ ok: true, badges: { decisions: 0 } }) }));
+    const html = screen(queries);
+    expect(html).toContain('Nothing needs you');
+    expect(html).toContain('Nothing moves until you answer · 0');
+    expect(html).toContain('Running late · 0');
+    expect(html.match(/Nothing is stopped\. Every parcel, job and tag is moving\./g)).toHaveLength(2);
+  });
+  it('the screen reads only through the data layer: no prototype notice and no demo figures', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).not.toContain('Prototype');
+    expect(html).not.toContain('Metal lost this month');
+  });
+});

@@ -22,7 +22,7 @@ const RAISE_READS: readonly QueryRef[] = [
   { op: 'readRailBadges' },
 ];
 /** A clear also starts a karigar's job again, so his sheet and bench read it again. */
-const CLEAR_READS: readonly QueryRef[] = [...RAISE_READS, { op: 'readMyJob' }, { op: 'readMyBench' }];
+const CLEAR_READS: readonly QueryRef[] = [...RAISE_READS, { op: 'readMyJob' }, { op: 'readMyBench' }, { op: 'readOwnerQueue' }];
 export const raiseProblemAction = defineAction({ op: 'raiseProblem', affects: () => RAISE_READS });
 export const clearProblemAction = defineAction({ op: 'clearProblem', affects: () => CLEAR_READS });
 /** "08:40": the shop's wall clock (Asia/Kolkata) of a UTC time. */

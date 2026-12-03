@@ -1,6 +1,7 @@
 import { PrototypeNotice, prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { OwnerDecisions } from './home/OwnerDecisions';
 import { JobTracker } from './jobs/JobTracker';
 import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
@@ -74,8 +75,11 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-match': ParcelMatch,
   'parcel-clear': OwnerClearMismatch,
   wishes: Wishes,
+  decisions: OwnerDecisions,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */
 export const isPrototypeRoute = (id: RouteId): boolean => !wiredScreens[id] && Boolean(prototypeScreens[id]);
+/** Whether a route runs a wired screen (not the prototype and not the not-wired page). */
+export const isWiredRoute = (id: RouteId): boolean => Boolean(wiredScreens[id]);
 /** Route id -> screen: wired first, then the prototype seam, else the not-wired page. */
 export const screenFor = (id: RouteId): ComponentType => wiredScreens[id] ?? prototypeScreens[id] ?? NotWiredYet;

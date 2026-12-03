@@ -6,7 +6,6 @@
  */
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
-import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { StaffToday } from '../components/home/StaffToday';
 import { ConvertLead } from '../components/leads/ConvertLead';
 import { OrderCopyBuilder } from '../components/leads/OrderCopyBuilder';
@@ -18,7 +17,6 @@ import { ScrapDecision } from '../components/stock/ScrapDecision';
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
   today: StaffToday,
-  decisions: OwnerDecisions,
   'lead-convert': ConvertLead,
   'order-copy': OrderCopyBuilder,
   'scrap-decision': ScrapDecision,
