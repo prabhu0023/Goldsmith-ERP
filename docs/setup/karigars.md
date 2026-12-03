@@ -5,7 +5,7 @@ The karigar master: records, the 0.6% to 1.2% wastage allowance, the account lin
 ## Data
 
 - `karigars`: `code` (`KG-NN`, per shop, from `nextCode` with prefix `KG` and pad 2, so the next code after KG-04 is KG-05 and gaps are never refilled), `name`, `phone` (normalised, unique per shop when set), `email` (not null), `workshop_location`, `language` (`Tamil`, `Hindi` or `English`, default `English`; stored only, no operation accepts or returns it), `wastage_bp` (integer basis points, 60 to 120), `status` (`active` or `deactivated`), `deactivated_at`, `version`.
-- `karigar_specialties`: one row per karigar and specialty name. The name is plain text until EP-15 has a list (FU-028).
+- `karigar_specialties`: one row per karigar and specialty name. The name is the specialty list's spelling and `specialty_id` points at the entry; `onboardKarigar` and `updateKarigarDetails` accept a name only when it is an active entry of the EP-15 list, ignoring case, and a retired entry the karigar already holds stays valid. Renaming a list entry renames the name held here.
 - `email` and `workshop_location` are commented `personal data (DPDP)`; audit entries mask the phone and email.
 - The seeded scorecard columns and `karigar_gap_history` are gone. Nothing is stored for a scorecard; it is computed on read.
 - Migration: `packages/api/migrations/20261128T1130_ep16_karigar_master.sql`.

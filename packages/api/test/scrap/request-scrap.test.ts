@@ -199,7 +199,7 @@ describeDb('requestScrap (EP-27-S2, S3, S4, S11)', () => {
     expect((await requestScrapOn(h, 'TAG-7760', REASON)).status).toBe(200);
   });
 
-  it('S11 AC1: one scrap_requested entry: Rajesh, staff, the SR code, TAG-7701, the reason and netG 784000; and no live event is queued', async () => {
+  it('S11 AC1: one scrap_requested entry: Rajesh, staff, the SR code, TAG-7701, the reason and netG 784000; and one scrap.requested event is queued', async () => {
     const entries = (await auditOfKind(h, 'scrap_requested')).filter((e) => e.entity_id === 'SR-102');
     expect(entries).toEqual([
       expect.objectContaining({
@@ -214,7 +214,10 @@ describeDb('requestScrap (EP-27-S2, S3, S4, S11)', () => {
         after_value: { status: 'pending', netG: NET_UNITS },
       }),
     ]);
-    // The request announces nothing (open question Q1): only the piece's own events exist, and none for TAG-7701.
+    // EP-27-S10: the request queues "Scrap requested" for staff and the owner (the piece, its new version, the request id); no sale or scrap event exists.
+    expect(await outboxOf(h, 'scrap.requested', 'TAG-7701')).toEqual([
+      expect.objectContaining({ entity_type: 'piece', entity_version: (await pieceRow(h, 'TAG-7701')).version, payload: { requestId: 'SR-102' }, audience: { channels: ['role:staff', 'role:owner'] } }),
+    ]);
     expect(await outboxOf(h, 'piece.scrapped', 'TAG-7701')).toEqual([]);
     expect(await outboxOf(h, 'piece.billed', 'TAG-7701')).toEqual([]);
   });

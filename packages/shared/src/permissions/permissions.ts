@@ -50,6 +50,7 @@ const USERS_REFUSED = 'Only the owner can add staff or change a role.';
 const RULES_REFUSED = 'Only the owner can change the shop rules.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
+const LISTS_REFUSED = 'Only the owner can change the lists.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
 const WHATSAPP_TEMPLATES_REFUSED = 'Only the owner can register and list WhatsApp templates.';
 const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
@@ -234,6 +235,9 @@ export const OPERATION_RULES = {
   ownerScrap: ownerOnly('Only the owner can mark a piece as scrap.'),
   ownerDeclineScrap: ownerOnly('Only the owner can decline a scrap request.'),
   updateDesign: ownerOnly('Only the owner can change a design.'),
+  // The lists every picker reads (EP-15-S3, FR-15-3).
+  createReferenceEntry: ownerOnly(LISTS_REFUSED),
+  updateReferenceEntry: ownerOnly(LISTS_REFUSED),
   onboardKarigar: karigarWrites,
   updateKarigarDetails: karigarWrites,
   updateKarigarWastage: karigarWrites,
