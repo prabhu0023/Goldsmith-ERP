@@ -42,16 +42,16 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
 | [EP-35](stories/EP-35-stories.md) | 13 | 0 | 0 | 12 | 1 | 0 |
 | [EP-36](stories/EP-36-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
-| [EP-37](stories/EP-37-stories.md) | 11 | 1 | 10 | 0 | 0 | 0 |
+| [EP-37](stories/EP-37-stories.md) | 11 | 2 | 9 | 0 | 0 | 0 |
 | [EP-38](stories/EP-38-stories.md) | 10 | 1 | 8 | 1 | 0 | 0 |
-| [EP-39](stories/EP-39-stories.md) | 15 | 6 | 8 | 1 | 0 | 0 |
-| [EP-40](stories/EP-40-stories.md) | 13 | 0 | 0 | 13 | 0 | 0 |
+| [EP-39](stories/EP-39-stories.md) | 15 | 7 | 7 | 1 | 0 | 0 |
+| [EP-40](stories/EP-40-stories.md) | 13 | 5 | 6 | 2 | 0 | 0 |
 | [EP-41](stories/EP-41-stories.md) | 14 | 0 | 0 | 14 | 0 | 0 |
 | [EP-42](stories/EP-42-stories.md) | 15 | 0 | 0 | 0 | 0 | 15 |
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 321 | 92 | 126 | 8 | 39 |
+| Total | 586 | 328 | 96 | 115 | 8 | 39 |
 
 ## Partial stories
 
@@ -82,10 +82,10 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-15-S8 System can check HUID format and uniqueness: Check HUID and the shared rule are built (HUID unique per shop, empty allowed); AC5 (the check when leaving the field on `parcel-tag`) and the check on tag save wait for EP-21 (FU-071); the rule is in shared code, not a `huid_rule` table (FU-065)
 - EP-16-S1 System can store karigar records with code, phone, location, specialties, language and allowance: AC3 (specialties are stored as names; the reference to the EP-15 `specialties` list is not built) (FU-028, EP-15).
 - EP-16-S3 Owner can add a karigar with the 0.6% to 1.2% allowance check: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
-- EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) needs the EP-18 ledger; only open jobs block a deactivation today (FU-029, EP-18).
+- EP-16-S7 Owner can deactivate a karigar with no open jobs: AC2 (gold still with the karigar) is not met: the EP-18 ledger is on `main` but `update-karigar-status.ts` does not read it; only open jobs block a deactivation today (FU-029, EP-18).
 - EP-16-S9 Owner can see the karigar directory worst first: gold with the karigar is summed from open jobs, not read from the EP-18 ledger (FU-029, EP-18).
 - EP-16-S10 System can compute loss %, days late and last six parcel gaps from real data (G4): G4 and G23 are open, so loss, days late and gaps use interim sources and `rating` is never returned (FU-029, EP-18, EP-19).
-- EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
+- EP-16-S11 Owner can see a karigar's scorecard (G4): gold returned per job is not read from the EP-18 ledger or the EP-19 settlement fields, both on `main`; the scorecard still uses interim sources (FU-029, EP-18, EP-19).
 - EP-16-S12 Karigar can see their own profile: AC3: a karigar calling a read for another karigar's record or scorecard gets `forbidden` (403), not `not_found`. AC5: `profile: null` is unreachable today because every karigar user has a karigar record (FU-033).
 - EP-17-S4 System can warn about a duplicate phone on add and edit: a duplicate phone is a `validation` refusal on field `phone`, not a `duplicate_phone` code, and AC6 (shared phones) does not apply under the one-phone-per-customer rule (FU-040).
 - EP-17-S14 System can audit customer changes without copying erased values: AC6 (filter the security log by entity type customer) is not met; the log filters by entity id or reference only (FU-039).
@@ -122,7 +122,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-31-S6 Staff can see leads near or past the SLA: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
 - EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions`) waits for the EP-32-S7 home card; `listSentWishes.todayCount` and the per-row wish state are built, and the EP-31-S9 "SAY HAPPY BIRTHDAY" list on `today` drops wished customers through `listWishesDueToday` (FU-EP33-01).
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
-- EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).
 - EP-37-S4 System can run uptime checks against the health check: `uptime:check` and `ops:watch` run outside the api and alert, recover and resolve; the production canary on other infrastructure is cloud work (FU-EP37-03).
 - EP-37-S5 Operator can receive an alert when a WhatsApp send fails after retries: `send_failed` and `email_failed` alerts named by message kind, grouped, high severity for edit token, are built; the real edit-token, wish, broadcast and receipt producers wait on EP-25, EP-33, EP-34 and EP-12 (FU-EP37-05), the cloud alert route is FU-EP37-03, and the owner status line is not in v1 (FU-EP37-06).
@@ -134,18 +133,23 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-38-S1 System can take a daily database backup: the production daily schedule is the RDS backup window, not built (D1a, FU-018).
 - EP-38-S3 System can back up file storage: S3 versioning and the copy to another region or account are cloud work (D1a, FU-018).
 - EP-38-S4 System can encrypt backups and keep them apart from live data: India region, operator-only IAM access and credentials that cannot delete backups (AC2-4) are cloud work (D1a, FU-018).
-- EP-38-S5 Operator can receive an alert when a backup fails: the continuous-log alarm (AC3) is cloud, and delivery to a person needs EP-37 to name the recipient (FU-018).
+- EP-38-S5 Operator can receive an alert when a backup fails: the continuous-log alarm (AC3) is cloud work (FU-018). A failed backup reaches a person through the EP-37 alert route (`backup_failed`, emailed to `ALERT_EMAIL`).
 - EP-38-S6 Operator can restore staging to a point in time: point-in-time restore and the production approver (AC1, AC5) are cloud; screen refetch (AC3, AC4) waits for live screens (FU-012, FU-018).
 - EP-38-S8 Operator can follow a written restore drill and record its duration: go-live sign-off needs staging (AC4) and the drill reminder is cloud work (AC5) (FU-018).
 - EP-38-S9 Operator can list sends made after a restore point for follow-up: the provider message id, template and status are stored by EP-11 but filled for WhatsApp only by EP-12; no repeat wish needs EP-33 (FU-018).
 - EP-38-S10 System can delete backups after the retention period: continuous-log retention (AC3) and S3 noncurrent-version expiry (AC4) are cloud work (FU-018).
-- EP-39-S2 System can rate-limit sign-in, reset-link and edit-token requests and entries: the edit-token entry limit (AC4, EP-25-S9) is not built, the D4 review (AC6) ran locally and waits for staging, and `trust proxy` is not set (FU-100, FU-006).
+- EP-39-S2 System can rate-limit sign-in, reset-link and edit-token requests and entries: the D4 review (AC6) ran locally (`test/security/d4-review.test.ts`) and waits for staging, and `trust proxy` is not set (FU-100, FU-006). The wrong edit-token entry limit (AC4) is built by EP-25 on `edit_tokens.attempts` (FU-EP25-02).
 - EP-39-S3 System can apply a general request limit per user and address: the public showcase read (AC5) waits for EP-34-S14b, and the provisional limit values are tuned in staging (FU-108).
 - EP-39-S5 System can withdraw consent from a WhatsApp opt-out reply: `recordOptOutReply` is built but not wired to the EP-12 webhook, the inbound message is not stored and only `STOP` is matched (FU-101).
 - EP-39-S6 System can check consent at send time for wishes and broadcasts: `consentAtSend` is called by the EP-33 wishes send; the EP-12-S5 send path and the EP-34 broadcasts do not call it yet (FU-102).
 - EP-39-S9 System can erase a customer's personal data across records and files: G22, D10 outside tools, re-applying after a restore (EP-38), `leads.customer_id` (EP-28), the deadline and who may request, and staff and karigar phones are open (FU-107).
-- EP-39-S10 System can write token references instead of token values in audit: the edit-apply flow (EP-25), stored WhatsApp messages (EP-12-S11) and log redaction (EP-37-S2) are not covered yet (FU-103).
 - EP-39-S13 Operator can rotate secrets by a written procedure: the staging rotations (AC2, AC3) and the cloud provider's console steps are cloud work (D1a, FU-104).
 - EP-39-S15 Owner can accept or close each penetration test finding: the external test on staging is not run; who carries it out and when are open (FU-106).
+- EP-40-S3 Developer can run the rewritten match and gate tests (G11): AC1 to AC5 are tested (`api/test/domain/prototype-match.test.ts` for BATCH-2026-044 and 046 with the 1, 2 and 3-unit bumps; `api/test/match-gate/*.test.ts` for the tag-save stop and the owner-only release, send-back, re-check and accept-loss refusals); AC6 (the list reviewed with the owner) waits for the owner decision G11, 88 or 72 prototype assertions (OQ-X-40, FU-023).
+- EP-40-S4 Developer can run the rewritten edit, scrap, stop and stock-out rule tests (G11): AC1 to AC3, AC5 and AC6 are tested (`stock/freeze.test.ts`, `edits/token-checks.test.ts`, `stock/double-sell.test.ts`, `stock/billed-freeze.test.ts`, `permissions/role-matrix.test.ts`); AC4 (scrap of TAG-7701 moves the pool 812.5800 g to 890.9800 g) is covered only as integer arithmetic in `prototype-match.test.ts`, because the scrap operations are EP-27 and not on `main` (FU-023, G11 OQ-X-40).
+- EP-40-S7 Developer can run concurrency tests for double-sell and double-routing: AC1, AC2 and AC4 are tested (`stock/double-sell.test.ts` and `stock-out-concurrency.test.ts` with 20 parallel sales giving 1 success and 19 "already taken"; `match-gate/recheck.test.ts` for two owner calls at one version); AC3 (two staff routing one lead line, "That line has already been routed.") waits for EP-30, whose `routeLeadItemToStock` is not on `main` (FU-024). The 50-run repeat is not part of CI.
+- EP-40-S8 Developer can run a concurrency test for two staff tagging one parcel: AC1 and AC3 are tested (`parcels/tag-rules.test.ts`: two saves of one tag number at once give one success and the tag sentence; `match-gate/concurrency.test.ts`: a release against a tag save that opens a gap, and 50 randomly ordered saves and a release) on `support/concurrency.ts` (FU-024, EP-21, EP-23). AC2 (two different items saved at once, tagged count up by 2) has no test, and AC4 (the same run 50 times in CI) is not part of CI.
+- EP-40-S9 Developer can run live-event delivery and audience tests: AC1 to AC5 are tested (`api/test/live/catalogue-delivery.test.ts`, `karigar-events.test.ts`, `outbox-publish.test.ts`, `publish-boundary.test.ts`, `reconnect-replay.test.ts`); AC6 (about 1 second between two browsers on staging) needs the staging deploy, and the Proposed G26 events have no delivery test yet (FU-021, FU-025).
+- EP-40-S13 System can block a merge or deploy when any test fails: AC1, AC2 and AC5 are built (Lint, Typecheck, Test, Build and Secret scan are the required checks, `docs/setup/branch-protection.md`; the CI step `Test run record` shows each suite); AC3 (block promotion when the end-to-end run fails) and AC4 (a release only from a green commit, with the Create Test session configuration test as a deploy check) need the deploy job (EP-01-S12, D1a, FU-022).
 
 Open follow-ups are in `docs/followups.md`. The EP-38 acceptance map is in `docs/setup/backup.md`.
