@@ -35,6 +35,7 @@ import { karigarPortalOperations } from './karigar-portal-contract.js';
 import { parcelOperations } from './parcels-contract.js';
 import { matchGateOperations } from './match-gate-contract.js';
 import { problemOperations } from './problems-contract.js';
+import { decisionsOperations } from './decisions-contract.js';
 import { todayOperations } from './today-contract.js';
 
 /** Bumped when an operation's input or result changes shape. */
@@ -112,6 +113,7 @@ export const contract = {
   ...parcelOperations,
   ...matchGateOperations,
   ...problemOperations,
+  ...decisionsOperations,
   ...todayOperations,
   ...observabilityOperations,
 } as const;

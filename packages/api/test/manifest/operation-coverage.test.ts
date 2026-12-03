@@ -172,6 +172,8 @@ const MANIFEST: Record<string, Row> = {
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),
   checkHuid: row('reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts'),
+  createReferenceEntry: row('reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts'),
+  updateReferenceEntry: row('reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts'),
   createDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
   updateDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
   setPieceDesign: row('designs/design-master.test.ts', MATRIX_VALIDATION, 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
@@ -185,6 +187,12 @@ const MANIFEST: Record<string, Row> = {
   createOpeningEntry: row('pool/opening-entry.test.ts', 'pool/opening-entry.test.ts', 'pool/opening-entry.test.ts', 'pool/opening-entry.test.ts'),
   createReturnEntry: row('pool/return-entry.test.ts', 'pool/return-entry.test.ts', 'pool/return-entry.test.ts', 'pool/return-entry.test.ts'),
   createAdjustmentEntry: row('pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts', 'pool/adjustment-entry.test.ts'),
+  // Decisions home (EP-32)
+  readOwnerQueue: row('decisions/decisions-live.test.ts', { na: ok }, { na: 'no business rule; an empty shop answers no cards (decisions/decisions-live.test.ts)' }, 'decisions/owner-only.test.ts'),
+  readWentThroughToday: row('decisions/went-through.test.ts', { na: ok }, { na: 'no business rule; a quiet day answers zeros (decisions/went-through.test.ts)' }, 'decisions/owner-only.test.ts'),
+  readGoldLocations: row('decisions/gold-locations.test.ts', { na: ok }, { na: 'no business rule; an empty shop answers 0.0000 g in every place (decisions/gold-locations.test.ts)' }, 'decisions/owner-only.test.ts'),
+  listKarigarsWorstFirst: row('decisions/karigars-worst-first.test.ts', { na: ok }, { na: 'no business rule; no measured karigar answers empty groups (decisions/karigars-worst-first.test.ts)' }, 'decisions/owner-only.test.ts'),
+  readAgeingAlert: row('decisions/ageing.test.ts', { na: ok }, { na: 'no business rule; nothing ageing answers no alert (decisions/ageing.test.ts)' }, 'decisions/owner-only.test.ts'),
   readCustodySummary: row('pool/custody.test.ts', { na: ok }, { na: 'no business rule; a staff or karigar refusal is the permission column (pool/custody.test.ts)' }, 'pool/custody.test.ts'),
   readGoldWithKarigar: row('pool/custody.test.ts', 'pool/custody.test.ts', 'pool/custody.test.ts', 'pool/custody.test.ts'),
   // Scale registry

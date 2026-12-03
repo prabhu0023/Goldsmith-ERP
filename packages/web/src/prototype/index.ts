@@ -6,13 +6,11 @@
  */
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
-import { OwnerDecisions } from '../components/home/OwnerDecisions';
 import { Broadcast } from '../components/marketing/Broadcast';
 import { CatalogueShare } from '../components/marketing/CatalogueShare';
 
 /** Route id -> prototype screen. Screens read their ids from useStore().route.params. */
 export const prototypeScreens: Partial<Record<RouteId, ComponentType>> = {
-  decisions: OwnerDecisions,
   broadcast: Broadcast,
   catalogue: CatalogueShare,
 };

@@ -24,6 +24,7 @@ import { DEFAULT_RELEASE_VERSION } from '../config.js';
 import type { Handlers } from '../pipeline/registry.js';
 import { privacyHandlers } from '../privacy/index.js';
 import { problemHandlers } from '../problems/index.js';
+import { decisionsHandlers } from '../decisions/index.js';
 import { todayHandlers } from '../today/index.js';
 import { createAdjustmentEntry } from '../pool/create-adjustment-entry.js';
 import { createOpeningEntry } from '../pool/create-opening-entry.js';
@@ -33,8 +34,10 @@ import { readCustodySummary } from '../pool/read-custody-summary.js';
 import { readGoldWithKarigar } from '../pool/read-gold-with-karigar.js';
 import { readPoolBalance } from '../pool/read-pool-balance.js';
 import { checkHuid } from '../reference/check-huid.js';
+import { createReferenceEntry } from '../reference/create-reference-entry.js';
 import { listReference } from '../reference/list-reference.js';
 import { reserveTagNumber } from '../reference/reserve-tag-number.js';
+import { updateReferenceEntry } from '../reference/update-reference-entry.js';
 import { scaleHandlers } from '../scales/index.js';
 import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
@@ -73,6 +76,8 @@ export const handlers: Handlers<typeof contract> = {
   readAuditEntry,
   readRailBadges,
   listReference,
+  createReferenceEntry,
+  updateReferenceEntry,
   reserveTagNumber,
   checkHuid,
   listMyNotifications,
@@ -105,6 +110,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...karigarPortalHandlers,
     ...parcelHandlers,
     ...problemHandlers,
+    ...decisionsHandlers,
     ...todayHandlers,
     ...stockHandlers,
     ...scrapHandlers,

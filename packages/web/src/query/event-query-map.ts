@@ -56,6 +56,11 @@ export const REAL_READS = [
   'readStockOutToday',
   'listOpenProblems',
   'readProblemsOn',
+  'readOwnerQueue',
+  'readWentThroughToday',
+  'readGoldLocations',
+  'listKarigarsWorstFirst',
+  'readAgeingAlert',
   'readScrapRequest',
   'listPendingScrapRequests',
   'listAgedPieces',
@@ -71,7 +76,6 @@ export const REAL_READS = [
  */
 export const PLANNED_READS = [
   'listSuggestions', // EP-31
-  'listDecisions', // EP-32 owner Decisions home
 ] as const;
 
 export type ReadName = (typeof REAL_READS)[number] | (typeof PLANNED_READS)[number];
@@ -85,6 +89,21 @@ const R = QUERY_REFS;
 /** The piece an event is about, for an open piece drawer. */
 const thePiece = (e: LiveEnvelope): QueryRef => ({ op: 'readPiece', input: { tagNo: e.entityId } });
 
+/** A scrap request or its decline (EP-27-S10): the piece, the stock reads, the scrap reads and the badges. */
+const scrapMove = (e: LiveEnvelope): QueryRef[] => [
+  thePiece(e),
+  R.listPieces,
+  R.readStockTotals,
+  R.listSoldOutDesigns,
+  R.readOwnerQueue,
+  R.readScrapRequest,
+  R.listPendingScrapRequests,
+  R.listAgedPieces,
+  R.readLeadRouting,
+  R.listLeadLineMatches,
+  R.readShowcaseFigures,
+  R.readRailBadges,
+];
 export interface EventMe {
   userId: string;
 }
@@ -104,6 +123,10 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listEditProposals,
     R.readEditProposal,
     R.listPieceEditHistory,
+    R.readOwnerQueue,
+    R.readWentThroughToday,
+    R.readGoldLocations,
+    R.readAgeingAlert,
     R.readLeadRouting,
     R.listLeadLineMatches,
     R.readRailBadges,
@@ -117,13 +140,13 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listPieces,
     R.readProblemsOn,
     R.listOpenProblems,
-    R.listDecisions,
+    R.readOwnerQueue,
     R.readTodayCards,
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
   // EP-25: a proposal, token, refusal or void changes the owner's queue, the proposal and the piece's edit history.
-  'edit.proposed': () => [R.listEditProposals, R.readEditProposal, R.listPieceEditHistory, R.listDecisions, R.readPiece, R.readRailBadges],
+  'edit.proposed': () => [R.listEditProposals, R.readEditProposal, R.listPieceEditHistory, R.readOwnerQueue, R.readPiece, R.readRailBadges],
   'edit.applied': (e) => [
     thePiece(e),
     R.listPieces,
@@ -131,11 +154,14 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listEditProposals,
     R.readEditProposal,
     R.listPieceEditHistory,
+    R.readOwnerQueue,
+    R.readGoldLocations,
+    R.readAgeingAlert,
     R.listLeadLineMatches,
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
-  'lead.alert': () => [R.listLeads, R.readLead, R.readLeadRouting, R.readLateLeads, R.readTodayCards, R.listDecisions, R.readRailBadges],
+  'lead.alert': () => [R.listLeads, R.readLead, R.readLeadRouting, R.readLateLeads, R.readTodayCards, R.readOwnerQueue, R.readRailBadges],
   'karigar_job.status_changed': () => [
     R.readJob,
     R.readJobTracker,
@@ -146,7 +172,9 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readMyJob,
     R.readGoldWithKarigar,
     R.listAttachments,
-    R.listDecisions,
+    R.readOwnerQueue,
+    R.readGoldLocations,
+    R.listKarigarsWorstFirst,
     R.listKarigars,
     R.readKarigarScorecard,
     R.readKarigarRecentGaps,
@@ -156,18 +184,19 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     // EP-30-S5, S8: a make line shows its job's status.
     R.readLeadRouting,
     R.readTodayCards,
+    R.readRailBadges,
   ],
   'parcel.handed_over': () => [R.listParcels, R.readParcel, R.readParcelVerdict, R.readTodayCards, R.readRailBadges],
   // A saved tag changes the untagged count on the parcel's card and the held-back count (EP-31-S11 AC3).
   'tag.saved': () => [R.readParcel, R.readParcelVerdict, R.readTodayCards, R.readShowcaseFigures],
-  'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard],
+  'metal_pool.changed': () => [R.readPoolBalance, R.listPoolEntries, R.readCustodySummary, R.readGoldWithKarigar, R.listKarigars, R.readKarigarScorecard, R.readGoldLocations, R.listKarigarsWorstFirst],
   // The signed-in user's own access ended: nothing to refetch, the bridge ends the session. For
   // another user (not sent today: the audience is that user) the owner's list is stale.
   'user.access_changed': (e, me) => (e.entityId === me.userId ? [] : [R.listUsers]),
   'user.list_changed': () => [R.listUsers],
   'notification.changed': () => [R.listMyNotifications],
   // Lead lateness depends on the lead timer (EP-13-S14 AC1); the wishes consent line on the auto-send switch (EP-33-S3).
-  'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads, R.listWishesQueue, R.readTodayCards],
+  'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads, R.listWishesQueue, R.readTodayCards, R.readOwnerQueue, R.readAgeingAlert, R.readRailBadges],
   // EP-22 G26 events (Q2): a release adds pieces and can take a design off Sold out; a scrap, a
   // stop and a clear move a piece between the chips and change the pure gold on the floor.
   'parcel.released': () => [
@@ -177,20 +206,26 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listParcels,
     R.readParcel,
     R.readTodayCards,
+    R.readOwnerQueue,
+    R.readWentThroughToday,
+    R.readGoldLocations,
+    R.listKarigarsWorstFirst,
+    R.readAgeingAlert,
     R.readLeadRouting,
     R.listLeadLineMatches,
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
   // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11). A scrap also
-  // closes the scrap request and puts the gold back in the pool (EP-27-S10); a request and a decline
-  // push no event yet (Q1).
+  // closes the scrap request and puts the gold back in the pool (EP-27-S10).
   'piece.scrapped': (e) => [
     thePiece(e),
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
-    R.listDecisions,
+    R.readOwnerQueue,
+    R.readGoldLocations,
+    R.readAgeingAlert,
     R.readScrapRequest,
     R.listPendingScrapRequests,
     R.listAgedPieces,
@@ -202,6 +237,11 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
+  // EP-27-S10 (G26): a request parks the piece with the owner and a decline puts it back in stock, so
+  // both move the piece between the chips, change the pending scrap list and the request, and
+  // change the pure gold on the floor.
+  'scrap.requested': (e) => scrapMove(e),
+  'scrap.declined': (e) => scrapMove(e),
   'problem.raised': (e) => [
     thePiece(e),
     R.listPieces,
@@ -209,7 +249,9 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listSoldOutDesigns,
     R.readProblemsOn,
     R.listOpenProblems,
-    R.listDecisions,
+    R.readOwnerQueue,
+    R.readGoldLocations,
+    R.readAgeingAlert,
     R.readTodayCards,
     R.readLeadRouting,
     R.listLeadLineMatches,
@@ -225,7 +267,9 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listPieces,
     R.listOpenProblems,
     R.readProblemsOn,
-    R.listDecisions,
+    R.readOwnerQueue,
+    R.readGoldLocations,
+    R.readAgeingAlert,
     R.readTodayCards,
     R.readShowcaseFigures,
     R.readRailBadges,
@@ -237,7 +281,9 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listSoldOutDesigns,
     R.readProblemsOn,
     R.listOpenProblems,
-    R.listDecisions,
+    R.readOwnerQueue,
+    R.readGoldLocations,
+    R.readAgeingAlert,
     R.readTodayCards,
     R.readLeadRouting,
     R.listLeadLineMatches,

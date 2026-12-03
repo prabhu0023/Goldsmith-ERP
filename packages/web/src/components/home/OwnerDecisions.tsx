@@ -1,26 +1,39 @@
-import type { ReactNode } from 'react';
-import { fmtLongDate, fmtTime, sameDay } from '@goldsmith/shared';
-import { fmtG, fromU, netOf, sumG } from '@goldsmith/shared';
 import {
-  evaluate,
-  goldWithKarigar,
-  inStockPieces,
-  jobOverdueDays,
-  openJobsForKarigar,
-  ownerQueues,
-  pureGoldOnFloor,
-} from '../../store/selectors';
-import { useStore } from '../../store/StoreProvider';
-import type { Karigar } from '@goldsmith/shared';
-import { OpenProblemCards } from '../problems/OpenProblemCards';
-import { ShopRules } from '../settings/ShopRules';
+  DECISIONS_PAGE_LINE,
+  groupGrams,
+  ownerHeadline,
+  shopLongDate,
+  WENT_THROUGH_NOTE,
+  wentThroughHeadline,
+  wentThroughOutLine,
+  wentThroughSummary,
+} from '@goldsmith/shared';
+import type { ReactNode } from 'react';
+import { isRouteId, type RouteId } from '../../nav';
+import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
-import { overdueJobsQuery } from '../jobs/job-queries';
-import { OverdueJobsCard } from '../jobs/OverdueJobsCard';
-import { useOutToday } from './out-today';
-import { fieldWords, showValue } from '../stock/edit-words';
-import { AttentionCard, Button, Card, SectionLabel, StatusChip, WeightReadout } from '../ui';
-import { avgGapMg, firstName, gapPhrase, netGapG, numberWord, plural } from './util';
+import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
+import { days } from '../jobs/job-queries';
+import { CLEAR_WORDS } from '../problems/ProblemBanner';
+import { clearProblemAction } from '../problems/problem-queries';
+import { isWiredRoute } from '../registry';
+import { ShopRules } from '../settings/ShopRules';
+import { ActionButton, ActionError, AttentionCard, Button, Card, QueryBoundary, SectionLabel, StatusChip } from '../ui';
+import {
+  ageingAlertQuery,
+  goldLocationsQuery,
+  karigarsWorstFirstQuery,
+  type KarigarsWorstFirst,
+  ownerQueueQuery,
+  type OwnerQueueCard,
+  wentThroughQuery,
+} from './decisions-queries';
+
+/** FR-32-15: what each of the two queue blocks says when it holds no card. */
+const NOTHING_STOPPED = 'Nothing is stopped. Every parcel, job and tag is moving.';
+
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 function Block({ label, count, note, children }: { label: string; count?: number; note?: string; children: ReactNode }) {
   return (
@@ -35,9 +48,104 @@ function Block({ label, count, note, children }: { label: string; count?: number
   );
 }
 
+type ClearHandle = ReturnType<typeof useClearProblem>;
+const useClearProblem = () => useAction(clearProblemAction);
+
+/** A card of the queue as the server built it: title, detail, the note as a second line, one button. */
+function QueueCard({ card, clear }: { card: OwnerQueueCard; clear: ClearHandle }) {
+  const { go } = useNavigation();
+  const { action } = card;
+  return (
+    <div>
+      <AttentionCard
+        tone={card.kind === 'parcel_mismatch' || card.kind === 'problem' ? 'stop' : 'wait'}
+        title={card.title}
+        detail={
+          <>
+            <span className="block">{card.detail}</span>
+            {card.note && <span className="block">{card.note}</span>}
+          </>
+        }
+        action={{ label: action.label, onClick: () => go(action.route, action.params) }}
+      />
+      {card.problemId && (
+        <div className="mt-2">
+          <ActionButton variant="primary" busy={clear.busy} onClick={() => void clear.run({ problemId: card.problemId as string })}>
+            {CLEAR_WORDS}
+          </ActionButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QueueBlocks() {
+  const queue = useQuery(ownerQueueQuery);
+  const clear = useClearProblem();
+  const d = queue.data;
+  const blocking = d?.cards.filter((c) => c.block === 'blocking') ?? [];
+  const late = d?.cards.filter((c) => c.block === 'late') ?? [];
+  const list = (cards: OwnerQueueCard[]) =>
+    cards.length === 0 ? (
+      <Card>
+        <p className="text-[15px] text-ink-2">{NOTHING_STOPPED}</p>
+      </Card>
+    ) : (
+      <div className="space-y-3">
+        {cards.map((c) => (
+          <QueueCard key={c.key} card={c} clear={clear} />
+        ))}
+      </div>
+    );
+  return (
+    <QueryBoundary label="owner queue" query={queue}>
+      {d && (
+        <>
+          <Block label="Nothing moves until you answer" count={d.blockingCount}>
+            {list(blocking)}
+            <div className="mt-2">
+              <ActionError refusal={clear.refusal} maybeNotSaved={clear.maybeNotSaved} onRetry={() => void clear.retry()} busy={clear.busy} />
+            </div>
+          </Block>
+          <Block label="Running late" count={d.lateCount} note="the clock told me, not a person">
+            {list(late)}
+          </Block>
+        </>
+      )}
+    </QueryBoundary>
+  );
+}
+
+function WentThroughBlock() {
+  const { serverNow } = useSession();
+  const read = useQuery(wentThroughQuery);
+  const d = read.data;
+  return (
+    <Block label="Went through without you today" note="no buttons here">
+      <QueryBoundary label="went through today" query={read}>
+        {d && (
+          <div className="space-y-3">
+            <AttentionCard
+              tone="live"
+              title={wentThroughHeadline(d.parcels.count, serverNow())}
+              detail={
+                d.parcels.count === 0
+                  ? 'When a parcel matches, the staff who tagged it release it. It will be counted here.'
+                  : wentThroughSummary(d.parcels.count, d.parcels.pieceCount, d.parcels.pureGoldG)
+              }
+            />
+            <AttentionCard tone="closed" title={wentThroughOutLine(d.piecesOut, d.wishesSent)} />
+            <p className="text-sm text-ink-3">{WENT_THROUGH_NOTE}</p>
+          </div>
+        )}
+      </QueryBoundary>
+    </Block>
+  );
+}
+
 /** The rules behind the alerts: the server-backed rules (EP-13) and the parcel rule, which has nothing to set. */
 function RulesPanel() {
-  const { go } = useStore();
+  const { go } = useNavigation();
   return (
     <Card>
       <ShopRules>
@@ -56,257 +164,169 @@ function RulesPanel() {
   );
 }
 
-function KarigarRow({ k }: { k: Karigar }) {
-  const { state, go, now } = useStore();
-  const open = openJobsForKarigar(state, k.id);
-  const late = open.filter((j) => jobOverdueDays(j, now) > 0).length;
+function GoldTile({ label, figure, line }: { label: string; figure: ReactNode; line: string }) {
+  return (
+    <Card>
+      <SectionLabel>{label}</SectionLabel>
+      <p className="mt-2 text-right font-mono text-[26px] font-semibold text-ink tabular">{figure}</p>
+      <p className="mt-1 text-right text-sm text-ink-3">{line}</p>
+    </Card>
+  );
+}
+
+const grams = (g: string): ReactNode => (
+  <>
+    {groupGrams(g)}
+    <span className="ml-1 text-sm font-normal text-ink-3">g</span>
+  </>
+);
+
+function GoldBlock() {
+  const read = useQuery(goldLocationsQuery);
+  const d = read.data;
+  return (
+    <Block label="Where the gold is right now">
+      <QueryBoundary label="gold locations" query={read}>
+        {d && (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <GoldTile label="Gold on the floor" figure={grams(d.floor.pureGoldG)} line={`${plural(d.floor.pieceCount, 'piece')}, ready to sell`} />
+            <GoldTile
+              label="Gold with karigars"
+              figure={grams(d.withKarigars.goldG)}
+              line={`${plural(d.withKarigars.openJobs, 'open job')} · ${d.withKarigars.pastDateJobs} past their date`}
+            />
+            <GoldTile label="Metal pool" figure={grams(d.pool.balanceG)} line="free to issue" />
+            <GoldTile label="Pieces out today" figure={String(d.outToday.pieceCount)} line={`${groupGrams(d.outToday.pureGoldG)} g pure gold`} />
+          </div>
+        )}
+      </QueryBoundary>
+    </Block>
+  );
+}
+
+/** "Kundan and Polki", "Kundan, Polki and Temple". */
+const listWords = (items: readonly string[]): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+/** Basis points as a percent with two decimals, from integers: 142 -> "1.42". */
+const percent = (bp: number): string => `${Math.trunc(bp / 100)}.${String(bp % 100).padStart(2, '0')}`;
+
+/** "Lakshmi Devi and Vijay Kumar are both inside their allowance. Nothing to do there." */
+function insideLine(names: readonly string[]): string {
+  const who = names.length === 1 ? 'is' : names.length === 2 ? 'are both' : 'are all';
+  return `${listWords(names)} ${who} inside their allowance. Nothing to do there.`;
+}
+
+function KarigarRow({ k }: { k: KarigarsWorstFirst['over'][number] }) {
+  const { go } = useNavigation();
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[15px] font-semibold text-ink">
             {k.name} · <span className="font-mono">{k.id}</span>
-          </p>
-          <p className="text-sm text-ink-3">
-            {k.specialty} · {plural(open.length, 'open job')}
-            {late > 0 && ` · ${late} past the date`}
+            {k.specialties.length > 0 && ` · ${listWords(k.specialties)}`}
+            {` · ${plural(k.openJobs, 'open job')}`}
           </p>
         </div>
         <Button onClick={() => go('karigars', { karigarId: k.id })}>Open ledger</Button>
       </div>
-      <dl className="mt-4 grid grid-cols-3 gap-4">
+      <dl className="mt-4 grid grid-cols-2 gap-4">
         <div>
           <dt className="text-sm text-ink-3">Metal loss</dt>
-          <dd className="font-mono text-xl font-medium text-stop tabular">{k.metalLossPct.toFixed(2)}%</dd>
-          <dd className="text-[13px] text-ink-3">allowed {k.wastagePct.toFixed(2)}%</dd>
+          <dd className="font-mono text-xl font-medium text-stop tabular">{percent(k.metalLossBp)}%</dd>
+          <dd className="text-[13px] text-ink-3">allowed {percent(k.wastageBp)}%</dd>
         </div>
         <div>
           <dt className="text-sm text-ink-3">Delivers</dt>
-          <dd className="font-mono text-xl font-medium text-wait tabular">+{k.lateDays.toFixed(1)} days late</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-ink-3">Rating</dt>
-          <dd className="font-mono text-xl font-medium text-ink tabular">{k.rating.toFixed(1)} / 5</dd>
+          <dd className="font-mono text-xl font-medium text-wait tabular">+{days(k.daysLate)} late</dd>
         </div>
       </dl>
     </Card>
   );
 }
 
+function KarigarsBlock() {
+  const { go } = useNavigation();
+  const read = useQuery(karigarsWorstFirstQuery);
+  const d = read.data;
+  return (
+    <Block label="Karigars, worst first">
+      <QueryBoundary label="karigars" query={read}>
+        {d && (
+          <div className="space-y-3">
+            {d.over.length === 0 ? (
+              <Card>
+                <p className="text-[15px] text-ink-2">No karigar is over their allowance. Nothing to do there.</p>
+              </Card>
+            ) : (
+              d.over.map((k) => <KarigarRow key={k.id} k={k} />)
+            )}
+            {d.inside.length > 0 && (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
+                <StatusChip tone="live" label="Inside allowance" />
+                {insideLine(d.inside.map((k) => k.name))}
+              </p>
+            )}
+            <Button variant="quiet" size="sm" onClick={() => go('karigars')}>
+              All {d.total} karigars
+            </Button>
+          </div>
+        )}
+      </QueryBoundary>
+    </Block>
+  );
+}
+
+/** The gold sitting too long (EP-32-S11). A button shows only once its route is wired (S11 AC3). */
+function AgeingBlock() {
+  const { go } = useNavigation();
+  const read = useQuery(ageingAlertQuery);
+  const alert = read.data?.alert ?? null;
+  const open = (route: string, params: Record<string, string>) => {
+    if (isRouteId(route)) go(route as RouteId, params);
+  };
+  const wired = alert?.actions.filter((a) => isRouteId(a.route) && isWiredRoute(a.route as RouteId)) ?? [];
+  return (
+    <QueryBoundary label="ageing alert" query={read}>
+      {alert && (
+        <Block label="Gold sitting too long">
+          <AttentionCard tone="wait" title={alert.title} detail={alert.detail} />
+          {wired.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {wired.map((a) => (
+                <Button key={a.kind} variant={a.kind === 'push' ? 'primary' : 'secondary'} onClick={() => open(a.route, a.params)}>
+                  {a.label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </Block>
+      )}
+    </QueryBoundary>
+  );
+}
+
 /** Screens 08 and 13. Only what nobody else may do; a parcel that matches never appears as a card. */
 export function OwnerDecisions() {
-  const { state, go, identity, now } = useStore();
-  const queues = ownerQueues(state, now);
-  // Overdue karigar jobs come from the server (EP-19-S10); one card under Running late when any is late.
-  const overdue = useQuery(overdueJobsQuery);
-  const lateCards = (queues.lateLeads.length ? 1 : 0) + (overdue.data && overdue.data.count > 0 ? 1 : 0);
-  const q = { ...queues, late: lateCards, total: queues.blocking + lateCards };
-  const sla = state.settings.leadSlaHours;
-  const karigarOf = (id: string) => state.karigars.find((k) => k.id === id);
-
-  // went through without the owner
-  const releasedToday = state.parcels.filter((p) => p.status === 'released' && p.releasedAt !== null && sameDay(p.releasedAt, now) && p.lossG === null);
-  const releasedIds = new Set(releasedToday.map((p) => p.id));
-  const releasedPieces = state.pieces.filter((p) => p.parcelId !== null && releasedIds.has(p.parcelId));
-  const outToday = useOutToday();
-  const wishesToday = state.wishes.filter((w) => sameDay(w.at, now)).length;
-
-  // karigars, worst first
-  const ranked = [...state.karigars].sort((a, b) => b.metalLossPct - b.wastagePct - (a.metalLossPct - a.wastagePct));
-  const over = ranked.filter((k) => k.metalLossPct > k.wastagePct);
-  const inside = ranked.filter((k) => k.metalLossPct <= k.wastagePct);
-  const goldWith = sumG(state.karigars.map((k) => goldWithKarigar(state, k.id)));
-  const openJobs = state.jobs.filter((j) => j.status !== 'handed_over');
-  const pastDate = openJobs.filter((j) => jobOverdueDays(j, now) > 0).length;
-  const floor = inStockPieces(state);
-
-  const edits = q.pendingEdits;
-  const scrap = q.pendingScrap;
-  const scrapPiece = scrap[0] ? state.pieces.find((p) => p.id === scrap[0].pieceId) : undefined;
-
+  const { serverNow } = useSession();
+  const queue = useQuery(ownerQueueQuery);
   return (
     <div>
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">
-          {q.total === 0 ? `Nothing needs you, ${firstName(identity.name)}` : `${numberWord(q.total)} ${q.total === 1 ? 'thing is' : 'things are'} waiting on you, ${firstName(identity.name)}`}
-        </h1>
+        <h1 className="text-2xl font-semibold text-ink">{queue.data ? ownerHeadline(queue.data.total) : 'Decisions'}</h1>
         <p className="mt-1 text-sm text-ink-3">
-          {fmtLongDate(now)} · Only what nobody else may do. A parcel that matches never appears as a card here.
+          {shopLongDate(serverNow())} · {DECISIONS_PAGE_LINE}
         </p>
       </header>
-
-      <Block label="Nothing moves until you answer" count={q.blocking}>
-        {q.blocking === 0 ? (
-          <Card>
-            <p className="text-[15px] text-ink-2">Nothing is stopped. Every parcel, job and tag is moving.</p>
-          </Card>
-        ) : (
-          <div className="space-y-3">
-            {q.mismatchedParcels.map((p) => {
-              const ev = evaluate(state, p);
-              const k = karigarOf(p.karigarId);
-              return (
-                <AttentionCard
-                  key={p.id}
-                  tone="stop"
-                  title={`${p.id} will not weigh up · ${gapPhrase(state, p)}`}
-                  detail={
-                    <>
-                      <span className="block">
-                        {k?.name ?? p.karigarId} · {plural(ev.tagged, 'piece')} held back · tags say {fmtG(fromU(ev.tags.netU))} g vs {fmtG(fromU(ev.said.netU))} g expected
-                        {p.stoppedAt && <> · submitted {fmtTime(p.stoppedAt)}</>}
-                      </span>
-                      {k && k.gapsMg.length > 0 && (
-                        <span className="block">
-                          His last {k.gapsMg.length} parcels averaged {avgGapMg(k)} mg. This one is {Math.round(Math.abs(netGapG(state, p)) * 1000)} mg. Staff cannot release it.
-                        </span>
-                      )}
-                    </>
-                  }
-                  action={{ label: 'Open it', onClick: () => go('parcel-clear', { parcelId: p.id }) }}
-                />
-              );
-            })}
-            {/* Raised problems come from the server (EP-24-S8); the route is wired by EP-32. */}
-            <OpenProblemCards />
-            {edits.length > 0 && (
-              <AttentionCard
-                tone="wait"
-                title={`${plural(edits.length, 'edit')} proposed on tags in stock`}
-                detail={
-                  <>
-                    <span className="block">
-                      {edits
-                        .slice(0, 3)
-                        .map((e) => `${firstName(e.proposedBy)}: ${fieldWords[e.field]} on ${e.pieceId} (${showValue(e.field, e.from)} to ${showValue(e.field, e.to)})`)
-                        .join(' · ')}
-                    </span>
-                    <span className="block">You read the change, a token comes to your WhatsApp, and you apply it. Staff never touch the field.</span>
-                  </>
-                }
-                action={{ label: 'Read them', onClick: () => (edits.length === 1 ? go('edit-apply', { editId: edits[0].id }) : go('edit-apply')) }}
-              />
-            )}
-            {scrap.length > 0 && (
-              <AttentionCard
-                tone="wait"
-                title={scrap.length === 1 ? '1 piece to be marked as scrap' : `${scrap.length} pieces to be marked as scrap`}
-                detail={
-                  <>
-                    <span className="block">
-                      {scrap.length === 1 && scrapPiece
-                        ? `${scrapPiece.name} · ${fmtG(netOf(scrapPiece))} g pure gold · asked by ${scrap[0].requestedBy}`
-                        : scrap.map((r) => r.pieceId).join(', ')}
-                    </span>
-                    <span className="block">Marking it scrap closes the piece and puts its gold back in the metal pool to issue again.</span>
-                  </>
-                }
-                action={{ label: 'Decide', onClick: () => (scrap.length === 1 ? go('scrap-decision', { requestId: scrap[0].id }) : go('scrap-decision')) }}
-              />
-            )}
-          </div>
-        )}
-      </Block>
-
-      <Block label="Running late" count={q.late} note="the clock told me, not a person">
-        {q.late === 0 && overdue.status !== 'loading' && overdue.status !== 'failed' ? (
-          <Card>
-            <p className="text-[15px] text-ink-2">No lead is past {sla} hours and no karigar is past a date.</p>
-          </Card>
-        ) : (
-          <div className="space-y-3">
-            {q.lateLeads.length > 0 && (
-              <AttentionCard
-                tone="wait"
-                title={`${plural(q.lateLeads.length, 'lead')} nobody has opened for over ${sla} hours`}
-                detail={q.lateLeads.map((l) => `${l.customerName} (${Math.floor((now - l.arrivedAt) / 3600000)} h)`).join(' · ')}
-                action={{ label: 'See leads', onClick: () => go('leads') }}
-              />
-            )}
-            <OverdueJobsCard />
-          </div>
-        )}
-      </Block>
-
-      <Block label="Went through without you today" note="no buttons here">
-        <div className="space-y-3">
-          <AttentionCard
-            tone="live"
-            title={
-              releasedToday.length === 0
-                ? 'No parcel has gone live yet today'
-                : `${plural(releasedToday.length, 'parcel')} went live without you`
-            }
-            detail={
-              releasedToday.length === 0
-                ? 'When a parcel matches, the staff who tagged it release it. It will be counted here.'
-                : `${plural(releasedPieces.length, 'piece')} · ${fmtG(sumG(releasedPieces.map((p) => netOf(p))))} g pure gold · each one matched, so the staff who tagged them released them`
-            }
-          />
-          <AttentionCard
-            tone="closed"
-            title={`${outToday ? plural(outToday.piecesOut, 'piece') : 'Pieces'} went out · ${plural(wishesToday, 'wish', 'wishes')} sent`}
-          />
-        </div>
-      </Block>
-
+      <QueueBlocks />
+      <WentThroughBlock />
       <Block label="The rules behind these alerts">
         <RulesPanel />
       </Block>
-
-      <Block label="Where the gold is right now">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Card>
-            <SectionLabel>Gold on the floor</SectionLabel>
-            <div className="mt-2">
-              <WeightReadout g={pureGoldOnFloor(state)} size="hero" />
-            </div>
-            <p className="mt-1 text-right text-sm text-ink-3">{plural(floor.length, 'piece')}, ready to sell</p>
-          </Card>
-          <Card>
-            <SectionLabel>Gold with karigars</SectionLabel>
-            <div className="mt-2">
-              <WeightReadout g={goldWith} size="hero" />
-            </div>
-            <p className="mt-1 text-right text-sm text-ink-3">
-              {plural(openJobs.length, 'open job')} · {pastDate} past the date
-            </p>
-          </Card>
-          <Card>
-            <SectionLabel>Metal pool</SectionLabel>
-            <div className="mt-2">
-              <WeightReadout g={state.pool.balanceG} size="hero" />
-            </div>
-            <p className="mt-1 text-right text-sm text-ink-3">free to issue</p>
-          </Card>
-          <Card>
-            <SectionLabel>Pieces out today</SectionLabel>
-            <p className="mt-2 text-right font-mono text-[26px] font-semibold text-ink tabular">{outToday?.piecesOut ?? '–'}</p>
-            <p className="mt-1 text-right text-sm text-ink-3">{outToday?.pureGoldG ?? '–'} g pure gold</p>
-          </Card>
-        </div>
-      </Block>
-
-      <Block label="Karigars, worst first">
-        <div className="space-y-3">
-          {over.length === 0 ? (
-            <Card>
-              <p className="text-[15px] text-ink-2">Every karigar is inside their allowance. Nothing to do there.</p>
-            </Card>
-          ) : (
-            over.map((k) => <KarigarRow key={k.id} k={k} />)
-          )}
-          {inside.length > 0 && over.length > 0 && (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
-              <StatusChip tone="live" label="Inside allowance" />
-              {inside.map((k) => k.name).join(' and ')} {inside.length === 1 ? 'is' : 'are'} inside their allowance. Nothing to do there.
-            </p>
-          )}
-          <Button variant="quiet" size="sm" onClick={() => go('karigars')}>
-            All {state.karigars.length} karigars
-          </Button>
-        </div>
-      </Block>
+      <GoldBlock />
+      <KarigarsBlock />
+      <AgeingBlock />
     </div>
   );
 }
