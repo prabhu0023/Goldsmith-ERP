@@ -1,16 +1,17 @@
 /**
  * The owner's Decisions home (EP-32): the queue of cards and the blocks under them, all owner only.
- * Stubs until the reads are built (FEAT-001 steps 4 and 5).
+ * The other four reads are stubs until they are built.
  */
 import type { contract } from '@goldsmith/shared';
 import type { Handlers } from '../pipeline/registry.js';
+import { readOwnerQueue } from './read-owner-queue.js';
 
 const notBuilt = async (): Promise<never> => {
   throw new Error('not built');
 };
 
 export const decisionsHandlers: Handlers<typeof contract> = {
-  readOwnerQueue: notBuilt,
+  readOwnerQueue,
   readWentThroughToday: notBuilt,
   readGoldLocations: notBuilt,
   listKarigarsWorstFirst: notBuilt,
