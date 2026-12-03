@@ -8,9 +8,11 @@ import {
   capacityWarningUnits,
   ceilingFromRegistry,
   halfStepsToGrams,
+  parseScaleFields,
   pickerDefault,
   type RegistryScale,
   SCALE_MESSAGES,
+  scaleInUseSentence,
   scaleOptionLabel,
   trimGrams,
   withinCeiling,
@@ -159,6 +161,68 @@ describe('scale registry rules (EP-14)', () => {
     it('labels an option with its readability', () => {
       expect(scaleOptionLabel('Bench balance', 1)).toBe('Bench balance · 0.0001 g');
       expect(scaleOptionLabel('Platform scale', 100)).toBe('Platform scale · 0.01 g');
+    });
+  });
+  describe('the fields the owner types (EP-14-S3)', () => {
+    const fields = { name: 'Counter 2 balance', readability: '0.001', capacity: '200' };
+    it('AC1: 0.001 g up to 200 g is 10 and 2000000 units, and the name is trimmed', () => {
+      expect(parseScaleFields({ ...fields, name: '  Counter 2 balance ' })).toEqual({
+        ok: true,
+        name: 'Counter 2 balance',
+        readabilityUnits: 10,
+        capacityUnits: 2_000_000,
+      });
+    });
+    it('AC2: an empty name or one of spaces is "Name the scale."', () => {
+      for (const name of ['', '   ']) {
+        expect(parseScaleFields({ ...fields, name })).toEqual({ ok: false, field: 'name', message: 'Name the scale.' });
+      }
+      expect(parseScaleFields({ ...fields, name: 'x'.repeat(81) })).toMatchObject({ ok: false, field: 'name', message: SCALE_MESSAGES.nameLong });
+    });
+    it('AC3: 0, negative, empty or not a number is "Enter the smallest step the scale reads."', () => {
+      for (const readability of ['0', '0.0000', '-0.001', '', ' ', 'abc', '0,001', '.5']) {
+        expect(parseScaleFields({ ...fields, readability }), readability).toEqual({
+          ok: false,
+          field: 'readability',
+          message: 'Enter the smallest step the scale reads.',
+        });
+      }
+    });
+    it('AC4: 0, negative or empty is "Enter the heaviest load the scale can take, in grams."', () => {
+      for (const capacity of ['0', '-1', '', 'heavy']) {
+        expect(parseScaleFields({ ...fields, capacity }), capacity).toEqual({
+          ok: false,
+          field: 'capacity',
+          message: 'Enter the heaviest load the scale can take, in grams.',
+        });
+      }
+    });
+    it('AC5: more than four decimals is refused, not rounded', () => {
+      expect(parseScaleFields({ ...fields, readability: '0.00005' })).toEqual({
+        ok: false,
+        field: 'readability',
+        message: SCALE_MESSAGES.readabilityDecimals,
+      });
+      expect(parseScaleFields({ ...fields, capacity: '600.00001' })).toMatchObject({ ok: false, field: 'capacity', message: SCALE_MESSAGES.capacityDecimals });
+    });
+    it('checks the name first, then the smallest step, then the heaviest load', () => {
+      expect(parseScaleFields({ name: '', readability: '0', capacity: '0' })).toMatchObject({ field: 'name' });
+      expect(parseScaleFields({ name: 'x', readability: '0', capacity: '0' })).toMatchObject({ field: 'readability' });
+    });
+  });
+  describe('the refusal for a scale in use (EP-14-S6 AC3, S7)', () => {
+    it('names one open parcel', () => {
+      expect(scaleInUseSentence('Bench balance', ['BATCH-2026-044'], 'readability')).toBe(
+        'Bench balance is used by open parcel BATCH-2026-044. Change its smallest step once it is released.',
+      );
+    });
+    it('names several and counts the rest after five', () => {
+      expect(scaleInUseSentence('Bench balance', ['B-1', 'B-2', 'B-3'], 'retire')).toBe(
+        'Bench balance is used by open parcels B-1, B-2 and B-3. Retire it once they are released.',
+      );
+      expect(scaleInUseSentence('Bench balance', ['B-1', 'B-2', 'B-3', 'B-4', 'B-5', 'B-6'], 'retire')).toBe(
+        'Bench balance is used by open parcels B-1, B-2, B-3, B-4, B-5 and 1 more. Retire it once they are released.',
+      );
     });
   });
 });

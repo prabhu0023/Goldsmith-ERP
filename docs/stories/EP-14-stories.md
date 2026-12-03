@@ -59,7 +59,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S3: Owner can register a scale
 
 - **Story ID:** EP-14-S3
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can register a scale
 - **As a:** Owner
 - **I want:** to add a scale on `scales` with a name, a smallest step in grams and a heaviest load in grams, through a Create Scale operation that returns the new id
@@ -85,7 +85,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S4: System can refuse scale changes from anyone but the owner
 
 - **Story ID:** EP-14-S4
-- **Status:** Not started
+- **Status:** Partial: the owner-only rule covers Create Scale, Update Scale and Update Scale status; the fourth operation, Update Scale assignment, comes with S8 (FU-EP14-02).
 - **Title:** System can refuse scale changes from anyone but the owner
 - **As a:** System
 - **I want:** Create Scale, Update Scale, Update Scale status and Update Scale assignment to check the caller's role on the server before validation, and refuse every role other than owner with "Only the owner can change the scales."
@@ -110,7 +110,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S5: Owner can edit a scale's name, readability and capacity
 
 - **Story ID:** EP-14-S5
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can edit a scale's name, readability and capacity
 - **As a:** Owner
 - **I want:** to open a scale on `scales` and change its name, smallest step or heaviest load, saving with the version I last read
@@ -135,7 +135,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S6: System can apply the decided rule when a scale used by open parcels is edited
 
 - **Story ID:** EP-14-S6
-- **Status:** Not started
+- **Status:** Done
 - **Title:** System can apply the decided rule when a scale used by open parcels is edited
 - **As a:** System
 - **I want:** an Update Scale that changes readability to first find the open parcels (not yet released) with weighings on that scale, and then apply one decided rule: either each weighing keeps the readability it was taken with, or the edit is refused while the scale is in use
@@ -146,12 +146,12 @@ Role note: stories where the server stores, checks, computes or audits on its ow
   3. Given the decided rule is "block edits while used", when Sanjay saves, then the server refuses with a sentence naming the open parcels that use the scale, for example BATCH-2026-044, and the readability stays `1`.
   4. Given no open parcel has a weighing on the scale, when Sanjay changes its readability, then the edit commits with no further check.
   5. Given a name or capacity change only, when Sanjay saves, then this rule is not applied, because neither affects a ceiling.
-- **Rules enforced on the server:** The open-parcel check and the edit run in one transaction so a weighing saved at the same moment is either counted or blocked (EP-03-S6). Which rule applies is the open question in this epic's section 17; until it is answered the server uses "block edits while used", which changes nothing that is already stored.
+- **Rules enforced on the server:** The open-parcel check and the edit run in one transaction so a weighing saved at the same moment is either counted or blocked (EP-03-S6). Decided (user, this session): "block edits while used", which changes nothing that is already stored. Built as: the scale row is locked `for update`, then the open parcels (status `open` or `stopped`) with a parcel weighing, or a piece that is not scrapped, on the scale are read; a changed readability with any is refused as `rule_refused` with a sentence naming them (up to five codes, then a count). The alternative (a), keeping the old figure on each weighing (`readability_at_weighing`), is a possible later change, FU-EP14-01; criterion 2 is written for it and is not built.
 - **Live events emitted / consumed:** None. EP-23 recomputes verdicts when it next evaluates a parcel (epic section 11).
 - **Audit entry written:** Yes when the edit commits: actor, time, entity (scale id), action (`scale_edited`), before, after, and the open parcel ids affected. No when the edit is refused.
 - **Data changes:** If "keep the old figure" is chosen, migration adds `readability_at_weighing` (integer, 0.0001 g units) to the weighing rows from EP-02-S6 and to `pieces`, filled from the scale at save time. If "block edits" is chosen, no schema change.
 - **UI reference:** Route `scales`. The message or confirmation for an edit on a scale in use is not yet designed.
-- **Non-functional checks:** Concurrency: an edit and a parcel evaluation at the same moment use one consistent version of the scale. Audit: affected open parcels listed in the entry. Open question: when the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one; criteria 2 and 3 are written for either answer.
+- **Non-functional checks:** Concurrency: an edit and a parcel evaluation at the same moment use one consistent version of the scale. Audit: under the decided rule an edit that commits has no open parcel on the scale, so the entry lists none. Decided (user, this session): block edits while the scale is in use, criterion 3; criterion 2 is the alternative kept as a later change (FU-EP14-01).
 - **Depends on:** EP-14-S1, EP-02-S6, EP-03-S4, EP-03-S6
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 
@@ -160,7 +160,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S7: Owner can retire a scale
 
 - **Story ID:** EP-14-S7
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Owner can retire a scale
 - **As a:** Owner
 - **I want:** to retire a scale that is no longer used, and reactivate it if I retired it by mistake, through Update Scale status
@@ -171,7 +171,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
   3. Given piece TAG-8841 was weighed on "Counter 2 balance" before it was retired, when Rajesh opens the piece, then it still shows "Counter 2 balance · 0.0010 g" (epic acceptance criterion 5).
   4. Given a weighing is saved with the id of a retired scale, when the server checks it, then it refuses with "Pick the scale this was weighed on." (FR-14-14).
   5. Given Sanjay reactivates "Counter 2 balance", when Rajesh next opens the picker, then it is offered again and retired at is cleared.
-- **Rules enforced on the server:** Owner only (EP-14-S4). Status moves only between `active` and `retired`. A scale is never deleted, because weighings reference it. Retiring a scale used by open parcels follows the same rule as EP-14-S6 for whether existing weighings stay valid. Stale version refused.
+- **Rules enforced on the server:** Owner only (EP-14-S4). Status moves only between `active` and `retired`. A scale is never deleted, because weighings reference it. Retiring a scale used by open parcels follows the same rule as EP-14-S6. Decided (user, this session): retire is blocked while the scale is in use, with a sentence naming the open parcels ("Retire it once they are released."); reactivating is never blocked. Stale version refused.
 - **Live events emitted / consumed:** None
 - **Audit entry written:** Yes: actor, time, entity (scale id), action (`scale_retired` or `scale_reactivated`), before and after status. Written through EP-14-S12.
 - **Data changes:** Updates `scales.status`, `retired_at`, version. Adds Update Scale status to the shared contract. No delete path.
@@ -286,7 +286,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-14-S12: System can audit every scale change
 
 - **Story ID:** EP-14-S12
-- **Status:** Not started
+- **Status:** Partial: AC3's `scale_assigned` entry waits for S8; the kind is declared and in the database check (FU-EP14-02).
 - **Title:** System can audit every scale change
 - **As a:** System
 - **I want:** every committed add, edit, retire, reactivate and assignment of a scale to write an audit entry in the same transaction, with actor, time, scale id, action and before and after values
@@ -317,6 +317,6 @@ Copied from the epic's section 17. Not answered here.
 - G10: should the stored unit be 0.0001 g as PRODUCTION-SCOPE §5 says, or a finer unit (the prototype uses 0.00001 g), or a doubled half-step unit, so the ceiling is exact? How is 0.00065 g displayed (mockup 14 rounds it to 0.0007 g)? (EP-14-S1, S10) Decided (user, 2026-12-01): stored weights stay integers of 0.0001 g; the ceiling is a whole count of 0.00005 g half-steps (the sum of the readability units of every weighing) and a gap is within it when 2 × |gap units| ≤ that count; the ceiling is shown exactly, four decimals when the count is even and a fifth only for a half-step ("0.00065 g"). The user chose the exact display over mockup 14's rounded "0.0007 g". See docs/setup/scales.md.
 - What are the exact readabilities and capacities of the real scales in the shop? (SCOPE-ANALYSIS App. E "Still genuinely open") (EP-14-S2)
 - D9: will weights be typed by hand or read directly from the balance, and does that change what the registry stores (model, port, serial number)? (EP-14-S1) Decided (user, 2026-12-01): typed by hand for now; reading from the balance comes later in EP-36. The registry stores no model, port or serial number.
-- When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one? (EP-14-S5, S6, S7)
+- When the owner edits the readability of a scale already used by open parcels, do those parcels keep the old figure or take the new one? Decided (user, this session): neither. The edit is refused while the scale is in use: an Update Scale that changes readability on a scale with open parcels (not yet released) that have weighings on it is refused with a sentence naming the open parcels, with no schema change and no audit entry on refusal. Retiring a scale follows the same rule (EP-14-S7). The alternative, (a) keep the old readability on each weighing (`readability_at_weighing` on weighings and pieces, filled at save time), is a possible later change: FU-EP14-01. (EP-14-S5, S6, S7) See docs/setup/scales.md. (EP-14-S5, S6, S7)
 - Should the registry hold calibration dates and block a scale past its calibration date? (EP-14-S1, S7)
 - Is a scale tied to one counter, or can any staff use any scale? (EP-14-S8, S9)

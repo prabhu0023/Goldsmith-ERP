@@ -138,6 +138,14 @@ describe('permission list (EP-05-S1)', () => {
     }
     expect(PLANNED_OPERATIONS).toContain('upsertScale');
   });
+  it('EP-14-S4: only the owner registers, edits and retires a scale, with the owner-only sentence', () => {
+    for (const op of ['createScale', 'updateScale', 'updateScaleStatus']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('Only the owner can change the scales.');
+    }
+  });
   it('EP-18: staff and owner read the pool balance, the owner alone reads the ledger and posts, a karigar reads only their own gold', () => {
     expect(roleMay('staff', 'readPoolBalance')).toBe(true);
     expect(roleMay('owner', 'readPoolBalance')).toBe(true);

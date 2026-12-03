@@ -1,5 +1,5 @@
 /**
- * Scale registry rules (EP-14-S9, S10, S11). Integer-only: readability and capacity are units of
+ * Scale registry rules (EP-14-S3 to S7, S9 to S11). Integer-only: readability and capacity are units of
  * 0.0001 g (STORED_UNITS_PER_G), the same as every stored weight.
  *
  * Ceiling (G10, decided): a weighing on a scale may be off by half its readability, and half of
@@ -15,7 +15,61 @@ import { gramsToUnits, unitsToGrams } from './weights.js';
 
 export const SCALE_MESSAGES = {
   unknownScale: 'Pick the scale this was weighed on.',
+  name: 'Name the scale.',
+  nameLong: 'Use a scale name of 80 characters or fewer.',
+  readability: 'Enter the smallest step the scale reads.',
+  readabilityDecimals: 'The smallest step can have at most four decimals, for example 0.0001.',
+  capacity: 'Enter the heaviest load the scale can take, in grams.',
+  capacityDecimals: 'The heaviest load can have at most four decimals, for example 600.',
+  retired: 'Reactivate the scale before changing it.',
 } as const;
+export const SCALE_NAME_MAX = 80;
+export type ScaleField = 'name' | 'readability' | 'capacity';
+/** What the owner types: the name and the two weights as grams text ("0.001", "200"). */
+export interface ScaleFields {
+  name: string;
+  readability: string;
+  capacity: string;
+}
+export type ScaleFieldsOutcome =
+  | { ok: true; name: string; readabilityUnits: number; capacityUnits: number }
+  | { ok: false; field: ScaleField; message: string };
+/** Grams text above zero as integer units, or the sentence for the field (no rounding, EP-02-S2). */
+function positiveUnits(text: string, empty: string, decimals: string): { ok: true; units: number } | { ok: false; message: string } {
+  const typed = text.trim();
+  if (/^\d+\.\d{5,}$/.test(typed)) return { ok: false, message: decimals };
+  const parsed = gramsToUnits(typed);
+  if (!parsed.ok || parsed.units <= 0) return { ok: false, message: empty };
+  return { ok: true, units: parsed.units };
+}
+/**
+ * The three fields of a scale as the server and the form both check them (EP-14-S3 AC2 to AC5),
+ * in this order: name, smallest step, heaviest load. The first problem gives its sentence.
+ */
+export function parseScaleFields(fields: ScaleFields): ScaleFieldsOutcome {
+  const name = fields.name.trim();
+  if (name === '') return { ok: false, field: 'name', message: SCALE_MESSAGES.name };
+  if (name.length > SCALE_NAME_MAX) return { ok: false, field: 'name', message: SCALE_MESSAGES.nameLong };
+  const readability = positiveUnits(fields.readability, SCALE_MESSAGES.readability, SCALE_MESSAGES.readabilityDecimals);
+  if (!readability.ok) return { ok: false, field: 'readability', message: readability.message };
+  const capacity = positiveUnits(fields.capacity, SCALE_MESSAGES.capacity, SCALE_MESSAGES.capacityDecimals);
+  if (!capacity.ok) return { ok: false, field: 'capacity', message: capacity.message };
+  return { ok: true, name, readabilityUnits: readability.units, capacityUnits: capacity.units };
+}
+/** The most open parcels a refusal names; the rest are counted. */
+const NAMED_PARCELS = 5;
+/**
+ * The refusal for a change to a scale that open parcels have weighings on (EP-14-S6 AC3, S7):
+ * "Bench balance is used by open parcel BATCH-2026-044. Change its smallest step once it is released."
+ */
+export function scaleInUseSentence(scaleName: string, parcelCodes: readonly string[], change: 'readability' | 'retire'): string {
+  const shown = parcelCodes.slice(0, NAMED_PARCELS);
+  const more = parcelCodes.length - shown.length;
+  const named = more > 0 ? `${shown.join(', ')} and ${more} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown.join('');
+  const one = parcelCodes.length === 1;
+  const what = change === 'retire' ? 'Retire it' : 'Change its smallest step';
+  return `${scaleName} is used by open ${one ? 'parcel' : 'parcels'} ${named}. ${what} once ${one ? 'it is' : 'they are'} released.`;
+}
 
 /** A scale as the registry holds it; `id` is the scale code ("SC-BENCH"). */
 export interface RegistryScale {

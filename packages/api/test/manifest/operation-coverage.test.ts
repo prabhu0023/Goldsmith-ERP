@@ -190,6 +190,9 @@ const MANIFEST: Record<string, Row> = {
   // Scale registry
   listScales: row('scales/list-scales.test.ts', 'scales/list-scales.test.ts', { na: 'no business rule; retired scales are filtered, not refused (scales/list-scales.test.ts)' }),
   readMyLastScale: row('scales/last-scale.test.ts', { na: ok }, { na: 'no business rule; an ended session, an expired one or a retired scale answers scaleId: null (scales/last-scale.test.ts)' }),
+  createScale: row('scales/create-scale.test.ts', 'scales/create-scale.test.ts', { na: 'no business rule beyond validation; a repeated key answers the first result (scales/create-scale.test.ts)' }, 'scales/scale-owner-only.test.ts'),
+  updateScale: row('scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/scale-owner-only.test.ts'),
+  updateScaleStatus: row('scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/scale-owner-only.test.ts'),
   setMyLastScale: row('scales/last-scale.test.ts', 'scales/last-scale.test.ts', 'scales/last-scale.test.ts'),
   computeCeiling: row('scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts'),
   // Settings and audit
