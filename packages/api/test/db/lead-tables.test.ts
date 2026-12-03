@@ -3,7 +3,7 @@ import { gramsToUnits } from '@goldsmith/shared';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { newUser } from '../support/api-harness.js';
-import { addPiece, columnsOf, describeDb, expectPgError, newShop, testPool } from './db-test-helpers.js';
+import { addKarigar, addPiece, columnsOf, describeDb, expectPgError, newShop, testPool } from './db-test-helpers.js';
 
 describeDb('leads, items and fields (EP-02-S7)', () => {
   let pool: pg.Pool;
@@ -140,6 +140,113 @@ describeDb('leads, items and fields (EP-02-S7)', () => {
     await addItem(shop.shopId, lead, 0, { kind: 'stock', pieceId });
   });
 
+  const addJob = async (shop: { shopId: string; locationId: string }, code: string) => {
+    const karigarId = await addKarigar(pool, shop, `KG-${code}`);
+    return (
+      await pool.query<{ id: string }>(
+        `insert into karigar_jobs (shop_id, code, karigar_id, target_gross_units, target_net_units, tolerance_units, gold_issued_units)
+         values ($1, $2, $3, 845000, 784000, 5000, 800000) returning id`,
+        [shop.shopId, code, karigarId],
+      )
+    ).rows[0].id;
+  };
+  const route = (itemId: string, kind: string | null, by: string | null, at: string | null) =>
+    pool.query(`update lead_items set route_kind = $2, routed_by = $3, routed_at = $4 where id = $1`, [
+      itemId,
+      kind,
+      by,
+      at,
+    ]);
+  it('EP-30-S1 AC1: a line keeps when and by whom it was routed, and none of it before a route', async () => {
+    const cols = await columnsOf(pool, 'lead_items');
+    expect(cols.routed_at).toMatchObject({ type: 'timestamp with time zone', nullable: true });
+    expect(cols.routed_by).toMatchObject({ type: 'uuid', nullable: true });
+    const shop = await newShop(pool);
+    const rajesh = await addUser(shop.shopId, 'Rajesh Verma');
+    const lead = (await addLead(shop.shopId)).rows[0].id;
+    const pieceId = await addPiece(pool, shop, 'TAG-8841');
+    const item = (await addItem(shop.shopId, lead, 0)).rows[0].id;
+    await pool.query(
+      `update lead_items set route_kind = 'stock', route_piece_id = $2, routed_at = '2026-11-21T10:00:00Z', routed_by = $3 where id = $1`,
+      [item, pieceId, rajesh],
+    );
+    const { rows } = await pool.query(
+      `select route_kind, route_piece_id, routed_by, to_char(routed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI') as routed_utc
+         from lead_items where id = $1`,
+      [item],
+    );
+    expect(rows).toEqual([{ route_kind: 'stock', route_piece_id: pieceId, routed_by: rajesh, routed_utc: '2026-11-21T10:00' }]);
+    const plain = (await addItem(shop.shopId, lead, 1)).rows[0].id;
+    expect((await pool.query('select routed_at, routed_by from lead_items where id = $1', [plain])).rows).toEqual([
+      { routed_at: null, routed_by: null },
+    ]);
+  });
+  it('EP-30-S1 AC2: rejects a stock route with no piece, a make route with no job, a piece id with no kind and a second line on one job', async () => {
+    const shop = await newShop(pool);
+    const lead = (await addLead(shop.shopId)).rows[0].id;
+    await expectPgError(addItem(shop.shopId, lead, 0, { kind: 'stock' }), '23514');
+    await expectPgError(addItem(shop.shopId, lead, 0, { kind: 'make' }), '23514');
+    const pieceId = await addPiece(pool, shop, 'TAG-8842');
+    await expectPgError(addItem(shop.shopId, lead, 0, { pieceId }), '23514');
+    const jobId = await addJob(shop, 'MO-2026-901');
+    await addItem(shop.shopId, lead, 0, { kind: 'make', jobId });
+    await expectPgError(addItem(shop.shopId, lead, 1, { kind: 'make', jobId }), '23505');
+    // Two lines may link the same piece: stock links are references, not holds (BR-30-1).
+    await addItem(shop.shopId, lead, 2, { kind: 'stock', pieceId });
+    await addItem(shop.shopId, lead, 3, { kind: 'stock', pieceId });
+  });
+  it('EP-30-S1 AC2: rejects a route time or user with no route and a routing user of another shop', async () => {
+    const shop = await newShop(pool);
+    const other = await newShop(pool, 'Other shop');
+    const lead = (await addLead(shop.shopId)).rows[0].id;
+    const item = (await addItem(shop.shopId, lead, 0)).rows[0].id;
+    const rajesh = await addUser(shop.shopId, 'Rajesh Verma');
+    await expectPgError(route(item, null, null, '2026-11-21T10:00:00Z'), '23514');
+    await expectPgError(route(item, null, rajesh, null), '23514');
+    const pieceId = await addPiece(pool, shop, 'TAG-8843');
+    const stranger = await addUser(other.shopId, 'Not here');
+    await expectPgError(
+      pool.query(
+        `update lead_items set route_kind = 'stock', route_piece_id = $2, routed_by = $3, routed_at = now() where id = $1`,
+        [item, pieceId, stranger],
+      ),
+      '23503',
+    );
+    await expectPgError(
+      pool.query(
+        `update lead_items set route_kind = 'stock', route_piece_id = $2, routed_by = $3, routed_at = now() where id = $1`,
+        [item, pieceId, randomUUID()],
+      ),
+      '23503',
+    );
+  });
+  it('EP-30-S1 AC3: a stored link leaves the piece row and its version unchanged', async () => {
+    const shop = await newShop(pool);
+    const lead = (await addLead(shop.shopId)).rows[0].id;
+    const pieceId = await addPiece(pool, shop, 'TAG-8844');
+    const before = (await pool.query('select status, version from pieces where id = $1', [pieceId])).rows[0];
+    await addItem(shop.shopId, lead, 0, { kind: 'stock', pieceId });
+    const after = (await pool.query('select status, version from pieces where id = $1', [pieceId])).rows[0];
+    expect(after).toEqual(before);
+    expect(after.status).toBe('in_stock');
+  });
+  it('EP-30-S1 AC5: the approximate weight stays 800000 units when a line is routed', async () => {
+    const shop = await newShop(pool);
+    const lead = (await addLead(shop.shopId)).rows[0].id;
+    const item = (await addItem(shop.shopId, lead, 0, { weightUnits: 800000 })).rows[0].id;
+    const jobId = await addJob(shop, 'MO-2026-902');
+    await pool.query(`update lead_items set route_kind = 'make', route_job_id = $2, routed_at = now() where id = $1`, [item, jobId]);
+    const { rows } = await pool.query('select approx_weight_units from lead_items where id = $1', [item]);
+    expect(rows[0].approx_weight_units).toBe(800000);
+  });
+  it('EP-30-S1: the audit kind check accepts the three lead conversion kinds', async () => {
+    const { rows } = await pool.query(
+      `select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'audit_entries'::regclass and conname = 'audit_entries_kind_check'`,
+    );
+    for (const kind of ['line_linked_stock', 'line_unlinked', 'line_routed_make', 'lead_item_routed_to_stock']) {
+      expect(rows[0].def).toContain(`'${kind}'`);
+    }
+  });
   it('reads parsed fields back in order', async () => {
     const { shopId } = await newShop(pool);
     const lead = (await addLead(shopId)).rows[0].id;
