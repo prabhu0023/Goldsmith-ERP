@@ -85,6 +85,21 @@ const R = QUERY_REFS;
 /** The piece an event is about, for an open piece drawer. */
 const thePiece = (e: LiveEnvelope): QueryRef => ({ op: 'readPiece', input: { tagNo: e.entityId } });
 
+/** A scrap request or its decline (EP-27-S10): the piece, the stock reads, the scrap reads and the badges. */
+const scrapMove = (e: LiveEnvelope): QueryRef[] => [
+  thePiece(e),
+  R.listPieces,
+  R.readStockTotals,
+  R.listSoldOutDesigns,
+  R.listDecisions,
+  R.readScrapRequest,
+  R.listPendingScrapRequests,
+  R.listAgedPieces,
+  R.readLeadRouting,
+  R.listLeadLineMatches,
+  R.readShowcaseFigures,
+  R.readRailBadges,
+];
 export interface EventMe {
   userId: string;
 }
@@ -183,8 +198,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readRailBadges,
   ],
   // A sale or scrap voids the piece's open edit inside updatePieceState (EP-25-S11). A scrap also
-  // closes the scrap request and puts the gold back in the pool (EP-27-S10); a request and a decline
-  // push no event yet (Q1).
+  // closes the scrap request and puts the gold back in the pool (EP-27-S10).
   'piece.scrapped': (e) => [
     thePiece(e),
     R.listPieces,
@@ -202,6 +216,11 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
+  // EP-27-S10 (G26): a request parks the piece with the owner and a decline puts it back in stock, so
+  // both move the piece between the chips, change the pending scrap list and the request, and
+  // change the pure gold on the floor.
+  'scrap.requested': (e) => scrapMove(e),
+  'scrap.declined': (e) => scrapMove(e),
   'problem.raised': (e) => [
     thePiece(e),
     R.listPieces,

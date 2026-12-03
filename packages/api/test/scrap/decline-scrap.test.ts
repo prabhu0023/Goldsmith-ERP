@@ -64,6 +64,10 @@ describeDb('ownerDeclineScrap (EP-27-S7)', () => {
     expect(await poolEntryCodes(h)).toEqual(codes);
     expect(await checkPoolConsistency(h.pool, h.shop)).toMatchObject({ ok: true, balanceUnits: POOL_UNITS });
     expect(await outboxOf(h, 'piece.scrapped', 'TAG-7701')).toEqual([]);
+    // EP-27-S10: the decline queues "Scrap request declined" for staff and the owner, at the piece's new version.
+    expect(await outboxOf(h, 'scrap.declined', 'TAG-7701')).toEqual([
+      expect.objectContaining({ entity_type: 'piece', entity_version: before.version + 1, payload: { requestId: 'SR-101' }, audience: { channels: ['role:staff', 'role:owner'] } }),
+    ]);
     expect(await outboxOf(h, 'metal_pool.changed')).toEqual([]);
     expect(await auditOfKind(h, 'scrap_declined')).toHaveLength(1);
     const listed = await h.call('listPieces', { filter: 'can_sell', pageSize: 200 }, { session: h.session });
@@ -112,7 +116,7 @@ describeDb('ownerDeclineScrap (EP-27-S7)', () => {
     expect((await pieceRow(h, 'TAG-7704')).status).toBe('stopped');
     expect((await scrapRows(h, 'TAG-7704'))[0].status).toBe('pending');
   });
-  it('S7 pin (open question Q1): declining a piece that came from a parcel emits parcel.released, one without a parcel emits nothing', async () => {
+  it('S7 pin: declining a piece that came from a parcel also emits parcel.released (FU-EP27-04), one without a parcel does not; each decline emits scrap.declined', async () => {
     const parcel = await addParcel(h.pool, h.shop, 'BATCH-2026-070', await addKarigar(h.pool, h.shop, 'KG-27'));
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7705', status: 'with_owner', parcelId: parcel, grossUnits: 845_000, stoneUnits: 61_000, inStockAt: new Date(SERVER_NOW.getTime() - 108 * DAY_MS) });
     await h.pool.query(
@@ -123,6 +127,7 @@ describeDb('ownerDeclineScrap (EP-27-S7)', () => {
     expect(await outboxOf(h, 'parcel.released')).toEqual([]);
     expect((await declineOn(h, 'SR-105')).status).toBe(200);
     expect(await outboxOf(h, 'parcel.released', 'BATCH-2026-070')).toHaveLength(1);
+    expect(await outboxOf(h, 'scrap.declined', 'TAG-7705')).toHaveLength(1);
     const released = (await outboxOf(h, 'parcel.released')).length;
     await addScrapPiece(h, 'TAG-7706', 'with_owner');
     await h.pool.query(
@@ -132,5 +137,6 @@ describeDb('ownerDeclineScrap (EP-27-S7)', () => {
     );
     expect((await declineOn(h, 'SR-106')).status).toBe(200);
     expect(await outboxOf(h, 'parcel.released')).toHaveLength(released);
+    expect(await outboxOf(h, 'scrap.declined', 'TAG-7706')).toHaveLength(1);
   });
 });
