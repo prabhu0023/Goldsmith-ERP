@@ -118,7 +118,7 @@ Presence lives in memory in the api process, keyed by stream and parcel. Joining
 
 `createLiveEntityCache` (`live-entity-cache.ts`) keeps records current: an event for a version the client already holds, or an older one, does nothing; a newer one refetches the record once and stores what the read returned, never a value from the event.
 
-**Rail badges (S9, EP-08-S16).** `useRailBadges(role)` (`packages/web/src/shell/rail-badges.ts`) is a query of `readRailBadges` in the web query cache. The six catalogue events with `refreshesBadges` invalidate it in the event-to-query map, so a burst gives one read after the 300 ms coalescing window, and `refetch_all` refetches it. While the read loads or after it failed no badge shows (never a 0). A karigar has no rail: the query is disabled and nothing is fetched. Every rail badge now comes from the server; the in-memory `railBadges` selector is no longer used by the shell. The web selector and the server use the same `railBadgeCounts` rule (`packages/shared/src/domain/rail-badge-rules.ts`).
+**Rail badges (S9, EP-08-S16).** `useRailBadges(role)` (`packages/web/src/shell/rail-badges.ts`) is a query of `readRailBadges` in the web query cache. The catalogue events with `refreshesBadges` invalidate it in the event-to-query map, so a burst gives one read after the 300 ms coalescing window, and `refetch_all` refetches it. While the read loads or after it failed no badge shows (never a 0). A karigar has no rail: the query is disabled and nothing is fetched. Every rail badge now comes from the server; the in-memory `railBadges` selector is no longer used by the shell. The web selector and the server use the same `railBadgeCounts` rule (`packages/shared/src/domain/rail-badge-rules.ts`).
 
 ## Timings
 

@@ -250,6 +250,11 @@ export const OPERATION_AUDIT_KINDS = {
   clearProblem: ['problem_cleared', 'piece_state_changed'],
   listOpenProblems: null,
   readProblemsOn: null,
+  readOwnerQueue: null,
+  readWentThroughToday: null,
+  readGoldLocations: null,
+  listKarigarsWorstFirst: null,
+  readAgeingAlert: null,
   // Staff Today home (EP-31): reads, not audited.
   readTodayCards: null,
   readShowcaseFigures: null,

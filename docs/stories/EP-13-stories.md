@@ -184,7 +184,7 @@ Role note: stories where the server stores, checks, audits or pushes settings on
 ## EP-13-S8: Owner can set the ageing threshold for gold sitting too long (G5)
 
 - **Story ID:** EP-13-S8
-- **Status:** Partial: AC2 and AC3 (the ageing alert counts pieces past the threshold, or shows none when it is empty) wait for EP-32; Read Settings returns the number or null (FU-057).
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** Owner can set the ageing threshold for gold sitting too long (G5)
 - **As a:** Owner
 - **I want:** to set `ageingThresholdDays`, the number of days a piece may sit unsold before the "GOLD SITTING TOO LONG" alert counts it
