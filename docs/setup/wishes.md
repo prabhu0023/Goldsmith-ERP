@@ -30,7 +30,7 @@ Readings where the stories leave a gap:
 7. **`{name}`** must appear exactly once and is filled with the first word of the customer's name (`{{1}}` in the Meta body).
 8. **Group line.** One piece in the customer's history: "<group> · last took home <name>"; two or more: "<group> · <n> pieces with us"; none: "<group>". The mockup's article "a" is dropped, and its "Festive collector" is not one of the four customer groups, so a row shows the stored group.
 9. **29 February** matches only in leap years. One message per occasion. A failed wish retries by EP-10's backoff (5 attempts). These are the stories' defaults; the owner's open questions are FU-EP33-02.
-10. The home cards (EP-31-S9 "SAY HAPPY BIRTHDAY", EP-32-S7 "N wishes sent") are not built; the server parts are (FU-EP33-01).
+10. The EP-31-S9 "SAY HAPPY BIRTHDAY" card is built on `today` (`listWishesDueToday`, [today.md](today.md)); the EP-32-S7 "N wishes sent" card is not built, the server part is (FU-EP33-01).
 
 ## Tables
 - `wishes` (extended): `occasion_year`, `sender_identity_id`, `template_id`, `template_version`, `queued_at`, `sent_at`, `provider_message_id` (unique when set), `delivery_status` (`queued`, `sent`, `delivered`, `failed`), `failure_reason`, `sent_by_user_id` (null for the 9 am run). Constraint `wishes_one_per_year unique (shop_id, customer_id, kind, occasion_year)`. Codes `WS-<year>-NNNNN`.

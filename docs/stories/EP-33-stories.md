@@ -281,7 +281,7 @@ Role note: stories where the server stores, builds, checks, sends or audits on i
 ## EP-33-S12: Staff can see delivery status and failures
 
 - **Story ID:** EP-33-S12
-- **Status:** Partial: AC4 (the "4 wishes sent" line on `decisions` and dropping wished customers from "SAY HAPPY BIRTHDAY" on `today`) waits for the EP-32-S7 and EP-31-S9 home cards; `listSentWishes.todayCount` and the per-row wish state are built (FU-EP33-01).
+- **Status:** Partial: AC4 (the "4 wishes sent" line on `decisions`) waits for the EP-32-S7 home card; `listSentWishes.todayCount` and the per-row wish state are built, and the EP-31-S9 "SAY HAPPY BIRTHDAY" list on `today` drops wished customers through `listWishesDueToday` (FU-EP33-01).
 - **Title:** Staff can see delivery status and failures
 - **As a:** Staff
 - **I want:** a List Sent wishes read that shows each wish sent today with its sender, time and delivery status (queued, sent, delivered, failed) and, for a failure, the provider's reason, plus the count of wishes sent today for the homes
