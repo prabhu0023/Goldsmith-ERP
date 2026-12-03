@@ -84,7 +84,7 @@ Role note: stories where the server stores, checks, sends, voids or audits on it
 ## EP-25-S4: Owner can see open proposals with old value, new value and reason
 
 - **Story ID:** EP-25-S4
-- **Status:** Partial: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue); the Decisions card on `decisions` waits for EP-32 (FU-EP25-03). Tests: docs/setup/edits.md, acceptance map.
+- **Status:** Done: the "STAFF WANTS A CODE" card shows on `edit-apply` (the owner's queue) and the Decisions card on `decisions` (EP-32). Tests: docs/setup/edits.md, docs/setup/decisions.md, acceptance map.
 - **Title:** Owner can see open proposals with old value, new value and reason
 - **As a:** Owner
 - **I want:** a List Open edit proposals read and a Read Edit proposal read that give, for each proposal, the tag number and piece name, the field, old and new values, the change in mg for weights, net gold before and after, the proposer, the reason and the time asked, feeding the "STAFF WANTS A CODE" card on `decisions` and the owner panel on `edit-apply`

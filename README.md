@@ -66,6 +66,7 @@ Notifications (EP-11: rules per event, channels, templates, Gmail email, the Wha
 WhatsApp (EP-12: Meta WhatsApp Cloud API, `WHATSAPP_*` variables, templates, sends, the signed webhook, opt-out and receipts) is described in [docs/setup/whatsapp.md](docs/setup/whatsapp.md).
 
 Wishes (EP-33: the birthday and anniversary queue, Send now, the 9 am auto-send, senders, message versions, preview and the sent list) are described in [docs/setup/wishes.md](docs/setup/wishes.md).
+Decisions (EP-32: the owner's home with the exception queue, what went through today, the rules panel, where the gold is, karigars worst first, the ageing alert and the live badge) is described in [docs/setup/decisions.md](docs/setup/decisions.md).
 
 File storage (EP-09): `npm run storage:up && npm run storage:create` starts the local S3-compatible store (SeaweedFS) and creates the lane's buckets; add the `STORAGE_*` lines from [docs/setup/files.md](docs/setup/files.md) to `.env`. Routes, limits, roles and open items are in that file.
 Backup and recovery (EP-38): `npm run backup:db`, `backup:files`, `restore:db`, `drill:run` and the rest are described in [docs/setup/backup.md](docs/setup/backup.md); the restore drill is in [docs/setup/restore-drill.md](docs/setup/restore-drill.md).
