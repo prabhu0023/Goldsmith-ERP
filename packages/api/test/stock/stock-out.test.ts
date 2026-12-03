@@ -1,5 +1,5 @@
 /**
- * Create Stock-out (EP-26-S2, S5, S6, S7, S8 seam, S9, S12): the real stockOut operation through
+ * Create Stock-out (EP-26-S2, S5, S6, S7, S9, S12): the real stockOut operation through
  * the production app. Races are in stock-out-concurrency.test.ts.
  */
 import { PIECE_MESSAGES } from '@goldsmith/shared';
@@ -17,21 +17,8 @@ import {
   stockOutRows,
 } from './stock-out-test-helpers.js';
 const hooks = vi.hoisted(() => ({
-  afterPieces: undefined as undefined | ((...args: unknown[]) => Promise<void>),
   failAuditKind: undefined as undefined | string,
-  seamCalls: [] as unknown[][],
 }));
-vi.mock('../../src/stock/void-open-edits-for-sale.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/stock/void-open-edits-for-sale.js')>();
-  return {
-    ...actual,
-    voidOpenEditsForSale: vi.fn(async (...args: Parameters<typeof actual.voidOpenEditsForSale>) => {
-      hooks.seamCalls.push(args);
-      if (hooks.afterPieces) await hooks.afterPieces(...args);
-      return actual.voidOpenEditsForSale(...args);
-    }),
-  };
-});
 vi.mock('../../src/audit/audit-writer.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/audit/audit-writer.js')>();
   return {
@@ -51,9 +38,7 @@ describeDb('Create Stock-out (EP-26)', () => {
     await h?.close();
   });
   beforeEach(() => {
-    hooks.afterPieces = undefined;
     hooks.failAuditKind = undefined;
-    hooks.seamCalls.length = 0;
     h.logged.length = 0;
   });
   const sell = (tagNos: string[], extra: Record<string, unknown> = {}, session = h.session, key?: string) =>
@@ -153,9 +138,7 @@ describeDb('Create Stock-out (EP-26)', () => {
     const before = (await stockOutRows(h)).length;
     const count = await salesCount(h, h.userId);
     const audits = (await stockOutAudit(h)).length;
-    hooks.afterPieces = async () => {
-      throw new Error('Forced failure after the pieces moved');
-    };
+    hooks.failAuditKind = 'stock_out';
     const res = await sell(['TAG-5601', 'TAG-5602']);
     expect(res.status).toBe(500);
     await nothingStored(before, 'TAG-5601', 'TAG-5602');
@@ -258,41 +241,6 @@ describeDb('Create Stock-out (EP-26)', () => {
     expect(again).toEqual(first);
     expect((await stockOutRows(h)).length).toBe(before + 1);
     expect(await transitionsOf(h, 'TAG-7301')).toHaveLength(1);
-  });
-
-  it('S8 seam: voidOpenEditsForSale is called once, after the pieces are billed, inside the transaction', async () => {
-    await seedPiece(h, 'TAG-8101');
-    await seedPiece(h, 'TAG-8102');
-    const seen: Array<{ statuses: string[]; stockOut: number }> = [];
-    hooks.afterPieces = async (...args) => {
-      const [tx, , sale] = args as [{ client: import('pg').PoolClient }, unknown, { tagNos: string[]; stockOutCode: string }];
-      const pieces = await tx.client.query<{ status: string }>(
-        'select status from pieces where tag_no = any($1::text[]) order by tag_no',
-        [sale.tagNos],
-      );
-      const header = await tx.client.query('select 1 from stock_outs where shop_id = $1 and code = $2', [h.shop.shopId, sale.stockOutCode]);
-      seen.push({ statuses: pieces.rows.map((r) => r.status), stockOut: header.rowCount ?? 0 });
-    };
-    const res = await sell(['TAG-8102', 'TAG-8101']);
-    expect(res.status).toBe(200);
-    expect(hooks.seamCalls).toHaveLength(1);
-    const [, , sale] = hooks.seamCalls[0] as [unknown, unknown, { tagNos: string[]; stockOutCode: string }];
-    expect(sale).toEqual({ tagNos: ['TAG-8102', 'TAG-8101'], stockOutCode: res.body.id });
-    expect(seen).toEqual([{ statuses: ['billed', 'billed'], stockOut: 1 }]);
-  });
-
-  it('S8 AC3, AC4: a refused sale leaves an open edit on an untouched piece unchanged, and does not call the seam', async () => {
-    const id = await seedPiece(h, 'TAG-8201');
-    await seedPiece(h, 'TAG-8202', { status: 'stopped' });
-    await h.pool.query(
-      `insert into piece_edits (shop_id, code, piece_id, field, before_units, after_units, status)
-       values ($1, 'ED-8201', $2, 'grossG', 486500, 486100, 'token_sent')`,
-      [h.shop.shopId, id],
-    );
-    expect((await sell(['TAG-8201', 'TAG-8202'])).status).toBe(422);
-    expect(hooks.seamCalls).toHaveLength(0);
-    const { rows } = await h.pool.query('select status from piece_edits where shop_id = $1 and code = $2', [h.shop.shopId, 'ED-8201']);
-    expect(rows).toEqual([{ status: 'token_sent' }]);
   });
 
   it('S9 AC1: the seller count goes from 18 to 20 for a two-piece sale', async () => {

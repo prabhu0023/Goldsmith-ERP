@@ -111,6 +111,11 @@ export const OPERATION_RULES = {
   // Stock (EP-22-S3, S4, S10): the stock list with its counts, and the pure gold on the floor.
   listPieces: shopFloor,
   readStockTotals: shopFloor,
+  // Staff Today home (EP-31): the cards, built on the server for staff and owner.
+  readTodayCards: shopFloor,
+  readShowcaseFigures: shopFloor,
+  listWishesDueToday: shopFloor,
+  findPieceByTerm: shopFloor,
   // Stock-out (EP-26-S6): the seller picker, active staff and the owner.
   listSellers: shopFloor,
   // Stock-out reads (EP-26-S4, S11, S13).
