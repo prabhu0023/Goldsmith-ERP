@@ -394,6 +394,8 @@ export const NOT_NOTIFIED_TOPICS: ReadonlySet<string> = new Set([
   'problem.raised',
   'problem.cleared',
   'parcel.problem_cleared',
+  'scrap.requested',
+  'scrap.declined',
   'wishes.run_requested',
   'ops.backup_failed',
 ]);

@@ -234,7 +234,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S10: System can push scrap requests and decisions live
 
 - **Story ID:** EP-27-S10
-- **Status:** Partial: the push of a scrap and the web refetch are built; the request and decline pushes (AC1, and the request and decline parts of AC2 and AC3) wait for the owner's answer on G26 (Q1, FU-EP27-05). Tests: docs/setup/scrap.md, acceptance map.
+- **Status:** Partial: the pushes of a request, a decline and a scrap and the web refetch are built (AC2 to AC5 are met); AC1 names the card "1 piece to be marked as scrap" on `decisions`, which is EP-32 (FU-EP27-04): the owner's `decisions` reads refetch on "Scrap requested" but no card draws it yet. Tests: docs/setup/scrap.md, acceptance map.
 - **Title:** System can push scrap requests and decisions live
 - **As a:** System
 - **I want:** to publish "Scrap requested" after a request commits and "Piece scrapped" (with outcome `scrapped` or `declined`) after a decision commits, each with request id, piece id, tag number, piece version and outcome, to Owner and Staff connections only
@@ -246,7 +246,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
   4. Given the decision transaction rolls back, when it ends, then neither "Piece scrapped" nor "Metal pool changed" is sent (EP-07-S1).
   5. Given a karigar is connected on the portal, when any scrap event is published, then they receive nothing.
 - **Rules enforced on the server:** Events publish only after commit (EP-07-S1), stamped with sequence number, entity id and version (EP-07-S2). The audience is Owner and Staff; karigars are excluded by the permission filter (EP-07-S5). The payload carries no reason text and no requester name, which screens read through the normal reads. Both events are proposed in G26 and are added to the EP-07 registry by this story.
-- **Live events emitted / consumed:** Emitted: "Scrap requested" (proposed, G26; consumers EP-32, EP-22); "Piece scrapped" (proposed, G26; consumers EP-22, EP-32). "Metal pool changed" is emitted by EP-18-S12, not here. Consumed: none on the server.
+- **Live events emitted / consumed:** Emitted: "Scrap requested" (`scrap.requested`, G26, added by the owner's approval; consumers EP-32, EP-22); "Scrap request declined" (`scrap.declined`, G26, approved; consumers EP-22, EP-32); "Piece scrapped" (`piece.scrapped`, EP-22; consumers EP-22, EP-32). The decline has its own event, so "Piece scrapped" is sent only for a scrap. "Metal pool changed" is emitted by EP-18-S12, not here. Consumed: none on the server.
 - **Audit entry written:** No. Each request and decision writes its own entry.
 - **Data changes:** None in the product database. Adds both events to the EP-07 registry and to the client event-to-read map for the pending scrap list, the scrap request, the stock list, the piece and the floor total (EP-08-S8).
 - **UI reference:** No screen of its own. Effects show on routes `decisions`, `scrap-decision` and `stock`.
@@ -292,4 +292,4 @@ Copied from the epic's section 17. Not answered here.
 - Is the credited figure the tag net, or a re-weighed figure after melting, and who records any melting loss? (EP-27-S6)
 - Can a staff member withdraw a pending request? (EP-27-S1, S2)
 - Must the owner give a reason when declining? (EP-27-S7)
-- G26: should "Scrap requested" and "Piece scrapped" be added to the live event catalogue? (EP-27-S10)
+- G26: should "Scrap requested" and "Piece scrapped" be added to the live event catalogue? (EP-27-S10) Answered by the owner: "Piece scrapped" exists (EP-22), and "Scrap requested" and "Scrap request declined" are added (EP-27-S10).
