@@ -11,7 +11,7 @@ import { addStoredFile } from '../db/db-test-helpers.js';
 import { addSenders, addTemplate, DEFAULT_SENDER_REF } from '../whatsapp/whatsapp-test-helpers.js';
 import { broadcastScheduleJob } from '../../src/broadcast/broadcast-schedule-job.js';
 import { broadcastSendJob } from '../../src/broadcast/broadcast-send-job.js';
-import { showcaseLinkKey } from '../../src/broadcast/showcase-link-token.js';
+import { deriveShowcaseToken, showcaseLinkKey } from '../../src/broadcast/showcase-link-token.js';
 import { showcaseSendJob } from '../../src/broadcast/showcase-send-job.js';
 import type { JobDefinition } from '../../src/jobs/job-definition.js';
 import type { OutboundDeps } from '../../src/whatsapp/outbound.js';
@@ -241,4 +241,31 @@ export async function broadcastAudit(h: Harness, kind: 'broadcast_sent' | 'broad
     [h.shop.shopId, kind],
   );
   return rows;
+}
+/** The raw token of a showcase's current link, derived as the server derives it (never stored). */
+export async function derivedToken(h: Harness, showcaseCode: string): Promise<string> {
+  const { rows } = await h.pool.query<{ id: string; link_seq: number }>('select id, link_seq from showcases where shop_id = $1 and code = $2', [
+    h.shop.shopId,
+    showcaseCode,
+  ]);
+  return deriveShowcaseToken(showcaseLinkKey(TEST_SESSION_SECRET), rows[0].id, rows[0].link_seq);
+}
+/** The token in a link address: the part after `#t=`. */
+export const tokenOfUrl = (url: string): string => url.slice(url.indexOf('#t=') + 3);
+/** POST /api/showcase/read; the status, the body and its text. */
+export async function readPublic(h: Harness, token: unknown): Promise<{ status: number; body: Record<string, unknown>; text: string; headers: Headers }> {
+  const res = await fetch(`${h.base}/api/showcase/read`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  const text = await res.text();
+  return { status: res.status, body: JSON.parse(text) as Record<string, unknown>, text, headers: res.headers };
+}
+/** Keep every session of the shop open for 12 hours from the test clock (a test that moves it by days would otherwise be signed out). */
+export async function keepSignedIn(h: BroadcastClockHarness): Promise<void> {
+  await h.pool.query('update sessions set expires_at = $2 where shop_id = $1 and ended_at is null', [
+    h.shop.shopId,
+    new Date(h.clock.now().getTime() + 12 * 3600_000),
+  ]);
 }

@@ -1,4 +1,4 @@
-import { type OperationInput, type OperationResult, SHOWCASE_MAX_PIECES } from '@goldsmith/shared';
+import { fmtAuditTime, type OperationInput, type OperationResult, SHOWCASE_LINK_DAYS, SHOWCASE_MAX_PIECES } from '@goldsmith/shared';
 import { defineAction } from '../../query/action-controller';
 import { defineQuery } from '../../query/query-client';
 import { droppedTags } from './broadcast-queries';
@@ -28,6 +28,19 @@ export const sendShowcaseAction = defineAction({
   affects: (input) => [showcaseRef(input), { op: 'countAudience' }],
 });
 
+/** Copy a link and Revoke link (EP-34-S14a): the draft is read again, because a new link moves its version on. */
+export const createShowcaseLinkAction = defineAction({ op: 'createShowcaseLink', affects: (input) => [showcaseRef(input)] });
+export const revokeShowcaseLinkAction = defineAction({ op: 'revokeShowcaseLink', affects: (input) => [showcaseRef(input)] });
+export const LINK_COPIED = 'Link copied';
+export const LINK_REVOKED = 'Link revoked. It no longer opens.';
+/** Said when the browser would not copy: the address is shown to copy by hand. */
+export const LINK_COPY_FAILED = 'The link could not be copied. Copy it from the box below.';
+export const linkHelp = `Anyone with the link sees the pieces that are still in stock, with photos and pure gold. It stops working after ${SHOWCASE_LINK_DAYS} days or when you revoke it.`;
+/** "Link open until 28 Mar 2026, 11:30 IST": the expiry in shop time. */
+export const linkExpiryLine = (expiresAt: string): string => `Link open until ${fmtAuditTime(expiresAt)}`;
+/** True while the server says a link is open: made, not revoked and not past its end (the server's time). */
+export const linkIsLive = (draft: Pick<ShowcaseDraft, 'linkExpiresAt' | 'linkRevokedAt'>, serverNow: number): boolean =>
+  draft.linkExpiresAt !== null && draft.linkRevokedAt === null && Date.parse(draft.linkExpiresAt) > serverNow;
 /** A weight such as "20 to 50", "20-50 g" or "20.5 - 30": grams, at most four decimals. */
 const WEIGHT_RANGE = /^(\d{1,4}(?:\.\d{1,4})?)\s*(?:-|–|to)\s*(\d{1,4}(?:\.\d{1,4})?)\s*g?$/i;
 const fourDecimals = (grams: string): string => Number(grams).toFixed(4);

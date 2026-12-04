@@ -5,23 +5,33 @@ import { useAction } from '../../query/use-action';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
 import { LINKS_PER_CALL, linksById, photoLinksQuery } from '../stock/stock-queries';
 import { ActionButton, ActionError, Button, Card, Input, Notice, PageHeader, QueryBoundary, ReadError, SectionLabel, cn } from '../ui';
 import { ValueSlot } from '../ui/ValueSlot';
 import { AudienceChips } from './AudienceChips';
 import {
   EMPTY_VALUE_LINE,
+  LINK_COPIED,
+  LINK_COPY_FAILED,
+  LINK_REVOKED,
   type OptedInCustomer,
   SHOWCASE_MAX_PIECES,
+  type ShowcaseDraft,
   type ShowcasePiece,
   cardFacts,
   catalogueInput,
   createShowcaseAction,
+  createShowcaseLinkAction,
   customerInput,
   droppedTags,
+  linkExpiryLine,
+  linkHelp,
+  linkIsLive,
   pickHeading,
   pureGoldLine,
   removedLine,
+  revokeShowcaseLinkAction,
   sendShowcaseAction,
   sentLine,
   showcaseLine,
@@ -199,6 +209,7 @@ export function CatalogueScreen({ startPieceId = null, initialShowcaseId = null 
                 <p className="mt-3 text-[13px] text-ink-3">Replies land in the lead inbox as new leads.</p>
               </>
             )}
+            {showcaseId !== null && d && <ShowcaseLinkPanel showcaseId={showcaseId} draft={d} />}
           </Card>
           <div>
             <SectionLabel className="mb-3">What a piece looks like to them</SectionLabel>
@@ -213,6 +224,79 @@ export function CatalogueScreen({ startPieceId = null, initialShowcaseId = null 
   );
 }
 
+/**
+ * "Copy a link" and "Revoke link" (EP-34-S14a). Copy a link asks the server for the public address
+ * (it holds the showcase's version, so a draft edited elsewhere is refused), copies it with
+ * navigator.clipboard and says "Link copied" with the end of the link in shop time. The address is
+ * held in this screen only while it could not be copied. Revoke link shows after a link was made
+ * here or when the showcase read says an open link exists. Every refusal is the server's sentence.
+ */
+export function ShowcaseLinkPanel({ showcaseId, draft }: { showcaseId: string; draft: ShowcaseDraft }) {
+  const { serverNow } = useSession();
+  const make = useAction(createShowcaseLinkAction);
+  const revoke = useAction(revokeShowcaseLinkAction);
+  const [made, setMade] = useState<{ url: string; expiresAt: string; copied: boolean } | null>(null);
+  const [revoked, setRevoked] = useState(false);
+  const live = made !== null || (!revoked && linkIsLive(draft, serverNow()));
+  const expiresAt = made?.expiresAt ?? draft.linkExpiresAt;
+  const copy = async () => {
+    const answer = await make.run({ showcaseId, version: draft.version });
+    if (!answer.ok) return;
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(answer.data.url);
+    } catch {
+      copied = false;
+    }
+    setRevoked(false);
+    setMade({ url: answer.data.url, expiresAt: answer.data.expiresAt, copied });
+  };
+  const revokeIt = async () => {
+    const answer = await revoke.run({ showcaseId });
+    if (!answer.ok) return;
+    setMade(null);
+    setRevoked(true);
+  };
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <SectionLabel className="mb-2">Public link</SectionLabel>
+      <p className="mb-3 text-[13px] text-ink-3">{linkHelp}</p>
+      <div className="flex flex-wrap gap-2">
+        <ActionButton busy={make.busy} disabledReason={draft.pieces.length === 0 ? BROADCAST_MESSAGES.showcaseNoPieces : undefined} onClick={() => void copy()}>
+          Copy a link
+        </ActionButton>
+        {live && (
+          <ActionButton busy={revoke.busy} onClick={() => void revokeIt()}>
+            Revoke link
+          </ActionButton>
+        )}
+      </div>
+      {made?.copied && (
+        <div className="mt-3">
+          <Notice tone="live">{LINK_COPIED}</Notice>
+        </div>
+      )}
+      {made && !made.copied && (
+        <div className="mt-3 space-y-2">
+          <Notice tone="wait">{LINK_COPY_FAILED}</Notice>
+          <Input value={made.url} readOnly aria-label="Public link" onFocus={(e) => e.currentTarget.select()} />
+        </div>
+      )}
+      {live && expiresAt && <p className="mt-2 text-[13px] text-ink-3">{linkExpiryLine(expiresAt)}</p>}
+      {revoked && !live && (
+        <div className="mt-3">
+          <Notice tone="wait">{LINK_REVOKED}</Notice>
+        </div>
+      )}
+      {(make.refusal || revoke.refusal) && (
+        <div className="mt-3">
+          <Notice tone="stop">{(make.refusal ?? revoke.refusal)?.message}</Notice>
+        </div>
+      )}
+      <ActionError refusal={null} maybeNotSaved={make.maybeNotSaved || revoke.maybeNotSaved} onRetry={() => void (make.maybeNotSaved ? make.retry() : revoke.retry())} busy={make.busy || revoke.busy} />
+    </div>
+  );
+}
 function ModeChip({ checked, onPick, children }: { checked: boolean; onPick: () => void; children: string }) {
   return (
     <button

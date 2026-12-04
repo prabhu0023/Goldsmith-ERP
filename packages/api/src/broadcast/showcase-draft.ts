@@ -73,5 +73,7 @@ export const readShowcaseDraft: Handler<typeof contract.readShowcaseDraft> = asy
     noPriceLine: SHOWCASE_NO_PRICE_LINE,
     audience: showcase.audience_group as Audience | null,
     customer: customer ? { id: customer.code, name: customer.name } : null,
+    linkExpiresAt: showcase.link_expires_at?.toISOString() ?? null,
+    linkRevokedAt: showcase.revoked_at?.toISOString() ?? null,
   };
 };

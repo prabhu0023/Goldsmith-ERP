@@ -14,9 +14,13 @@ import {
   type ShowcaseDraft,
   catalogueInput,
   createShowcaseAction,
+  createShowcaseLinkAction,
   customerInput,
+  linkExpiryLine,
+  linkIsLive,
   pickHeading,
   pureGoldLine,
+  revokeShowcaseLinkAction,
   sendShowcaseAction,
   sentLine,
   shareParams,
@@ -60,6 +64,8 @@ const showcase = (over: Partial<ShowcaseDraft> = {}): ShowcaseDraft => ({
   noPriceLine: 'no price shown',
   audience: null,
   customer: null,
+  linkExpiresAt: null,
+  linkRevokedAt: null,
   ...over,
 });
 const shareable = (n: number, over: Partial<ShareablePiece> = {}): ShareablePiece => ({
@@ -240,7 +246,8 @@ describe('send a showcase (EP-34-S13)', () => {
     expect(html).toContain('Replies land in the lead inbox as new leads.');
     expect(html).toContain('Pick who this goes to.');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send showcase</);
-    expect(html).not.toContain('Copy a link');
+    expect(html).toContain('Copy a link');
+    expect(html).not.toContain('Revoke link');
     expectNoPrice(html);
   });
   it('AC5: started from the piece drawer, "To one person" is selected with the customer picker and Send asks for a person', async () => {
@@ -306,5 +313,77 @@ describe('send a showcase (EP-34-S13)', () => {
     const { screenFor, isPrototypeRoute } = await import('../registry');
     expect(isPrototypeRoute('catalogue')).toBe(false);
     expect(screenFor('catalogue').name).toBe('CatalogueShare');
+  });
+});
+
+describe('copy and revoke a public link (EP-34-S14a)', () => {
+  const seeded = (draft: ShowcaseDraft) => cacheWith([[showcaseQuery(SC), ok(draft)], ...picker(), [audienceQuery, ok(firstReachableAudiences())]]);
+  /** The session of the static render reads 1 October 2026 (see test-support/render-as). */
+  const OPEN = '2026-10-15T06:00:00.000Z';
+  it('a showcase with no link offers "Copy a link" and no "Revoke link", and the made-up address is gone', async () => {
+    const { queries } = await seeded(showcase());
+    const html = staff(<CatalogueScreen initialShowcaseId={SC} />, queries);
+    expect(html).toContain('Public link');
+    expect(html).toContain('Copy a link');
+    expect(html).not.toContain('Revoke link');
+    expect(html).not.toContain('Link open until');
+    expect(html).not.toContain('jaigulabdev.example');
+    expect(html).toContain('It stops working after 14 days or when you revoke it.');
+    expectNoPrice(html);
+  });
+  it('a showcase the server says has an open link offers "Revoke link" and shows its end in shop time', async () => {
+    const { queries } = await seeded(showcase({ linkExpiresAt: OPEN }));
+    const html = staff(<CatalogueScreen initialShowcaseId={SC} />, queries);
+    expect(html).toContain('Copy a link');
+    expect(html).toContain('Revoke link');
+    expect(html).toContain('Link open until 15 Oct 2026, 11:30 IST');
+    expect(linkExpiryLine(OPEN)).toBe('Link open until 15 Oct 2026, 11:30 IST');
+    expectNoPrice(html);
+  });
+  it('a revoked or an ended link shows no "Revoke link"', async () => {
+    for (const over of [
+      { linkExpiresAt: OPEN, linkRevokedAt: '2026-10-01T10:00:00.000Z' },
+      { linkExpiresAt: '2026-09-01T06:00:00.000Z' },
+    ]) {
+      const { queries } = await seeded(showcase(over));
+      const html = staff(<CatalogueScreen initialShowcaseId={SC} />, queries);
+      expect(html).toContain('Copy a link');
+      expect(html).not.toContain('Revoke link');
+    }
+    expect(linkIsLive({ linkExpiresAt: OPEN, linkRevokedAt: null }, Date.parse('2026-10-15T06:00:00.000Z'))).toBe(false);
+    expect(linkIsLive({ linkExpiresAt: OPEN, linkRevokedAt: null }, Date.parse('2026-10-15T05:59:59.999Z'))).toBe(true);
+    expect(linkIsLive({ linkExpiresAt: null, linkRevokedAt: null }, 0)).toBe(false);
+  });
+  it('a sent showcase can still copy or revoke its link', async () => {
+    const { queries } = await seeded(showcase({ status: 'sent', audience: 'VIP Bridal', linkExpiresAt: OPEN }));
+    const html = staff(<CatalogueScreen initialShowcaseId={SC} />, queries);
+    expect(html).toContain('Start another showcase');
+    expect(html).toContain('Copy a link');
+    expect(html).toContain('Revoke link');
+  });
+  it('Copy a link sends the showcase code and the version it was read at, and reads the showcase again', async () => {
+    const { queries, fake } = await seeded(showcase());
+    fake.on('createShowcaseLink', () => ok({ ok: true, id: SC, url: 'http://localhost:3000/showcase#t=abc', expiresAt: OPEN }));
+    const before = fake.callsOf('readShowcaseDraft').length;
+    const controller = createActionController({ def: createShowcaseLinkAction, api: fake.api, queries, newKey: () => 'k1' });
+    expect(await controller.run({ showcaseId: SC, version: 4 })).toMatchObject({ ok: true, data: { id: SC, url: 'http://localhost:3000/showcase#t=abc', expiresAt: OPEN } });
+    await flush();
+    expect(fake.callsOf('createShowcaseLink')[0].input).toEqual({ showcaseId: SC, version: 4 });
+    expect(fake.callsOf('readShowcaseDraft').length).toBeGreaterThan(before);
+  });
+  it('the server refusals come back as their sentences', async () => {
+    const { queries, fake } = await seeded(showcase());
+    fake.on('createShowcaseLink', () => fail('domain', 'None of these pieces are in stock now.'));
+    const make = createActionController({ def: createShowcaseLinkAction, api: fake.api, queries, newKey: () => 'k1' });
+    expect(await make.run({ showcaseId: SC, version: 4 })).toMatchObject({ ok: false, message: 'None of these pieces are in stock now.' });
+    fake.on('revokeShowcaseLink', () => fail('domain', 'This link was already revoked.'));
+    const revoke = createActionController({ def: revokeShowcaseLinkAction, api: fake.api, queries, newKey: () => 'k2' });
+    expect(await revoke.run({ showcaseId: SC })).toMatchObject({ ok: false, message: 'This link was already revoked.' });
+    fake.on('revokeShowcaseLink', () => ok({ ok: true }));
+    const reads = fake.callsOf('readShowcaseDraft').length;
+    expect(await revoke.run({ showcaseId: SC })).toMatchObject({ ok: true });
+    await flush();
+    expect(fake.callsOf('revokeShowcaseLink')[1].input).toEqual({ showcaseId: SC });
+    expect(fake.callsOf('readShowcaseDraft').length).toBeGreaterThan(reads);
   });
 });

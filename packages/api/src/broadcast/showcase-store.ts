@@ -21,12 +21,17 @@ export interface ShowcaseRow {
   sent_at: Date | null;
   version: number;
   created_by_user_id: string | null;
+  /** 0 until a public link is made; each new link adds one. */
+  link_seq: number;
+  link_expires_at: Date | null;
+  revoked_at: Date | null;
 }
 export const showcaseStatusOf = (row: Pick<ShowcaseRow, 'sent_at'>): ShowcaseStatus => (row.sent_at === null ? 'draft' : 'sent');
 /** A showcase by its code, or NotFoundError; `lock` takes the row for the rest of the transaction. */
 export async function readShowcaseRow(client: Queryable, shop: ShopContext, code: string, lock = false): Promise<ShowcaseRow> {
   const { rows } = await client.query<ShowcaseRow>(
-    `select id, code, audience_group, customer_id, sent_at, version, created_by_user_id from showcases
+    `select id, code, audience_group, customer_id, sent_at, version, created_by_user_id,
+            link_seq, link_expires_at, revoked_at from showcases
       where shop_id = $1 and code = $2${lock ? ' for update' : ''}`,
     [shop.shopId, code],
   );

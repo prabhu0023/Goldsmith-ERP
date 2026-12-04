@@ -244,6 +244,9 @@ const MANIFEST: Record<string, Row> = {
   updateShowcaseDraft: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
   readShowcaseDraft: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
   sendShowcase: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
+  // The public showcase link (EP-34-S14a): make it, revoke it.
+  createShowcaseLink: row('broadcast/showcase-link.test.ts', MATRIX_VALIDATION, 'broadcast/showcase-link.test.ts', 'broadcast/showcase-link.test.ts'),
+  revokeShowcaseLink: row('broadcast/showcase-link.test.ts', MATRIX_VALIDATION, 'broadcast/showcase-link.test.ts', 'broadcast/showcase-link.test.ts'),
   listOptedInCustomers: row('broadcast/showcase.test.ts', 'broadcast/showcase.test.ts', { na: 'a list with no business rule: a customer who is not opted in is left out, not refused (broadcast/showcase.test.ts)' }, 'broadcast/showcase.test.ts'),
   // Client telemetry (EP-37)
   createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),

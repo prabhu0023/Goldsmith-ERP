@@ -151,7 +151,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S4 | 2 window closed | window check | `outbound.test.ts` "AC2: after the window ended…" |
 | S4 | 3 consent off | consent check | `outbound.test.ts` "AC3: a customer with optedIn false…" |
 | S5 | 1, 2, 4 consent at send time | consent check | `outbound.test.ts` "S5 consent at send time" "AC1", "AC2", "AC4" |
-| S5 | 3 85 of 86 sent | consent read per send | `outbound.test.ts` "AC3: of 86 VIP Bridal customers queued…" (the wishes send is EP-33, [wishes.md](wishes.md); the broadcast queue is EP-34: FU-035) |
+| S5 | 3 85 of 86 sent | consent read per send | `outbound.test.ts` "AC3: of 86 VIP Bridal customers queued…" (the wishes send is EP-33, [wishes.md](wishes.md); the broadcast and showcase sends are EP-34, [broadcast.md](broadcast.md)) |
 | S6 | 1 accepted and handed to the job | `webhook-router.ts` | `webhook.test.ts` "AC1: a signed call is accepted and handed to the webhook job" |
 | S6 | 2, 3 wrong or no signature | signature check before parsing | `webhook.test.ts` "AC2", "AC3" |
 | S6 | 4 subscription check | GET handler | `webhook.test.ts` "AC4: the subscription check" |
@@ -186,5 +186,7 @@ Test files are under `packages/api/test/whatsapp/` unless named otherwise; share
 | S12 | 5 rejected template named | failure reason | `outbound.test.ts` "AC5" |
 
 ## Open items
+
+Broadcast templates (EP-34, [broadcast.md](broadcast.md)): the broadcast send and the showcase send are callers of `sendTemplateMessage` (source kinds `broadcast` and `catalogue`). The owner registers `broadcast_festive`, `broadcast_festive_pieces`, `broadcast_new`, `broadcast_new_pieces` and `broadcast_showcase_pieces` with `createWhatsAppTemplate` and waits for approval (FU-EP12-01, FU-EP34-02). Each `_pieces` template is registered with `secretVariables: [2]`, because the showcase link is variable 2 and goes out as a secret parameter: the stored message holds only `{ ref: <SC code> }`.
 
 Listed in [followups.md](../followups.md): Meta account setup and template approval (FU-EP12-01), EP-25's edit-token send and its audit entry (FU-EP12-02, closed by EP-25; the copy-code button is FU-EP25-04), EP-29's lead intake and media attachment (FU-EP12-03, closed by EP-29), the owner's open questions (FU-EP12-04), and the EP-37 failure and health alerts (FU-EP12-05). The wishes send is EP-33 ([wishes.md](wishes.md)); a receipt for a message with source `wish` also updates the wish (`applyWishReceipt`). The broadcast queue that calls the send is EP-34 (FU-035).

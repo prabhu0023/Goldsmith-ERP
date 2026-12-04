@@ -17,7 +17,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-09](stories/EP-09-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-10](stories/EP-10-stories.md) | 13 | 13 | 0 | 0 | 0 | 0 |
 | [EP-11](stories/EP-11-stories.md) | 14 | 8 | 6 | 0 | 0 | 0 |
-| [EP-12](stories/EP-12-stories.md) | 12 | 10 | 2 | 0 | 0 | 0 |
+| [EP-12](stories/EP-12-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-13](stories/EP-13-stories.md) | 14 | 8 | 4 | 0 | 2 | 0 |
 | [EP-14](stories/EP-14-stories.md) | 12 | 3 | 2 | 7 | 0 | 0 |
 | [EP-15](stories/EP-15-stories.md) | 12 | 4 | 5 | 3 | 0 | 0 |
@@ -39,7 +39,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-31](stories/EP-31-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 10 | 3 | 0 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
-| [EP-34](stories/EP-34-stories.md) | 16 | 9 | 5 | 2 | 0 | 0 |
+| [EP-34](stories/EP-34-stories.md) | 16 | 9 | 7 | 0 | 0 | 0 |
 | [EP-35](stories/EP-35-stories.md) | 13 | 0 | 0 | 12 | 1 | 0 |
 | [EP-36](stories/EP-36-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-37](stories/EP-37-stories.md) | 11 | 1 | 10 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 364 | 96 | 79 | 8 | 39 |
+| Total | 586 | 365 | 97 | 77 | 8 | 39 |
 
 ## Partial stories
 
@@ -66,7 +66,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-11-S8 Karigar can get notified about changes and reminders on their own jobs: AC1 and AC5 need the desk and karigar status changes of EP-19 and EP-20 (the actor in the event payload); the rule is built and tested with emitted events (FU-050).
 - EP-11-S10 User can see an in-app notification list and mark items read: AC5 (loading and read error on the screen) waits for the notification centre screen and route (G21, FU-051); the operations are built.
 - EP-11-S11 Owner can see notifications grouped by the kind of answer needed: the grouped list is built; the screen that shows it waits for G21 (FU-051), and the scrap request producer is EP-27 (FU-050).
-- EP-12-S5 System can refuse a customer message when consent is off: the broadcast queue (EP-34) that calls the send is not built; the wishes send (EP-33) calls it (FU-035).
 - EP-12-S8 System can store inbound media through file storage: AC2 (opening the original image from `leads`) needs the leads screen and EP-29 to create the lead and attach the stored file; the file is stored and its id handed to lead intake (FU-EP12-03).
 - EP-13-S1 System can store shop settings with seed defaults: AC6 (the location id) is not met: Read Settings names the location "Main shop" but returns no id, because uuids do not leave the server (FU-060). `wishSendTime` is not stored: the send time is fixed at 9 am (owner decision 2026-11-28).
 - EP-13-S4 Owner can change the lead SLA hours: AC1 (open lead inboxes recompute lateness) and AC5 (moving the scheduled SLA jobs) wait for the EP-28 lead inbox; the stored value, the audit, the refusal and the SLA job at arrival + 6 h are built (FU-056).
@@ -125,6 +124,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-34-S7 Staff can send a broadcast to opted-in customers: the message carries a link to the photos instead of the photos themselves
 - EP-34-S11 Staff can see delivered, opened and replied counts (G17): "opened" is the WhatsApp read receipt, so a customer who turns read receipts off is not counted
 - EP-34-S13 Staff can send a showcase to one person: the message carries a link to the photos, not the photos
+- EP-34-S14a Staff can create and revoke a public showcase link (G9): the EP-39-S14 security review and sign-off of the public link is a human task (FU-EP34-09)
+- EP-34-S14b Staff can create and revoke a public showcase link (G9): the EP-39-S14 security review and sign-off, and the 2-second check on a mobile connection on staging, are open (FU-EP34-09)
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).
@@ -144,9 +145,9 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-38-S9 Operator can list sends made after a restore point for follow-up: the provider message id, template and status are stored by EP-11 but filled for WhatsApp only by EP-12; no repeat wish needs EP-33 (FU-018).
 - EP-38-S10 System can delete backups after the retention period: continuous-log retention (AC3) and S3 noncurrent-version expiry (AC4) are cloud work (FU-018).
 - EP-39-S2 System can rate-limit sign-in, reset-link and edit-token requests and entries: the edit-token entry limit (AC4, EP-25-S9) is not built, the D4 review (AC6) ran locally and waits for staging, and `trust proxy` is not set (FU-100, FU-006).
-- EP-39-S3 System can apply a general request limit per user and address: the public showcase read (AC5) waits for EP-34-S14b, and the provisional limit values are tuned in staging (FU-108).
+- EP-39-S3 System can apply a general request limit per user and address: the provisional limit values are tuned in staging (FU-108). AC5 (the public showcase read) is met by EP-34-S14b.
 - EP-39-S5 System can withdraw consent from a WhatsApp opt-out reply: `recordOptOutReply` is built but not wired to the EP-12 webhook, the inbound message is not stored and only `STOP` is matched (FU-101).
-- EP-39-S6 System can check consent at send time for wishes and broadcasts: `consentAtSend` is called by the EP-33 wishes send; the EP-12-S5 send path and the EP-34 broadcasts do not call it yet (FU-102).
+- EP-39-S6 System can check consent at send time for wishes and broadcasts: `consentAtSend` is called by the EP-33 wishes send and the EP-34 broadcast and showcase sends; the EP-12-S5 send path does not call it yet (FU-102).
 - EP-39-S9 System can erase a customer's personal data across records and files: G22, D10 outside tools, re-applying after a restore (EP-38), `leads.customer_id` (EP-28), the deadline and who may request, and staff and karigar phones are open (FU-107).
 - EP-39-S10 System can write token references instead of token values in audit: the edit-apply flow (EP-25), stored WhatsApp messages (EP-12-S11) and log redaction (EP-37-S2) are not covered yet (FU-103).
 - EP-39-S13 Operator can rotate secrets by a written procedure: the staging rotations (AC2, AC3) and the cloud provider's console steps are cloud work (D1a, FU-104).

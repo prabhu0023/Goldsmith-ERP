@@ -6,7 +6,7 @@
  * returns numbers only, never a name or a phone. No price, rupee or value field (BR-34-4).
  */
 import { z } from 'zod';
-import { AUDIENCES, BROADCAST_STATUSES, SHOP_LOCAL_DATE_TIME, SHOWCASE_NO_PRICE_LINE, SHOWCASE_STATUSES } from '../domain/broadcast-rules.js';
+import { AUDIENCES, BROADCAST_MESSAGES, BROADCAST_STATUSES, SHOP_LOCAL_DATE_TIME, SHOWCASE_NO_PRICE_LINE, SHOWCASE_STATUSES } from '../domain/broadcast-rules.js';
 import { pageInput, pageResult, weightG } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
@@ -276,6 +276,10 @@ export const broadcastOperations = {
       audience: audience.nullable(),
       /** The one customer a sent showcase went to; null otherwise. No phone. */
       customer: z.object({ id: z.string(), name: z.string() }).nullable(),
+      /** When the public link ends (ISO 8601 UTC); null when no link was made. Never the link itself. */
+      linkExpiresAt: z.string().nullable(),
+      /** When the link was revoked (ISO 8601 UTC); null when it was not. */
+      linkRevokedAt: z.string().nullable(),
     }),
     errors: ERROR_CODES,
   }),
@@ -295,6 +299,26 @@ export const broadcastOperations = {
     result: z.object({ ok: z.literal(true), id: z.string() }),
     errors: ERROR_CODES,
   }),
+  createShowcaseLink: defineOperation({
+    name: 'createShowcaseLink',
+    // A command, not a create: a repeat with an Idempotency-Key would replay only the id, and this answer carries the address.
+    kind: 'command',
+    input: z.object({
+      showcaseId: z.string().trim().min(1).max(40),
+      /** The showcase's version as read; an older one is refused (409). */
+      version: z.number().int().min(1),
+    }),
+    /** `id` is the showcase code. `url` is in this answer only (never stored); `expiresAt` is ISO 8601 UTC. */
+    result: z.object({ ok: z.literal(true), id: z.string(), url: z.string(), expiresAt: z.string() }),
+    errors: ERROR_CODES,
+  }),
+  revokeShowcaseLink: defineOperation({
+    name: 'revokeShowcaseLink',
+    kind: 'command',
+    input: z.object({ showcaseId: z.string().trim().min(1).max(40) }),
+    result: z.object({ ok: z.literal(true) }),
+    errors: ERROR_CODES,
+  }),
   listOptedInCustomers: defineOperation({
     name: 'listOptedInCustomers',
     kind: 'list',
@@ -307,3 +331,35 @@ export const broadcastOperations = {
     errors: ERROR_CODES,
   }),
 } as const;
+
+/**
+ * The public showcase page's read (EP-34-S14b): `POST /api/showcase/read` with `{ token }`. It is
+ * not an operation, because the operation router needs a session. A piece carries a name, purity,
+ * style, pure gold and a signed photo address only: no id, tag, HUID, maker, supplier, date,
+ * customer, staff, price or value.
+ */
+export const PUBLIC_SHOWCASE_NOT_FOUND = BROADCAST_MESSAGES.showcaseGone;
+export const publicShowcaseResult = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      pieces: z.array(
+        z
+          .object({
+            name: z.string(),
+            purity: z.string().nullable(),
+            style: z.string().nullable(),
+            /** Gross minus stones, four decimals. */
+            pureGoldG: z.string(),
+            /** A signed, expiring address of the display photo; null with no photo or no file storage. */
+            photoUrl: z.string().nullable(),
+          })
+          .strict(),
+      ),
+      /** When the link ends, ISO 8601 UTC. */
+      expiresAt: z.string(),
+    })
+    .strict(),
+  z.object({ ok: z.literal(false), code: z.literal('not_found'), message: z.literal(PUBLIC_SHOWCASE_NOT_FOUND) }).strict(),
+]);
+export type PublicShowcaseResult = z.infer<typeof publicShowcaseResult>;

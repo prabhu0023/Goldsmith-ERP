@@ -2,7 +2,8 @@
  * Broadcasts (EP-34): the audience count, the fixed message templates, the in-stock piece picker,
  * drafts, the preview, Send, schedule and cancel, the status read and the draft made from the
  * ageing alert, and the showcase: draft, read, send to one person or an audience, and the picker of
- * opted-in customers. startBroadcast is exported for the showcase send.
+ * opted-in customers. The public showcase link is made and revoked here (showcase-link.ts) and read
+ * by the no-session router (public-showcase-router.ts). startBroadcast is exported for the showcase send.
  */
 import type { contract } from '@goldsmith/shared';
 import type { Handlers } from '../pipeline/registry.js';
@@ -18,6 +19,7 @@ import { readBroadcastStatus } from './read-broadcast-status.js';
 import { cancelScheduledBroadcast, scheduleBroadcast } from './schedule-broadcast.js';
 import { createSendBroadcast } from './send-broadcast.js';
 import { createSendShowcase } from './send-showcase.js';
+import { createShowcaseLink, revokeShowcaseLink } from './showcase-link.js';
 import { createShowcaseDraft, readShowcaseDraft, updateShowcaseDraft } from './showcase-draft.js';
 import type { ShowcaseLinkConfig } from './start-broadcast.js';
 
@@ -42,6 +44,8 @@ export function createBroadcastHandlers(link: ShowcaseLinkConfig): Handlers<type
     updateShowcaseDraft,
     readShowcaseDraft,
     sendShowcase: createSendShowcase(link),
+    createShowcaseLink: createShowcaseLink(link),
+    revokeShowcaseLink,
     listOptedInCustomers,
   };
 }

@@ -295,6 +295,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readShowcaseDraft', () => ({ showcaseId: B_SHOWCASE }), () => owner],
     ['updateShowcaseDraft', () => ({ showcaseId: B_SHOWCASE, version: 1, pieceIds: [] }), () => owner],
     ['sendShowcase', () => ({ showcaseId: B_SHOWCASE, version: 1, to: { kind: 'one', customerId: B_CUSTOMER } }), () => owner],
+    ['createShowcaseLink', () => ({ showcaseId: B_SHOWCASE, version: 1 }), () => owner],
+    ['revokeShowcaseLink', () => ({ showcaseId: B_SHOWCASE }), () => owner],
     ['listOptedInCustomers', () => ({}), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
@@ -357,6 +359,8 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     expect((await h.call('sendBroadcast', { broadcastId: B_BROADCAST, version: 1 }, { session: owner })).status).toBe(404);
     expect((await h.call('readShowcaseDraft', { showcaseId: B_SHOWCASE }, { session: owner })).status).toBe(404);
     expect((await h.call('updateShowcaseDraft', { showcaseId: B_SHOWCASE, version: 1, pieceIds: [] }, { session: owner })).status).toBe(404);
+    expect((await h.call('createShowcaseLink', { showcaseId: B_SHOWCASE, version: 1 }, { session: owner })).status).toBe(404);
+    expect((await h.call('revokeShowcaseLink', { showcaseId: B_SHOWCASE }, { session: owner })).status).toBe(404);
     expect((await h.call('scheduleBroadcast', { broadcastId: B_BROADCAST, version: 1, sendAt: '2030-01-01T10:00' }, { session: owner })).status).toBe(404);
     expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
     expect(

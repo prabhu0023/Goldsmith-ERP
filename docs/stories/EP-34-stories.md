@@ -336,7 +336,7 @@ Role note: stories where the server stores, resolves, sends, tracks or serves on
 Split note: EP-34-S14 was split into S14a and S14b because creating and revoking the link is a signed-in staff action, while serving the page to anyone with the link is a new public surface with its own security, caching and performance checks.
 
 - **Story ID:** EP-34-S14a
-- **Status:** Not started
+- **Status:** Partial: the EP-39-S14 security review and sign-off of the public link is a human task (FU-EP34-09)
 - **Title:** Staff can create and revoke a public showcase link (G9)
 - **As a:** Staff
 - **I want:** "Copy a link" to create an unguessable link for the current showcase with an expiry, copy it to the clipboard, and let me revoke it later from the showcase
@@ -363,7 +363,7 @@ Split note: EP-34-S14 was split into S14a and S14b because creating and revoking
 Split note: EP-34-S14 was split into S14a and S14b because creating and revoking the link is a signed-in staff action, while serving the page to anyone with the link is a new public surface with its own security, caching and performance checks.
 
 - **Story ID:** EP-34-S14b
-- **Status:** Not started
+- **Status:** Partial: the EP-39-S14 security review and sign-off, and the 2-second check on a mobile connection on staging, are open (FU-EP34-09)
 - **Title:** Staff can create and revoke a public showcase link (G9)
 - **As a:** System
 - **I want:** a Read Public showcase operation and page that anyone with a valid link can open without signing in, showing only the chosen pieces that are still `in_stock`, with photo, name, purity, style and pure gold, and no price, tag history or customer data

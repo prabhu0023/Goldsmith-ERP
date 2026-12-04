@@ -348,6 +348,22 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
         { session: h.session, idempotencyKey: 'audit-send-showcase' },
       );
   },
+  async createShowcaseLink(h) {
+    // The audit shop outlives a run, so the tag is new each time.
+    const tag = `TAG-93${String(Date.now()).slice(-7)}`;
+    await addPiece(h.pool, h.shop, tag);
+    const draft = await h.call('createShowcaseDraft', { pieceIds: [tag] }, { session: h.session });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    return () => h.call('createShowcaseLink', { showcaseId: draft.body.id, version: 1 }, { session: h.session });
+  },
+  async revokeShowcaseLink(h) {
+    const tag = `TAG-94${String(Date.now()).slice(-7)}`;
+    await addPiece(h.pool, h.shop, tag);
+    const draft = await h.call('createShowcaseDraft', { pieceIds: [tag] }, { session: h.session });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    expect((await h.call('createShowcaseLink', { showcaseId: draft.body.id, version: 1 }, { session: h.session })).status).toBe(200);
+    return () => h.call('revokeShowcaseLink', { showcaseId: draft.body.id }, { session: h.session });
+  },
   async updateWishSenders(h) {
     await addSenders(h.pool, h.shop);
     const setup = await h.asOwner('readWishSetup', {});

@@ -45,6 +45,8 @@ export const BROADCAST_MESSAGES = {
   ageingOwnerOnly: 'Only the owner can start a broadcast from the ageing alert.',
   showcaseAlreadySent: 'This showcase was already sent.',
   showcaseNoPieces: 'Pick at least one piece to show.',
+  noLinkToRevoke: 'This showcase has no link to revoke.',
+  linkAlreadyRevoked: 'This link was already revoked.',
 } as const;
 /** Where a showcase stands: a draft being built, or sent to one person or an audience. */
 export const SHOWCASE_STATUSES = ['draft', 'sent'] as const;

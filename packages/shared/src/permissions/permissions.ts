@@ -172,6 +172,8 @@ export const OPERATION_RULES = {
   updateShowcaseDraft: shopFloor,
   readShowcaseDraft: shopFloor,
   sendShowcase: shopFloor,
+  createShowcaseLink: shopFloor,
+  revokeShowcaseLink: shopFloor,
   listOptedInCustomers: shopFloor,
   sendBroadcast: shopFloor,
   scheduleBroadcast: shopFloor,

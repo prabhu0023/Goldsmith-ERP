@@ -62,7 +62,7 @@ A piece scrapped from `scrap-decision` (EP-27-S10) sends `piece.scrapped`, which
 | S8 rules panel | `packages/api/test/settings/set-setting.test.ts` (staff refused); `queue-late.test.ts` "AC4"; `owner-decisions.test.tsx` "EP-32-S8" |
 | S9 where the gold is | `gold-locations.test.ts`; `owner-decisions.test.tsx` "EP-32-S9" |
 | S10 karigars worst first (Partial) | `karigars-worst-first.test.ts`; `owner-decisions.test.tsx` "EP-32-S10" |
-| S11 ageing alert (Partial: Push on WhatsApp waits for EP-34) | `ageing.test.ts`; `decisions-home.test.ts` "ageing card (S11)"; `owner-decisions.test.tsx` "EP-32-S11" |
+| S11 ageing alert (Partial: "Melt and remake" opens the EP-27-S9 pick list; "Push on WhatsApp" is wired by EP-34) | `ageing.test.ts`; `decisions-home.test.ts` "ageing card (S11)"; `owner-decisions.test.tsx` "EP-32-S11" |
 | S12 live badge and cards (Partial) | `decisions-live.test.ts` (two sessions, one live stream); `queue-parity.test.ts`; `owner-decisions.test.tsx` "EP-32-S12"; `packages/web/src/query/event-query-map.test.ts` |
 | S13 owner only | `owner-only.test.ts` |
 All paths under `packages/api/test/decisions/` unless written in full.

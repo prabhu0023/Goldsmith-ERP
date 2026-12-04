@@ -229,6 +229,9 @@ export const OPERATION_AUDIT_KINDS = {
   updateShowcaseDraft: null,
   readShowcaseDraft: null,
   sendShowcase: ['showcase_sent', 'broadcast_sent'],
+  // A public link is made or revoked with the showcase code and link sequence only, never the token (EP-34-S14a).
+  createShowcaseLink: ['showcase_link_created'],
+  revokeShowcaseLink: ['showcase_link_revoked'],
   listOptedInCustomers: null,
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached; a send for a lead line (EP-30) also writes line_routed_make.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached', 'line_routed_make'],
