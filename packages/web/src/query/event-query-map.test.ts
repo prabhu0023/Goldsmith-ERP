@@ -143,6 +143,24 @@ describe('event to query map (S8 AC2)', () => {
       expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listEditProposals', 'readEditProposal', 'listPieceEditHistory']));
     }
   });
+  it('EP-27-S10: a scrap request and a decline refetch the piece, the stock reads, the owner\'s scrap reads and the badges', () => {
+    for (const topic of ['scrap.requested', 'scrap.declined'] as const) {
+      expect(queriesForEvent(envelope(topic), me)[0], topic).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
+      expect(opsOf(topic), topic).toEqual(
+        expect.arrayContaining([
+          'listPieces',
+          'readStockTotals',
+          'listSoldOutDesigns',
+          'readOwnerQueue',
+          'readScrapRequest',
+          'listPendingScrapRequests',
+          'listAgedPieces',
+          'readShowcaseFigures',
+          'readRailBadges',
+        ]),
+      );
+    }
+  });
   it('EP-27-S10: a scrap refetches the request, the owner\'s pending list, the aged list, the stock reads, the edit reads and the badges', () => {
     for (const op of ['readScrapRequest', 'listPendingScrapRequests', 'listAgedPieces'] as const) expect(REAL_READS).toContain(op);
     expect(opsOf('piece.scrapped')).toEqual(
@@ -242,7 +260,7 @@ describe('event to query map (S8 AC2)', () => {
       expect(REAL_READS).toContain(op);
       expect(Object.hasOwn(contract, op)).toBe(true);
     }
-    expect(PLANNED_READS as readonly string[]).not.toContain('listDecisions');
+    expect(PLANNED_READS as readonly string[]).not.toContain('readOwnerQueue');
     const queue = [
       'parcel.stopped',
       'edit.proposed',
@@ -256,6 +274,8 @@ describe('event to query map (S8 AC2)', () => {
       'problem.raised',
       'problem.cleared',
       'parcel.problem_cleared',
+      'scrap.requested',
+      'scrap.declined',
     ] as const;
     for (const topic of queue) expect(opsOf(topic), topic).toContain('readOwnerQueue');
     const owners = (op: (typeof five)[number]) => topics.filter((t) => opsOf(t).includes(op)).sort();

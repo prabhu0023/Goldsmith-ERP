@@ -80,7 +80,7 @@ describe('audit action list', () => {
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(112);
+    expect(AUDIT_ACTIONS).toHaveLength(122);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -145,6 +145,25 @@ describe('audit groups', () => {
     // The old kinds stay readable on entries already written.
     expect(AUDIT_ACTIONS).toContain('parcel_arrived');
     expect(AUDIT_ACTIONS).toContain('qc_ticked');
+  });
+  it('EP-15-S12: the Lists and designs group holds the list and design kinds, list kinds on a reference list', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'reference')?.label).toBe('Lists and designs');
+    expect(kindsOfGroup('reference')).toEqual([
+      'reference_entry_added',
+      'reference_entry_renamed',
+      'reference_entry_reordered',
+      'reference_entry_retired',
+      'reference_entry_reactivated',
+      'design_added',
+      'design_edited',
+      'design_retired',
+      'piece_design_set',
+    ]);
+    for (const kind of kindsOfGroup('reference')) {
+      const entity = kind.startsWith('reference_entry_') ? 'reference_list' : kind === 'piece_design_set' ? 'piece' : 'design';
+      expect(AUDIT_ACTION_ENTITY[kind], kind).toBe(entity);
+    }
+    expect(AUDIT_ACTION_LABELS.reference_entry_renamed).toBe('List entry renamed');
   });
   it('EP-22-S11: the Piece states group holds piece_state_changed, on the piece', () => {
     expect(AUDIT_GROUPS.find((g) => g.id === 'pieces')?.label).toBe('Piece states');

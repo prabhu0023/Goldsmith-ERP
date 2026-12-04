@@ -34,7 +34,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S2: System can rate-limit sign-in, reset-link and edit-token requests and entries
 
 - **Story ID:** EP-39-S2
-- **Status:** Partial: the edit-token entry limit (AC4, EP-25-S9) is not built, the D4 review (AC6) ran locally and waits for staging, and `trust proxy` is not set (FU-100, FU-006).
+- **Status:** Partial: the D4 review (AC6) ran locally (`test/security/d4-review.test.ts`) and waits for staging, and `trust proxy` is not set (FU-100, FU-006). The wrong edit-token entry limit (AC4) is built by EP-25 on `edit_tokens.attempts` (FU-EP25-02).
 - **Title:** System can rate-limit sign-in, reset-link and edit-token requests and entries
 - **As a:** System
 - **I want:** one shared rate-limit counter store, keyed by phone, user or address and by operation, that the sign-in and reset-link limits (EP-04-S8, EP-04-S9) and the edit-token limits (EP-25-S9) all use, with the limit values set in configuration, plus an end-to-end review of the D4 password and link rules
@@ -236,7 +236,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S10: System can write token references instead of token values in audit
 
 - **Story ID:** EP-39-S10
-- **Status:** Partial: the edit-apply flow (EP-25), stored WhatsApp messages (EP-12-S11) and log redaction (EP-37-S2) are not covered yet (FU-103).
+- **Status:** Done: the audit writer refuses an entry holding a held secret (`security/token-references.test.ts`, EP-39 PR #30); the edit flow calls `holdSecrets` and `edits/edit-audit.test.ts` scans audit entries, token rows, stored WhatsApp messages and log lines (EP-25, PR #42); `security/no-secrets-in-logs.test.ts` covers log redaction and stored messages (EP-37, EP-12; FU-027 closed).
 - **Title:** System can write token references instead of token values in audit
 - **As a:** System
 - **I want:** a check at audit write time that refuses any audit entry whose fields contain an edit-token value, a password or an activation or reset link, plus a test that walks every token and password flow and scans audit entries, logs and stored messages for them

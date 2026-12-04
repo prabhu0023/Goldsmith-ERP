@@ -103,6 +103,12 @@ export const AUDIT_ACTIONS = [
   'wishes_sent',
   'broadcast_sent',
   'scale_upserted',
+  // EP-14 scale registry.
+  'scale_added',
+  'scale_edited',
+  'scale_retired',
+  'scale_reactivated',
+  'scale_assigned',
   // EP-18 metal pool.
   'pool_opening_recorded',
   'pool_return_recorded',
@@ -126,7 +132,12 @@ export const AUDIT_ACTIONS = [
   'showcase_sent',
   'showcase_link_created',
   'showcase_link_revoked',
-  // EP-15 design master.
+  // EP-15 reference lists (S12) and design master.
+  'reference_entry_added',
+  'reference_entry_renamed',
+  'reference_entry_reordered',
+  'reference_entry_retired',
+  'reference_entry_reactivated',
   'design_added',
   'design_edited',
   'design_retired',
@@ -238,6 +249,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   wishes_sent: 'Wishes sent',
   broadcast_sent: 'Broadcast sent',
   scale_upserted: 'Scale saved',
+  scale_added: 'Scale added',
+  scale_edited: 'Scale edited',
+  scale_retired: 'Scale retired',
+  scale_reactivated: 'Scale reactivated',
+  scale_assigned: 'Scale assigned to a counter',
   pool_opening_recorded: 'Pool opening recorded',
   pool_return_recorded: 'Gold returned to the pool',
   pool_adjusted: 'Pool adjusted',
@@ -256,6 +272,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   showcase_sent: 'Showcase sent',
   showcase_link_created: 'Showcase link created',
   showcase_link_revoked: 'Showcase link revoked',
+  reference_entry_added: 'List entry added',
+  reference_entry_renamed: 'List entry renamed',
+  reference_entry_reordered: 'List entry moved',
+  reference_entry_retired: 'List entry retired',
+  reference_entry_reactivated: 'List entry reactivated',
   design_added: 'Design added',
   design_edited: 'Design edited',
   design_retired: 'Design retired',
@@ -294,6 +315,7 @@ export const AUDIT_ENTITY_TYPES = [
   'wish_template',
   'wish_sender',
   'design',
+  'reference_list',
   'deletion_request',
   'access_review',
   'showcase',
@@ -387,6 +409,11 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   wishes_sent: 'wish',
   broadcast_sent: 'broadcast',
   scale_upserted: 'scale',
+  scale_added: 'scale',
+  scale_edited: 'scale',
+  scale_retired: 'scale',
+  scale_reactivated: 'scale',
+  scale_assigned: 'scale',
   pool_opening_recorded: 'metal_pool',
   pool_return_recorded: 'metal_pool',
   pool_adjusted: 'metal_pool',
@@ -405,6 +432,11 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   showcase_sent: 'showcase',
   showcase_link_created: 'showcase',
   showcase_link_revoked: 'showcase',
+  reference_entry_added: 'reference_list',
+  reference_entry_renamed: 'reference_list',
+  reference_entry_reordered: 'reference_list',
+  reference_entry_retired: 'reference_list',
+  reference_entry_reactivated: 'reference_list',
   design_added: 'design',
   design_edited: 'design',
   design_retired: 'design',
@@ -423,7 +455,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'pieces', 'leads'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'pieces', 'leads', 'reference'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -436,7 +468,7 @@ export interface AuditGroup {
 
 /**
  * The security log's filter groups: the prototype ones, Karigar jobs (EP-19-S14), Parcels and
- * tagging (EP-21-S14) and Piece states (EP-22-S11). Other kinds
+ * tagging (EP-21-S14), Piece states (EP-22-S11) and Lists and designs (EP-15-S12). Other kinds
  * added since are under Everything only.
  */
 export const AUDIT_GROUPS: readonly AuditGroup[] = [
@@ -485,6 +517,21 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
   },
   { id: 'pieces', label: 'Piece states', kinds: ['piece_state_changed'] },
   { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late', 'line_linked_stock', 'line_unlinked', 'line_routed_make'] },
+  {
+    id: 'reference',
+    label: 'Lists and designs',
+    kinds: [
+      'reference_entry_added',
+      'reference_entry_renamed',
+      'reference_entry_reordered',
+      'reference_entry_retired',
+      'reference_entry_reactivated',
+      'design_added',
+      'design_edited',
+      'design_retired',
+      'piece_design_set',
+    ],
+  },
 ];
 
 /** The kinds a group shows; Everything shows every kind. */

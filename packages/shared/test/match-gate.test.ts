@@ -6,6 +6,7 @@ import {
   evaluateGate,
   type GateWeight,
   halfStepsMgText,
+  halfStepsToGrams,
   LAST_DIGIT_POLICY,
   lastDigitLine,
   MATCH_MESSAGES,
@@ -76,6 +77,14 @@ describe('evaluateGate (EP-23-S2)', () => {
     expect(gate(pieces(12, 4_855_008, 382_000), 14).verdict).toBe('mismatch');
   });
 
+  it('S3 AC2: BATCH-2026-046 (5 Bench weighings, 5 half-steps = 0.00025 g): bumps of 1 and 2 units are last_digit, 3 is mismatch', () => {
+    expect(halfStepsToGrams(5)).toBe('0.00025');
+    expect(gate(pieces(12, 4_855_001, 382_000), 5).verdict).toBe('last_digit');
+    expect(gate(pieces(12, 4_855_002, 382_000), 5)).toMatchObject({ verdict: 'last_digit', gap: { gross: 2, stone: 0, net: 2 }, worst: 2 });
+    expect(gate(pieces(12, 4_855_003, 382_000), 5)).toMatchObject({ verdict: 'mismatch', gap: { gross: 3, stone: 0, net: 3 }, worst: 3 });
+    expect(gate(pieces(12, 4_854_998, 382_000), 5).verdict).toBe('last_digit');
+    expect(gate(pieces(12, 4_854_997, 382_000), 5).verdict).toBe('mismatch');
+  });
   it('S5 AC5: the treat_as_mismatch policy turns a last-digit gap into a mismatch; exact stays exact', () => {
     expect(LAST_DIGIT_POLICY).toBe('release_and_log');
     const input = { weighings: SAID, expected: 12, halfSteps: 13 };

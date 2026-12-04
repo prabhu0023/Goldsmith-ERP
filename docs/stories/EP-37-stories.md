@@ -34,7 +34,7 @@ Role note: this is a layer E operations epic with no shop-facing screen. Stories
 ## EP-37-S2: System can redact passwords, links, tokens, phones and names from every log line
 
 - **Story ID:** EP-37-S2
-- **Status:** Partial: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
+- **Status:** Done: redaction inside the logger, error reports and alerts is built and tested (`test/observability/logger.test.ts`, `redaction-flows.test.ts`); AC2 (no edit-token value through agree and apply) is checked on the real EP-25 flow by `test/edits/edit-audit.test.ts`, which scans the api log lines (EP-25, PR #42; EP-37, PR #34).
 - **Title:** System can redact passwords, links, tokens, phones and names from every log line
 - **As a:** System
 - **I want:** the logger itself to remove passwords, activation and reset links, edit tokens, session secrets, phone numbers, email addresses and customer names from every log line, by field name and by pattern, before the line leaves the process

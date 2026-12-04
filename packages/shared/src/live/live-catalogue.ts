@@ -5,7 +5,8 @@
  * held" event. A further event (README gap G26) is one more entry: code that reads the catalogue
  * takes it as a parameter, so the transport needs no change. The four accepted EP-22 G26 events
  * (parcel.released, piece.scrapped, problem.raised, problem.cleared) are emitted only by the piece
- * transition module (packages/api/src/stock/update-piece-state.ts).
+ * transition module (packages/api/src/stock/update-piece-state.ts). The two scrap events
+ * (scrap.requested, scrap.declined, EP-27-S10) are emitted by the scrap handlers.
  *
  * After routing, every receiver is still filtered by its permissions (EP-07-S5): the entity
  * type's read permissions below are operation names from the one permission list.
@@ -178,6 +179,22 @@ export const LIVE_CATALOGUE = {
     topic: 'parcel.problem_cleared',
     name: 'Problem cleared on a parcel',
     entityType: 'parcel',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
+  // G26 accepted (EP-27-S10): emitted by requestScrap and ownerDeclineScrap. The entity id is the
+  // tag number and the version the piece's after the move; the payload is `{ requestId }`.
+  'scrap.requested': entry<NoParams>({
+    topic: 'scrap.requested',
+    name: 'Scrap requested',
+    entityType: 'piece',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
+  'scrap.declined': entry<NoParams>({
+    topic: 'scrap.declined',
+    name: 'Scrap request declined',
+    entityType: 'piece',
     audience: () => ({ channels: [STAFF, OWNER] }),
     refreshesBadges: true,
   }),

@@ -1,0 +1,79 @@
+# The browser end-to-end suite (EP-40-S12) started by hand. It runs `npm run e2e:local`, the same
+# command as on a developer's machine: it resets the development database of lane a, seeds it,
+# starts the api (4001) and the web dev server (3001) inside this job, runs the Playwright specs in
+# Google Chrome and stops both servers. It is NOT a required check and has no schedule. The staging
+# run and the deploy gate (S13 AC3) wait for staging: docs/followups.md FU-EP40-01, FU-022.
+name: E2E
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goldsmith_dev_a
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Lane a: the runner needs a lane (scripts/e2e-local.mjs) and uses its ports, api 4001, web 3001.
+      LANE: a
+      APP_ENV: development
+      APP_URL: http://localhost:3001
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/goldsmith_dev_a
+      # Local-only object store keys (docker/seaweedfs/s3.json), never a real provider's.
+      STORAGE_ENDPOINT: http://localhost:8333
+      STORAGE_BUCKET: goldsmith-files
+      STORAGE_ACCESS_KEY_ID: goldsmith-local
+      STORAGE_SECRET_ACCESS_KEY: goldsmith-local-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Session secret for this job only
+        run: echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Install Google Chrome for Playwright
+        run: npx playwright install --with-deps chrome
+        working-directory: packages/web
+      - name: Start the object store
+        run: |
+          docker run -d --name objectstore -p 8333:8333 \
+            -v "$PWD/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.48 \
+            server -dir=/data -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=64 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8333/healthz > /dev/null && break
+            if [ "$i" = 60 ]; then docker logs objectstore; exit 1; fi
+            sleep 1
+          done
+          npm run storage:create
+      - name: Run the end-to-end suite (resets, migrates and seeds the database, starts and stops api and web)
+        run: npm run e2e:local
+      - name: Keep failure screenshots and server logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: |
+            test-results/e2e
+            test-results/e2e-runner
+          if-no-files-found: ignore
+          retention-days: 14

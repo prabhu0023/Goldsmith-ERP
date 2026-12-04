@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { useQuery } from '../../query/use-query';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { useSession } from '../../shell/session-context';
+import { ReferenceLists } from '../reference/ReferenceLists';
 import { ActionButton, Button, Card, Input, PageHeader, QueryBoundary, ReadError, SectionLabel } from '../ui';
 import { AutoSendWishesField } from './AutoSendWishesSwitch';
 import { ageingValue, draftAfterSave, SETTING_LABELS, settingsQuery } from './settings-queries';
@@ -44,6 +45,7 @@ function SettingsPage() {
         <QueryBoundary label="shop settings" query={query}>
           {query.data && <SettingsBody read={query.data} shopName={shopName} />}
         </QueryBoundary>
+        <ReferenceLists />
         <ChangeHistory />
       </div>
     </div>

@@ -12,8 +12,8 @@ export type ParcelPiece = ParcelDetail['pieces'][number];
  * arrive with the version the screen already holds, and must still refetch (S13 AC2).
  */
 export const parcelQuery = (parcelId: string) => defineQuery({ op: 'readParcel', input: { parcelId }, enabled: parcelId !== '' });
-/** The reads every parcel write changes. */
-const PARCEL_READS: readonly QueryRef[] = [{ op: 'readParcel' }, { op: 'listParcels' }, { op: 'readRailBadges' }];
+/** The reads every parcel write changes. The verdict counts the tags and the checked pieces, so a tag or a check changes it too. */
+const PARCEL_READS: readonly QueryRef[] = [{ op: 'readParcel' }, { op: 'readParcelVerdict' }, { op: 'listParcels' }, { op: 'readRailBadges' }];
 export const recordParcelArrival = defineAction({ op: 'recordParcelArrival', affects: () => PARCEL_READS });
 export const addParcelWeighings = defineAction({ op: 'addParcelWeighings', affects: () => PARCEL_READS });
 export const removeParcelWeighing = defineAction({ op: 'removeParcelWeighing', affects: () => PARCEL_READS });

@@ -12,6 +12,7 @@ import { createPool } from '../../src/db/connection.js';
 import { migrate } from '../../src/db/migrator.js';
 import { testDatabaseUrl } from '../../src/lane.js';
 import { testStorage } from '../files/storage-test-helpers.js';
+import { requireInCi } from './required-in-ci.js';
 import { assertWipeableTestDatabase } from './test-db-guard.js';
 
 export async function setup(): Promise<void> {
@@ -19,7 +20,7 @@ export async function setup(): Promise<void> {
   // With LANE set, the lane's test database (goldsmith_test → goldsmith_<lane>_test).
   const url = testDatabaseUrl();
   if (!url) {
-    if (process.env.CI) throw new Error('TEST_DATABASE_URL is required in CI');
+    requireInCi('TEST_DATABASE_URL');
     console.warn('database tests skipped: TEST_DATABASE_URL is not set');
     return;
   }
@@ -37,7 +38,7 @@ export async function setup(): Promise<void> {
 async function setupStorage(): Promise<void> {
   const storage = testStorage();
   if (!storage) {
-    if (process.env.CI) throw new Error('STORAGE_ENDPOINT is required in CI');
+    requireInCi('STORAGE_ENDPOINT');
     console.warn('S3 storage tests skipped: STORAGE_ENDPOINT is not set');
     return;
   }

@@ -9,7 +9,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S1: System can store karigar records with code, phone, location, specialties, language and allowance
 
 - **Story ID:** EP-16-S1
-- **Status:** Partial: AC3 (specialties are stored as names; the reference to the EP-15 `specialties` list is not built) (FU-028, EP-15).
+- **Status:** Done (specialties are saved by name, checked against the EP-15 list, and each row keeps `specialty_id`; FU-028 closed)
 - **Title:** System can store karigar records with code, phone, location, specialties, language and allowance
 - **As a:** System
 - **I want:** the `karigars` table from EP-02-S4 extended with workshop location, status (`active` or `deactivated`), deactivated at, wastage allowance as an integer in basis points, language with default `English`, open since and version, a `karigar_specialties` child table so one karigar can hold several specialties, and a counter that hands out the next `KG-NN` code
@@ -61,7 +61,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S3: Owner can add a karigar with the 0.6% to 1.2% allowance check
 
 - **Story ID:** EP-16-S3
-- **Status:** Partial: the specialty names are not checked against the active entries of the EP-15 list (FU-028, EP-15).
+- **Status:** Done (each specialty must be an active entry of the EP-15 list; FU-028 closed)
 - **Title:** Owner can add a karigar with the 0.6% to 1.2% allowance check
 - **As a:** Owner
 - **I want:** to add a karigar on `karigar-new` with name, phone, email, workshop location, one or more specialties and a wastage allowance, through a Create Karigar operation that assigns the next `KG-NN` code and returns it
@@ -163,7 +163,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S7: Owner can deactivate a karigar with no open jobs
 
 - **Story ID:** EP-16-S7
-- **Status:** Partial: AC2 (gold still with the karigar) needs the EP-18 ledger; only open jobs block a deactivation today (FU-029, EP-18).
+- **Status:** Partial: AC2 (gold still with the karigar) is not met: the EP-18 ledger is on `main` but `update-karigar-status.ts` does not read it; only open jobs block a deactivation today (FU-029, EP-18).
 - **Title:** Owner can deactivate a karigar with no open jobs
 - **As a:** Owner
 - **I want:** to deactivate or reactivate a karigar through Update Karigar status, with the server refusing deactivation while the karigar has an open job or gold issued and not returned, and naming the jobs
@@ -265,7 +265,7 @@ Role note: stories where the server stores, checks, computes or audits on its ow
 ## EP-16-S11: Owner can see a karigar's scorecard (G4)
 
 - **Story ID:** EP-16-S11
-- **Status:** Partial: gold returned per job needs the EP-18 ledger and the EP-19 settlement fields (FU-029, EP-18, EP-19).
+- **Status:** Partial: gold returned per job is not read from the EP-18 ledger or the EP-19 settlement fields, both on `main`; the scorecard still uses interim sources (FU-029, EP-18, EP-19).
 - **Title:** Owner can see a karigar's scorecard (G4)
 - **As a:** Owner
 - **I want:** to open one karigar from `karigars` and see their measured metal loss against allowance, days late, finished jobs, last six parcel gold gaps with their average, and their job ledger, read through Read Karigar scorecard

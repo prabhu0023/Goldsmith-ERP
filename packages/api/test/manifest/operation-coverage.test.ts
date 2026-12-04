@@ -172,6 +172,8 @@ const MANIFEST: Record<string, Row> = {
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),
   checkHuid: row('reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts', 'reference/reference-checks.test.ts'),
+  createReferenceEntry: row('reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts'),
+  updateReferenceEntry: row('reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts', 'reference/list-admin.test.ts'),
   createDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
   updateDesign: row('designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
   setPieceDesign: row('designs/design-master.test.ts', MATRIX_VALIDATION, 'designs/design-master.test.ts', 'designs/design-master.test.ts'),
@@ -196,6 +198,10 @@ const MANIFEST: Record<string, Row> = {
   // Scale registry
   listScales: row('scales/list-scales.test.ts', 'scales/list-scales.test.ts', { na: 'no business rule; retired scales are filtered, not refused (scales/list-scales.test.ts)' }),
   readMyLastScale: row('scales/last-scale.test.ts', { na: ok }, { na: 'no business rule; an ended session, an expired one or a retired scale answers scaleId: null (scales/last-scale.test.ts)' }),
+  createScale: row('scales/create-scale.test.ts', 'scales/create-scale.test.ts', { na: 'no business rule beyond validation; a repeated key answers the first result (scales/create-scale.test.ts)' }, 'scales/scale-owner-only.test.ts'),
+  updateScale: row('scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/update-scale.test.ts', 'scales/scale-owner-only.test.ts'),
+  updateScaleStatus: row('scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/update-scale-status.test.ts', 'scales/scale-owner-only.test.ts'),
+  updateScaleAssignment: row('scales/update-scale-assignment.test.ts', 'scales/update-scale-assignment.test.ts', 'scales/update-scale-assignment.test.ts', 'scales/scale-owner-only.test.ts'),
   setMyLastScale: row('scales/last-scale.test.ts', 'scales/last-scale.test.ts', 'scales/last-scale.test.ts'),
   computeCeiling: row('scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts', 'scales/compute-ceiling.test.ts'),
   // Settings and audit

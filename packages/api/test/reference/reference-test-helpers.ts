@@ -50,3 +50,12 @@ export async function addInclusionType(
   );
   return rows[0].id;
 }
+/** The seven prototype specialties as SPC-001 to SPC-007, for tests that save a karigar's specialties (FU-028). */
+export async function addSpecialtyList(client: Queryable, shop: TestShop): Promise<Record<string, string>> {
+  const ids: Record<string, string> = {};
+  const names = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'];
+  for (const [i, name] of names.entries()) {
+    ids[name] = await addEntry(client, shop, 'specialties', { code: `SPC-${String(i + 1).padStart(3, '0')}`, name, sortOrder: i + 1 });
+  }
+  return ids;
+}

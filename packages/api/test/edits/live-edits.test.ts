@@ -143,4 +143,14 @@ describeDb('EP-25-S12 live edits: the applied change reaches the stock screens',
     expect(caught.map((e) => e.entityId)).toEqual(['TAG-8841']);
     expect(drawer).toMatchObject({ grossG: '48.6000', pureGoldG: '41.5400', open: null });
   });
+  it('EP-40-S9 AC4: no connection, staff, owner or karigar, received a token value in any event', () => {
+    const sent = tokens.allDigits();
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    for (const b of browsers) {
+      const received = JSON.stringify(b.events);
+      for (const digits of sent) expect(received, `${digits} reached a connection`).not.toMatch(new RegExp(`(?<!\\d)${digits}(?!\\d)`));
+    }
+    expect(editEventsOf(sanjay).length).toBeGreaterThan(0);
+    expect(editEventsOf(rajesh).length).toBeGreaterThan(0);
+  });
 });

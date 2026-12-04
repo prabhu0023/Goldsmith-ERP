@@ -20,8 +20,10 @@ const PARCEL = 'BATCH-2026-044';
 const EP22 = ['Parcel released into stock', 'Piece scrapped', 'Problem raised on a job or piece', 'Problem cleared'];
 /** EP-24-S12: the parcel half of "Problem cleared", to staff and the owner. */
 const EP24 = ['Problem cleared on a parcel'];
+/** EP-27-S10: the two scrap events (G26), to staff and the owner. */
+const EP27 = ['Scrap requested', 'Scrap request declined'];
 
-describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11), settings.changed (EP-13) and the four EP-22 events', () => {
+describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11), settings.changed (EP-13) the four EP-22 events and the two EP-27 events', () => {
   let h: LiveHarness;
   const people: Record<string, Person> = {};
   const streams: Record<string, LiveTestClient> = {};
@@ -67,6 +69,8 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     await h.emit('problem.raised', { entityId: 'TAG-8802', entityVersion: 4 });
     await h.emit('problem.cleared', { entityId: 'TAG-8802', entityVersion: 5 });
     await h.emit('parcel.problem_cleared', { entityId: PARCEL, entityVersion: 6 });
+    await h.emit('scrap.requested', { entityId: 'TAG-7701', entityVersion: 7 });
+    await h.emit('scrap.declined', { entityId: 'TAG-7701', entityVersion: 8 });
     await h.emit('settings.changed', { entityId: 'leadSlaHours', entityVersion: 2 });
     await streams.mahesh.ended;
     await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Setting changed');
@@ -84,6 +88,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Notification changed',
       ...EP22,
       ...EP24,
+      ...EP27,
       'Setting changed',
     ]);
     expect(got('deepak')).toEqual([
@@ -95,6 +100,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'Metal pool changed',
       ...EP22,
       ...EP24,
+      ...EP27,
       'Setting changed',
     ]);
     // EP-22-S7, S10: a billing reaches the owner too, never the seller.
@@ -108,6 +114,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       'User list changed',
       ...EP22,
       ...EP24,
+      ...EP27,
       'Setting changed',
     ]);
     expect(got('lakshmi')).toEqual(['Karigar job status changed']);

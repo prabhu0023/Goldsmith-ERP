@@ -23,5 +23,11 @@
         "noAssignInExpressions": "warn"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/web/src/**"],
+      "linter": { "rules": { "correctness": { "usePlaywrightValidDescribeCallback": "off" } } }
+    }
+  ]
 }

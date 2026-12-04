@@ -15,6 +15,7 @@ import { stockPiece } from './problem-test-helpers.js';
 const JOB_EVENT = 'Karigar job status changed';
 const PIECE_CLEARED = 'Problem cleared';
 const PARCEL_CLEARED = 'Problem cleared on a parcel';
+const PROBLEM_RAISED = 'Problem raised on a job or piece';
 const LOOSE = 'Two kemp stones cracked while setting';
 const HALLMARK = 'Hallmark stamp does not match the HUID';
 describeDb('EP-24-S12 a clearance is pushed live', () => {
@@ -160,5 +161,18 @@ describeDb('EP-24-S12 a clearance is pushed live', () => {
     expect((await outboxFor('BATCH-2026-045')).filter((r) => r.topic === 'parcel.problem_cleared')).toMatchObject([
       { topic: 'parcel.problem_cleared', payload: { problemId: code, openProblems: 0, status: 'open' } },
     ]);
+  });
+  it('EP-40-S9 AC1: a raise on TAG-8805 reaches staff and the owner as "Problem raised on a job or piece" and never the karigar', async () => {
+    await stockPiece(h, h.shop, 'TAG-8805');
+    const fromDeepak = deepak.events.length;
+    const fromSanjay = sanjay.events.length;
+    const fromVijay = vijay.events.length;
+    const t0 = Date.now();
+    await raise(rajesh.token, 'piece', 'TAG-8805', HALLMARK);
+    await until(eventAfter(deepak, PROBLEM_RAISED, 'TAG-8805', fromDeepak), 1_000, 'Deepak receiving the raise');
+    await until(eventAfter(sanjay, PROBLEM_RAISED, 'TAG-8805', fromSanjay), 1_000, 'Sanjay receiving the raise');
+    expect(Date.now() - t0).toBeLessThan(1_000);
+    await sleep(200);
+    expect(vijay.events.slice(fromVijay).filter((e) => e.entityId === 'TAG-8805')).toEqual([]);
   });
 });

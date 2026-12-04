@@ -46,3 +46,18 @@ export const REFERENCE_MESSAGES = {
   retired: (name: string, noun: string): string => `${name} is no longer on the ${noun} list.`,
   styleForMake: 'Pick a style from the list before this item is made.',
 } as const;
+/** The longest list entry name the owner may save. */
+export const REFERENCE_NAME_MAX = 60;
+/** Sentences for the owner's list maintenance (EP-15-S3); proposed wordings, FU-EP15-01. */
+export const REFERENCE_ADMIN_MESSAGES = {
+  /** "Give the category a name." */
+  nameRequired: (noun: string): string => `Give the ${noun} a name.`,
+  nameTooLong: (noun: string): string => `Keep the ${noun} name to ${REFERENCE_NAME_MAX} characters or fewer.`,
+  /** "Temple Haram is already on the category list." (the stored spelling, whatever case was typed) */
+  duplicate: (name: string, noun: string): string => `${name} is already on the ${noun} list.`,
+  finenessRequired: 'Give the fineness in parts per thousand, a whole number from 1 to 999.',
+  unitRequired: 'Say whether it is weighed in grams (g) or carats (ct).',
+  /** The purity's fineness or the inclusion type's unit sent for a list that has none. */
+  notForList: (field: string, noun: string): string => `A ${noun} has no ${field}.`,
+  position: (count: number): string => `Pick a place from 1 to ${count}.`,
+} as const;
