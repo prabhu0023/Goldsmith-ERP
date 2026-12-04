@@ -259,7 +259,7 @@ Role note: stories where the server builds, counts or computes on its own use "S
 ## EP-32-S11: Owner can see gold sitting too long and act on it (G5)
 
 - **Story ID:** EP-32-S11
-- **Status:** Partial: "Push on WhatsApp" is hidden until EP-34 wires `broadcast` (FU-EP32-02); "Melt and remake" opens the EP-27-S9 pick list
+- **Status:** Partial: "Melt and remake" opens the EP-27-S9 pick list
 - **Title:** Owner can see gold sitting too long and act on it (G5)
 - **As a:** Owner
 - **I want:** one Read Ageing alert operation and a "GOLD SITTING TOO LONG" card that, when `in_stock` pieces have not moved for `ageingThresholdDays`, shows their total pure gold, piece count, main style and the oldest age, with "Push on WhatsApp" and "Melt and remake"

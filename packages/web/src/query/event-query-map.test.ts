@@ -78,6 +78,9 @@ describe('event to query map (S8 AC2)', () => {
       'readAgeingAlert',
       'readLeadRouting',
       'listLeadLineMatches',
+      'readBroadcastDraft',
+      'readBroadcastPreview',
+      'listShareablePieces',
       'readRailBadges',
     ]);
     expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
@@ -154,6 +157,12 @@ describe('event to query map (S8 AC2)', () => {
         'readRailBadges',
       ]),
     );
+  });
+  it('EP-34-S8: a sale or a scrap refetches a broadcast draft, its preview and the picker, so a piece that left stock drops off', () => {
+    for (const op of ['readBroadcastDraft', 'readBroadcastPreview', 'listShareablePieces'] as const) expect(REAL_READS).toContain(op);
+    for (const topic of ['piece.billed', 'piece.scrapped'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['readBroadcastDraft', 'readBroadcastPreview', 'listShareablePieces']));
+    }
   });
   it('edit applied refetches that piece by its tag', () => {
     expect(queriesForEvent(envelope('edit.applied'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });

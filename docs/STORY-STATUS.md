@@ -39,7 +39,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-31](stories/EP-31-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 10 | 3 | 0 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
-| [EP-34](stories/EP-34-stories.md) | 16 | 0 | 0 | 16 | 0 | 0 |
+| [EP-34](stories/EP-34-stories.md) | 16 | 8 | 4 | 4 | 0 | 0 |
 | [EP-35](stories/EP-35-stories.md) | 13 | 0 | 0 | 12 | 1 | 0 |
 | [EP-36](stories/EP-36-stories.md) | 12 | 0 | 0 | 12 | 0 | 0 |
 | [EP-37](stories/EP-37-stories.md) | 11 | 1 | 10 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 355 | 91 | 93 | 8 | 39 |
+| Total | 586 | 363 | 95 | 81 | 8 | 39 |
 
 ## Partial stories
 
@@ -117,9 +117,13 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-30-S5 Staff can send a line to make through an order copy: the return to `lead-convert` with `sent` after a send runs on a click and no test covers it (the notice and line texts and the refetch are tested)
 - EP-31-S6 Staff can see leads near or past the SLA: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
 - EP-32-S10 Owner can see karigars worst first (G4): days late shows whole days from the interim scorecard; the mockup's average and the rating wait for G4 (FU-EP32-03)
-- EP-32-S11 Owner can see gold sitting too long and act on it (G5): "Push on WhatsApp" is hidden until EP-34 wires `broadcast` (FU-EP32-02); "Melt and remake" opens the EP-27-S9 pick list
+- EP-32-S11 Owner can see gold sitting too long and act on it (G5): "Melt and remake" opens the EP-27-S9 pick list
 - EP-32-S12 Owner can see the badge and cards update live: no live event for a scrap request, a decline or a job passing its agreed date (FU-EP32-04)
 - EP-33-S12 Staff can see delivery status and failures: AC4 (the "4 wishes sent" line on `decisions`) waits for the EP-32-S7 home card; `listSentWishes.todayCount` and the per-row wish state are built, and the EP-31-S9 "SAY HAPPY BIRTHDAY" list on `today` drops wished customers through `listWishesDueToday` (FU-EP33-01).
+- EP-34-S4 Staff can start from a template and fill {name} per person: the message is the approved template text and is not edited, and "Blank" is listed but cannot be sent
+- EP-34-S6 Staff can preview a broadcast as it lands on a phone: the message is the approved template text and is not edited before the preview
+- EP-34-S7 Staff can send a broadcast to opted-in customers: the message carries a link to the photos instead of the photos themselves
+- EP-34-S11 Staff can see delivered, opened and replied counts (G17): "opened" is the WhatsApp read receipt, so a customer who turns read receipts off is not counted
 - EP-37-S1 System can write structured logs with a request id across services: JSON log lines with one request id across api, notifications, jobs, sends and live publish are built; shipping them to CloudWatch Logs is cloud work (D1a, FU-EP37-01), and AC1 and AC2 through Propose edit and a real WhatsApp send wait on EP-25 and EP-12 (FU-EP37-05).
 - EP-37-S2 System can redact passwords, links, tokens, phones and names from every log line: redaction inside the logger, error reports and alerts is built and tested; AC2 (no edit-token value through agree and apply) waits on EP-25 (FU-EP37-05).
 - EP-37-S3 System can report web, portal and API errors to error tracking: api error reports and `createClientErrorReport` from web and portal are built; the CloudWatch metric filter and alarm, and the release set by the deploy, are cloud work (FU-EP37-02); a server-side rate limit on the client reports waits on EP-39 (FU-EP37-07).
