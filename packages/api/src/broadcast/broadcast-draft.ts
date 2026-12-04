@@ -12,9 +12,8 @@ import type pg from 'pg';
 import type { ShopContext } from '../db/shop-context.js';
 import { ApiError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
-import { nextBroadcastCode, pickerTemplateByCode, readBroadcastRow } from './broadcast-store.js';
+import { BROADCAST_CONFLICT, nextBroadcastCode, pickerTemplateByCode, readBroadcastRow } from './broadcast-store.js';
 
-const CONFLICT = 'Someone else changed this broadcast. Reload and try again.';
 const BAD_TEMPLATE = 'Pick a message from the list.';
 
 /** The ids of the tags, in order and without repeats; any piece not in stock is refused by its tag. */
@@ -31,7 +30,7 @@ async function inStockPieceIds(client: pg.PoolClient, shop: ShopContext, tags: r
   return unique.map((t) => byTag.get(t) as string);
 }
 
-async function replacePieces(client: pg.PoolClient, shop: ShopContext, broadcastId: string, pieceIds: readonly string[]): Promise<void> {
+export async function replacePieces(client: pg.PoolClient, shop: ShopContext, broadcastId: string, pieceIds: readonly string[]): Promise<void> {
   await client.query('delete from broadcast_pieces where shop_id = $1 and broadcast_id = $2', [shop.shopId, broadcastId]);
   for (const [position, pieceId] of pieceIds.entries()) {
     await client.query('insert into broadcast_pieces (shop_id, broadcast_id, piece_id, position) values ($1, $2, $3, $4)', [
@@ -60,7 +59,7 @@ export const createBroadcastDraft: Handler<typeof contract.createBroadcastDraft>
 export const updateBroadcastDraft: Handler<typeof contract.updateBroadcastDraft> = async (tx, ctx, input) => {
   const draft = await readBroadcastRow(tx.client, ctx.shop, input.broadcastId, true);
   if (draft.status !== 'draft') throw new DomainError(BROADCAST_MESSAGES.alreadySent);
-  if (draft.version !== input.version) throw new ApiError('conflict', CONFLICT);
+  if (draft.version !== input.version) throw new ApiError('conflict', BROADCAST_CONFLICT);
   const template = input.templateId === undefined ? undefined : await pickerTemplateByCode(tx.client, ctx.shop, input.templateId);
   if (input.templateId !== undefined && !template) throw new ValidationError('templateId', BAD_TEMPLATE);
   const pieceIds = input.pieceIds === undefined ? undefined : await inStockPieceIds(tx.client, ctx.shop, input.pieceIds);

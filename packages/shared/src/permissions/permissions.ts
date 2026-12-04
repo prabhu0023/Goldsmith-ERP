@@ -24,7 +24,6 @@ export const PLANNED_OPERATIONS = [
   'clearMismatch',
   'onboardCustomer',
   'onboardStaff',
-  'sendBroadcast',
   'upsertScale',
   'setLeadTimer',
   'readReports',
@@ -170,6 +169,11 @@ export const OPERATION_RULES = {
   readBroadcastDraft: shopFloor,
   readBroadcastPreview: shopFloor,
   sendBroadcast: shopFloor,
+  scheduleBroadcast: shopFloor,
+  cancelScheduledBroadcast: shopFloor,
+  readBroadcastStatus: shopFloor,
+  // The ageing alert is the owner's card (EP-32-S11), so the draft made from it is too (EP-34-S15 AC4).
+  createBroadcastFromAgeingAlert: ownerOnly('Only the owner can start a broadcast from the ageing alert.'),
   // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
   readWhatsAppMessageStatus: shopFloor,
   // The default sentence, as the file service answered before the matrix (EP-09 file-roles.ts).

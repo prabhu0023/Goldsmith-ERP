@@ -10,6 +10,7 @@ import {
   fillWishName,
   holdsPrice,
   RECIPIENT_STATUSES,
+  shopLocalToUtc,
   SHOWCASE_LINK_DAYS,
 } from '../src/index.js';
 const NEW_ARRIVALS = 'Namaste {name}, new pieces have just arrived at Jai Gulab Dev. Come and see them whenever you are free.';
@@ -53,5 +54,17 @@ describe('broadcast rules (EP-34)', () => {
     expect(() => checkBroadcastText('')).not.toThrow();
     expect(refusal(() => checkBroadcastText('Namaste {customer}'))).toBe(BROADCAST_MESSAGES.placeholder);
     expect(refusal(() => checkBroadcastText('Namaste {name}, now ₹5,000'))).toMatch(/no price/);
+  });
+});
+
+describe('shopLocalToUtc (EP-34-S10)', () => {
+  it('turns a shop-local date and time (Asia/Kolkata) into UTC', () => {
+    expect(new Date(shopLocalToUtc('2026-10-31T18:00') as number).toISOString()).toBe('2026-10-31T12:30:00.000Z');
+    expect(new Date(shopLocalToUtc('2026-03-14T00:15') as number).toISOString()).toBe('2026-03-13T18:45:00.000Z');
+  });
+  it('refuses text that is not a real date and time', () => {
+    for (const bad of ['', 'tomorrow', '2026-10-31 18:00', '2026-02-30T10:00', '2026-10-31T24:00', '2026-10-31T10:60', '2026-10-31T18:00:00']) {
+      expect(shopLocalToUtc(bad), bad).toBeNull();
+    }
   });
 });

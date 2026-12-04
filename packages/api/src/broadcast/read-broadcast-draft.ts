@@ -18,7 +18,7 @@ export const readBroadcastDraft: Handler<typeof contract.readBroadcastDraft> = a
     id: draft.code,
     status: draft.status,
     version: draft.version,
-    audience: draft.audience as Audience,
+    audience: draft.audience as Audience | null,
     template: template ? templateView(template, approvals) : null,
     text: draft.message ?? '',
     pieces: pieces.map((p) => ({

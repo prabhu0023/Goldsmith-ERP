@@ -268,6 +268,14 @@ export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date,
     items: [],
     broadcastId: reply?.broadcast.id ?? null,
   });
+  if (reply?.customer) {
+    // The recipient's first reply is kept: a second reply finds replied_at set and changes nothing (EP-34-S9).
+    await tx.client.query(
+      `update broadcast_recipients set replied_at = $4, lead_id = $5
+        where shop_id = $1 and broadcast_id = $2 and customer_id = $3 and replied_at is null`,
+      [shop.shopId, reply.broadcast.id, reply.customer.id, input.receivedAt, lead.id],
+    );
+  }
   for (const [position, field] of fields.entries()) {
     await insertScoped(tx.client, shop, 'lead_fields', {
       lead_id: lead.id,

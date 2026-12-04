@@ -20,13 +20,13 @@ import { approvalsOf, attachedPieces, readBroadcastRow, templateById, variantNam
 
 export const readBroadcastPreview: Handler<typeof contract.readBroadcastPreview> = async (tx, ctx, input) => {
   const draft = await readBroadcastRow(tx.client, ctx.shop, input.broadcastId);
-  const audience = draft.audience as Audience;
+  const audience = draft.audience as Audience | null;
   const template = draft.template_id === null ? undefined : await templateById(tx.client, ctx.shop, draft.template_id);
   const hasPieces = (await attachedPieces(tx.client, ctx.shop, draft.id)).length > 0;
   const variant = template ? variantName(template, hasPieces) : null;
   const approvals = await approvalsOf(tx.client, ctx.shop, [variant]);
-  const sample = await firstReachable(tx.client, ctx.shop, audience);
-  const counts = await countAudiences(tx.client, ctx.shop);
+  const sample = audience === null ? undefined : await firstReachable(tx.client, ctx.shop, audience);
+  const counts = audience === null ? [] : await countAudiences(tx.client, ctx.shop);
   const reachable = counts.find((c) => c.audience === audience)?.reachable ?? 0;
   const name = sample?.name ?? BROADCAST_PLACEHOLDER_NAME;
   return {

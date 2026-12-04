@@ -129,6 +129,7 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
       whatsappProvider: deps.whatsapp?.provider,
       pool,
       editTokenSecret: config.sessionSecret,
+      showcaseLinkSecret: config.sessionSecret,
       editTokenLimits: config.editTokenLimits,
       editTokenSender: deps.editTokens ?? disabledEditTokenSender,
     }),

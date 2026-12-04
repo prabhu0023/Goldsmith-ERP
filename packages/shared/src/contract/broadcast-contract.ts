@@ -6,7 +6,7 @@
  * returns numbers only, never a name or a phone. No price, rupee or value field (BR-34-4).
  */
 import { z } from 'zod';
-import { AUDIENCES, BROADCAST_STATUSES } from '../domain/broadcast-rules.js';
+import { AUDIENCES, BROADCAST_STATUSES, SHOP_LOCAL_DATE_TIME } from '../domain/broadcast-rules.js';
 import { pageInput, pageResult, weightG } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
@@ -127,7 +127,8 @@ export const broadcastOperations = {
       id: z.string(),
       status: z.enum(BROADCAST_STATUSES),
       version: z.number().int(),
-      audience,
+      /** Null for a draft made from the ageing alert until someone picks who it goes to. */
+      audience: audience.nullable(),
       template: templateView.nullable(),
       /** The stored message with {name}; empty until a template is picked. */
       text: z.string(),
@@ -155,6 +156,76 @@ export const broadcastOperations = {
       waitingForApproval: z.boolean(),
       nobodyWillReceive: z.boolean(),
     }),
+    errors: ERROR_CODES,
+  }),
+  sendBroadcast: defineOperation({
+    name: 'sendBroadcast',
+    kind: 'create',
+    input: z.object({
+      broadcastId: z.string().trim().min(1).max(40),
+      /** The draft's version as read; an older one is refused (409). */
+      version: z.number().int().min(1),
+    }),
+    /** `id` is the broadcast code, e.g. BC-2026-0001; a repeat with the same Idempotency-Key answers the same. */
+    result: z.object({ ok: z.literal(true), id: z.string() }),
+    errors: ERROR_CODES,
+  }),
+  scheduleBroadcast: defineOperation({
+    name: 'scheduleBroadcast',
+    kind: 'command',
+    input: z.object({
+      broadcastId: z.string().trim().min(1).max(40),
+      version: z.number().int().min(1),
+      /** The shop-local date and time (Asia/Kolkata), YYYY-MM-DDTHH:mm. (`at` is a server-set key, so it is `sendAt`.) */
+      sendAt: z.string().trim().regex(SHOP_LOCAL_DATE_TIME, 'Pick a date and time.'),
+    }),
+    result: z.object({ ok: z.literal(true), version: z.number().int(), scheduledFor: z.string() }),
+    errors: ERROR_CODES,
+  }),
+  cancelScheduledBroadcast: defineOperation({
+    name: 'cancelScheduledBroadcast',
+    kind: 'command',
+    input: z.object({ broadcastId: z.string().trim().min(1).max(40) }),
+    result: z.object({ ok: z.literal(true), version: z.number().int() }),
+    errors: ERROR_CODES,
+  }),
+  readBroadcastStatus: defineOperation({
+    name: 'readBroadcastStatus',
+    kind: 'read',
+    input: z.object({ broadcastId: z.string().trim().min(1).max(40) }),
+    result: z.object({
+      ok: z.literal(true),
+      status: z.enum(BROADCAST_STATUSES),
+      recipientCount: z.number().int(),
+      skippedCount: z.number().int(),
+      /** Handed to WhatsApp, including those delivered or read. */
+      sent: z.number().int(),
+      delivered: z.number().int(),
+      /** Opened is the provider's read receipt; a customer who turns read receipts off is not counted. */
+      opened: z.number().int(),
+      replied: z.number().int(),
+      failed: z.number().int(),
+      /** Each distinct failure reason with how many recipients it hit. */
+      failedReasons: z.array(z.object({ reason: z.string(), count: z.number().int() })),
+      replies: z.array(
+        z.object({
+          customerId: z.string(),
+          customerName: z.string(),
+          leadId: z.string().nullable(),
+          /** ISO 8601 UTC. */
+          repliedAt: z.string(),
+        }),
+      ),
+    }),
+    errors: ERROR_CODES,
+  }),
+  createBroadcastFromAgeingAlert: defineOperation({
+    name: 'createBroadcastFromAgeingAlert',
+    // A command, not a create: the draft sends nothing and writes no audit entry, and only commands may be exempt.
+    kind: 'command',
+    input: z.object({}),
+    /** `id` is the broadcast code; `leftOutTags` are aged pieces the draft could not carry (more than the limit). */
+    result: z.object({ ok: z.literal(true), id: z.string(), leftOutTags: z.array(z.string()) }),
     errors: ERROR_CODES,
   }),
 } as const;

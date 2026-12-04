@@ -23,6 +23,7 @@ it('lists the operations with no required input, so a new required field joins t
   expect(NO_REQUIRED_INPUT).toEqual([
     'countAudience',
     'countSoldOutDesigns',
+    'createBroadcastFromAgeingAlert',
     'listAgedPieces',
     'listAuditEntries',
     'listBroadcastTemplates',

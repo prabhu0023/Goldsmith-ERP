@@ -218,6 +218,12 @@ export const OPERATION_AUDIT_KINDS = {
   updateBroadcastDraft: null,
   readBroadcastDraft: null,
   readBroadcastPreview: null,
+  // A send writes broadcast_sent; scheduling and cancelling a schedule write broadcast_scheduled (EP-34-S7, S10).
+  sendBroadcast: ['broadcast_sent'],
+  scheduleBroadcast: ['broadcast_scheduled'],
+  cancelScheduledBroadcast: ['broadcast_scheduled'],
+  readBroadcastStatus: null,
+  createBroadcastFromAgeingAlert: null,
   // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached; a send for a lead line (EP-30) also writes line_routed_make.
   createOrderCopyAndJob: ['order_copy_job_created', 'file_attached', 'line_routed_make'],
   readJob: null,
@@ -300,6 +306,8 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
   createBroadcastDraft: 'a draft sends nothing and is not audited; the send and the schedule are (EP-34-S5)',
   updateBroadcastDraft: 'a draft edit sends nothing and is not audited; the send and the schedule are (EP-34-S5)',
+  createBroadcastFromAgeingAlert:
+    'a draft sends nothing and is not audited; the send is, as broadcast_sent with the piece ids (EP-34-S15)',
   createClientErrorReport: 'operational telemetry, not a business change (EP-37 epic section 9)',
   createClientTiming: 'operational telemetry, not a business change (EP-37 epic section 9)',
   setMyLastScale:

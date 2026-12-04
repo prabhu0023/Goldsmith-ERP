@@ -234,6 +234,11 @@ const MANIFEST: Record<string, Row> = {
   updateBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
   readBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
   readBroadcastPreview: row('broadcast/preview.test.ts', MATRIX_VALIDATION, 'broadcast/preview.test.ts', 'broadcast/preview.test.ts'),
+  sendBroadcast: row('broadcast/send-broadcast.test.ts', MATRIX_VALIDATION, 'broadcast/send-broadcast.test.ts', 'broadcast/send-broadcast.test.ts'),
+  scheduleBroadcast: row('broadcast/schedule-broadcast.test.ts', 'broadcast/schedule-broadcast.test.ts', 'broadcast/schedule-broadcast.test.ts', MATRIX_PERMISSION),
+  cancelScheduledBroadcast: row('broadcast/schedule-broadcast.test.ts', MATRIX_VALIDATION, 'broadcast/schedule-broadcast.test.ts', MATRIX_PERMISSION),
+  readBroadcastStatus: row('broadcast/broadcast-status.test.ts', MATRIX_VALIDATION, 'broadcast/broadcast-status.test.ts', 'broadcast/broadcast-status.test.ts'),
+  createBroadcastFromAgeingAlert: row('broadcast/ageing-broadcast.test.ts', { na: ok }, 'broadcast/ageing-broadcast.test.ts', 'broadcast/ageing-broadcast.test.ts'),
   // Client telemetry (EP-37)
   createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
   createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),

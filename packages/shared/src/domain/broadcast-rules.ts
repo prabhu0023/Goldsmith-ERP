@@ -6,6 +6,7 @@
  */
 import { CUSTOMER_GROUPS } from './customer-rules.js';
 import { DomainError } from './domain-error.js';
+import { addShopDays, shopDateTime } from './shop-time.js';
 import { checkTemplateText } from './whatsapp-rules.js';
 import { wishFirstName } from './wish-rules.js';
 
@@ -36,7 +37,26 @@ export const BROADCAST_MESSAGES = {
   noneInStock: 'None of these pieces are in stock now.',
   showcaseGone: 'This showcase is no longer available.',
   placeholder: 'Only {name} can be used as a placeholder in the message.',
+  pickAudience: 'Pick who this goes to.',
+  scheduled: 'This broadcast is scheduled. Cancel the schedule first.',
+  notScheduled: 'This broadcast is not scheduled.',
+  pickTime: 'Pick a date and time.',
+  notConnected: 'WhatsApp is not connected, so the broadcast was not sent.',
+  ageingOwnerOnly: 'Only the owner can start a broadcast from the ageing alert.',
 } as const;
+/** Why a recipient was skipped at send because their consent changed after Send (EP-39-S6). */
+export const BROADCAST_SKIP_OPTED_OUT = 'opted out';
+/** The shop-local date and time a schedule is picked in: YYYY-MM-DDTHH:mm. */
+export const SHOP_LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+/** The UTC moment (ms) of a shop-local `YYYY-MM-DDTHH:mm` (Asia/Kolkata), or null when it is not a real date and time. */
+export function shopLocalToUtc(at: string): number | null {
+  if (!SHOP_LOCAL_DATE_TIME.test(at)) return null;
+  const date = at.slice(0, 10);
+  const hour = Number(at.slice(11, 13));
+  const minute = Number(at.slice(14, 16));
+  if (hour > 23 || minute > 59 || addShopDays(date, 0) !== date) return null;
+  return shopDateTime(date, hour, minute);
+}
 
 /** Refuses a message with a placeholder other than {name}, or with a price or rupee text. */
 export function checkBroadcastText(text: string): void {

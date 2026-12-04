@@ -46,6 +46,7 @@ import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { createWhatsAppHandlers } from '../whatsapp/index.js';
 import type { WhatsAppProvider } from '../whatsapp/provider.js';
 import { createBroadcastHandlers } from '../broadcast/index.js';
+import { showcaseLinkKey } from '../broadcast/showcase-link-token.js';
 import { createWishHandlers } from '../wishes/index.js';
 import { listJobRuns } from './list-job-runs.js';
 import { listMyJobs } from './list-my-jobs.js';
@@ -89,6 +90,8 @@ export interface ServiceHandlerDeps extends UserHandlerDeps, EditHandlerDeps {
   logger?: Logger;
   /** The deployed release named in client error reports (RELEASE_VERSION). */
   release?: string;
+  /** SESSION_SECRET, from which the showcase link tokens are derived (EP-34); a send with pieces needs it. */
+  showcaseLinkSecret?: string;
 }
 /**
  * Every production handler, including the user operations, which need the account mailer (EP-05),
@@ -119,7 +122,10 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...liveHandlers,
     ...createWhatsAppHandlers({ provider: deps.whatsappProvider }),
     ...createWishHandlers({ provider: deps.whatsappProvider }),
-    ...createBroadcastHandlers(),
+    ...createBroadcastHandlers({
+      key: deps.showcaseLinkSecret ? showcaseLinkKey(deps.showcaseLinkSecret) : undefined,
+      appUrl: deps.appUrl,
+    }),
     ...reports,
   };
 }

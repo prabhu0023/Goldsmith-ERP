@@ -6,10 +6,17 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Harness } from '../support/api-harness.js';
-import { addCustomer, startCustomersHarness, type CustomersHarness } from '../customers/customer-test-helpers.js';
-import type { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
+import { addCustomer, type CustomersHarness, startCustomersHarness } from '../customers/customer-test-helpers.js';
 import { addStoredFile } from '../db/db-test-helpers.js';
-import { addTemplate } from '../whatsapp/whatsapp-test-helpers.js';
+import { addSenders, addTemplate, DEFAULT_SENDER_REF } from '../whatsapp/whatsapp-test-helpers.js';
+import { broadcastScheduleJob } from '../../src/broadcast/broadcast-schedule-job.js';
+import { broadcastSendJob } from '../../src/broadcast/broadcast-send-job.js';
+import { showcaseLinkKey } from '../../src/broadcast/showcase-link-token.js';
+import type { JobDefinition } from '../../src/jobs/job-definition.js';
+import type { OutboundDeps } from '../../src/whatsapp/outbound.js';
+import { makeScheduler } from '../jobs/job-test-helpers.js';
+import { type MutableClock, mutableClock } from '../support/test-clock.js';
+import { FakeWhatsAppProvider } from '../whatsapp/fake-provider.js';
 
 export type BroadcastHarness = CustomersHarness;
 export const startBroadcastHarness = (): Promise<BroadcastHarness> => startCustomersHarness();
@@ -110,4 +117,117 @@ export async function writeCounts(h: Harness): Promise<Record<string, number>> {
     out[table] = rows[0].n;
   }
   return out;
+}
+/** 11:30 on 14 March 2026 in the shop (06:00 UTC): inside the hours a broadcast may go. */
+export const MIDDAY = '2026-03-14T06:00:00.000Z';
+/** 08:30 on 14 March 2026 in the shop: quiet hours, a send is held to 09:00. */
+export const EARLY = '2026-03-14T03:00:00.000Z';
+/** 21:00 on 14 March 2026 in the shop: a send is refused. */
+export const NIGHT = '2026-03-14T15:30:00.000Z';
+export const TEST_SESSION_SECRET = 'test-only-session-secret-0123456789abcdef';
+export const TEST_APP_URL = 'http://localhost:3000';
+
+export interface BroadcastClockHarness extends BroadcastHarness {
+  clock: MutableClock;
+  fake: FakeWhatsAppProvider;
+}
+
+/** The broadcast harness on a clock the test moves, with the EP-12 senders and a fake provider (never Meta). */
+export async function startBroadcastClockHarness(start: string = MIDDAY): Promise<BroadcastClockHarness> {
+  const clock = mutableClock(new Date(start));
+  const fake = new FakeWhatsAppProvider();
+  const h = await startCustomersHarness({ clock });
+  await addSenders(h.pool, h.shop);
+  return Object.assign(h, { clock, fake });
+}
+
+export function outboundDeps(h: BroadcastClockHarness): OutboundDeps {
+  return { pool: h.pool, provider: h.fake, clock: h.clock, defaultSenderRef: DEFAULT_SENDER_REF, log: () => {} };
+}
+
+/** The broadcast jobs as src/index.ts registers them, over the harness's fake provider. */
+export function broadcastJobs(h: BroadcastClockHarness, outbound: OutboundDeps | undefined = outboundDeps(h)): JobDefinition[] {
+  const link = { key: showcaseLinkKey(TEST_SESSION_SECRET), appUrl: TEST_APP_URL };
+  return [broadcastScheduleJob({ link, log: () => {} }), broadcastSendJob({ outbound, linkKey: link.key, appUrl: link.appUrl, log: () => {} })];
+}
+
+/** Run the scheduler until nothing more is due at the clock's time; returns how many runs there were. */
+export async function runBroadcastJobs(h: BroadcastClockHarness, jobs: readonly JobDefinition[] = broadcastJobs(h)): Promise<number> {
+  const scheduler = makeScheduler(h.pool, h.clock, h.shop, jobs);
+  let total = 0;
+  for (let i = 0; i < 20; i++) {
+    const n = await scheduler.tick();
+    if (n === 0) break;
+    total += n;
+  }
+  return total;
+}
+
+/** An opt_in ledger entry for every customer of the shop whose consent copy is on, so consentAtSend allows them. */
+export async function ledgerForOptedIn(h: Harness): Promise<void> {
+  await h.pool.query(
+    `insert into consent_events (shop_id, customer_id, kind, source, at)
+     select shop_id, id, 'opt_in', 'counter', '2026-01-01T00:00:00Z' from customers where shop_id = $1 and opted_in`,
+    [h.shop.shopId],
+  );
+}
+
+/** One customer's opt-out arriving now: the ledger entry and the consent copy, as an opt-out reply writes them. */
+export async function optOut(h: BroadcastClockHarness, customerId: string, at: Date = h.clock.now()): Promise<void> {
+  await h.pool.query(`insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_out', 'whatsapp_reply', $3)`, [
+    h.shop.shopId,
+    customerId,
+    at,
+  ]);
+  await h.pool.query('update customers set opted_in = false where shop_id = $1 and id = $2', [h.shop.shopId, customerId]);
+}
+
+export interface RecipientView {
+  customer_code: string;
+  send_status: string;
+  skip_reason: string | null;
+  provider_message_id: string | null;
+  replied_at: Date | null;
+  lead_id: string | null;
+}
+
+/** The recipient rows of a broadcast by its code, by customer code. */
+export async function recipientsOf(h: Harness, code: string): Promise<RecipientView[]> {
+  const { rows } = await h.pool.query<RecipientView>(
+    `select c.code as customer_code, r.send_status, r.skip_reason, r.provider_message_id, r.replied_at, r.lead_id
+       from broadcast_recipients r
+       join broadcasts b on b.shop_id = r.shop_id and b.id = r.broadcast_id
+       join customers c on c.shop_id = r.shop_id and c.id = r.customer_id
+      where r.shop_id = $1 and b.code = $2 order by c.code`,
+    [h.shop.shopId, code],
+  );
+  return rows;
+}
+
+export interface BroadcastView {
+  status: string;
+  version: number;
+  recipient_count: number | null;
+  skipped_count: number | null;
+  scheduled_for: Date | null;
+  sent_at: Date | null;
+  showcase_id: string | null;
+}
+
+export async function broadcastOf(h: Harness, code: string): Promise<BroadcastView> {
+  const { rows } = await h.pool.query<BroadcastView>(
+    `select status, version, recipient_count, skipped_count, scheduled_for, sent_at, showcase_id from broadcasts where shop_id = $1 and code = $2`,
+    [h.shop.shopId, code],
+  );
+  return rows[0];
+}
+
+/** The broadcast_sent and broadcast_scheduled audit entries of the shop, oldest first. */
+export async function broadcastAudit(h: Harness, kind: 'broadcast_sent' | 'broadcast_scheduled'): Promise<Array<Record<string, unknown>>> {
+  const { rows } = await h.pool.query(
+    `select actor_id, actor_name, actor_role, kind, entity_type, entity_id, summary, before_value, after_value
+       from audit_entries where shop_id = $1 and kind = $2 order by at, id`,
+    [h.shop.shopId, kind],
+  );
+  return rows;
 }

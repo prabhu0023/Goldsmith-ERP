@@ -74,6 +74,33 @@ describeDb('EP-29-S11 broadcast reply', () => {
     const { rows } = await pool.query<{ opted_in: boolean }>('select opted_in from customers where id = $1', [s.priya.id]);
     expect(rows[0].opted_in).toBe(false);
     expect((await inboundOf(pool, s.shop.ctx)).map((r) => r.opt_out)).toEqual([true]);
+    // EP-34-S9 AC4: no lead and no reply recorded on the broadcast.
+    expect((await pool.query('select count(*)::int as n from broadcast_recipients where shop_id = $1 and replied_at is not null', [s.shop.shopId])).rows[0].n).toBe(0);
+  });
+  it('EP-34-S9 AC1: the recipient row gets the reply time and the lead; a second reply keeps the first time', async () => {
+    const s = await setup('Reply S9 AC1');
+    const recipient = await pool.query<{ id: string }>(
+      `insert into broadcast_recipients (shop_id, broadcast_id, customer_id) values ($1, $2, $3) returning id`,
+      [s.shop.shopId, s.broadcastId, s.priya.id],
+    );
+    await s.deliver(s.reply('wamid.R6', REPLY));
+    const row = async () =>
+      (await pool.query('select replied_at, lead_id from broadcast_recipients where id = $1', [recipient.rows[0].id])).rows[0];
+    const [lead] = await leadsOf(pool, s.shop);
+    const [first] = await inboundOf(pool, s.shop.ctx);
+    expect(await row()).toEqual({ replied_at: first.received_at, lead_id: lead.id });
+    await s.deliver(s.reply('wamid.R7', 'And the haram too?'));
+    expect(await row()).toEqual({ replied_at: first.received_at, lead_id: lead.id });
+  });
+  it('EP-34-S9: a reply from a number that is not the recipient’s sets nothing on the recipient row', async () => {
+    const s = await setup('Reply S9 other');
+    const recipient = await pool.query<{ id: string }>(
+      `insert into broadcast_recipients (shop_id, broadcast_id, customer_id) values ($1, $2, $3) returning id`,
+      [s.shop.shopId, s.broadcastId, s.priya.id],
+    );
+    await s.deliver(textMessage('wamid.R8', '919800099999', REPLY, { context: { from: '919800000001', id: 'wamid.out.42' } }));
+    expect((await leadsOf(pool, s.shop))[0].broadcast_id).toBe(s.broadcastId);
+    expect((await pool.query('select replied_at, lead_id from broadcast_recipients where id = $1', [recipient.rows[0].id])).rows[0]).toEqual({ replied_at: null, lead_id: null });
   });
   it('AC5: the lead raises lead.alert (arrived) in the same transaction and its SLA counts from the reply', async () => {
     const s = await setup('Reply AC5');

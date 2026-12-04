@@ -277,6 +277,10 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['readBroadcastDraft', () => ({ broadcastId: B_BROADCAST }), () => owner],
     ['readBroadcastPreview', () => ({ broadcastId: B_BROADCAST }), () => owner],
     ['updateBroadcastDraft', () => ({ broadcastId: B_BROADCAST, version: 1, audience: 'Regular' }), () => owner],
+    ['readBroadcastStatus', () => ({ broadcastId: B_BROADCAST }), () => owner],
+    ['sendBroadcast', () => ({ broadcastId: B_BROADCAST, version: 1 }), () => owner],
+    ['scheduleBroadcast', () => ({ broadcastId: B_BROADCAST, version: 1, sendAt: '2030-01-01T10:00' }), () => owner],
+    ['cancelScheduledBroadcast', () => ({ broadcastId: B_BROADCAST }), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
@@ -331,10 +335,12 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     expect((await h.call('readLead', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
     expect((await h.call('markLeadNotAnOrder', { leadId: B_LEAD }, { session: owner })).status).toBe(404);
     expect((await h.call('readWhatsAppMessageStatus', { id: B_WA_MESSAGE }, { session: owner })).status).toBe(404);
-    for (const op of ['readBroadcastDraft', 'readBroadcastPreview']) {
+    for (const op of ['readBroadcastDraft', 'readBroadcastPreview', 'readBroadcastStatus', 'cancelScheduledBroadcast']) {
       expect((await h.call(op, { broadcastId: B_BROADCAST }, { session: owner })).status, op).toBe(404);
     }
     expect((await h.call('updateBroadcastDraft', { broadcastId: B_BROADCAST, version: 1, audience: 'Regular' }, { session: owner })).status).toBe(404);
+    expect((await h.call('sendBroadcast', { broadcastId: B_BROADCAST, version: 1 }, { session: owner })).status).toBe(404);
+    expect((await h.call('scheduleBroadcast', { broadcastId: B_BROADCAST, version: 1, sendAt: '2030-01-01T10:00' }, { session: owner })).status).toBe(404);
     expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
     expect(
       (await h.call('decideDeletionRequest', { requestId: B_DELETION, version: 1, decision: 'refuse', reason: 'x' }, { session: owner }))

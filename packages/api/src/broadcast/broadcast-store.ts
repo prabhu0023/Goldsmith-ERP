@@ -90,20 +90,24 @@ export function templateView(t: TemplateRow, approvals: ReadonlyMap<string, Temp
   };
 }
 
+/** The sentence for a save or send that carries an older version of a broadcast. */
+export const BROADCAST_CONFLICT = 'Someone else changed this broadcast. Reload and try again.';
 export interface DraftRow {
   id: string;
   code: string;
-  audience: string;
+  /** Null for a draft made from the ageing alert until an audience is picked. */
+  audience: string | null;
   message: string | null;
   template_id: string | null;
   status: BroadcastStatus;
   version: number;
+  created_by_user_id: string | null;
 }
 
 /** A broadcast by its code, or NotFoundError; `lock` takes the row for the rest of the transaction. */
 export async function readBroadcastRow(client: Queryable, shop: ShopContext, code: string, lock = false): Promise<DraftRow> {
   const { rows } = await client.query<DraftRow>(
-    `select id, code, audience, message, template_id, status, version from broadcasts
+    `select id, code, audience, message, template_id, status, version, created_by_user_id from broadcasts
       where shop_id = $1 and code = $2${lock ? ' for update' : ''}`,
     [shop.shopId, code],
   );
