@@ -72,6 +72,7 @@ File storage (EP-09): `npm run storage:up && npm run storage:create` starts the 
 Backup and recovery (EP-38): `npm run backup:db`, `backup:files`, `restore:db`, `drill:run` and the rest are described in [docs/setup/backup.md](docs/setup/backup.md); the restore drill is in [docs/setup/restore-drill.md](docs/setup/restore-drill.md).
 Observability (EP-37): JSON log lines with one request id, alerts to `ALERT_EMAIL`, `npm run ops:watch` (uptime, missed job runs, live delivery), `alerts:list`, `alerts:ack` and `ops:dashboard` are described in [docs/setup/observability.md](docs/setup/observability.md).
 Security and data protection (EP-39: rate limits, consent ledger, deletion requests, access review, the audit secret guard, secret rotation with `npm run secret:record`, pen-test records with `npm run pentest:*`) is described in [docs/setup/security.md](docs/setup/security.md).
+Database backend, complete (every step from a clean machine to a running database, then deployment: the two database logins, migrations, seed, pool and timeouts, audit-log protection, object store, jobs, backups and restore, monitoring, every variable and database npm script, the rules for development, staging and production, and the open deployment items) is described in [docs/setup/database-backend.md](docs/setup/database-backend.md).
 
 ## Database (local)
 
@@ -101,7 +102,7 @@ New migrations are named `YYYYMMDDTHHMM_<name>.sql` (UTC minute, e.g. `20261121T
 
 The api database tests run against `TEST_DATABASE_URL` and wipe that database at the start of each run, so they refuse any database whose name does not end in `_test`. Without it they are skipped locally (with a notice); CI always sets it.
 
-Weights are stored as integers of 0.0001 g (`48.65 g` is `486500`), converted only with `gramsToUnits` / `unitsToGrams` from `@goldsmith/shared`. Schema, tool choices and the EP-02 acceptance map: [docs/setup/database.md](docs/setup/database.md).
+Weights are stored as integers of 0.0001 g (`48.65 g` is `486500`), converted only with `gramsToUnits` / `unitsToGrams` from `@goldsmith/shared`. Schema, tool choices and the EP-02 acceptance map: [docs/setup/database.md](docs/setup/database.md). The whole database setup in one place, local and deployed: [docs/setup/database-backend.md](docs/setup/database-backend.md).
 
 ## Check and build
 
