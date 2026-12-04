@@ -356,8 +356,6 @@ export const publicShowcaseResult = z.union([
           })
           .strict(),
       ),
-      /** When the link ends, ISO 8601 UTC. */
-      expiresAt: z.string(),
     })
     .strict(),
   z.object({ ok: z.literal(false), code: z.literal('not_found'), message: z.literal(PUBLIC_SHOWCASE_NOT_FOUND) }).strict(),

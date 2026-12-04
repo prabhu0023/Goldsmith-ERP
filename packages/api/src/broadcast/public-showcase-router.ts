@@ -71,7 +71,7 @@ export function createPublicShowcaseRouter(deps: PublicShowcaseRouterDeps): Rout
       next(err);
     }
   });
-  async function readShowcase(token: string): Promise<{ ok: true; pieces: unknown[]; expiresAt: string } | null> {
+  async function readShowcase(token: string): Promise<{ ok: true; pieces: unknown[] } | null> {
     if (!pool) return null;
     const hash = hashShowcaseToken(token);
     return withTransaction(pool, async (client) => {
@@ -99,7 +99,6 @@ export function createPublicShowcaseRouter(deps: PublicShowcaseRouterDeps): Rout
             pureGoldG: unitsToGrams(p.pure_units),
             photoUrl: photoKey && files && p.photo_file_id ? signLink(photoKey, p.photo_file_id, 'display', now, files.ttlSeconds).url : null,
           })),
-        expiresAt: showcase.link_expires_at.toISOString(),
       };
     });
   }

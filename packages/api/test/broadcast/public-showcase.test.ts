@@ -59,10 +59,9 @@ describeDb('Read the public showcase (EP-34-S14b)', () => {
         ['Bridal Necklace', '18K', 'Necklace', '42.7800'],
         ['Jhumka Pair', '22K', 'Jhumka', '40.0000'],
       ]);
-      expect(parsed.expiresAt).toBe(new Date(h.clock.now().getTime() + 14 * DAY_MS).toISOString());
       // Exactly these keys, nothing else, and a signed photo address only where there is a photo.
       for (const p of res.body.pieces as Array<Record<string, unknown>>) expect(Object.keys(p).sort()).toEqual(['name', 'photoUrl', 'pureGoldG', 'purity', 'style']);
-      expect(Object.keys(res.body).sort()).toEqual(['expiresAt', 'ok', 'pieces']);
+      expect(Object.keys(res.body).sort()).toEqual(['ok', 'pieces']);
       expect(parsed.pieces.map((p) => p.photoUrl === null)).toEqual([false, true, true, true]);
       expect(parsed.pieces[0].photoUrl).toMatch(/^\/api\/files\/FILE-[\w-]+\/display\?exp=\d+&sig=[\w-]{43}$/);
       expect(res.text).not.toMatch(/price|value|inr|₹|TAG-|huid|phone|customer/i);

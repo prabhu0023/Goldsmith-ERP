@@ -62,7 +62,7 @@ describe('the public showcase page (EP-34-S14b)', () => {
         calls.push([url, init]);
         return res();
       }) as unknown as typeof fetch;
-    const live = await readPublicShowcase('tok', answer(() => json({ ok: true, pieces: [piece()], expiresAt: '2026-12-01T00:00:00.000Z' })));
+    const live = await readPublicShowcase('tok', answer(() => json({ ok: true, pieces: [piece()] })));
     expect(live).toEqual({ kind: 'ok', pieces: [piece()] });
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe(READ_SHOWCASE_URL);
@@ -75,7 +75,7 @@ describe('the public showcase page (EP-34-S14b)', () => {
     expect(await readPublicShowcase('tok', answer(() => json({ code: 'rate_limited', message: 'Too many requests.' }, 429)))).toEqual({ kind: 'error' });
     expect(await readPublicShowcase('tok', answer(() => Promise.reject(new TypeError('network'))))).toEqual({ kind: 'error' });
     // A body with a field the page does not know (a price, say) is refused, not shown.
-    expect(await readPublicShowcase('tok', answer(() => json({ ok: true, pieces: [piece({ price: 1 })], expiresAt: 'x' })))).toEqual({ kind: 'error' });
+    expect(await readPublicShowcase('tok', answer(() => json({ ok: true, pieces: [piece({ price: 1 })] })))).toEqual({ kind: 'error' });
   });
   it('the page makes no session call, reads no store and starts no live stream or reports', async () => {
     const { readFileSync } = await import('node:fs');
