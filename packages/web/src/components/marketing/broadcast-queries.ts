@@ -17,6 +17,8 @@ export const PICKER_PAGE_SIZE = 20;
 export const audienceQuery = defineQuery({ op: 'countAudience', input: {} });
 /** The message templates and whether WhatsApp approved each (EP-34-S4). */
 export const templatesQuery = defineQuery({ op: 'listBroadcastTemplates', input: {} });
+/** The shop's newest broadcast that left the draft state, so a scheduled or sent one can be reopened (EP-34-S10, S11). */
+export const latestBroadcastQuery = (enabled: boolean) => defineQuery({ op: 'readLatestBroadcast', input: {}, enabled });
 /** The three reads of one broadcast; with no broadcast yet (`null`) they are not fetched. */
 export const draftQuery = (broadcastId: string | null) =>
   defineQuery({ op: 'readBroadcastDraft', input: { broadcastId: broadcastId ?? '' }, enabled: broadcastId !== null });
@@ -37,10 +39,15 @@ export const createDraftAction = defineAction({ op: 'createBroadcastDraft' });
 export const updateDraftAction = defineAction({ op: 'updateBroadcastDraft', affects: (input) => draftRefs(input) });
 export const sendBroadcastAction = defineAction({
   op: 'sendBroadcast',
-  affects: (input) => [...draftRefs(input), { op: 'readBroadcastStatus', input: { broadcastId: input.broadcastId } }, { op: 'countAudience' }],
+  affects: (input) => [
+    ...draftRefs(input),
+    { op: 'readBroadcastStatus', input: { broadcastId: input.broadcastId } },
+    { op: 'readLatestBroadcast' },
+    { op: 'countAudience' },
+  ],
 });
-export const scheduleBroadcastAction = defineAction({ op: 'scheduleBroadcast', affects: (input) => draftRefs(input) });
-export const cancelScheduleAction = defineAction({ op: 'cancelScheduledBroadcast', affects: (input) => draftRefs(input) });
+export const scheduleBroadcastAction = defineAction({ op: 'scheduleBroadcast', affects: (input) => [...draftRefs(input), { op: 'readLatestBroadcast' }] });
+export const cancelScheduleAction = defineAction({ op: 'cancelScheduledBroadcast', affects: (input) => [...draftRefs(input), { op: 'readLatestBroadcast' }] });
 export const ageingDraftAction = defineAction({ op: 'createBroadcastFromAgeingAlert' });
 const customers = (n: number): string => `${n} ${n === 1 ? 'customer' : 'customers'}`;
 /** The chip: "VIP Bridal · 86", "Everyone · 210" (EP-34-S3 AC1). */

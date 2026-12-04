@@ -143,7 +143,17 @@ export const broadcastOperations = {
       pieces: z.array(draftPiece),
       /** The pure gold of the attached pieces, four decimals. */
       totalPureGoldG: z.string(),
+      /** ISO 8601 UTC while the broadcast is scheduled, else null (EP-34-S10 AC1). */
+      scheduledFor: z.string().nullable(),
     }),
+    errors: ERROR_CODES,
+  }),
+  readLatestBroadcast: defineOperation({
+    name: 'readLatestBroadcast',
+    kind: 'read',
+    input: z.object({}),
+    /** `id` is the code of the shop's newest broadcast that left the draft state (scheduled, sending, sent or failed), or null when there is none. */
+    result: z.object({ ok: z.literal(true), id: z.string().nullable() }),
     errors: ERROR_CODES,
   }),
   readBroadcastPreview: defineOperation({

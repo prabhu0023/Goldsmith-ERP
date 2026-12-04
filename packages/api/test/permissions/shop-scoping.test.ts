@@ -286,6 +286,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['listBroadcastTemplates', () => ({}), () => owner],
     ['listShareablePieces', () => ({}), () => owner],
     ['readBroadcastDraft', () => ({ broadcastId: B_BROADCAST }), () => owner],
+    ['readLatestBroadcast', () => ({}), () => owner],
     ['readBroadcastPreview', () => ({ broadcastId: B_BROADCAST }), () => owner],
     ['updateBroadcastDraft', () => ({ broadcastId: B_BROADCAST, version: 1, audience: 'Regular' }), () => owner],
     ['readBroadcastStatus', () => ({ broadcastId: B_BROADCAST }), () => owner],

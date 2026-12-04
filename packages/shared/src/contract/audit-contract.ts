@@ -217,6 +217,7 @@ export const OPERATION_AUDIT_KINDS = {
   createBroadcastDraft: null,
   updateBroadcastDraft: null,
   readBroadcastDraft: null,
+  readLatestBroadcast: null,
   readBroadcastPreview: null,
   // A send writes broadcast_sent; scheduling and cancelling a schedule write broadcast_scheduled (EP-34-S7, S10).
   sendBroadcast: ['broadcast_sent'],

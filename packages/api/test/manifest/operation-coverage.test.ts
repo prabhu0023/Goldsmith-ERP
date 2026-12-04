@@ -233,6 +233,7 @@ const MANIFEST: Record<string, Row> = {
   createBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
   updateBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
   readBroadcastDraft: row('broadcast/drafts.test.ts', MATRIX_VALIDATION, 'broadcast/drafts.test.ts', 'broadcast/drafts.test.ts'),
+  readLatestBroadcast: row('broadcast/latest-broadcast.test.ts', { na: ok }, { na: 'a read with no input and no business rule: with no broadcast it answers id null (broadcast/latest-broadcast.test.ts)' }),
   readBroadcastPreview: row('broadcast/preview.test.ts', MATRIX_VALIDATION, 'broadcast/preview.test.ts', 'broadcast/preview.test.ts'),
   sendBroadcast: row('broadcast/send-broadcast.test.ts', MATRIX_VALIDATION, 'broadcast/send-broadcast.test.ts', 'broadcast/send-broadcast.test.ts'),
   scheduleBroadcast: row('broadcast/schedule-broadcast.test.ts', 'broadcast/schedule-broadcast.test.ts', 'broadcast/schedule-broadcast.test.ts', MATRIX_PERMISSION),

@@ -25,6 +25,7 @@ import {
   failedReasonLine,
   goingToLine,
   initialsOf,
+  latestBroadcastQuery,
   leftOutLine,
   pickerInput,
   previewQuery,
@@ -53,6 +54,13 @@ export function Broadcast() {
 /** The screen for a draft already started (a test or a return to one) or a new one. */
 export function BroadcastScreen({ fromAgeingAlert = false, initialDraftId = null }: { fromAgeingAlert?: boolean; initialDraftId?: string | null }) {
   const [draftId, setDraftId] = useState<string | null>(initialDraftId);
+  // With nothing started here, the screen opens on the shop's newest scheduled or sent broadcast (EP-34-S10, S11).
+  // "Start another broadcast" puts that aside for this visit.
+  const [startedNew, setStartedNew] = useState(false);
+  const latest = useQuery(latestBroadcastQuery(draftId === null && !startedNew && !fromAgeingAlert));
+  const latestId = latest.data?.id ?? null;
+  // Pinned once found, so a later refetch of the latest (a cancelled schedule is a draft again) does not move the screen.
+  if (draftId === null && !startedNew && !fromAgeingAlert && latestId !== null) setDraftId(latestId);
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
@@ -101,6 +109,7 @@ export function BroadcastScreen({ fromAgeingAlert = false, initialDraftId = null
   };
   const attachedIds = d?.pieces.map((p) => p.id) ?? [];
   const reset = () => {
+    setStartedNew(true);
     setDraftId(null);
     setLeftOut([]);
     setScheduledFor(null);
@@ -390,10 +399,11 @@ export function SendCard({
   const [when, setWhen] = useState('');
   const reachable = draft.audience === null ? 0 : (counts.data?.audiences.find((a) => a.audience === draft.audience)?.reachable ?? preview.data?.reachable ?? 0);
 
+  const at = draft.scheduledFor ?? scheduledFor;
   if (draft.status === 'scheduled') {
     return (
       <Card className="space-y-3">
-        <p className="text-[15px] font-semibold text-ink">{scheduledFor ? `Scheduled for ${fmtAuditTime(scheduledFor)}` : 'This broadcast is scheduled.'}</p>
+        <p className="text-[15px] font-semibold text-ink">{at ? `Scheduled for ${fmtAuditTime(at)}` : 'This broadcast is scheduled.'}</p>
         <ActionButton
           busy={cancel.busy}
           onClick={async () => {

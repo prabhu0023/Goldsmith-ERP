@@ -30,5 +30,6 @@ export const readBroadcastDraft: Handler<typeof contract.readBroadcastDraft> = a
       status: p.status,
     })),
     totalPureGoldG: unitsToGrams(pieces.reduce((n, p) => n + p.pure_units, 0)),
+    scheduledFor: draft.status === 'scheduled' && draft.scheduled_for ? draft.scheduled_for.toISOString() : null,
   };
 };

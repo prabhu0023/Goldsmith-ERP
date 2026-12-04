@@ -167,6 +167,7 @@ export const OPERATION_RULES = {
   createBroadcastDraft: shopFloor,
   updateBroadcastDraft: shopFloor,
   readBroadcastDraft: shopFloor,
+  readLatestBroadcast: shopFloor,
   readBroadcastPreview: shopFloor,
   createShowcaseDraft: shopFloor,
   updateShowcaseDraft: shopFloor,

@@ -22,6 +22,7 @@ import {
   deliveredLine,
   draftQuery,
   droppedTags,
+  latestBroadcastQuery,
   goingToLine,
   leftOutLine,
   pickerInput,
@@ -79,6 +80,7 @@ const draft = (over: Partial<BroadcastDraft> = {}): BroadcastDraft => ({
   text: template().text,
   pieces: [],
   totalPureGoldG: '0.0000',
+  scheduledFor: null,
   ...over,
 });
 const preview = (over: Partial<BroadcastPreview> = {}): BroadcastPreview => ({
@@ -380,6 +382,36 @@ describe('schedule for later (EP-34-S10)', () => {
     );
     expect(html).toContain('Scheduled for 22 Nov 2026, 10:00 IST');
     expect(html).toContain('Cancel the schedule');
+  });
+  it('after the person left and came back, the screen opens on the scheduled broadcast with its time and Cancel', async () => {
+    const { queries } = await cacheWith([
+      [latestBroadcastQuery(true), ok({ ok: true, id: BC })],
+      [draftQuery(BC), ok(draft({ status: 'scheduled', scheduledFor: '2026-11-22T04:30:00.000Z' }))],
+      [previewQuery(BC), ok(preview())],
+      [audienceQuery, audienceAnswer()],
+    ]);
+    const html = renderAs('Rajesh Verma', 'staff', <BroadcastScreen />, { queries });
+    expect(html).toContain('Scheduled for 22 Nov 2026, 10:00 IST');
+    expect(html).toContain('Cancel the schedule');
+  });
+  it('after the person left and came back, a sent broadcast shows its status panel with the counts', async () => {
+    const { queries } = await cacheWith([
+      [latestBroadcastQuery(true), ok({ ok: true, id: BC })],
+      [draftQuery(BC), ok(draft({ status: 'sent' }))],
+      [previewQuery(BC), ok(preview())],
+      [audienceQuery, audienceAnswer()],
+      [statusQuery(BC), ok(status({ delivered: 84, opened: 61, replied: 16 }))],
+    ]);
+    const html = renderAs('Rajesh Verma', 'staff', <BroadcastScreen />, { queries });
+    expect(html).toContain('Sent.');
+    expect(html).toContain('84 delivered · 61 opened');
+    expect(html).toContain('16 replied');
+  });
+  it('with no broadcast sent or scheduled yet, the screen opens empty', async () => {
+    const { queries } = await cacheWith([[latestBroadcastQuery(true), ok({ ok: true, id: null })]]);
+    const html = renderAs('Rajesh Verma', 'staff', <BroadcastScreen />, { queries });
+    expect(html).not.toContain('Scheduled for');
+    expect(html).not.toContain('Sent.');
   });
   it('a draft offers Later next to Send', async () => {
     const { queries } = await cacheWith([

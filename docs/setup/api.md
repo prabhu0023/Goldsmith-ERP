@@ -185,6 +185,7 @@ Staff and owner (`shopFloor`) unless noted; a karigar is refused. Details, sente
 - **`createBroadcastDraft`**, **`updateBroadcastDraft`** (commands, not audited), **`readBroadcastDraft`**, **`readBroadcastPreview`** (reads).
 - **`sendBroadcast`** (create, `Idempotency-Key`): `{ broadcastId, version }` → `{ ok, id }`; audit `broadcast_sent`; the sends run in `broadcast-send` jobs.
 - **`scheduleBroadcast`**, **`cancelScheduledBroadcast`** (commands): audit `broadcast_scheduled`.
+- **`readLatestBroadcast`** (read): the code of the shop's newest broadcast that is not a draft, or null.
 - **`readBroadcastStatus`** (read): counts, failure reasons and replies.
 - **`createBroadcastFromAgeingAlert`** (command, owner only): a draft of the aged pieces.
 - **`createShowcaseDraft`**, **`updateShowcaseDraft`**, **`readShowcaseDraft`**, **`listOptedInCustomers`**, **`sendShowcase`** (create; audit `showcase_sent`, and `broadcast_sent` for an audience).

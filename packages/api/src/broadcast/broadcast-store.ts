@@ -102,12 +102,13 @@ export interface DraftRow {
   status: BroadcastStatus;
   version: number;
   created_by_user_id: string | null;
+  scheduled_for: Date | null;
 }
 
 /** A broadcast by its code, or NotFoundError; `lock` takes the row for the rest of the transaction. */
 export async function readBroadcastRow(client: Queryable, shop: ShopContext, code: string, lock = false): Promise<DraftRow> {
   const { rows } = await client.query<DraftRow>(
-    `select id, code, audience, message, template_id, status, version, created_by_user_id from broadcasts
+    `select id, code, audience, message, template_id, status, version, created_by_user_id, scheduled_for from broadcasts
       where shop_id = $1 and code = $2${lock ? ' for update' : ''}`,
     [shop.shopId, code],
   );

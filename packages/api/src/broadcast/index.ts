@@ -14,6 +14,7 @@ import { listBroadcastTemplates } from './list-broadcast-templates.js';
 import { listOptedInCustomers } from './list-opted-in-customers.js';
 import { listShareablePieces } from './list-shareable-pieces.js';
 import { readBroadcastDraft } from './read-broadcast-draft.js';
+import { readLatestBroadcast } from './read-latest-broadcast.js';
 import { readBroadcastPreview } from './read-broadcast-preview.js';
 import { readBroadcastStatus } from './read-broadcast-status.js';
 import { cancelScheduledBroadcast, scheduleBroadcast } from './schedule-broadcast.js';
@@ -34,6 +35,7 @@ export function createBroadcastHandlers(link: ShowcaseLinkConfig): Handlers<type
     createBroadcastDraft,
     updateBroadcastDraft,
     readBroadcastDraft,
+    readLatestBroadcast,
     readBroadcastPreview,
     sendBroadcast: createSendBroadcast(link),
     scheduleBroadcast,

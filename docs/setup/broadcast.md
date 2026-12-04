@@ -40,6 +40,7 @@ All are staff and owner (`shopFloor`); a karigar is refused ("A karigar can only
 | `readBroadcastPreview` | read | none | The message for one real recipient with `{name}` filled in. |
 | `sendBroadcast` | create | `broadcast_sent` | Checks in order before any write: audience, message, approved template, every piece in stock ("TAG-8841 is not in stock, so it cannot be shown."), at least one opted-in customer ("Nobody opted-in is in that audience."). |
 | `scheduleBroadcast`, `cancelScheduledBroadcast` | command | `broadcast_scheduled` | `sendAt` is shop-local `YYYY-MM-DDTHH:mm`; "Pick a time in the future." |
+| `readLatestBroadcast` | read | none | The code of the shop's newest broadcast that is not a draft (scheduled, sending, sent or failed), or `id: null`. The Broadcast screen opens on it, so a scheduled one shows its Asia/Kolkata time (`scheduledFor` on `readBroadcastDraft`) and Cancel, and a sent one shows its counts and replies. "Start another broadcast" opens a new draft. An unsent draft is not restored. |
 | `readBroadcastStatus` | read | none | Sent, delivered, opened, replied, failed (with reasons) and the replies. |
 | `createBroadcastFromAgeingAlert` | command | none | Owner only ("Only the owner can start a broadcast from the ageing alert."); a draft of the aged pieces with no audience. |
 | `createShowcaseDraft`, `updateShowcaseDraft`, `readShowcaseDraft` | command, command, read | none | In-stock pieces only; the pure-gold total is an integer sum; the read also answers `linkExpiresAt` and `linkRevokedAt` (never the address). |
