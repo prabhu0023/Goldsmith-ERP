@@ -5,6 +5,7 @@ import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
+import { shareParams } from '../marketing/catalogue-queries';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { StopTheLine } from '../problems/StopTheLine';
 import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Modal, Notice, QueryBoundary, StatusChip, Textarea } from '../ui';
@@ -38,7 +39,8 @@ export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: nu
  * `edit-propose` (EP-25-S2). "Add to a sale" is shown for an in-stock piece and opens the stock-out
  * screen with the tag on the list; a billed piece shows "Billed · locked" and its tax invoice
  * number. "Ask to scrap" opens a dialog for an in-stock piece (staff and owner); a piece parked with the owner
- * shows who asked. "Share" opens a flow of EP-34 and is not shown until that ships.
+ * shows who asked. "Share" is shown for an in-stock piece to staff and owner and opens `catalogue` (EP-34-S13) with
+ * the tag and `mode: 'one'`: a one-piece showcase with "To one person" selected.
  */
 export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => void }) {
   const read = useQuery(pieceQuery(tagNo));
@@ -81,6 +83,11 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
         {piece.status === 'in_stock' && (
           <Button variant="primary" size="sm" onClick={() => go('stock-out', { pieceId: piece.tagNo })}>
             Add to a sale
+          </Button>
+        )}
+        {piece.status === 'in_stock' && can('sendShowcase') && (
+          <Button size="sm" onClick={() => go('catalogue', shareParams(piece.tagNo))}>
+            Share
           </Button>
         )}
         {piece.status === 'in_stock' && can('requestScrap') && <Button onClick={() => setAsking(true)}>Ask to scrap</Button>}

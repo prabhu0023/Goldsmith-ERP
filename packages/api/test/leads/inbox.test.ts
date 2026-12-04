@@ -199,3 +199,32 @@ describeDb('inbox paging and an empty tab (EP-28-S6 AC4, S7 AC5)', () => {
     });
   });
 });
+describeDb('the inbox filtered by a broadcast (EP-34-S9 AC5)', () => {
+  let h: LeadsHarness;
+  beforeAll(async () => {
+    h = await startLeadsHarness();
+  });
+  afterAll(async () => {
+    await h?.close();
+  });
+  it('16 replies to BC-2026-0007 are listed by the filter, among other leads; an unknown code lists none', async () => {
+    const { rows } = await h.pool.query<{ id: string }>(
+      `insert into broadcasts (shop_id, code, audience, message) values ($1, 'BC-2026-0007', 'VIP Bridal', 'Hello') returning id`,
+      [h.shop.shopId],
+    );
+    await h.pool.query(
+      `insert into leads (shop_id, code, title, source, state, arrived_at, broadcast_id)
+       select $1, 'LD-2026-' || lpad(i::text, 4, '0'), 'Lead ' || i, 'whatsapp', 'needs_glance',
+              $2::timestamptz - make_interval(mins => 100 - i), case when i <= 16 then $3::uuid end
+         from generate_series(1, 21) i`,
+      [h.shop.shopId, SERVER_NOW, rows[0].id],
+    );
+    const filtered = await h.asStaff('listLeads', { tab: 'glance', broadcastId: 'BC-2026-0007' });
+    expect(filtered.status).toBe(200);
+    expect((filtered.body.items as Row[]).map((r) => r.leadId)).toEqual(Array.from({ length: 16 }, (_, i) => `LD-2026-${String(i + 1).padStart(4, '0')}`));
+    // The tab counts are the inbox's, not the filter's.
+    expect(filtered.body.counts).toEqual({ glance: 21, worked: 0, all: 21 });
+    expect(((await h.asStaff('listLeads', { tab: 'glance' })).body.items as Row[]).length).toBe(21);
+    expect(((await h.asStaff('listLeads', { tab: 'glance', broadcastId: 'BC-2026-0099' })).body.items as Row[])).toEqual([]);
+  });
+});

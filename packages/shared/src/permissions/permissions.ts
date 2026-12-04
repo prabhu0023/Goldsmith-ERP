@@ -24,7 +24,6 @@ export const PLANNED_OPERATIONS = [
   'clearMismatch',
   'onboardCustomer',
   'onboardStaff',
-  'sendBroadcast',
   'upsertScale',
   'setLeadTimer',
   'readReports',
@@ -163,7 +162,28 @@ export const OPERATION_RULES = {
   // The wish message and the wish senders are shop rules (EP-33-S7 AC3, S8 AC5).
   updateWishTemplate: ownerOnly(RULES_REFUSED),
   updateWishSenders: ownerOnly(RULES_REFUSED),
+  // Broadcasts (EP-34): staff and owner; a karigar never sees a customer.
+  countAudience: shopFloor,
+  listBroadcastTemplates: shopFloor,
+  listShareablePieces: shopFloor,
+  createBroadcastDraft: shopFloor,
+  updateBroadcastDraft: shopFloor,
+  readBroadcastDraft: shopFloor,
+  readLatestBroadcast: shopFloor,
+  readBroadcastPreview: shopFloor,
+  createShowcaseDraft: shopFloor,
+  updateShowcaseDraft: shopFloor,
+  readShowcaseDraft: shopFloor,
+  sendShowcase: shopFloor,
+  createShowcaseLink: shopFloor,
+  revokeShowcaseLink: shopFloor,
+  listOptedInCustomers: shopFloor,
   sendBroadcast: shopFloor,
+  scheduleBroadcast: shopFloor,
+  cancelScheduledBroadcast: shopFloor,
+  readBroadcastStatus: shopFloor,
+  // The ageing alert is the owner's card (EP-32-S11), so the draft made from it is too (EP-34-S15 AC4).
+  createBroadcastFromAgeingAlert: ownerOnly('Only the owner can start a broadcast from the ageing alert.'),
   // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
   readWhatsAppMessageStatus: shopFloor,
   // The default sentence, as the file service answered before the matrix (EP-09 file-roles.ts).

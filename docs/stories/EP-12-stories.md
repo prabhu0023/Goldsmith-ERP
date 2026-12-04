@@ -109,7 +109,7 @@ Role note: this is a layer A platform epic. Stories where the integration connec
 ## EP-12-S5: System can refuse a customer message when consent is off
 
 - **Story ID:** EP-12-S5
-- **Status:** Partial: the broadcast queue (EP-34) that calls the send is not built; the wishes send (EP-33) calls it (FU-035).
+- **Status:** Done. AC3 is met by the EP-34 broadcast send: the send job checks consent again per recipient (FU-035 closed).
 - **Title:** System can refuse a customer message when consent is off
 - **As a:** System
 - **I want:** every template or session send to a recipient of type customer to read that customer's `optedIn` at the moment of sending and refuse the send when it is false

@@ -107,7 +107,7 @@ Schema rules (tenant keys, owner and role pairs, audit kinds): `files-schema.tes
 - D1a: the cloud provider, bucket and credentials for staging and production (same provider as the database and api, India region). Only an S3 adapter exists; a provider without an S3 API needs a second adapter.
 - Size limit (10 MB), allowed types (JPEG, PNG, WebP; PDF for POs), link lifetime (15 min) and copy sizes (320 / 1600 px) are working values.
 - Keep periods per class (PO 365 days, others forever) are not decided.
-- G9: whether a public catalogue link may show piece photos to people who are not signed in.
+- G9 (answered): the public showcase link may show a piece photo to people who are not signed in. The page asks for a signed `display` link per piece (`signLink`, the same lifetime as every signed link) and shows only the in-stock pieces of the showcase; see [broadcast.md](broadcast.md).
 - G16: whether bench voice notes are stored as audio files, and who may play them.
 - S13 AC4 is fully met only when EP-08-S19 removes the prototype's image imports and the allow-list is empty.
 - The role checks in `file-roles.ts` move to EP-05's permission list.

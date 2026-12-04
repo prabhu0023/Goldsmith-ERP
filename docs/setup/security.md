@@ -71,7 +71,7 @@ These were sent to the owner "unless you say otherwise" and no objection came. T
 - Staff and karigar phones (S7, S9): out of scope; deletion requests are for customers only (FU-107).
 - D10 outside tools (S9): recorded in docs only (FU-107).
 - Who runs the pen test and when (S15): recorded in `pen-test.md` once known (FU-106).
-- G9 (S14): not built (FU-105).
+- G9 (S14): answered by the owner: the public showcase link exists, lasts a fixed 14 days, and staff or the owner can revoke it; the page shows photo, name, purity, style and pure gold and never a price, tag number, HUID, maker, supplier, date, customer or staff data. Built by EP-34-S14a and S14b ([broadcast.md](broadcast.md)). The EP-39-S14 security sign-off and the external pen test stay human tasks (FU-EP34-09).
 
 ## Acceptance map
 
@@ -79,7 +79,7 @@ These were sent to the owner "unless you say otherwise" and no objection came. T
 | --- | --- | --- | --- |
 | S1 | 1 to 5 | consent ledger migration, `listConsentHistory` | `packages/api/test/customers/consent-ledger.test.ts` |
 | S2 | 1 to 5 (6 local part; edit-token limit FU-100) | `checkAuthLimits` on `rate_limit_counters` | `packages/api/test/auth/rate-limits.test.ts`, `lockout.test.ts`; `packages/api/test/security/auth-limits-shared.test.ts` (AC5); `d4-review.test.ts` (AC6, local) |
-| S3 | 1 to 4 (5 waits for EP-34, FU-108) | `createGeneralRateLimiter`, `Retry-After` | `packages/api/test/security/general-rate-limit.test.ts` |
+| S3 | 1 to 5 (the values are tuned in staging, FU-108) | `createGeneralRateLimiter`, `Retry-After`; the public showcase read is counted as `readPublicShowcase` per address | `packages/api/test/security/general-rate-limit.test.ts`, `showcase-rate-limit.test.ts` (AC5) |
 | S4 | 1 to 5 | `OnboardCustomer.tsx` (`form`), `recordConsent` (`counter`) | `consent-ledger.test.ts`; `packages/web/src/components/people/customers-screens.test.tsx` |
 | S5 | 1 to 5 at function level (webhook FU-101) | `recordOptOutReply`, `isOptOutReply` | `packages/api/test/customers/opt-out-reply.test.ts`; `packages/shared/test/consent-rules.test.ts` |
 | S6 | 1 to 3 at function level (send paths FU-102) | `consentAtSend` | `opt-out-reply.test.ts` |
@@ -90,7 +90,7 @@ These were sent to the owner "unless you say otherwise" and no objection came. T
 | S11 | 1 to 5 | `OPERATION_RULES.setSetting` | `packages/api/test/security/owner-only-settings.test.ts`; `packages/api/test/audit/settings-audit.test.ts` |
 | S12 | 1 to 6 | access review operations and job, `StaffDirectory.tsx` | `packages/api/test/users/access-review.test.ts`; `packages/web/src/components/people/people-screens.test.tsx` |
 | S13 | 1, 4 (2, 3 on staging FU-104; 5 by the CI secret scan) | `secrets-rotation.md`, `secret:record` | `packages/api/test/ops/secret-record.test.ts` |
-| S14 | none (FU-105) | not built | none |
+| S14 | the link exists (EP-34-S14a, S14b: hash only stored, 14 days, revoke, the same answer for a dead token, no price or customer data); the sign-off record is not built (FU-EP34-09) | `showcase-link.ts`, `public-showcase-router.ts` | `packages/api/test/broadcast/showcase-link.test.ts`, `public-showcase.test.ts` |
 | S15 | 1 to 5 locally, 6 in the suite (external test FU-106) | `pen-test.md`, `pentest:*` | `packages/api/test/ops/pentest-record.test.ts`; `packages/api/test/permissions/shop-scoping.test.ts` |
 
 ## Open items

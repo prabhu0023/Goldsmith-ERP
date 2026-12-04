@@ -603,15 +603,16 @@ describe('EP-32-S11 gold sitting too long', () => {
     expect(html).toContain('196.4000 g of gold has not moved in 90 days');
     expect(html).toContain('6 pieces, mostly Temple style · tied up on the floor · oldest is 108 days');
   });
-  it('AC2, AC3: scrap-decision is wired for Melt and remake; broadcast is not, so Push on WhatsApp stays hidden', async () => {
+  it('AC2, AC3: scrap-decision and broadcast are wired, so Push on WhatsApp and Melt and remake show (FU-EP32-02 closed)', async () => {
     const { isWiredRoute } = await realRegistry();
-    expect(isWiredRoute('broadcast')).toBe(false);
+    expect(isWiredRoute('broadcast')).toBe(true);
     expect(isWiredRoute('scrap-decision')).toBe(true);
     wiring.wired.add('scrap-decision');
+    wiring.wired.add('broadcast');
     try {
       const { queries } = await seeded(full({ ageing: alert }));
       const html = screen(queries);
-      expect(html).not.toContain('Push on WhatsApp');
+      expect(html).toContain('>Push on WhatsApp<');
       expect(html).toContain('>Melt and remake<');
     } finally {
       wiring.wired.clear();

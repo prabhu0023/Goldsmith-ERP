@@ -13,8 +13,8 @@
  *      A copy is linked to the first (duplicate_of, lead_id) and makes no lead, timer, event or
  *      audit entry. Two workers with the same copy at once wait on the lock (S12 AC5).
  *   3. Otherwise the customer is matched by the WhatsApp sender phone (EP-17, active customers
- *      only, S7) or, for a reply to a broadcast, is the broadcast's recipient when their phone is
- *      the sender's (S11). The lead, its fields and SLA timer, the kept files attached as `po`, the
+ *      only, S7) or, for a reply to a broadcast or to a showcase sent to one person, is that
+ *      message's recipient when their phone is the sender's (S11, EP-34-S9). The lead, its fields and SLA timer, the kept files attached as `po`, the
  *      `lead_created` entry by System (<channel> intake) and the `lead.alert` event share the
  *      transaction. The audit entry holds codes and ids, never the text, a name or a phone.
  */
@@ -144,25 +144,47 @@ async function customerByPhone(tx: Tx, shop: ShopContext, phone: string | null):
   return rows[0] ? { id: rows[0].id, code: match.id, name: match.name } : null;
 }
 interface BroadcastReply {
-  broadcast: { id: string; code: string };
+  /** The broadcast a reply to a broadcast message answers. */
+  broadcast: { id: string; code: string } | null;
+  /** The showcase a reply to a showcase message answers (EP-34-S9 AC3). */
+  showcase: { id: string; code: string } | null;
   customer: Customer | null;
 }
-/** The broadcast a WhatsApp reply answers, and its recipient when their phone is the sender's (S11). */
+/**
+ * The broadcast or showcase a WhatsApp reply answers, and its recipient when their phone is the
+ * sender's (EP-34-S9, S11). A broadcast message has source_kind 'broadcast' (source id: the BC
+ * code); a showcase sent to one person has 'catalogue' (source id: the SC code).
+ */
 async function broadcastReplyOf(tx: Tx, shop: ShopContext, input: InboundMessageInput): Promise<BroadcastReply | null> {
   if (input.repliedToOutboundCode === null) return null;
-  const { rows } = await tx.client.query<{ source_id: string | null; recipient_phone: string; recipient_customer_id: string | null }>(
-    `select source_id, recipient_phone, recipient_customer_id from whatsapp_outbound_messages
-      where shop_id = $1 and code = $2 and source_kind = 'broadcast'`,
+  const { rows } = await tx.client.query<{
+    source_kind: string;
+    source_id: string | null;
+    recipient_phone: string;
+    recipient_customer_id: string | null;
+  }>(
+    `select source_kind, source_id, recipient_phone, recipient_customer_id from whatsapp_outbound_messages
+      where shop_id = $1 and code = $2 and source_kind in ('broadcast', 'catalogue')`,
     [shop.shopId, input.repliedToOutboundCode],
   );
   const outbound = rows[0];
   if (!outbound || outbound.source_id === null) return null;
-  const found = await tx.client.query<{ id: string; code: string }>(
-    'select id, code from broadcasts where shop_id = $1 and (code = $2 or id::text = $2)',
-    [shop.shopId, outbound.source_id],
-  );
-  const broadcast = found.rows[0];
-  if (!broadcast) return null;
+  let broadcast: { id: string; code: string } | null = null;
+  let showcase: { id: string; code: string } | null = null;
+  if (outbound.source_kind === 'catalogue') {
+    const found = await tx.client.query<{ id: string; code: string }>('select id, code from showcases where shop_id = $1 and code = $2', [
+      shop.shopId,
+      outbound.source_id,
+    ]);
+    showcase = found.rows[0] ?? null;
+  } else {
+    const found = await tx.client.query<{ id: string; code: string }>(
+      'select id, code from broadcasts where shop_id = $1 and (code = $2 or id::text = $2)',
+      [shop.shopId, outbound.source_id],
+    );
+    broadcast = found.rows[0] ?? null;
+  }
+  if (!broadcast && !showcase) return null;
   const sender = input.senderPhone === null ? null : normaliseCustomerPhone(input.senderPhone);
   let customer: Customer | null = null;
   if (outbound.recipient_customer_id !== null && sender !== null && normaliseCustomerPhone(outbound.recipient_phone) === sender) {
@@ -172,7 +194,7 @@ async function broadcastReplyOf(tx: Tx, shop: ShopContext, input: InboundMessage
     );
     customer = c.rows[0] ?? null;
   }
-  return { broadcast, customer };
+  return { broadcast, showcase, customer };
 }
 /** The kept files by code, in the given order; a code with no live file is left out. */
 async function filesOf(tx: Tx, shop: ShopContext, codes: readonly string[]): Promise<StoredFileRef[]> {
@@ -266,8 +288,17 @@ export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date,
     note: null,
     slaLimitHours: settings.leadSlaHours,
     items: [],
-    broadcastId: reply?.broadcast.id ?? null,
+    broadcastId: reply?.broadcast?.id ?? null,
+    showcaseId: reply?.showcase?.id ?? null,
   });
+  if (reply?.broadcast && reply.customer) {
+    // The recipient's first reply is kept: a second reply finds replied_at set and changes nothing (EP-34-S9).
+    await tx.client.query(
+      `update broadcast_recipients set replied_at = $4, lead_id = $5
+        where shop_id = $1 and broadcast_id = $2 and customer_id = $3 and replied_at is null`,
+      [shop.shopId, reply.broadcast.id, reply.customer.id, input.receivedAt, lead.id],
+    );
+  }
   for (const [position, field] of fields.entries()) {
     await insertScoped(tx.client, shop, 'lead_fields', {
       lead_id: lead.id,
@@ -299,7 +330,9 @@ export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date,
       state: 'needs_glance',
       inboundMessageId: stored.id,
       customerId: customer?.code ?? null,
-      broadcastId: reply?.broadcast.code ?? null,
+      broadcastId: reply?.broadcast?.code ?? null,
+      // Only a reply to a showcase carries the key, so the entry of every other lead keeps its shape.
+      ...(reply?.showcase ? { showcaseId: reply.showcase.code } : {}),
       attachmentFileIds: files.map((f) => f.code),
     },
   });

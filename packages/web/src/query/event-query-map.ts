@@ -68,6 +68,10 @@ export const REAL_READS = [
   'readShowcaseFigures',
   'listWishesDueToday',
   'findPieceByTerm',
+  'readBroadcastDraft',
+  'readBroadcastPreview',
+  'listShareablePieces',
+  'readShowcaseDraft',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -129,6 +133,10 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readAgeingAlert,
     R.readLeadRouting,
     R.listLeadLineMatches,
+    R.readBroadcastDraft,
+    R.readBroadcastPreview,
+    R.readShowcaseDraft,
+    R.listShareablePieces,
     R.readRailBadges,
   ],
   // A stopped parcel's pieces count under With QC (EP-22-S8 AC5). A raised stop (EP-24-S11) adds
@@ -235,6 +243,10 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readLeadRouting,
     R.listLeadLineMatches,
     R.readShowcaseFigures,
+    R.readBroadcastDraft,
+    R.readBroadcastPreview,
+    R.readShowcaseDraft,
+    R.listShareablePieces,
     R.readRailBadges,
   ],
   // EP-27-S10 (G26): a request parks the piece with the owner and a decline puts it back in stock, so

@@ -9,7 +9,7 @@ import { blankRow } from './ItemsEditor';
 import { createLead, KnownCustomer, LeadCreate, LeadCreateView } from './LeadCreate';
 import type { LeadCreateViewProps } from './LeadCreate';
 import { LeadBody, LeadDrawer, MarkLostForm, markLeadLost, startWorkingLead } from './LeadDrawer';
-import { LeadInbox } from './LeadInbox';
+import { Inbox, LeadInbox } from './LeadInbox';
 import { leadFormInput, leadRefusal } from './lead-rows';
 import type { LeadDetail, LeadRow } from './lead-rows';
 const glanceTab = defineQuery({ op: 'listLeads', input: { tab: 'glance' } });
@@ -112,6 +112,18 @@ describe('leads inbox (EP-28-S6, S7)', () => {
     const html = renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries });
     expect(html).toContain('Nothing here. Every lead has been looked at.');
     expect(html).toContain('Needs a glance · 0');
+  });
+  it('EP-34-S9 AC5: opened with a broadcast, the inbox asks the server for that broadcast\'s leads and shows a removable chip', async () => {
+    const forBroadcast = defineQuery({ op: 'listLeads', input: { tab: 'glance', broadcastId: 'BC-2026-0001' } });
+    const { queries, fake } = await cacheWith([[forBroadcast, page([seedGlance[0]], { counts: { glance: 1, worked: 0, all: 1 } })]]);
+    const html = renderAs('Rajesh Verma', 'staff', <Inbox broadcastId="BC-2026-0001" />, { queries });
+    expect(html).toContain('Replies to BC-2026-0001');
+    expect(html).toContain('aria-label="Show all leads"');
+    expect(html).toContain('LD-2026-207');
+    expect(html).not.toContain('LD-2026-208');
+    expect(fake.callsOf('listLeads').every((c) => (c.input as { broadcastId?: string }).broadcastId === 'BC-2026-0001')).toBe(true);
+    const plain = await cacheWith([[glanceTab, page(seedGlance)]]);
+    expect(renderAs('Rajesh Verma', 'staff', <Inbox />, { queries: plain.queries })).not.toContain('Replies to');
   });
   it('S6 AC4: a first page with more behind it offers Load more', async () => {
     const { queries } = await cacheWith([[glanceTab, page(seedGlance, { nextCursor: 'next' })]]);

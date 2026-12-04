@@ -68,6 +68,7 @@ Notifications (EP-11: rules per event, channels, templates, Gmail email, the Wha
 WhatsApp (EP-12: Meta WhatsApp Cloud API, `WHATSAPP_*` variables, templates, sends, the signed webhook, opt-out and receipts) is described in [docs/setup/whatsapp.md](docs/setup/whatsapp.md).
 
 Wishes (EP-33: the birthday and anniversary queue, Send now, the 9 am auto-send, senders, message versions, preview and the sent list) are described in [docs/setup/wishes.md](docs/setup/wishes.md).
+Broadcast and catalogue share (EP-34: audiences, the approved message texts, in-stock pieces by link, send, schedule, delivered, opened and replied, showcases, the public showcase link and page) are described in [docs/setup/broadcast.md](docs/setup/broadcast.md).
 Decisions (EP-32: the owner's home with the exception queue, what went through today, the rules panel, where the gold is, karigars worst first, the ageing alert and the live badge) is described in [docs/setup/decisions.md](docs/setup/decisions.md).
 Staff Today home (EP-31: the "needs you now" cards and their order, the start tiles, the showcase figures, today's wishes, piece search, live follow and the acceptance map) is described in [docs/setup/today.md](docs/setup/today.md).
 

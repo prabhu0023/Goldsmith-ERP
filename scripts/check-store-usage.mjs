@@ -26,8 +26,6 @@ const ALLOWED = [
   'components/shell/PhoneFrame.tsx',
   // Screens not yet wired to the server; each leaves this list with the epic that wires it.
   'components/home/util.ts',
-  'components/marketing/Broadcast.tsx',
-  'components/marketing/CatalogueShare.tsx',
   'components/parcels/util.ts',
   'components/settings/ScalesRules.tsx',
 ];

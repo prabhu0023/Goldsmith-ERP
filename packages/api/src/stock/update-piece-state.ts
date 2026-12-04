@@ -25,6 +25,7 @@ import { checkPieceTransition, DomainError, PIECE_STATE_WORDS, type PieceState }
 import { type AuditActor, appendAudit } from '../audit/audit-writer.js';
 import { maskContactsInText } from '../auth/mask.js';
 import { StaleWriteError } from '../db/versioned.js';
+import { dropPieceFromUnsentBroadcasts } from '../broadcast/drop-sold-pieces.js';
 import { voidOpenEdits } from '../edits/void-open-edits.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
@@ -150,6 +151,8 @@ export async function updatePieceState(tx: Tx, ctx: OperationCtx, change: PieceS
     for (const tag of tags) {
       const piece = byTag.get(tag) as LockedPiece;
       await voidOpenEdits(tx, ctx, { pieceId: piece.id, tagNo: tag, reason: to === 'billed' ? 'sold' : 'scrapped', actor });
+      // A sold or scrapped piece leaves every unsent broadcast and showcase with the sale (EP-34-S8).
+      await dropPieceFromUnsentBroadcasts(tx, ctx, piece.id);
     }
   }
   const base = (tag: string) => ({ entityId: tag, entityVersion: versions[tag], at: ctx.at });

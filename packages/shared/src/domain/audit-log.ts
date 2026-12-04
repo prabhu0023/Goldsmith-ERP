@@ -127,6 +127,11 @@ export const AUDIT_ACTIONS = [
   'wish_resent',
   'wish_template_changed',
   'wish_sender_changed',
+  // EP-34 broadcasts and showcases (broadcast_sent is above).
+  'broadcast_scheduled',
+  'showcase_sent',
+  'showcase_link_created',
+  'showcase_link_revoked',
   // EP-15 reference lists (S12) and design master.
   'reference_entry_added',
   'reference_entry_renamed',
@@ -263,6 +268,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   wish_resent: 'Wish sent again',
   wish_template_changed: 'Wish message changed',
   wish_sender_changed: 'Wish senders changed',
+  broadcast_scheduled: 'Broadcast scheduled',
+  showcase_sent: 'Showcase sent',
+  showcase_link_created: 'Showcase link created',
+  showcase_link_revoked: 'Showcase link revoked',
   reference_entry_added: 'List entry added',
   reference_entry_renamed: 'List entry renamed',
   reference_entry_reordered: 'List entry moved',
@@ -309,6 +318,7 @@ export const AUDIT_ENTITY_TYPES = [
   'reference_list',
   'deletion_request',
   'access_review',
+  'showcase',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -418,6 +428,10 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   wish_resent: 'wish',
   wish_template_changed: 'wish_template',
   wish_sender_changed: 'wish_sender',
+  broadcast_scheduled: 'broadcast',
+  showcase_sent: 'showcase',
+  showcase_link_created: 'showcase',
+  showcase_link_revoked: 'showcase',
   reference_entry_added: 'reference_list',
   reference_entry_renamed: 'reference_list',
   reference_entry_reordered: 'reference_list',

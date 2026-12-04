@@ -177,6 +177,20 @@ The browser's side of the live channel is ordinary operations, all with the rule
 - **`readWishPreview`** (read, owner and staff): `{ customerId, occasion, senderSlot? }` → the text that would be sent, the sender and the version.
 - **`listSentWishes`** (read, owner and staff): today's wishes with status, time and failure reason, and `todayCount`. Details: [wishes.md](wishes.md).
 
+## Broadcast and catalogue share (EP-34)
+Staff and owner (`shopFloor`) unless noted; a karigar is refused. Details, sentences and the acceptance map: [broadcast.md](broadcast.md).
+- **`countAudience`** (read): `{ audience? }` → numbers per audience (opted-in reachable and skipped); no name or phone.
+- **`listBroadcastTemplates`** (read): the fixed texts with `{name}`, their approval and "Waiting for WhatsApp approval".
+- **`listShareablePieces`** (list): in-stock pieces; filters `q`, `style`, `collection`, `tag`, `minWeightG`, `maxWeightG`.
+- **`createBroadcastDraft`**, **`updateBroadcastDraft`** (commands, not audited), **`readBroadcastDraft`**, **`readBroadcastPreview`** (reads).
+- **`sendBroadcast`** (create, `Idempotency-Key`): `{ broadcastId, version }` → `{ ok, id }`; audit `broadcast_sent`; the sends run in `broadcast-send` jobs.
+- **`scheduleBroadcast`**, **`cancelScheduledBroadcast`** (commands): audit `broadcast_scheduled`.
+- **`readLatestBroadcast`** (read): the code of the shop's newest broadcast that is not a draft, or null.
+- **`readBroadcastStatus`** (read): counts, failure reasons and replies.
+- **`createBroadcastFromAgeingAlert`** (command, owner only): a draft of the aged pieces.
+- **`createShowcaseDraft`**, **`updateShowcaseDraft`**, **`readShowcaseDraft`**, **`listOptedInCustomers`**, **`sendShowcase`** (create; audit `showcase_sent`, and `broadcast_sent` for an audience).
+- **`createShowcaseLink`** (command): `{ showcaseId, version }` → `{ ok, id, url, expiresAt }`; the address is in this answer only; audit `showcase_link_created`; "None of these pieces are in stock now." when none is in stock. **`revokeShowcaseLink`** (command): `{ showcaseId }` → `{ ok }`; audit `showcase_link_revoked`.
+- **`POST /api/showcase/read`** is not an operation and has no session: body `{ token }`, answer `{ ok, pieces, expiresAt }` or the same 404 `{ ok: false, code: 'not_found', message: 'This showcase is no longer available.' }` for every dead token. It is counted by the rate-limit hook as `readPublicShowcase` per client address (EP-39-S3 AC5).
 ## Sign-in (EP-04)
 
 Sign-in has its own router, `POST /api/auth/<operation>` (`packages/api/src/auth/auth-router.ts`), because these calls may run without a session and set or clear the session cookie. The operations are declared in `packages/shared/src/contract/auth-contract.ts` (`authContract`); errors use the same `{ code, message, field? }` body. The shop of a public call is the installation's only shop, never the client's.
