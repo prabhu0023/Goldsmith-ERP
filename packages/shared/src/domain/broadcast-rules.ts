@@ -43,7 +43,14 @@ export const BROADCAST_MESSAGES = {
   pickTime: 'Pick a date and time.',
   notConnected: 'WhatsApp is not connected, so the broadcast was not sent.',
   ageingOwnerOnly: 'Only the owner can start a broadcast from the ageing alert.',
+  showcaseAlreadySent: 'This showcase was already sent.',
+  showcaseNoPieces: 'Pick at least one piece to show.',
 } as const;
+/** Where a showcase stands: a draft being built, or sent to one person or an audience. */
+export const SHOWCASE_STATUSES = ['draft', 'sent'] as const;
+export type ShowcaseStatus = (typeof SHOWCASE_STATUSES)[number];
+/** The line under a showcase's pure-gold total: the shop shows no price in v1 (BR-34-4). */
+export const SHOWCASE_NO_PRICE_LINE = 'no price shown';
 /** Why a recipient was skipped at send because their consent changed after Send (EP-39-S6). */
 export const BROADCAST_SKIP_OPTED_OUT = 'opted out';
 /** The shop-local date and time a schedule is picked in: YYYY-MM-DDTHH:mm. */

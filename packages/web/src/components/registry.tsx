@@ -5,6 +5,7 @@ import { OwnerDecisions } from './home/OwnerDecisions';
 import { StaffToday } from './home/StaffToday';
 import { JobTracker } from './jobs/JobTracker';
 import { Broadcast } from './marketing/Broadcast';
+import { CatalogueShare } from './marketing/CatalogueShare';
 import { Wishes } from './marketing/Wishes';
 import { OrderCopyPage } from './jobs/OrderCopyPage';
 import { KarigarPortal } from './karigar/KarigarPortal';
@@ -65,6 +66,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'parcel-clear': OwnerClearMismatch,
   wishes: Wishes,
   broadcast: Broadcast,
+  catalogue: CatalogueShare,
   decisions: OwnerDecisions,
 };
 /** Whether a route runs on the prototype store (and shows the demo notice). */

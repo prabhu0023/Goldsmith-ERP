@@ -110,4 +110,38 @@ describeDb('EP-29-S11 broadcast reply', () => {
     const [inbound] = await inboundOf(pool, s.shop.ctx);
     expect(lead.arrived_at).toEqual(inbound.received_at);
   });
+  it('EP-34-S9 AC3: Priya’s reply to a showcase sent to her is a needs_glance lead linked to the showcase and CU-002', async () => {
+    const s = await setup('Reply S9 AC3');
+    const showcase = await pool.query<{ id: string }>(`insert into showcases (shop_id, code, customer_id, sent_at) values ($1, 'SC-2026-0003', $2, now()) returning id`, [
+      s.shop.shopId,
+      s.priya.id,
+    ]);
+    const sender = await pool.query<{ id: string }>(
+      `select id from whatsapp_sender_identities where shop_id = $1 and provider_account_ref = 'pn-1001'`,
+      [s.shop.shopId],
+    );
+    await pool.query(
+      `insert into whatsapp_outbound_messages (shop_id, code, recipient_type, recipient_customer_id, recipient_phone, sender_identity_id,
+         session, session_text, provider_message_id, status, created_at, sent_at, source_kind, source_id)
+       values ($1, 'WA-2026-00043', 'customer', $2, $3, $4, true, 'Here are a few pieces', 'wamid.out.43', 'sent', $5, $5, 'catalogue', 'SC-2026-0003')`,
+      [s.shop.shopId, s.priya.id, `+${PRIYA_WA}`, sender.rows[0].id, new Date(Date.parse(MESSAGE_AT) - 3600_000)],
+    );
+    await s.deliver(textMessage('wamid.R9', PRIYA_WA, REPLY, { context: { from: '919800000001', id: 'wamid.out.43' } }));
+    const [lead] = await leadsOf(pool, s.shop);
+    expect(lead).toMatchObject({
+      state: 'needs_glance',
+      source: 'whatsapp',
+      broadcast_id: null,
+      customer_id: s.priya.id,
+      customer_name: 'Priya Malhotra',
+      title: 'Priya Malhotra · replied to the broadcast',
+      message: REPLY,
+    });
+    const linked = await pool.query('select showcase_id from leads where id = $1', [lead.id]);
+    expect(linked.rows[0].showcase_id).toBe(showcase.rows[0].id);
+    const [audit] = await auditsOf(pool, s.shop, ['lead_created']);
+    expect(audit.after_value).toMatchObject({ customerId: 'CU-002', broadcastId: null, showcaseId: 'SC-2026-0003' });
+    // A showcase has no recipient row: nothing is set on any broadcast recipient.
+    expect((await pool.query('select count(*)::int as n from broadcast_recipients where shop_id = $1 and replied_at is not null', [s.shop.shopId])).rows[0].n).toBe(0);
+  });
 });

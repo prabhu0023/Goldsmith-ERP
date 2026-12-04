@@ -17,7 +17,7 @@ import { BROADCAST_CONFLICT, nextBroadcastCode, pickerTemplateByCode, readBroadc
 const BAD_TEMPLATE = 'Pick a message from the list.';
 
 /** The ids of the tags, in order and without repeats; any piece not in stock is refused by its tag. */
-async function inStockPieceIds(client: pg.PoolClient, shop: ShopContext, tags: readonly string[]): Promise<string[]> {
+export async function inStockPieceIds(client: pg.PoolClient, shop: ShopContext, tags: readonly string[]): Promise<string[]> {
   const unique = [...new Set(tags)];
   if (unique.length === 0) return [];
   const { rows } = await client.query<{ id: string; tag_no: string }>(

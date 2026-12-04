@@ -7,6 +7,7 @@ import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
 import { ed102Applied, historyPage } from '../../test-support/edit-items';
 import { renderAs } from '../../test-support/render-as';
 import { isPrototypeRoute, screenFor } from '../registry';
+import { shareParams, startPieceOf } from '../marketing/catalogue-queries';
 import { pieceEditHistoryQuery } from './edit-queries';
 import { problemsOnQuery } from '../problems/problem-queries';
 import { problem } from '../problems/problem-test-support';
@@ -189,7 +190,7 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
   const TWO_EDITS = historyPage([ed102Applied(), ed102Applied({ editId: 'ED-090', field: 'huid', from: '', to: '9X82K1', deltaG: null, netBeforeG: null, netAfterG: null, proposedBy: { name: 'Deepak Rao' } })]);
   const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) =>
     cacheWith({ readPiece: (_i, n) => answer(n), listPieceEditHistory: () => ok(TWO_EDITS) }, [pieceQuery('TAG-8841'), pieceEditHistoryQuery('TAG-8841')]);
-  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25) and Add to a sale (EP-26) but no share button', async () => {
+  it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25), Add to a sale (EP-26) and Share (EP-34), and no value', async () => {
     const { queries } = await drawerCache(() => ok(facts()));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
     for (const text of [
@@ -213,7 +214,22 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
       expect(html).toContain(text);
     }
     expect(html).toContain('>Edit tag</button>');
-    expect(html).not.toMatch(/Share|Value|₹/);
+    expect(html).toContain('>Share</button>');
+    expect(html).not.toMatch(/Value|₹/);
+  });
+  it('EP-34-S13 AC5: an in-stock piece offers "Share" to staff and owner, which opens catalogue with the tag and mode one; a billed piece, a stopped piece and a karigar do not get it', async () => {
+    const { queries } = await drawerCache(() => ok(facts()));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toMatch(/<button[^>]*>Share<\/button>/);
+    expect(renderAs('Sanjay Seth', 'owner', <PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, { queries })).toContain('>Share</button>');
+    expect(shareParams('TAG-8841')).toEqual({ pieceId: 'TAG-8841', mode: 'one' });
+    expect(startPieceOf(shareParams('TAG-8841'))).toBe('TAG-8841');
+    expect(startPieceOf(undefined)).toBeNull();
+    for (const status of ['billed', 'stopped', 'scrapped']) {
+      const closed = await drawerCache(() => ok(facts({ status })));
+      expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, closed.queries), status).not.toContain('>Share</button>');
+    }
+    const karigar = renderAs('Vijay Kumar', 'karigar', <PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, { queries });
+    expect(karigar).not.toContain('>Share</button>');
   });
   it('EP-26-S4 AC4, S10 AC2: an in-stock piece offers "Add to a sale", which opens stock-out with the tag', async () => {
     const { queries } = await drawerCache(() => ok(facts()));

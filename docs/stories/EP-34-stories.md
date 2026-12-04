@@ -284,7 +284,7 @@ Role note: stories where the server stores, resolves, sends, tracks or serves on
 ## EP-34-S12: Staff can build a catalogue showcase with no price shown
 
 - **Story ID:** EP-34-S12
-- **Status:** Not started
+- **Status:** Done
 - **Title:** Staff can build a catalogue showcase with no price shown
 - **As a:** Staff
 - **I want:** on `catalogue`, to filter in-stock pieces by style, collection, weight and tag, choose some, see "A showcase of N pieces" with their total pure gold and "no price shown", and see each piece card as the customer will, with an empty value socket
@@ -309,7 +309,7 @@ Role note: stories where the server stores, resolves, sends, tracks or serves on
 ## EP-34-S13: Staff can send a showcase to one person
 
 - **Story ID:** EP-34-S13
-- **Status:** Not started
+- **Status:** Partial: the message carries a link to the photos, not the photos
 - **Title:** Staff can send a showcase to one person
 - **As a:** Staff
 - **I want:** to send a showcase either "To one person", by picking one opted-in customer, or "Send to a broadcast audience" through the same audience picker, so the server sends the chosen in-stock pieces with photos and pure gold through WhatsApp; and to reach "To one person" from the piece drawer's "Share" on `stock`

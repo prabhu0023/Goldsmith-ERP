@@ -324,6 +324,30 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('scheduleBroadcast', { broadcastId: code, version: 1, sendAt: '2026-12-01T18:00' }, { session: h.session })).status).toBe(200);
     return () => h.call('cancelScheduledBroadcast', { broadcastId: code }, { session: h.session });
   },
+  async sendShowcase(h) {
+    const { id, code } = await addCustomer(h, { name: 'Audit showcase', phone: phone(), optedIn: true, group: 'Wholesale' });
+    await h.pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+      [h.shop.shopId, id],
+    );
+    await h.pool.query(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, secret_variables, status, created_at, updated_at)
+       values ($1, 'broadcast_showcase_pieces', 'broadcast', 'en', 'Namaste {{1}}\nSee the pieces: {{2}}', '{2}', 'approved', now(), now())
+       on conflict do nothing`,
+      [h.shop.shopId],
+    );
+    // The audit shop outlives a run, so the tag is new each time.
+    const tag = `TAG-92${String(Date.now()).slice(-7)}`;
+    await addPiece(h.pool, h.shop, tag);
+    const draft = await h.call('createShowcaseDraft', { pieceIds: [tag] }, { session: h.session });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    return () =>
+      h.call(
+        'sendShowcase',
+        { showcaseId: draft.body.id, version: 1, to: { kind: 'one', customerId: code } },
+        { session: h.session, idempotencyKey: 'audit-send-showcase' },
+      );
+  },
   async updateWishSenders(h) {
     await addSenders(h.pool, h.shop);
     const setup = await h.asOwner('readWishSetup', {});

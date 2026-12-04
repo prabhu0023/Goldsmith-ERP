@@ -1,11 +1,12 @@
-import { AUDIENCES, type Audience, BROADCAST_MESSAGES, fmtAuditTime } from '@goldsmith/shared';
+import { type Audience, BROADCAST_MESSAGES, fmtAuditTime } from '@goldsmith/shared';
 import { useEffect, useRef, useState } from 'react';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
-import { ActionButton, ActionError, Button, Card, Field, Input, Modal, Notice, PageHeader, QueryBoundary, ReadError, SectionLabel, Select, cn } from '../ui';
+import { ActionButton, ActionError, Button, Card, Field, Input, Modal, Notice, PageHeader, QueryBoundary, ReadError, SectionLabel, Select } from '../ui';
 import { LINKS_PER_CALL, linksById, photoLinksQuery } from '../stock/stock-queries';
+import { AudienceChips } from './AudienceChips';
 import { PhonePreview } from './util';
 import {
   type BroadcastDraft,
@@ -14,10 +15,8 @@ import {
   ageingDraftAction,
   arrivedFromAgeingAlert,
   attachedLine,
-  audienceLine,
   audienceQuery,
   cancelScheduleAction,
-  chipLabel,
   createDraftAction,
   deliveredLine,
   draftQuery,
@@ -182,41 +181,12 @@ export function BroadcastScreen({ fromAgeingAlert = false, initialDraftId = null
   );
 }
 
-/** "WHO HEARS IT": one chip per audience the server lists, and the skipped line (EP-34-S3). */
+/** "WHO HEARS IT": the audience chips the server lists, and the skipped line (EP-34-S3). */
 export function WhoHearsIt({ audience, disabled, onPick }: { audience: Audience | null; disabled: boolean; onPick: (a: Audience) => void }) {
-  const counts = useQuery(audienceQuery);
-  const rows = counts.data?.audiences ?? [];
-  const chosen = rows.find((r) => r.audience === audience);
   return (
     <Card>
       <SectionLabel className="mb-3">Who hears it</SectionLabel>
-      <QueryBoundary label="audience counts" query={counts}>
-        {counts.data && (
-          <>
-            <div role="radiogroup" aria-label="Audience" className="flex flex-wrap gap-2">
-              {AUDIENCES.map((a) => rows.find((r) => r.audience === a)).flatMap((r) =>
-                r ? (
-                  <button
-                    key={r.audience}
-                    type="button"
-                    role="radio"
-                    aria-checked={audience === r.audience}
-                    disabled={disabled}
-                    onClick={() => onPick(r.audience)}
-                    className={cn(
-                      'min-h-11 rounded-full border px-4 text-sm font-semibold disabled:opacity-60',
-                      audience === r.audience ? 'border-gold bg-gold-soft text-gold-ink' : 'border-line-2 bg-surface text-ink-2 hover:bg-paper',
-                    )}
-                  >
-                    {chipLabel(r.audience, r.reachable)}
-                  </button>
-                ) : [],
-              )}
-            </div>
-            {chosen && <p className="mt-3 text-sm text-ink-3">{audienceLine(chosen.reachable, chosen.skipped)}</p>}
-          </>
-        )}
-      </QueryBoundary>
+      <AudienceChips audience={audience} disabled={disabled} onPick={onPick} />
     </Card>
   );
 }

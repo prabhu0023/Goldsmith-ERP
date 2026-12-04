@@ -12,6 +12,7 @@ import { addSenders, addTemplate, DEFAULT_SENDER_REF } from '../whatsapp/whatsap
 import { broadcastScheduleJob } from '../../src/broadcast/broadcast-schedule-job.js';
 import { broadcastSendJob } from '../../src/broadcast/broadcast-send-job.js';
 import { showcaseLinkKey } from '../../src/broadcast/showcase-link-token.js';
+import { showcaseSendJob } from '../../src/broadcast/showcase-send-job.js';
 import type { JobDefinition } from '../../src/jobs/job-definition.js';
 import type { OutboundDeps } from '../../src/whatsapp/outbound.js';
 import { makeScheduler } from '../jobs/job-test-helpers.js';
@@ -109,6 +110,12 @@ export async function storeBroadcastTemplates(
   }
 }
 
+export const SHOWCASE_TEXT = 'Namaste {name}, here are a few pieces we thought you would like to see. Come and see them at the showroom.';
+/** Store the catalogue (showcase) Meta template with the link as secret variable 2, with a status. */
+export async function storeShowcaseTemplate(h: Harness, status: 'approved' | 'pending' | 'rejected', fake?: FakeWhatsAppProvider): Promise<void> {
+  const body = `${SHOWCASE_TEXT.replace('{name}', '{{1}}')}\nSee the pieces: {{2}}`;
+  await addTemplate(h.pool, h.shop, { name: 'broadcast_showcase_pieces', purpose: 'broadcast', body, status, secretVariables: [2] }, fake);
+}
 /** Every row a broadcast call may have written, counted: used to prove a read writes nothing. */
 export async function writeCounts(h: Harness): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -148,7 +155,11 @@ export function outboundDeps(h: BroadcastClockHarness): OutboundDeps {
 /** The broadcast jobs as src/index.ts registers them, over the harness's fake provider. */
 export function broadcastJobs(h: BroadcastClockHarness, outbound: OutboundDeps | undefined = outboundDeps(h)): JobDefinition[] {
   const link = { key: showcaseLinkKey(TEST_SESSION_SECRET), appUrl: TEST_APP_URL };
-  return [broadcastScheduleJob({ link, log: () => {} }), broadcastSendJob({ outbound, linkKey: link.key, appUrl: link.appUrl, log: () => {} })];
+  return [
+    broadcastScheduleJob({ link, log: () => {} }),
+    broadcastSendJob({ outbound, linkKey: link.key, appUrl: link.appUrl, log: () => {} }),
+    showcaseSendJob({ outbound, linkKey: link.key, appUrl: link.appUrl, log: () => {} }),
+  ];
 }
 
 /** Run the scheduler until nothing more is due at the clock's time; returns how many runs there were. */

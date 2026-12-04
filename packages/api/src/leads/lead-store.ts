@@ -53,6 +53,8 @@ export interface LeadDraft {
   items: readonly LeadItemDraft[];
   /** broadcasts.id (uuid) of the broadcast a WhatsApp reply answers (EP-29-S11). */
   broadcastId?: string | null;
+  /** showcases.id (uuid) of the showcase a WhatsApp reply answers (EP-34-S9). */
+  showcaseId?: string | null;
 }
 export interface InsertedLead {
   id: string;
@@ -78,6 +80,7 @@ export async function insertLead(tx: Tx, shop: ShopContext, draft: LeadDraft): P
     note: draft.note,
     sla_limit_hours: draft.slaLimitHours,
     broadcast_id: draft.broadcastId ?? null,
+    showcase_id: draft.showcaseId ?? null,
   });
   for (const [position, item] of draft.items.entries()) {
     await insertScoped(tx.client, shop, 'lead_items', {

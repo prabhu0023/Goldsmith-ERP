@@ -80,6 +80,7 @@ describe('event to query map (S8 AC2)', () => {
       'listLeadLineMatches',
       'readBroadcastDraft',
       'readBroadcastPreview',
+      'readShowcaseDraft',
       'listShareablePieces',
       'readRailBadges',
     ]);
@@ -158,10 +159,12 @@ describe('event to query map (S8 AC2)', () => {
       ]),
     );
   });
-  it('EP-34-S8: a sale or a scrap refetches a broadcast draft, its preview and the picker, so a piece that left stock drops off', () => {
-    for (const op of ['readBroadcastDraft', 'readBroadcastPreview', 'listShareablePieces'] as const) expect(REAL_READS).toContain(op);
+  it('EP-34-S8: a sale or a scrap refetches a broadcast draft, its preview, a showcase draft and the picker, so a piece that left stock drops off', () => {
+    for (const op of ['readBroadcastDraft', 'readBroadcastPreview', 'readShowcaseDraft', 'listShareablePieces'] as const) expect(REAL_READS).toContain(op);
     for (const topic of ['piece.billed', 'piece.scrapped'] as const) {
-      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['readBroadcastDraft', 'readBroadcastPreview', 'listShareablePieces']));
+      expect(opsOf(topic), topic).toEqual(
+        expect.arrayContaining(['readBroadcastDraft', 'readBroadcastPreview', 'readShowcaseDraft', 'listShareablePieces']),
+      );
     }
   });
   it('edit applied refetches that piece by its tag', () => {

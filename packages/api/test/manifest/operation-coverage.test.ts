@@ -239,6 +239,12 @@ const MANIFEST: Record<string, Row> = {
   cancelScheduledBroadcast: row('broadcast/schedule-broadcast.test.ts', MATRIX_VALIDATION, 'broadcast/schedule-broadcast.test.ts', MATRIX_PERMISSION),
   readBroadcastStatus: row('broadcast/broadcast-status.test.ts', MATRIX_VALIDATION, 'broadcast/broadcast-status.test.ts', 'broadcast/broadcast-status.test.ts'),
   createBroadcastFromAgeingAlert: row('broadcast/ageing-broadcast.test.ts', { na: ok }, 'broadcast/ageing-broadcast.test.ts', 'broadcast/ageing-broadcast.test.ts'),
+  // Showcases (EP-34-S12, S13): the draft, its read, the send to one person or an audience and the opted-in picker.
+  createShowcaseDraft: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
+  updateShowcaseDraft: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
+  readShowcaseDraft: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
+  sendShowcase: row('broadcast/showcase.test.ts', MATRIX_VALIDATION, 'broadcast/showcase.test.ts', 'broadcast/showcase.test.ts'),
+  listOptedInCustomers: row('broadcast/showcase.test.ts', 'broadcast/showcase.test.ts', { na: 'a list with no business rule: a customer who is not opted in is left out, not refused (broadcast/showcase.test.ts)' }, 'broadcast/showcase.test.ts'),
   // Client telemetry (EP-37)
   createClientErrorReport: row('observability/client-reports.test.ts', MATRIX_VALIDATION, 'observability/client-reports.test.ts'),
   createClientTiming: row('observability/client-timings.test.ts', 'observability/client-timings.test.ts', 'observability/client-timings.test.ts'),

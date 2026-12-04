@@ -71,6 +71,7 @@ export const REAL_READS = [
   'readBroadcastDraft',
   'readBroadcastPreview',
   'listShareablePieces',
+  'readShowcaseDraft',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -119,6 +120,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listLeadLineMatches,
     R.readBroadcastDraft,
     R.readBroadcastPreview,
+    R.readShowcaseDraft,
     R.listShareablePieces,
     R.readRailBadges,
   ],
@@ -229,6 +231,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readBroadcastDraft,
     R.readBroadcastPreview,
+    R.readShowcaseDraft,
     R.listShareablePieces,
     R.readRailBadges,
   ],

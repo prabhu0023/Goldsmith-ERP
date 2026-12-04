@@ -2,7 +2,7 @@
  * List Shareable pieces (EP-34-S5): the in-stock pieces a broadcast or showcase can show, newest
  * first, with the photo, name, tag, purity and pure gold (gross minus stones from integer units,
  * four decimals). Only `in_stock` appears, so a stopped, billed or scrapped piece never does.
- * Filters: a search term (name, collection or the end of the tag), style, collection, tag and a
+ * Filters: a search term (name, style, collection or the end of the tag), style, collection, tag and a
  * pure-gold range; every term is a parameter. Keyset paging on (in-stock time desc, id desc).
  * No value field.
  */
@@ -36,7 +36,7 @@ export const listShareablePieces: Handler<typeof contract.listShareablePieces> =
   };
   if (input.q) {
     const t = `${add(likeEscape(input.q))}::text`;
-    where.push(`(upper(p.tag_no) like '%' || upper(${t}) or p.name ilike '%' || ${t} || '%' or p.collection ilike '%' || ${t} || '%')`);
+    where.push(`(upper(p.tag_no) like '%' || upper(${t}) or p.name ilike '%' || ${t} || '%' or p.style ilike '%' || ${t} || '%' or p.collection ilike '%' || ${t} || '%')`);
   }
   if (input.style) where.push(`p.style ilike '%' || ${add(likeEscape(input.style))}::text || '%'`);
   if (input.collection) where.push(`p.collection ilike '%' || ${add(likeEscape(input.collection))}::text || '%'`);

@@ -6,7 +6,7 @@
  * returns numbers only, never a name or a phone. No price, rupee or value field (BR-34-4).
  */
 import { z } from 'zod';
-import { AUDIENCES, BROADCAST_STATUSES, SHOP_LOCAL_DATE_TIME } from '../domain/broadcast-rules.js';
+import { AUDIENCES, BROADCAST_STATUSES, SHOP_LOCAL_DATE_TIME, SHOWCASE_NO_PRICE_LINE, SHOWCASE_STATUSES } from '../domain/broadcast-rules.js';
 import { pageInput, pageResult, weightG } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
@@ -51,6 +51,14 @@ const draftPiece = z.object({
   /** The piece's state now; a piece sold since it was attached shows here. */
   status: z.string(),
 });
+/** The most pieces one showcase can carry. */
+export const SHOWCASE_MAX_PIECES = 50;
+const optedInCustomer = z.object({
+  /** The customer code, e.g. CU-002. */
+  id: z.string(),
+  name: z.string(),
+  group: z.string(),
+});
 export const broadcastOperations = {
   countAudience: defineOperation({
     name: 'countAudience',
@@ -77,7 +85,7 @@ export const broadcastOperations = {
     kind: 'list',
     input: z.object({
       ...pageInput,
-      /** Part of the name, collection or tag. */
+      /** Part of the name, style, collection or tag. */
       q: z.string().trim().max(60).optional(),
       style: z.string().trim().max(60).optional(),
       collection: z.string().trim().max(60).optional(),
@@ -226,6 +234,76 @@ export const broadcastOperations = {
     input: z.object({}),
     /** `id` is the broadcast code; `leftOutTags` are aged pieces the draft could not carry (more than the limit). */
     result: z.object({ ok: z.literal(true), id: z.string(), leftOutTags: z.array(z.string()) }),
+    errors: ERROR_CODES,
+  }),
+  createShowcaseDraft: defineOperation({
+    name: 'createShowcaseDraft',
+    // A command, not a create: the draft sends nothing and writes no audit entry, and only commands may be exempt.
+    kind: 'command',
+    input: z.object({ pieceIds: z.array(pieceTag).max(SHOWCASE_MAX_PIECES) }),
+    /** `id` is the showcase code, e.g. SC-2026-0001. */
+    result: z.object({ ok: z.literal(true), id: z.string() }),
+    errors: ERROR_CODES,
+  }),
+  updateShowcaseDraft: defineOperation({
+    name: 'updateShowcaseDraft',
+    kind: 'command',
+    input: z.object({
+      showcaseId: z.string().trim().min(1).max(40),
+      /** The draft's version as read; an older one is refused (409). */
+      version: z.number().int().min(1),
+      /** The whole list of pieces, in order; it replaces the one stored. */
+      pieceIds: z.array(pieceTag).max(SHOWCASE_MAX_PIECES),
+    }),
+    result: z.object({ ok: z.literal(true), version: z.number().int() }),
+    errors: ERROR_CODES,
+  }),
+  readShowcaseDraft: defineOperation({
+    name: 'readShowcaseDraft',
+    kind: 'read',
+    input: z.object({ showcaseId: z.string().trim().min(1).max(40) }),
+    result: z.object({
+      ok: z.literal(true),
+      id: z.string(),
+      status: z.enum(SHOWCASE_STATUSES),
+      version: z.number().int(),
+      pieces: z.array(draftPiece.extend({ style: z.string().nullable(), collection: z.string().nullable() })),
+      /** The pure gold of the pieces, four decimals, made from an integer sum. */
+      totalPureGoldG: z.string(),
+      /** "no price shown": the line that goes with the total. */
+      noPriceLine: z.literal(SHOWCASE_NO_PRICE_LINE),
+      /** The group a sent showcase went to; null for a draft or a showcase sent to one person. */
+      audience: audience.nullable(),
+      /** The one customer a sent showcase went to; null otherwise. No phone. */
+      customer: z.object({ id: z.string(), name: z.string() }).nullable(),
+    }),
+    errors: ERROR_CODES,
+  }),
+  sendShowcase: defineOperation({
+    name: 'sendShowcase',
+    kind: 'create',
+    input: z.object({
+      showcaseId: z.string().trim().min(1).max(40),
+      /** The draft's version as read; an older one is refused (409). */
+      version: z.number().int().min(1),
+      to: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('one'), customerId: z.string().trim().min(1).max(40) }),
+        z.object({ kind: z.literal('audience'), audience }),
+      ]),
+    }),
+    /** `id` is the showcase code; a repeat with the same Idempotency-Key answers the same. */
+    result: z.object({ ok: z.literal(true), id: z.string() }),
+    errors: ERROR_CODES,
+  }),
+  listOptedInCustomers: defineOperation({
+    name: 'listOptedInCustomers',
+    kind: 'list',
+    input: z.object({
+      ...pageInput,
+      /** Part of the name; no phone is searched or returned. */
+      q: z.string().trim().max(60).optional(),
+    }),
+    result: pageResult(optedInCustomer),
     errors: ERROR_CODES,
   }),
 } as const;
