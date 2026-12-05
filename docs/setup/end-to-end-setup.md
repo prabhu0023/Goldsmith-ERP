@@ -43,6 +43,14 @@ Order things start in: Docker, then PostgreSQL and the object store, then migrat
 Result: web on port 3000 and api on port 4000 signed in with seeded users, backed by Docker PostgreSQL and the object store.
 ### Shortcut: one script
 After installing the tools in 3.1 and cloning the repository (3.2 without `npm ci`), `bash scripts/setup-local.sh` does 3.2 to 3.7 for you: it runs `npm ci` when `node_modules` is missing, creates `.env` and fills only the empty variables (a generated `SESSION_SECRET` and the local database and storage values), starts Colima when Docker is not running, starts PostgreSQL and the object store, creates databases, the app login and buckets, migrates, seeds, sets the demo password `counter-2026` for the six seeded users right after a fresh seed, then runs `npm run dev` and waits for `/health`. It is safe to run again: it never overwrites a value already in `.env`, skips the seed when the database has data, and leaves existing passwords alone. It refuses to run when `APP_ENV` is not `development` or `DATABASE_URL` does not point at this machine. Options: `--no-dev` (set up, then stop), `--reinstall` (run `npm ci` even when `node_modules` exists). Read the numbered steps below to understand what it does or to fix a failed run.
+### Two terminals: frontend and backend logs apart
+`npm run dev` mixes web and api logs in one terminal. To watch them separately, set up once without starting anything, then use one terminal each:
+```sh
+bash scripts/setup-local.sh --no-dev     # once: .env, Docker services, databases, migrate, seed
+bash scripts/run-backend.sh              # terminal 1: Docker services, migrations, then the api (port 4000) in the foreground
+bash scripts/run-frontend.sh             # terminal 2: the web dev server (port 3000) in the foreground
+```
+Open `http://localhost:3000`. Each script keeps running and shows its own logs; press Ctrl+C in a terminal to stop that one. Start the backend first: the web server proxies `/api` to it, and `run-frontend.sh` warns when the api does not answer. Both scripts stop with an error when their port is already in use (for example when `npm run dev` is still running), and `run-backend.sh` stops when `.env` is missing or Docker is not running. The Docker services keep running after Ctrl+C; `npm run db:down` stops the database. Set `API_PORT` or `WEB_PORT` in `.env` to use other ports.
 ### 3.1 Install the tools
 Install Node, npm, git, Docker with Compose, and openssl. On macOS also Colima, then start it: `colima start`. The repository does not say how to install them; Homebrew (`brew install colima docker docker-compose node`) is a suggestion, not repository content. Check:
 ```sh
