@@ -7,7 +7,7 @@ How the expected results were obtained: every answer, sentence, code and number 
 | --- | --- |
 | Leads, Stock, Parcels, Karigar jobs, Customers, Today cards, Stock-out history | The database `goldsmith_dev`, filled once by `npm run db:seed`. The seed loads the web prototype's demo data for the shop "Jai Gulab Dev Jewellers". |
 | The "late" leads and old parcels | The seed sets demo times relative to the moment it ran. Time has passed since, so the 8-hour lead limit is long over. |
-| Convert a lead, Order copy to a karigar, Broadcast, Catalogue, Scrap request | Still the in-browser prototype store with the same demo data. They never read or write the database. Smoke-test only (section 6, UC-26). |
+| Convert a lead, the lead version of Order copy, Broadcast, Catalogue, Scrap request | Still the in-browser prototype store with the same demo data. They never read or write the database. Smoke-test only (UC-26). The standalone **Order copy to a karigar** page (open `/order-copy`, no lead) is wired to the database. |
 A new database has no shop, and the setup wizard (EP-45) is not built, so you cannot test from an empty system. To go back to the baseline: `npm run db:reset && npm run db:seed`. That also deletes every user you created (including `prabhu`), and the seeded users have no password again, so run `npm run db:dev-password -- "<name>" "counter-2026"` for each one you need.
 ### Baseline: what the seeded database holds
 | Area | Baseline |
@@ -395,12 +395,12 @@ Data: TAG-7703 (in stock), BATCH-2026-043, MO-2026-122.
 | 11 | Owner clears the TAG-7703 problem | The piece returns to **in stock** |
 Check: `select code, status, target_kind from problems order by raised_at desc limit 3;` Audit kinds `problem_raised`, `problem_cleared`. Clean up: ask the owner to clear every problem you raised, so later tests start clean.
 ### UC-18 Karigar jobs (tracker and the job flow)
-The screen "Order copy to a karigar" is still the prototype store (UC-26), so the job is created through the api for this test. Staff may also accept, start and mark ready on a karigar's behalf.
+The job can be created on the wired page `/order-copy` (fields: What it is, How many, Category, Style, Purity, "The brief, in your words and theirs", Finished piece should weigh, Gold inside it after stones, Allowed to be off by, Who makes it, Due date, gold handed over; button "Send the order copy"); the api route gives the same result. Opened from a lead it is still the prototype builder. Staff may also accept, start and mark ready on a karigar's behalf.
 | Step | Action | Expected |
 | --- | --- | --- |
 | 1 | Open Karigar jobs | Lanes: **Sent** MO-2026-125; **Accepted** MO-2026-122; **On the bench** MO-2026-115, 118, 119; **Ready** none. Overdue: MO-2026-115, MO-2026-119 and MO-2026-118, worst first (the day counts grow every day: 10, 8 and fewer on 5 Dec on a database seeded on 28 Nov). MO-2026-118 shows "Stopped. Only the owner can start it again." |
 | 2 | Filter "Show one karigar": Mahesh Soni, then "Show every karigar" | Only his jobs, then all |
-| 3 | (Api) create the order copy and job with the Order data from section 3 | `MO-2026-126`, status **sent**, allowance 70 (0.7% from Lakshmi Devi), gold issued `66.5000` g. The metal pool balance falls `812.5800` → `746.0800` g |
+| 3 | Create the order copy and job with the Order data from section 3 (on `/order-copy`, or through the api). The screen takes finished weight and gold inside **for each piece** and suggests the gold to hand over | `MO-2026-126`, status **sent**, allowance 70 (0.7% from Lakshmi Devi), gold issued `66.5000` g. The metal pool balance falls `812.5800` → `746.0800` g |
 | 4 | Refused variants (api): karigar empty / quantity 0 / gold issued `-1` / net `90` with gross `80` | "Pick who makes it." / "How many pieces? Enter a whole number." / "Gold issued cannot be negative." / "The gold inside cannot be more than the whole piece." |
 | 5 | Start MO-2026-126 before it is accepted | "Accept the job first." |
 | 6 | Accept with the date in the past (`2020-01-01`) | "Pick a date from today on." |
@@ -487,7 +487,7 @@ Check: `select kind, count(*) from audit_entries where actor_name = 'prabhu' gro
 | 2 | Open the same lead or customer in two browsers, change it in one, save in the other | "Someone else changed this lead/customer. Reload and try again." Nothing is overwritten |
 | 3 | Sell the same tag from two browsers at once | One sale succeeds; the other is refused "TAG-… is already taken. It was billed a moment ago." |
 ### UC-26 Prototype-store screens (smoke only)
-These screens show demo data kept in the browser and do not write to the database. Open each once, confirm it loads without an error, and do not use it to judge the system: **Convert a lead**, **Order copy to a karigar** (the builder), **Broadcast**, **Catalogue**, **Scrap request**. After using them, `select count(*) from stock_outs;` and `select count(*) from karigar_jobs;` must be unchanged.
+These screens show demo data kept in the browser and do not write to the database. Open each once, confirm it loads without an error, and do not use it to judge the system: **Convert a lead**, the lead version of **Order copy** (opened from a lead), **Broadcast**, **Catalogue**, **Scrap request**. After using them, `select count(*) from stock_outs;` and `select count(*) from karigar_jobs;` must be unchanged.
 ## 5. Finish and reset
 1. Ask the owner to clear every problem you raised and to switch **Require the edit token** back on (UC-11 step 16).
 2. To return to the baseline: `npm run db:reset && npm run db:seed`, then set passwords again (`npm run db:dev-password -- "Sanjay Seth" "counter-2026"` and so on) and recreate `prabhu` from the owner's Staff screen. The scratch step "baseline" in this plan assumes a fresh seed.
@@ -523,5 +523,6 @@ These screens show demo data kept in the browser and do not write to the databas
 ## 7. What was verified and what was not
 - **Verified on a throwaway copy of the database through the api:** every sentence, code, count and weight in the tables above for UC-02 to UC-25, including the running totals in UC-11, UC-12 and UC-16, and the owner-only refusals in UC-23.
 - **Read from the web code, not run in a browser:** button and field labels, the order of the cards, list names and the wording a screen adds around a server sentence. If the screen differs, record it as a finding.
-- **Not exercised:** real WhatsApp and Gmail delivery (stubbed locally), SES intake, the owner-only screens, and the five prototype-store screens.
+- **Not exercised:** real WhatsApp and Gmail delivery (stubbed locally), SES intake, the owner-only screens, and the prototype-store screens.
+- **Easier to follow first:** [staff-walkthrough.md](staff-walkthrough.md) takes one order through all of this in order, with the same data.
 - **Known local limits:** the edit code is not readable locally (UC-11 works around it with the owner setting); wish sending is refused until a template is approved (UC-19).
