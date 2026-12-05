@@ -32,7 +32,16 @@ const GOLD_READS: readonly QueryRef[] = [
 ];
 export const createOrderCopyAndJob = defineAction({
   op: 'createOrderCopyAndJob',
-  affects: () => [{ op: 'readJobTracker' }, { op: 'readOverdueJobs' }, ...GOLD_READS],
+  // A send from a lead line (EP-30-S5) also routes the line and may convert the lead.
+  affects: () => [
+    { op: 'readJobTracker' },
+    { op: 'readOverdueJobs' },
+    ...GOLD_READS,
+    { op: 'readLeadRouting' },
+    { op: 'readLead' },
+    { op: 'listLeads' },
+    { op: 'readRailBadges' },
+  ],
 });
 export const acceptJob = defineAction({ op: 'acceptJob', affects: () => JOB_READS });
 export const startJob = defineAction({ op: 'startJob', affects: () => JOB_READS });

@@ -38,6 +38,7 @@ import { requestLogger } from './observability/request-logger.js';
 import type { RequestMetrics } from './observability/request-metrics.js';
 import type { WhatsAppAppDeps } from './whatsapp/index.js';
 import { createWhatsAppWebhookRouter } from './whatsapp/webhook-router.js';
+import { createPublicShowcaseRouter } from './broadcast/public-showcase-router.js';
 
 /** One 0.0001 g scale; one weighing on it has a ceiling of half a step = 5 units. */
 const PROBE_SCALE: Scale = { id: 'probe', name: 'Probe scale', readabilityG: 0.0001, capacityG: 1 };
@@ -129,6 +130,7 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
       whatsappProvider: deps.whatsapp?.provider,
       pool,
       editTokenSecret: config.sessionSecret,
+      showcaseLinkSecret: config.sessionSecret,
       editTokenLimits: config.editTokenLimits,
       editTokenSender: deps.editTokens ?? disabledEditTokenSender,
     }),
@@ -230,6 +232,17 @@ export function createApp(config: Config, deps: Partial<AppDeps> = {}): Express 
       }),
     );
   }
+  // The public showcase page's read (EP-34-S14b): no session, the link token is the capability.
+  app.use(
+    createPublicShowcaseRouter({
+      pool,
+      clock,
+      rateLimiter,
+      installationShop: auth.installationShop,
+      maxBodyBytes: config.maxBodyBytes,
+      files: deps.files,
+    }),
+  );
   // The inbound email webhook (EP-29-S2): SNS-signed, no session; ses mode only.
   const emailIntake = deps.emailIntake;
   if (emailIntake) {

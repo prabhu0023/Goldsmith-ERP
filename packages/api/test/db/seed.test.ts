@@ -164,6 +164,21 @@ describeDb('prototype seed (EP-02-S13)', () => {
       client.release();
     }
   });
+  it('EP-27-S1: the seeded request SR-101 names Rajesh Verma as a user and is pending, so a new one continues at SR-102', async () => {
+    const rows = await codes(
+      `select sr.code, sr.status, u.name as requester, sr.decided_by_id, sr.pool_entry_code
+         from scrap_requests sr join users u on u.id = sr.requested_by_id order by sr.code`,
+    );
+    expect(rows).toEqual([{ code: 'SR-101', status: 'pending', requester: 'Rajesh Verma', decided_by_id: null, pool_entry_code: null }]);
+    expect(rows.length).toBe(state.scrapRequests.length);
+    const client = await pool.connect();
+    try {
+      const ctx = await loadShopContext(client, (await codes('select id from shops'))[0].id);
+      expect(await nextCode(client, ctx, { table: 'scrap_requests', prefix: 'SR', pad: 3 })).toBe('SR-102');
+    } finally {
+      client.release();
+    }
+  });
   const names = async (table: string) =>
     (await codes(`select code, name, status from ${table} order by sort_order`)).map((r) => {
       expect(r.status).toBe('active');
@@ -346,6 +361,25 @@ describeDb('prototype seed (EP-02-S13)', () => {
           and (column_name like '%hold%' or column_name like '%held%')`,
     );
     expect(holdColumns).toEqual([]);
+  });
+  it('EP-30-S1 AC4: the seeded stock and make routes land in the route columns with their time and user, and no hold', async () => {
+    const rows = await codes(
+      `select l.code as lead, i.route_kind, p.tag_no, j.code as job, u.name as routed_by, i.routed_at = l.arrived_at as at_arrival
+         from lead_items i
+         join leads l on l.id = i.lead_id
+         left join pieces p on p.id = i.route_piece_id
+         left join karigar_jobs j on j.id = i.route_job_id
+         left join users u on u.shop_id = i.shop_id and u.id = i.routed_by
+        where i.route_kind is not null order by l.code`,
+    );
+    expect(rows).toEqual([
+      { lead: 'LD-2026-201', route_kind: 'make', tag_no: null, job: 'MO-2026-118', routed_by: 'Rajesh Verma', at_arrival: true },
+      { lead: 'LD-2026-202', route_kind: 'stock', tag_no: 'TAG-8802', job: null, routed_by: 'Rajesh Verma', at_arrival: true },
+    ]);
+    expect(await codes('select count(*)::int as n from lead_items where route_kind is null and (routed_at is not null or routed_by is not null)')).toEqual([
+      { n: 0 },
+    ]);
+    expect(await codes(`select status, version from pieces where tag_no = 'TAG-8802'`)).toEqual([{ status: 'in_stock', version: 1 }]);
   });
   it('stores HUIDs, holds and tokens the way the schema expects', async () => {
     const [row] = await codes(`select

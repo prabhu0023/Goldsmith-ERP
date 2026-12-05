@@ -8,13 +8,15 @@
  *     the failure to the alerting hook after the job commits (AC3, S12 AC4);
  *   - a message sent for an EP-11 notification passes the receipt on to recordDeliveryReceipt,
  *     which finds the notice by the same provider id (AC4, EP-11-S13); a message sent for an
- *     EP-33 wish passes it on to applyWishReceipt the same way (EP-33-S12);
+ *     EP-33 wish passes it on to applyWishReceipt the same way (EP-33-S12), and one sent for an
+ *     EP-34 broadcast to applyBroadcastReceipt (EP-34-S11);
  *   - an unknown provider id is ignored and logged without the phone or text (AC6).
  */
 import { canAdvanceStatus, type DeliveryStatus } from '@goldsmith/shared';
 import type { ShopContext } from '../db/shop-context.js';
 import { recordDeliveryReceipt } from '../notifications/notification-store.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
+import { applyBroadcastReceipt } from '../broadcast/broadcast-receipts.js';
 import { applyWishReceipt } from '../wishes/wish-receipts.js';
 import type { OutboundFailure } from './outbound.js';
 import { redactWhatsAppText } from './whatsapp-redact.js';
@@ -74,6 +76,7 @@ export async function applyReceipt(tx: Tx, shop: ShopContext, receipt: Receipt, 
     await recordDeliveryReceipt(tx.client, shop, { providerMessageId: receipt.providerMessageId, status: receipt.status, at: receipt.at });
   }
   if (row.source_kind === 'wish') await applyWishReceipt(tx.client, shop, receipt, reason);
+  if (row.source_kind === 'broadcast') await applyBroadcastReceipt(tx.client, shop, receipt, reason);
   if (receipt.status === 'failed') {
     const failure: OutboundFailure = {
       shopId: shop.shopId,

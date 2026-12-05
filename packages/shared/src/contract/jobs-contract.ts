@@ -96,6 +96,10 @@ export const jobOperations = {
       dueDate: z.iso.date(),
       goldIssuedG: nonNegativeWeightG(JOB_MESSAGES.goldNegative),
       referenceImageFileIds: z.array(z.string().trim().min(1)).max(10).optional(),
+      /** With `lineNo`, the send is the make route of that lead line (EP-30-S5): the lead code. Both or neither. */
+      leadId: z.string().trim().min(1).optional(),
+      /** Zero-based position of the lead line this send makes. */
+      lineNo: z.number().int().min(0).optional(),
     }),
     result: createdResult,
     errors: ERROR_CODES,

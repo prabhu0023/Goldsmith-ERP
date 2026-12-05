@@ -17,6 +17,10 @@ import { disabledEmailSender, type EmailSender, gmailEmailSender, StubEmailSende
 import { createNotificationConsumer, type NotificationConsumer } from './notifications/event-consumer.js';
 import { NOTIFY_DELIVER_JOB } from './notifications/notification-store.js';
 import { notifyDeliverJob } from './notifications/notify-deliver.js';
+import { broadcastScheduleJob } from './broadcast/broadcast-schedule-job.js';
+import { broadcastSendJob } from './broadcast/broadcast-send-job.js';
+import { showcaseSendJob } from './broadcast/showcase-send-job.js';
+import { showcaseLinkKey } from './broadcast/showcase-link-token.js';
 import { wishSendJob } from './wishes/wish-send-job.js';
 import { installationShop } from './auth/installation-shop.js';
 import { loadShopContext } from './db/shop-context.js';
@@ -163,6 +167,10 @@ async function start(): Promise<void> {
         notifyDeliverJob({ pool, email, whatsapp: whatsapp.notifySender, logger, reportDeliveryFailure }),
         // A wish's provider call (EP-33); without WhatsApp mode a queued wish is marked not sent.
         wishSendJob({ outbound: whatsapp.outbound }),
+        // A broadcast's start at its scheduled time and its provider calls (EP-34); the link key is derived from SESSION_SECRET.
+        broadcastScheduleJob({ link: { key: showcaseLinkKey(config.sessionSecret), appUrl: config.appUrl } }),
+        broadcastSendJob({ outbound: whatsapp.outbound, linkKey: showcaseLinkKey(config.sessionSecret), appUrl: config.appUrl }),
+        showcaseSendJob({ outbound: whatsapp.outbound, linkKey: showcaseLinkKey(config.sessionSecret), appUrl: config.appUrl }),
         rateCounterCleanupJob,
         // The deletion run (EP-39-S9); without storage a run with files to remove fails and is retried.
         deletionRunJob({ storage, log: console.log }),

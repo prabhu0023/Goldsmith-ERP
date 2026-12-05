@@ -19,6 +19,7 @@
     "docs:status": "node scripts/story-status.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
+    "e2e:local": "node scripts/e2e-local.mjs",
     "clean": "npm run clean --workspaces",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",

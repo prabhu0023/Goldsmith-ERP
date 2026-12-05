@@ -101,6 +101,7 @@ const NOUNS: Record<string, string> = {
   MetalPool: 'metal pool',
   User: 'user',
   Customer: 'customer',
+  Scale: 'scale',
 };
 
 const nounOf = (entity: string): string => NOUNS[entity] ?? 'record';

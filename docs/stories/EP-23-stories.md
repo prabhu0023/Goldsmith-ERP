@@ -109,7 +109,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S5: Staff can release a last-digit match with an audit entry
 
 - **Story ID:** EP-23-S5
-- **Status:** Partial: AC4 (the release shows under "went through without you" on Decisions) waits for EP-32 (FU-EP23-11).
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** Staff can release a last-digit match with an audit entry
 - **As a:** Staff
 - **I want:** to release a parcel whose verdict is `last_digit` the same way as an exact match, with the screen telling me the gap is within what the scales could cause, and the server writing an audit entry with the gap
@@ -159,7 +159,7 @@ Role note: stories where the server computes, stops, settles or serialises on it
 ## EP-23-S7: System can stop a mismatched parcel and notify the owner
 
 - **Story ID:** EP-23-S7
-- **Status:** Partial: AC2's Decisions card waits for EP-32; the owner notice is sent (FU-EP23-11).
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** System can stop a mismatched parcel and notify the owner
 - **As a:** System
 - **I want:** when an evaluation inside a tag save or weighing change gives `mismatch`, to set the parcel `status` to `stopped` with `stoppedAt` from the server clock, move its draft pieces to `with_owner`, and publish "Parcel stopped (mismatch or raised problem)" so the owner is notified and parcel screens freeze

@@ -72,6 +72,16 @@ describe('event to query map (S8 AC2)', () => {
       'listEditProposals',
       'readEditProposal',
       'listPieceEditHistory',
+      'readOwnerQueue',
+      'readWentThroughToday',
+      'readGoldLocations',
+      'readAgeingAlert',
+      'readLeadRouting',
+      'listLeadLineMatches',
+      'readBroadcastDraft',
+      'readBroadcastPreview',
+      'readShowcaseDraft',
+      'listShareablePieces',
       'readRailBadges',
     ]);
     expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
@@ -89,9 +99,34 @@ describe('event to query map (S8 AC2)', () => {
       expect.arrayContaining(['listParcels', 'readParcel']),
     );
     expect(opsOf('parcel.stopped')).toContain('listPieces');
-    expect(opsOf('edit.applied')).toEqual(['readPiece', 'listPieces', 'readStockTotals', 'listEditProposals', 'readEditProposal', 'listPieceEditHistory', 'readShowcaseFigures', 'readRailBadges']);
+    expect(opsOf('edit.applied')).toEqual([
+      'readPiece',
+      'listPieces',
+      'readStockTotals',
+      'listEditProposals',
+      'readEditProposal',
+      'listPieceEditHistory',
+      'readOwnerQueue',
+      'readGoldLocations',
+      'readAgeingAlert',
+      'listLeadLineMatches',
+      'readShowcaseFigures',
+      'readRailBadges',
+    ]);
   });
 
+  it('EP-30-S3, S6, S8: a sale, scrap, stop, clear and release refetch the lead lines and their matches; a lead state change and a job status change refetch the lines', () => {
+    for (const op of ['readLeadRouting', 'listLeadLineMatches'] as const) expect(REAL_READS).toContain(op);
+    for (const topic of ['piece.billed', 'piece.scrapped', 'problem.raised', 'problem.cleared', 'parcel.released'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['readLeadRouting', 'listLeadLineMatches']));
+    }
+    expect(opsOf('edit.applied')).toContain('listLeadLineMatches');
+    expect(opsOf('edit.applied')).not.toContain('readLeadRouting');
+    for (const topic of ['lead.alert', 'karigar_job.status_changed'] as const) {
+      expect(opsOf(topic), topic).toContain('readLeadRouting');
+      expect(opsOf(topic), topic).not.toContain('listLeadLineMatches');
+    }
+  });
   it('S16 AC2: exactly the topics that refresh badges name readRailBadges', () => {
     for (const topic of topics) {
       expect(opsOf(topic).includes('readRailBadges'), topic).toBe(LIVE_CATALOGUE[topic].refreshesBadges);
@@ -99,7 +134,7 @@ describe('event to query map (S8 AC2)', () => {
   });
 
   it('S8 AC4: parcel stopped names the parcel, Decisions and Today reads', () => {
-    expect(opsOf('parcel.stopped')).toEqual(expect.arrayContaining(['readParcel', 'listDecisions', 'readTodayCards']));
+    expect(opsOf('parcel.stopped')).toEqual(expect.arrayContaining(['readParcel', 'readOwnerQueue', 'readTodayCards']));
   });
 
   it('EP-25-S12: every edit event, a sale and a scrap refetch the edit queue, the proposal and the edit history', () => {
@@ -108,21 +143,72 @@ describe('event to query map (S8 AC2)', () => {
       expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listEditProposals', 'readEditProposal', 'listPieceEditHistory']));
     }
   });
+  it('EP-27-S10: a scrap request and a decline refetch the piece, the stock reads, the owner\'s scrap reads and the badges', () => {
+    for (const topic of ['scrap.requested', 'scrap.declined'] as const) {
+      expect(queriesForEvent(envelope(topic), me)[0], topic).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
+      expect(opsOf(topic), topic).toEqual(
+        expect.arrayContaining([
+          'listPieces',
+          'readStockTotals',
+          'listSoldOutDesigns',
+          'readOwnerQueue',
+          'readScrapRequest',
+          'listPendingScrapRequests',
+          'listAgedPieces',
+          'readShowcaseFigures',
+          'readRailBadges',
+        ]),
+      );
+    }
+  });
+  it('EP-27-S10: a scrap refetches the request, the owner\'s pending list, the aged list, the stock reads, the edit reads and the badges', () => {
+    for (const op of ['readScrapRequest', 'listPendingScrapRequests', 'listAgedPieces'] as const) expect(REAL_READS).toContain(op);
+    expect(opsOf('piece.scrapped')).toEqual(
+      expect.arrayContaining([
+        'readScrapRequest',
+        'listPendingScrapRequests',
+        'listAgedPieces',
+        'listPieces',
+        'readStockTotals',
+        'listEditProposals',
+        'readEditProposal',
+        'listPieceEditHistory',
+        'readRailBadges',
+      ]),
+    );
+  });
+  it('EP-34-S8: a sale or a scrap refetches a broadcast draft, its preview, a showcase draft and the picker, so a piece that left stock drops off', () => {
+    for (const op of ['readBroadcastDraft', 'readBroadcastPreview', 'readShowcaseDraft', 'listShareablePieces'] as const) expect(REAL_READS).toContain(op);
+    for (const topic of ['piece.billed', 'piece.scrapped'] as const) {
+      expect(opsOf(topic), topic).toEqual(
+        expect.arrayContaining(['readBroadcastDraft', 'readBroadcastPreview', 'readShowcaseDraft', 'listShareablePieces']),
+      );
+    }
+  });
   it('edit applied refetches that piece by its tag', () => {
     expect(queriesForEvent(envelope('edit.applied'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
   });
 
   it('the other events follow epic section 11', () => {
-    expect(opsOf('edit.proposed')).toEqual(expect.arrayContaining(['listDecisions', 'readPiece']));
-    expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['listLeads', 'readTodayCards', 'listDecisions']));
+    expect(opsOf('edit.proposed')).toEqual(expect.arrayContaining(['readOwnerQueue', 'readPiece']));
+    expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['listLeads', 'readTodayCards', 'readOwnerQueue']));
     // EP-28-S13: an open lead drawer and the late-lead list follow the lead too.
     expect(opsOf('lead.alert')).toEqual(expect.arrayContaining(['readLead', 'readLateLeads']));
     expect(opsOf('karigar_job.status_changed')).toEqual(
-      expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'listDecisions', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
+      expect.arrayContaining(['readJob', 'readJobTracker', 'readOverdueJobs', 'readJobSettlement', 'readOwnerQueue', 'readMyJob', 'listKarigars', 'readKarigarScorecard']),
     );
     expect(opsOf('parcel.handed_over')).toEqual(expect.arrayContaining(['listParcels', 'readTodayCards']));
     expect(opsOf('tag.saved')).toEqual(['readParcel', 'readParcelVerdict', 'readTodayCards', 'readShowcaseFigures']);
-    expect(opsOf('metal_pool.changed')).toEqual(['readPoolBalance', 'listPoolEntries', 'readCustodySummary', 'readGoldWithKarigar', 'listKarigars', 'readKarigarScorecard']);
+    expect(opsOf('metal_pool.changed')).toEqual([
+      'readPoolBalance',
+      'listPoolEntries',
+      'readCustodySummary',
+      'readGoldWithKarigar',
+      'listKarigars',
+      'readKarigarScorecard',
+      'readGoldLocations',
+      'listKarigarsWorstFirst',
+    ]);
   });
 
   it('EP-23-S3, S7, S13 AC5: tag.saved and parcel.stopped refetch the verdict; a job status change refetches the recent gaps', () => {
@@ -145,7 +231,9 @@ describe('event to query map (S8 AC2)', () => {
       'listPieces',
       'listOpenProblems',
       'readProblemsOn',
-      'listDecisions',
+      'readOwnerQueue',
+      'readGoldLocations',
+      'readAgeingAlert',
       'readTodayCards',
       'readShowcaseFigures',
       'readRailBadges',
@@ -166,6 +254,44 @@ describe('event to query map (S8 AC2)', () => {
       expect(PLANNED_READS as readonly string[]).not.toContain(op);
     }
   });
+  it('EP-32-S12: the five Decisions reads are real, listDecisions is gone, and each event refetches the reads of plan step 7', () => {
+    const five = ['readOwnerQueue', 'readWentThroughToday', 'readGoldLocations', 'listKarigarsWorstFirst', 'readAgeingAlert'] as const;
+    for (const op of five) {
+      expect(REAL_READS).toContain(op);
+      expect(Object.hasOwn(contract, op)).toBe(true);
+    }
+    expect(PLANNED_READS as readonly string[]).not.toContain('readOwnerQueue');
+    const queue = [
+      'parcel.stopped',
+      'edit.proposed',
+      'edit.applied',
+      'lead.alert',
+      'karigar_job.status_changed',
+      'settings.changed',
+      'parcel.released',
+      'piece.scrapped',
+      'piece.billed',
+      'problem.raised',
+      'problem.cleared',
+      'parcel.problem_cleared',
+      'scrap.requested',
+      'scrap.declined',
+    ] as const;
+    for (const topic of queue) expect(opsOf(topic), topic).toContain('readOwnerQueue');
+    const owners = (op: (typeof five)[number]) => topics.filter((t) => opsOf(t).includes(op)).sort();
+    expect(owners('readOwnerQueue')).toEqual([...queue].sort());
+    expect(owners('readWentThroughToday')).toEqual(['parcel.released', 'piece.billed']);
+    const problems = ['parcel.problem_cleared', 'problem.cleared', 'problem.raised'];
+    expect(owners('readGoldLocations')).toEqual(
+      ['edit.applied', 'karigar_job.status_changed', 'metal_pool.changed', 'parcel.released', 'piece.billed', 'piece.scrapped', ...problems].sort(),
+    );
+    expect(owners('listKarigarsWorstFirst')).toEqual(['karigar_job.status_changed', 'metal_pool.changed', 'parcel.released']);
+    expect(owners('readAgeingAlert')).toEqual(
+      ['edit.applied', 'parcel.released', 'piece.billed', 'piece.scrapped', 'settings.changed', ...problems].sort(),
+    );
+    // The rail badge follows the queue total (same counting rule), so every event that refetches the queue refetches it.
+    expect(owners('readOwnerQueue').filter((t) => !opsOf(t).includes('readRailBadges'))).toEqual([]);
+  });
   it('S15 AC5: another user\'s change refetches the user list; the signed-in user\'s own access event refetches nothing', () => {
     expect(opsOf('user.access_changed', { entityId: 'u-other' })).toEqual(['listUsers']);
     expect(opsOf('user.access_changed', { entityId: me.userId })).toEqual([]);
@@ -179,7 +305,16 @@ describe('event to query map (S8 AC2)', () => {
   });
 
   it('EP-13-S14 AC1/AC5, EP-33-S3: setting changed refetches the shop rules, their history, the lead inbox and the wishes queue', () => {
-    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual(['readSettings', 'listSettingChanges', 'listLeads', 'listWishesQueue', 'readTodayCards']);
+    expect(opsOf('settings.changed', { entityId: 'leadSlaHours' })).toEqual([
+      'readSettings',
+      'listSettingChanges',
+      'listLeads',
+      'listWishesQueue',
+      'readTodayCards',
+      'readOwnerQueue',
+      'readAgeingAlert',
+      'readRailBadges',
+    ]);
   });
   it('EP-31-S11: the Today reads are real, the cards and figures follow the events that move them, and the wishes read follows its own send', () => {
     for (const op of ['readTodayCards', 'readShowcaseFigures', 'listWishesDueToday', 'findPieceByTerm'] as const) {

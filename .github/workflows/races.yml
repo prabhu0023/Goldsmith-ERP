@@ -1,0 +1,76 @@
+# Race tests repeated (EP-40-S7 AC5, S8 AC2): the concurrency tests run RACE_RUNS times each, on fresh
+# fixtures every run, to catch a flake that one run per push would miss. Nightly and by hand.
+# It is NOT a required check (docs/setup/branch-protection.md lists the five that are) and per-push
+# CI keeps one run (RACE_RUNS unset = 1), so the push time does not grow.
+# The database and object store steps are copied from the Test job in ci.yml; keep the two in step.
+name: Races
+on:
+  schedule:
+    - cron: "17 21 * * *" # 21:17 UTC, 02:47 in Asia/Kolkata
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: races-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  races:
+    name: Races
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goldsmith_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/goldsmith_test
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/goldsmith_test
+      # Local-only object store keys (docker/seaweedfs/s3.json), never a real provider's.
+      STORAGE_ENDPOINT: http://localhost:8333
+      STORAGE_BUCKET: goldsmith-files
+      STORAGE_ACCESS_KEY_ID: goldsmith-local
+      STORAGE_SECRET_ACCESS_KEY: goldsmith-local-only
+      RACE_RUNS: "50"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Start the object store
+        run: |
+          docker run -d --name objectstore -p 8333:8333 \
+            -v "$PWD/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.48 \
+            server -dir=/data -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=64 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8333/healthz > /dev/null && break
+            if [ "$i" = 60 ]; then docker logs objectstore; exit 1; fi
+            sleep 1
+          done
+          npm run storage:create
+      - name: Migrate an empty database
+        run: npm run db:migrate && npm run db:migrate && npm run db:status
+      - name: Seed it
+        run: npm run db:seed
+      - name: Race tests, RACE_RUNS=50
+        run: >-
+          npm test -w @goldsmith/api --
+          test/stock
+          test/match-gate/concurrency.test.ts
+          test/match-gate/accept-loss.test.ts
+          test/parcels/tag-rules.test.ts
+          test/leads/link-line-concurrency.test.ts
+          test/problems/concurrency.test.ts

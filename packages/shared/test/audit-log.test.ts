@@ -71,10 +71,16 @@ describe('audit action list', () => {
     }
     expect(AUDIT_ACTION_LABELS.edit_applied).toBe('Edit applied');
     expect(AUDIT_ACTION_LABELS.setting_changed).toBe('Rule changed');
+    // EP-30-S9: the three line kinds, and the old link kind now maps to the first.
+    expect(AUDIT_ACTION_LABELS.line_linked_stock).toBe('Lead line linked to stock');
+    expect(AUDIT_ACTION_LABELS.line_unlinked).toBe('Lead line unlinked');
+    expect(AUDIT_ACTION_LABELS.line_routed_make).toBe('Lead line sent to make');
+    expect(AUDIT_ACTION_ENTITY.line_linked_stock).toBe('lead');
+    expect(TRANSITION_AUDIT_KINDS.routeLeadItemToStock).toBe('line_linked_stock');
   });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(105);
+    expect(AUDIT_ACTIONS).toHaveLength(122);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();
@@ -94,9 +100,9 @@ describe('audit groups', () => {
     expect(kindsOfGroup('edits')).toEqual(['edit_proposed', 'edit_token_sent', 'edit_applied', 'edit_refused', 'edit_voided', 'edit_token_expired']);
     expect(kindsOfGroup('rules')).toEqual(['setting_changed']);
     expect(kindsOfGroup('all')).toEqual(AUDIT_ACTIONS);
-    // EP-28-S14 AC5: the "Leads" group holds the four lead kinds.
+    // EP-28-S14 AC5, EP-30-S9 AC5: the "Leads" group holds the lead kinds and the three line kinds.
     expect(AUDIT_GROUPS.find((g) => g.id === 'leads')?.label).toBe('Leads');
-    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late']);
+    expect(kindsOfGroup('leads')).toEqual(['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late', 'line_linked_stock', 'line_unlinked', 'line_routed_make']);
   });
   it('EP-19-S14: the Karigar jobs group holds every job kind, the two new ones included', () => {
     expect(AUDIT_GROUPS.find((g) => g.id === 'jobs')?.label).toBe('Karigar jobs');
@@ -139,6 +145,25 @@ describe('audit groups', () => {
     // The old kinds stay readable on entries already written.
     expect(AUDIT_ACTIONS).toContain('parcel_arrived');
     expect(AUDIT_ACTIONS).toContain('qc_ticked');
+  });
+  it('EP-15-S12: the Lists and designs group holds the list and design kinds, list kinds on a reference list', () => {
+    expect(AUDIT_GROUPS.find((g) => g.id === 'reference')?.label).toBe('Lists and designs');
+    expect(kindsOfGroup('reference')).toEqual([
+      'reference_entry_added',
+      'reference_entry_renamed',
+      'reference_entry_reordered',
+      'reference_entry_retired',
+      'reference_entry_reactivated',
+      'design_added',
+      'design_edited',
+      'design_retired',
+      'piece_design_set',
+    ]);
+    for (const kind of kindsOfGroup('reference')) {
+      const entity = kind.startsWith('reference_entry_') ? 'reference_list' : kind === 'piece_design_set' ? 'piece' : 'design';
+      expect(AUDIT_ACTION_ENTITY[kind], kind).toBe(entity);
+    }
+    expect(AUDIT_ACTION_LABELS.reference_entry_renamed).toBe('List entry renamed');
   });
   it('EP-22-S11: the Piece states group holds piece_state_changed, on the piece', () => {
     expect(AUDIT_GROUPS.find((g) => g.id === 'pieces')?.label).toBe('Piece states');

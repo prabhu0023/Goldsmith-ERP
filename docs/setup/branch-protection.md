@@ -27,6 +27,8 @@ Repository: `prabhu0023/Goldsmith-ERP`.
    - **Block force pushes**.
 6. Click **Create**.
 
+**Known difference (FU-EP40-04):** the live ruleset `Protect main` has `strict_required_status_checks_policy: false` (read with `gh api` on 2026-12-03), so "Require branches to be up to date before merging" is not ticked, although step 5 says to tick it. This document was not changed to match and the setting was not changed. The repository administrator decides which of the two is right (`docs/followups.md`, FU-EP40-04).
+The `Races` and `E2E` workflows (`.github/workflows/races.yml`, `e2e.yml`) are not required checks; do not add them to the ruleset.
 If you prefer classic protection (**Settings → Branches → Add classic branch protection rule**): branch name pattern `main`; tick **Require a pull request before merging**, **Require status checks to pass before merging** (add the same five checks), **Require branches to be up to date before merging**, and **Do not allow bypassing the above settings**; leave **Allow force pushes** and **Allow deletions** unticked.
 
 ## Who may change these settings

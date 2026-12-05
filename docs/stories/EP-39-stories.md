@@ -60,7 +60,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S3: System can apply a general request limit per user and address
 
 - **Story ID:** EP-39-S3
-- **Status:** Partial: the public showcase read (AC5) waits for EP-34-S14b, and the provisional limit values are tuned in staging (FU-108).
+- **Status:** Partial: the provisional limit values are tuned in staging (FU-108). AC5 (the public showcase read) is met by EP-34-S14b.
 - **Title:** System can apply a general request limit per user and address
 - **As a:** System
 - **I want:** to fill the rate-limit hook from EP-03-S11 with a general limit on every operation, counted per signed-in user and per address, using the store from EP-39-S2
@@ -135,7 +135,7 @@ Role note: stories where the server limits, checks, erases or reminds on its own
 ## EP-39-S6: System can check consent at send time for wishes and broadcasts
 
 - **Story ID:** EP-39-S6
-- **Status:** Partial: `consentAtSend` is called by the EP-33 wishes send; the EP-12-S5 send path and the EP-34 broadcasts do not call it yet (FU-102).
+- **Status:** Partial: `consentAtSend` is called by the EP-33 wishes send and the EP-34 broadcast and showcase sends; the EP-12-S5 send path does not call it yet (FU-102).
 - **Title:** System can check consent at send time for wishes and broadcasts
 - **As a:** System
 - **I want:** every outbound customer message (a wish, a broadcast message or a one-person showcase) to read the customer's current consent from the ledger just before it is handed to the WhatsApp provider, and to skip the send if consent is withdrawn

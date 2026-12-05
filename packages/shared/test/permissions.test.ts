@@ -42,6 +42,8 @@ const OWNER_EXTRAS = [
   'createAdjustmentEntry',
   'readCustodySummary',
   'updateDesign',
+  'createReferenceEntry',
+  'updateReferenceEntry',
 ];
 
 const KARIGAR_OWN_JOB_OPS = ['listMyJobs', 'readMyJob', 'readMyBench', 'updateJobNote', 'confirmDueDate', 'addBenchPhoto'];
@@ -138,6 +140,14 @@ describe('permission list (EP-05-S1)', () => {
     }
     expect(PLANNED_OPERATIONS).toContain('upsertScale');
   });
+  it('EP-14-S4: only the owner registers, edits and retires a scale, with the owner-only sentence', () => {
+    for (const op of ['createScale', 'updateScale', 'updateScaleStatus', 'updateScaleAssignment']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('Only the owner can change the scales.');
+    }
+  });
   it('EP-18: staff and owner read the pool balance, the owner alone reads the ledger and posts, a karigar reads only their own gold', () => {
     expect(roleMay('staff', 'readPoolBalance')).toBe(true);
     expect(roleMay('owner', 'readPoolBalance')).toBe(true);
@@ -165,6 +175,14 @@ describe('permission list (EP-05-S1)', () => {
     expect(roleMay('karigar', 'updateDesign')).toBe(false);
     expect(refusalFor('updateDesign')).toBe('Only the owner can change a design.');
   });
+  it('EP-15-S3 (FR-15-3): only the owner adds, renames, moves or retires a list entry', () => {
+    for (const op of ['createReferenceEntry', 'updateReferenceEntry']) {
+      expect(roleMay('owner', op), op).toBe(true);
+      expect(roleMay('staff', op), op).toBe(false);
+      expect(roleMay('karigar', op), op).toBe(false);
+      expect(refusalFor(op), op).toBe('Only the owner can change the lists.');
+    }
+  });
   it('EP-22: the shop floor reads stock and its totals; a karigar has no stock read', () => {
     for (const op of ['readPiece', 'listPieces', 'readStockTotals']) {
       expect(roleMay('owner', op), op).toBe(true);
@@ -186,6 +204,18 @@ describe('permission list (EP-05-S1)', () => {
     }
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('createOrderCopyAndJob');
     expect(PLANNED_OPERATIONS as readonly string[]).not.toContain('handOver');
+  });
+  it('EP-27: the scrap decisions are ported out of PLANNED_OPERATIONS; the owner alone decides and reads the queues, a karigar is refused', () => {
+    for (const op of ['ownerScrap', 'ownerDeclineScrap', 'listPendingScrapRequests', 'listAgedPieces']) {
+      expect(PLANNED_OPERATIONS as readonly string[], op).not.toContain(op);
+      expect(roleMay('owner', op), `owner ${op}`).toBe(true);
+      expect(roleMay('staff', op), `staff ${op}`).toBe(false);
+      expect(roleMay('karigar', op), `karigar ${op}`).toBe(false);
+    }
+    expect(refusalFor('ownerScrap')).toBe('Only the owner can mark a piece as scrap.');
+    expect(refusalFor('ownerDeclineScrap')).toBe('Only the owner can decline a scrap request.');
+    expect(refusalFor('listAgedPieces')).toBe('Only the owner can see the pieces sitting too long.');
+    expect(refusalFor('listPendingScrapRequests')).toBe('Only the owner can see the scrap requests waiting for him.');
   });
   it('EP-21: the shop floor records arrivals and reads parcels; a karigar is refused', () => {
     for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'listParcels', 'readParcel']) {

@@ -18,17 +18,12 @@ export const ROLE_IDS = ['owner', 'staff', 'karigar'] as const satisfies readonl
  * feature epic that ports one into the contract deletes it from here; its rule stays.
  */
 export const PLANNED_OPERATIONS = [
-  'routeLeadItemToStock',
   'releaseHold',
   'confirmDueDate',
   'addBenchPhoto',
   'clearMismatch',
-  'requestScrap',
-  'ownerScrap',
-  'ownerDeclineScrap',
   'onboardCustomer',
   'onboardStaff',
-  'sendBroadcast',
   'upsertScale',
   'setLeadTimer',
   'readReports',
@@ -52,11 +47,14 @@ const KARIGAR_REFUSED = 'A karigar can only work on their own jobs.';
 const KARIGAR_ONLY = 'Only a karigar can do this, on their own job.';
 const USERS_REFUSED = 'Only the owner can add staff or change a role.';
 const RULES_REFUSED = 'Only the owner can change the shop rules.';
+const SCALES_REFUSED = 'Only the owner can change the scales.';
 const JOB_RUNS_REFUSED = 'Only the owner can see and retry job runs.';
 const AUDIT_REFUSED = 'Only the owner can read the security log.';
+const LISTS_REFUSED = 'Only the owner can change the lists.';
 const DELIVERY_REFUSED = 'Only the owner can see whether a message was delivered.';
 const WHATSAPP_TEMPLATES_REFUSED = 'Only the owner can register and list WhatsApp templates.';
 const POOL_LEDGER_REFUSED = 'Only the owner can read the metal pool ledger.';
+const DECISIONS_REFUSED = 'Only the owner can see the Decisions screen.';
 
 const everyone = { roles: ['staff', 'owner', 'karigar'], refusal: DEFAULT_REFUSAL } as const;
 const shopFloor = { roles: SHOP_FLOOR, refusal: KARIGAR_REFUSED } as const;
@@ -78,8 +76,12 @@ export const OPERATION_RULES = {
   listLeads: shopFloor,
   readLead: shopFloor,
   readLateLeads: shopFloor,
-  routeLeadItemToStock: shopFloor,
+  // Lead conversion (EP-30): the routes of a lead's lines and the stock that matches a line.
+  readLeadRouting: shopFloor,
+  listLeadLineMatches: shopFloor,
   releaseHold: shopFloor,
+  linkLeadLineToStock: shopFloor,
+  unlinkLeadLine: shopFloor,
   createOrderCopyAndJob: shopFloor,
   // The desk's job read and the gold hint (EP-19-S4, S5).
   readJob: shopFloor,
@@ -127,10 +129,14 @@ export const OPERATION_RULES = {
   readStockOutToday: shopFloor,
   listKarigarPicker: shopFloor,
   requestScrap: shopFloor,
+  // EP-27: the request is read by the owner or the person who asked (the handler checks which).
+  readScrapRequest: shopFloor,
+  listPendingScrapRequests: ownerOnly('Only the owner can see the scrap requests waiting for him.'),
+  listAgedPieces: ownerOnly('Only the owner can see the pieces sitting too long.'),
   // The pool balance, for the screens that warn before gold is issued (EP-18-S10).
   readPoolBalance: shopFloor,
-  // Scale registry (EP-14): picker, session memory and ceiling; changes to scales are S3–S8
-  // (upsertScale stays planned).
+  // Scale registry (EP-14): picker, session memory and ceiling; the owner changes the scales
+  // (S3–S8, below). upsertScale stays planned: it is the prototype's name.
   listScales: shopFloor,
   readMyLastScale: shopFloor,
   setMyLastScale: shopFloor,
@@ -156,7 +162,28 @@ export const OPERATION_RULES = {
   // The wish message and the wish senders are shop rules (EP-33-S7 AC3, S8 AC5).
   updateWishTemplate: ownerOnly(RULES_REFUSED),
   updateWishSenders: ownerOnly(RULES_REFUSED),
+  // Broadcasts (EP-34): staff and owner; a karigar never sees a customer.
+  countAudience: shopFloor,
+  listBroadcastTemplates: shopFloor,
+  listShareablePieces: shopFloor,
+  createBroadcastDraft: shopFloor,
+  updateBroadcastDraft: shopFloor,
+  readBroadcastDraft: shopFloor,
+  readLatestBroadcast: shopFloor,
+  readBroadcastPreview: shopFloor,
+  createShowcaseDraft: shopFloor,
+  updateShowcaseDraft: shopFloor,
+  readShowcaseDraft: shopFloor,
+  sendShowcase: shopFloor,
+  createShowcaseLink: shopFloor,
+  revokeShowcaseLink: shopFloor,
+  listOptedInCustomers: shopFloor,
   sendBroadcast: shopFloor,
+  scheduleBroadcast: shopFloor,
+  cancelScheduledBroadcast: shopFloor,
+  readBroadcastStatus: shopFloor,
+  // The ageing alert is the owner's card (EP-32-S11), so the draft made from it is too (EP-34-S15 AC4).
+  createBroadcastFromAgeingAlert: ownerOnly('Only the owner can start a broadcast from the ageing alert.'),
   // A WhatsApp message's status (EP-12-S9): the handler lets staff see only their own broadcast sends.
   readWhatsAppMessageStatus: shopFloor,
   // The default sentence, as the file service answered before the matrix (EP-09 file-roles.ts).
@@ -229,6 +256,9 @@ export const OPERATION_RULES = {
   ownerScrap: ownerOnly('Only the owner can mark a piece as scrap.'),
   ownerDeclineScrap: ownerOnly('Only the owner can decline a scrap request.'),
   updateDesign: ownerOnly('Only the owner can change a design.'),
+  // The lists every picker reads (EP-15-S3, FR-15-3).
+  createReferenceEntry: ownerOnly(LISTS_REFUSED),
+  updateReferenceEntry: ownerOnly(LISTS_REFUSED),
   onboardKarigar: karigarWrites,
   updateKarigarDetails: karigarWrites,
   updateKarigarWastage: karigarWrites,
@@ -236,6 +266,11 @@ export const OPERATION_RULES = {
   linkKarigarAccount: karigarAccess,
   listKarigars: ownerOnly('Only the owner can see the karigar directory.'),
   readKarigarScorecard: ownerOnly('Only the owner can see the karigar scorecard.'),
+  readOwnerQueue: ownerOnly(DECISIONS_REFUSED),
+  readWentThroughToday: ownerOnly(DECISIONS_REFUSED),
+  readGoldLocations: ownerOnly(DECISIONS_REFUSED),
+  listKarigarsWorstFirst: ownerOnly(DECISIONS_REFUSED),
+  readAgeingAlert: ownerOnly(DECISIONS_REFUSED),
   // A karigar or staff member does not see the settlement flag (EP-19-S12, decision 4a).
   readJobSettlement: ownerOnly('Only the owner can see a job settlement.'),
   eraseCustomer: ownerOnly('Only the owner can erase a customer.'),
@@ -244,7 +279,11 @@ export const OPERATION_RULES = {
   readAccessReview: ownerOnly('Only the owner can run the access review.'),
   recordAccessReview: ownerOnly('Only the owner can run the access review.'),
   onboardStaff: ownerOnly('Only the owner can onboard staff.'),
-  upsertScale: ownerOnly('Only the owner can change the scales.'),
+  upsertScale: ownerOnly(SCALES_REFUSED),
+  createScale: ownerOnly(SCALES_REFUSED),
+  updateScale: ownerOnly(SCALES_REFUSED),
+  updateScaleStatus: ownerOnly(SCALES_REFUSED),
+  updateScaleAssignment: ownerOnly(SCALES_REFUSED),
   readSettings: { roles: SHOP_FLOOR, refusal: 'Only the owner and staff can read the shop rules.' },
   setSetting: ownerOnly(RULES_REFUSED),
   listSettingChanges: ownerOnly('Only the owner can see the history of the shop rules.'),

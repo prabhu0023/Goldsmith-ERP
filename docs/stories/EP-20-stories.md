@@ -184,7 +184,7 @@ Role note: stories where the server filters, creates, replays or pushes on its o
 ## EP-20-S8: Karigar can raise a problem on a job
 
 - **Story ID:** EP-20-S8
-- **Status:** Partial: AC4's owner `decisions` screen is still prototype until EP-32; the owner stream event and the EP-11-S4 `job_stopped` notice are tested (FU-EP20-05, EP-32). "Problem raised" (G26, proposed) is not emitted.
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map). The owner stream event and the EP-11-S4 `job_stopped` notice are tested. "Problem raised" (G26, proposed) is not emitted.
 - **Title:** Karigar can raise a problem on a job
 - **As a:** Karigar
 - **I want:** a "Raise a problem" button on my open job that asks "What is wrong" and stops the job until the owner starts it again

@@ -36,13 +36,14 @@ export const listLeads: Handler<typeof contract.listLeads> = async (tx, ctx, inp
          left join users u on u.shop_id = l.shop_id and u.id = l.taken_by
         where l.shop_id = $1 and l.arrived_at is not null and l.state = any($2::text[])
           and ($3::timestamptz is null or (l.arrived_at, l.id) > ($3::timestamptz, $4::uuid))
+          and ($6::text is null or l.broadcast_id = (select b.id from broadcasts b where b.shop_id = $1 and b.code = $6))
         order by l.arrived_at, l.id
         limit $5
      )
      select c.glance, c.worked, c.all_count,
             coalesce((select json_agg(p order by p.arrived_at, p.id) from page p), '[]'::json) as rows
        from counts c`,
-    [ctx.shop.shopId, statesOfTab(input.tab), after?.[0] ?? null, after?.[1] ?? null, pageSize + 1],
+    [ctx.shop.shopId, statesOfTab(input.tab), after?.[0] ?? null, after?.[1] ?? null, pageSize + 1, input.broadcastId ?? null],
   );
   const result = rows[0];
   const settings = await leadSlaSettings(tx.client, ctx.shop);

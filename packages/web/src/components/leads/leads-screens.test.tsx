@@ -9,7 +9,7 @@ import { blankRow } from './ItemsEditor';
 import { createLead, KnownCustomer, LeadCreate, LeadCreateView } from './LeadCreate';
 import type { LeadCreateViewProps } from './LeadCreate';
 import { LeadBody, LeadDrawer, MarkLostForm, markLeadLost, startWorkingLead } from './LeadDrawer';
-import { LeadInbox } from './LeadInbox';
+import { Inbox, LeadInbox } from './LeadInbox';
 import { leadFormInput, leadRefusal } from './lead-rows';
 import type { LeadDetail, LeadRow } from './lead-rows';
 const glanceTab = defineQuery({ op: 'listLeads', input: { tab: 'glance' } });
@@ -113,6 +113,18 @@ describe('leads inbox (EP-28-S6, S7)', () => {
     expect(html).toContain('Nothing here. Every lead has been looked at.');
     expect(html).toContain('Needs a glance · 0');
   });
+  it('EP-34-S9 AC5: opened with a broadcast, the inbox asks the server for that broadcast\'s leads and shows a removable chip', async () => {
+    const forBroadcast = defineQuery({ op: 'listLeads', input: { tab: 'glance', broadcastId: 'BC-2026-0001' } });
+    const { queries, fake } = await cacheWith([[forBroadcast, page([seedGlance[0]], { counts: { glance: 1, worked: 0, all: 1 } })]]);
+    const html = renderAs('Rajesh Verma', 'staff', <Inbox broadcastId="BC-2026-0001" />, { queries });
+    expect(html).toContain('Replies to BC-2026-0001');
+    expect(html).toContain('aria-label="Show all leads"');
+    expect(html).toContain('LD-2026-207');
+    expect(html).not.toContain('LD-2026-208');
+    expect(fake.callsOf('listLeads').every((c) => (c.input as { broadcastId?: string }).broadcastId === 'BC-2026-0001')).toBe(true);
+    const plain = await cacheWith([[glanceTab, page(seedGlance)]]);
+    expect(renderAs('Rajesh Verma', 'staff', <Inbox />, { queries: plain.queries })).not.toContain('Replies to');
+  });
   it('S6 AC4: a first page with more behind it offers Load more', async () => {
     const { queries } = await cacheWith([[glanceTab, page(seedGlance, { nextCursor: 'next' })]]);
     expect(renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries })).toContain('Load more');
@@ -161,6 +173,14 @@ describe('lead drawer (EP-28-S3 AC5, S4 AC4, S10, S11)', () => {
     expect(body).not.toContain('Start working');
     expect(body).not.toContain('limit passed');
   });
+  it('EP-30: an opened lead and one being worked offer "Convert this lead"; one that needs a glance or is lost does not', () => {
+    for (const state of ['opened', 'being_worked', 'converted'] as const) {
+      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).toContain('Convert this lead');
+    }
+    for (const state of ['needs_glance', 'lost'] as const) {
+      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).not.toContain('Convert this lead');
+    }
+  });
   it('a converted or lost lead offers neither action and a lost one shows its reason', () => {
     expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'converted' })} />)).not.toContain('Mark lost');
     const lost = renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'lost', lostReason: 'bought elsewhere' })} />);
@@ -204,7 +224,7 @@ describe('lead drawer (EP-28-S3 AC5, S4 AC4, S10, S11)', () => {
     await flush();
     expect(fake.callsOf('listLeads')).toHaveLength(2);
     expect(fake.callsOf('readLead')).toHaveLength(2);
-    expect(startWorkingLead.affects?.({ leadId: 'x' }, undefined).map((r) => r.op)).toEqual(['listLeads', 'readLead', 'readRailBadges', 'readLateLeads']);
+    expect(startWorkingLead.affects?.({ leadId: 'x' }, undefined).map((r) => r.op)).toEqual(['listLeads', 'readLead', 'readRailBadges', 'readLateLeads', 'readLeadRouting']);
   });
 });
 const view = (over: Partial<LeadCreateViewProps> = {}): LeadCreateViewProps => ({

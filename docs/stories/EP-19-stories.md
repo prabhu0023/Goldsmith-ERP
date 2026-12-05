@@ -234,7 +234,7 @@ Role note: stories where the server creates, refuses, derives, schedules or push
 ## EP-19-S10: Owner can see overdue jobs on Decisions
 
 - **Story ID:** EP-19-S10
-- **Status:** Partial: Read Overdue jobs and the card are built; the `decisions` page around the card is still the EP-32 prototype (FU-079).
+- **Status:** Done (tests: docs/setup/decisions.md, acceptance map)
 - **Title:** Owner can see overdue jobs on Decisions
 - **As a:** Owner
 - **I want:** a Read Overdue jobs summary that returns the count of jobs past their agreed date and, per job, the karigar, days over and whether a reminder was sent, shown on `decisions` under "RUNNING LATE" with "See tracker"

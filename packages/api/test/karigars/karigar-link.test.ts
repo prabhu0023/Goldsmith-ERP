@@ -2,6 +2,7 @@
 import { KARIGAR_MESSAGES, USER_MESSAGES } from '@goldsmith/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
+import { addSpecialtyList } from '../reference/reference-test-helpers.js';
 import { newUser } from '../support/api-harness.js';
 import { refused, userRow } from '../users/user-test-helpers.js';
 import {
@@ -20,6 +21,7 @@ describeDb('give a karigar portal access (EP-16-S6)', () => {
     (await h.pool.query('select * from users where shop_id = $1 and karigar_id = $2', [h.shop.shopId, karigarId])).rows;
   beforeAll(async () => {
     h = await startKarigarHarness();
+    await addSpecialtyList(h.pool, h.shop);
   });
   afterAll(async () => {
     await h?.close();

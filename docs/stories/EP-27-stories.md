@@ -9,7 +9,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S1: System can store scrap requests with their states
 
 - **Story ID:** EP-27-S1
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** System can store scrap requests with their states
 - **As a:** System
 - **I want:** the `scrap_requests` table from EP-02-S10 to hold one row per request with id (`SR-` prefix), piece id, reason, requested by (user id), requested at (UTC), status (`pending`, `scrapped`, `declined`), decided by (user id) and decided at, with at most one `pending` request per piece
@@ -34,7 +34,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S2: Staff can request scrap for an in-stock piece with a reason
 
 - **Story ID:** EP-27-S2
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** Staff can request scrap for an in-stock piece with a reason
 - **As a:** Staff
 - **I want:** to press "Ask to scrap" in the piece drawer on `stock`, read that the piece comes off the floor while the owner decides and that its pure gold goes back to the metal pool, type why under "Why scrap it", and press "Send to the owner"
@@ -59,7 +59,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S3: System can refuse a scrap request for a non-stock piece
 
 - **Story ID:** EP-27-S3
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** System can refuse a scrap request for a non-stock piece
 - **As a:** System
 - **I want:** Create Scrap request to lock the piece row and refuse, as a whole, any piece whose state is not `in_stock`, with "{tag} is not in stock."
@@ -84,7 +84,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S4: System can park a requested piece with the owner
 
 - **Story ID:** EP-27-S4
-- **Status:** Not started
+- **Status:** Partial: AC1 asks for `prevStatus` `in_stock`; the database check allows it only on a stopped piece, so it stays empty and the earlier state is the transition's `from_status` (FU-EP27-01). The rest is built. Tests: docs/setup/scrap.md, acceptance map.
 - **Title:** System can park a requested piece with the owner
 - **As a:** System
 - **I want:** Create Scrap request to move the piece from `in_stock` to `with_owner` through Update Piece state, keeping `prevStatus` `in_stock`, in the same transaction as the request row
@@ -109,7 +109,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S5: Owner can see pending scrap requests with days in stock and pure gold
 
 - **Story ID:** EP-27-S5
-- **Status:** Not started
+- **Status:** Partial: the detail, the pending list and the owner's reads are built; the card on `decisions` waits for EP-32 (FU-EP27-04). Tests: docs/setup/scrap.md, acceptance map.
 - **Title:** Owner can see pending scrap requests with days in stock and pure gold
 - **As a:** Owner
 - **I want:** a List Pending scrap requests read, shown as the card "1 piece to be marked as scrap" on `decisions` and as the list and detail on `scrap-decision`, with piece name, tag, purity, days in stock, gross on the scale, stones, pure gold, requester, how long ago they asked and the reason
@@ -134,7 +134,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S6: Owner can mark a piece scrapped and credit its gold to the pool
 
 - **Story ID:** EP-27-S6
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** Owner can mark a piece scrapped and credit its gold to the pool
 - **As a:** Owner
 - **I want:** to press "Mark it scrapped" on `scrap-decision`, after which the server, in one transaction, locks the request and piece, sets the request to `scrapped`, moves the piece from `with_owner` to `scrapped`, and calls EP-18's Post Recovery to credit the piece's net gold to the pool as a `recovered` entry referencing the piece and the request
@@ -159,7 +159,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S7: Owner can decline a scrap request and return the piece to stock
 
 - **Story ID:** EP-27-S7
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** Owner can decline a scrap request and return the piece to stock
 - **As a:** Owner
 - **I want:** to press "Decline, keep it in stock" on `scrap-decision`, after which the server sets the request to `declined` and moves the piece from `with_owner` back to its `prevStatus` `in_stock`
@@ -184,7 +184,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S8: System can void open edits on a scrapped piece
 
 - **Story ID:** EP-27-S8
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** System can void open edits on a scrapped piece
 - **As a:** System
 - **I want:** the mark-scrapped transaction to call the EP-25-S11 Void open edits function for the piece, with void reason `scrapped`, after the piece moves to `scrapped`
@@ -209,7 +209,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S9: Owner can start a scrap from the "Melt and remake" action on the ageing alert
 
 - **Story ID:** EP-27-S9
-- **Status:** Not started
+- **Status:** Partial: the aged list, the pick list and one request per piece are built; the "Melt and remake" button and the ageing alert are EP-32, so AC5 waits for it (FU-EP27-04, FU-057). Tests: docs/setup/scrap.md, acceptance map.
 - **Title:** Owner can start a scrap from the "Melt and remake" action on the ageing alert
 - **As a:** Owner
 - **I want:** "Melt and remake" on the "GOLD SITTING TOO LONG" alert to open a list of the aged `in_stock` pieces, oldest first, where I pick one or more, give one reason, and land on `scrap-decision` for each new request so I can mark it scrapped at once
@@ -234,7 +234,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S10: System can push scrap requests and decisions live
 
 - **Story ID:** EP-27-S10
-- **Status:** Not started
+- **Status:** Partial: the pushes of a request, a decline and a scrap and the web refetch are built (AC2 to AC5 are met); AC1 names the card "1 piece to be marked as scrap" on `decisions`, which is EP-32 (FU-EP27-04): the owner's `decisions` reads refetch on "Scrap requested" but no card draws it yet. Tests: docs/setup/scrap.md, acceptance map.
 - **Title:** System can push scrap requests and decisions live
 - **As a:** System
 - **I want:** to publish "Scrap requested" after a request commits and "Piece scrapped" (with outcome `scrapped` or `declined`) after a decision commits, each with request id, piece id, tag number, piece version and outcome, to Owner and Staff connections only
@@ -246,7 +246,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
   4. Given the decision transaction rolls back, when it ends, then neither "Piece scrapped" nor "Metal pool changed" is sent (EP-07-S1).
   5. Given a karigar is connected on the portal, when any scrap event is published, then they receive nothing.
 - **Rules enforced on the server:** Events publish only after commit (EP-07-S1), stamped with sequence number, entity id and version (EP-07-S2). The audience is Owner and Staff; karigars are excluded by the permission filter (EP-07-S5). The payload carries no reason text and no requester name, which screens read through the normal reads. Both events are proposed in G26 and are added to the EP-07 registry by this story.
-- **Live events emitted / consumed:** Emitted: "Scrap requested" (proposed, G26; consumers EP-32, EP-22); "Piece scrapped" (proposed, G26; consumers EP-22, EP-32). "Metal pool changed" is emitted by EP-18-S12, not here. Consumed: none on the server.
+- **Live events emitted / consumed:** Emitted: "Scrap requested" (`scrap.requested`, G26, added by the owner's approval; consumers EP-32, EP-22); "Scrap request declined" (`scrap.declined`, G26, approved; consumers EP-22, EP-32); "Piece scrapped" (`piece.scrapped`, EP-22; consumers EP-22, EP-32). The decline has its own event, so "Piece scrapped" is sent only for a scrap. "Metal pool changed" is emitted by EP-18-S12, not here. Consumed: none on the server.
 - **Audit entry written:** No. Each request and decision writes its own entry.
 - **Data changes:** None in the product database. Adds both events to the EP-07 registry and to the client event-to-read map for the pending scrap list, the scrap request, the stock list, the piece and the floor total (EP-08-S8).
 - **UI reference:** No screen of its own. Effects show on routes `decisions`, `scrap-decision` and `stock`.
@@ -259,7 +259,7 @@ Role note: stories where the server stores, checks, locks, credits or audits on 
 ## EP-27-S11: System can audit every request and decision
 
 - **Story ID:** EP-27-S11
-- **Status:** Not started
+- **Status:** Done (tests: docs/setup/scrap.md, acceptance map)
 - **Title:** System can audit every request and decision
 - **As a:** System
 - **I want:** to write an append-only audit entry in the same transaction as each scrap request (`scrap_requested`, a new kind), each mark-scrapped (`scrap_marked`) and each decline (`scrap_declined`), with actor, role, time, request id, piece tag, reason and pure gold
@@ -292,4 +292,4 @@ Copied from the epic's section 17. Not answered here.
 - Is the credited figure the tag net, or a re-weighed figure after melting, and who records any melting loss? (EP-27-S6)
 - Can a staff member withdraw a pending request? (EP-27-S1, S2)
 - Must the owner give a reason when declining? (EP-27-S7)
-- G26: should "Scrap requested" and "Piece scrapped" be added to the live event catalogue? (EP-27-S10)
+- G26: should "Scrap requested" and "Piece scrapped" be added to the live event catalogue? (EP-27-S10) Answered by the owner: "Piece scrapped" exists (EP-22), and "Scrap requested" and "Scrap request declined" are added (EP-27-S10).

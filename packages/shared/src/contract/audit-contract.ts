@@ -84,6 +84,12 @@ export const OPERATION_AUDIT_KINDS = {
   readLead: null,
   startWorkingLead: ['lead_work_started'],
   readLateLeads: null,
+  // EP-30: reading a lead's routes and matches writes nothing.
+  readLeadRouting: null,
+  listLeadLineMatches: null,
+  // EP-30-S9: a link and an unlink each write one line entry (the make route is on createOrderCopyAndJob).
+  linkLeadLineToStock: ['line_linked_stock'],
+  unlinkLeadLine: ['line_unlinked'],
   // EP-29: keeping a lead and closing it as not an order.
   confirmLead: ['lead_confirmed'],
   markLeadNotAnOrder: ['lead_not_an_order'],
@@ -136,6 +142,14 @@ export const OPERATION_AUDIT_KINDS = {
   // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22) and one
   // edit_voided per open edit proposal on a piece sold (EP-25-S11, EP-26-S8).
   stockOut: ['stock_out', 'piece_state_changed', 'edit_voided'],
+  // EP-27: a request writes its own entry plus the piece's move to with_owner (EP-22); the reads write none.
+  requestScrap: ['scrap_requested', 'piece_state_changed'],
+  readScrapRequest: null,
+  listPendingScrapRequests: null,
+  // EP-27: scrapping writes its own entry, the piece's move (EP-22) and one edit_voided per open edit it voids; a decline writes its entry and the move back.
+  ownerScrap: ['scrap_marked', 'piece_state_changed', 'edit_voided'],
+  ownerDeclineScrap: ['scrap_declined', 'piece_state_changed'],
+  listAgedPieces: null,
   listSellers: null,
   listStockOuts: null,
   readStockOut: null,
@@ -148,6 +162,11 @@ export const OPERATION_AUDIT_KINDS = {
   readCustodySummary: null,
   readGoldWithKarigar: null,
   listScales: null,
+  // EP-14: register and edit write one entry each; a retire or a reactivation writes its own kind. A save of the stored values writes none.
+  createScale: ['scale_added'],
+  updateScale: ['scale_edited'],
+  updateScaleStatus: ['scale_retired', 'scale_reactivated'],
+  updateScaleAssignment: ['scale_assigned'],
   readMyLastScale: null,
   setMyLastScale: null,
   computeCeiling: null,
@@ -170,6 +189,8 @@ export const OPERATION_AUDIT_KINDS = {
   listReference: null,
   reserveTagNumber: null,
   checkHuid: null,
+  createReferenceEntry: ['reference_entry_added'],
+  updateReferenceEntry: ['reference_entry_renamed', 'reference_entry_reordered', 'reference_entry_retired', 'reference_entry_reactivated'],
   createDesign: ['design_added'],
   updateDesign: ['design_edited', 'design_retired'],
   setPieceDesign: ['piece_design_set'],
@@ -195,8 +216,33 @@ export const OPERATION_AUDIT_KINDS = {
   // The owner's wish senders and messages (EP-33-S13 AC3); a new message version is registered with EP-12.
   updateWishSenders: ['wish_sender_changed'],
   updateWishTemplate: ['wish_template_changed', 'whatsapp_template_registered'],
-  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached.
-  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached'],
+  // Broadcasts (EP-34): counts, templates, the piece picker, drafts and the preview write nothing;
+  // draft edits are not audited (S5). Sends, schedules and showcases add their kinds in later stories.
+  countAudience: null,
+  listBroadcastTemplates: null,
+  listShareablePieces: null,
+  createBroadcastDraft: null,
+  updateBroadcastDraft: null,
+  readBroadcastDraft: null,
+  readLatestBroadcast: null,
+  readBroadcastPreview: null,
+  // A send writes broadcast_sent; scheduling and cancelling a schedule write broadcast_scheduled (EP-34-S7, S10).
+  sendBroadcast: ['broadcast_sent'],
+  scheduleBroadcast: ['broadcast_scheduled'],
+  cancelScheduledBroadcast: ['broadcast_scheduled'],
+  readBroadcastStatus: null,
+  createBroadcastFromAgeingAlert: null,
+  // A showcase draft sends nothing; sending one writes showcase_sent (an audience send also writes broadcast_sent through startBroadcast) (EP-34-S12, S13).
+  createShowcaseDraft: null,
+  updateShowcaseDraft: null,
+  readShowcaseDraft: null,
+  sendShowcase: ['showcase_sent', 'broadcast_sent'],
+  // A public link is made or revoked with the showcase code and link sequence only, never the token (EP-34-S14a).
+  createShowcaseLink: ['showcase_link_created'],
+  revokeShowcaseLink: ['showcase_link_revoked'],
+  listOptedInCustomers: null,
+  // Order copies and karigar jobs (EP-19-S14). A reference image attached at send writes file_attached; a send for a lead line (EP-30) also writes line_routed_make.
+  createOrderCopyAndJob: ['order_copy_job_created', 'file_attached', 'line_routed_make'],
   readJob: null,
   readSuggestedGold: null,
   acceptJob: ['job_accepted'],
@@ -234,6 +280,11 @@ export const OPERATION_AUDIT_KINDS = {
   clearProblem: ['problem_cleared', 'piece_state_changed'],
   listOpenProblems: null,
   readProblemsOn: null,
+  readOwnerQueue: null,
+  readWentThroughToday: null,
+  readGoldLocations: null,
+  listKarigarsWorstFirst: null,
+  readAgeingAlert: null,
   // Staff Today home (EP-31): reads, not audited.
   readTodayCards: null,
   readShowcaseFigures: null,
@@ -270,6 +321,12 @@ export const AUDIT_EXEMPT_OPERATIONS: Readonly<Partial<Record<OperationName, str
   reserveTagNumber: "moves the shop's tag counter only; no shop record changes until a tag is saved (EP-15-S6)",
   markNotificationRead:
     'marks one of the caller\'s own notices read; delivery state on an operational record, not a business change (EP-11 epic section 13)',
+  createBroadcastDraft: 'a draft sends nothing and is not audited; the send and the schedule are (EP-34-S5)',
+  updateBroadcastDraft: 'a draft edit sends nothing and is not audited; the send and the schedule are (EP-34-S5)',
+  createShowcaseDraft: 'a draft sends nothing and is not audited; the send is, as showcase_sent (EP-34-S12)',
+  updateShowcaseDraft: 'a draft edit sends nothing and is not audited; the send is, as showcase_sent (EP-34-S12)',
+  createBroadcastFromAgeingAlert:
+    'a draft sends nothing and is not audited; the send is, as broadcast_sent with the piece ids (EP-34-S15)',
   createClientErrorReport: 'operational telemetry, not a business change (EP-37 epic section 9)',
   createClientTiming: 'operational telemetry, not a business change (EP-37 epic section 9)',
   setMyLastScale:

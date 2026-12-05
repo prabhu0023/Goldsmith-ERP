@@ -4,6 +4,7 @@ import { withTransaction } from '../../src/db/transaction.js';
 import { updateKarigarWastage } from '../../src/karigars/update-karigar-wastage.js';
 import type { OperationCtx } from '../../src/pipeline/registry.js';
 import { describeDb } from '../db/db-test-helpers.js';
+import { addSpecialtyList } from '../reference/reference-test-helpers.js';
 import { SERVER_NOW } from '../support/api-harness.js';
 import {
   auditEntries,
@@ -17,6 +18,7 @@ describeDb('karigar audit (EP-16-S13)', () => {
   let h: KarigarHarness;
   beforeAll(async () => {
     h = await startKarigarHarness();
+    await addSpecialtyList(h.pool, h.shop);
   });
   afterAll(async () => {
     await h?.close();

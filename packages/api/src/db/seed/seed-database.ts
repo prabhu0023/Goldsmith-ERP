@@ -552,6 +552,9 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
           route_kind: item.route?.kind ?? null,
           route_piece_id: item.route?.kind === 'stock' ? ref('piece', item.route.pieceId) : null,
           route_job_id: item.route?.kind === 'make' ? ref('job', item.route.jobId) : null,
+          // A seeded route is stamped with the lead's arrival and its taker (EP-30-S1).
+          routed_at: item.route === null ? null : time(l.arrivedAt),
+          routed_by: item.route === null ? null : takenBy,
         });
       }
       for (const [position, f] of l.fields.entries()) {
@@ -696,6 +699,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         piece_id: ref('piece', sr.pieceId),
         reason: sr.reason,
         requested_by_name: sr.requestedBy,
+        requested_by_id: userByName.get(sr.requestedBy) ?? null,
         requested_at: time(sr.requestedAt),
         status: sr.status,
         decided_at: time(sr.decidedAt),

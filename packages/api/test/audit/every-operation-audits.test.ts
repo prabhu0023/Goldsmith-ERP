@@ -153,6 +153,22 @@ const gateShop = async (h: Ctx, name: string, grossG: string) => {
       .version;
   return { staff, owner, version };
 };
+/** A broadcast draft to one opted-in customer with an approved template, for the send and schedule cases (EP-34). */
+const broadcastDraftCase = async (h: Ctx, label: string) => {
+  const group = `Wholesale`;
+  const { id } = await addCustomer(h, { name: `Audit ${label}`, phone: phone(), optedIn: true, group });
+  await h.pool.query(
+    `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+    [h.shop.shopId, id],
+  );
+  await h.pool.query(
+    `insert into whatsapp_templates (shop_id, name, purpose, language, body, status, created_at, updated_at)
+     values ($1, 'broadcast_new', 'broadcast', 'en', 'Namaste {{1}}', 'approved', now(), now()) on conflict do nothing`,
+    [h.shop.shopId],
+  );
+  const res = await h.call('createBroadcastDraft', { audience: group, templateId: 'new' }, { session: h.session });
+  return { code: res.body.id as string };
+};
 const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadLost(h) {
     await addLead(h.pool, h.shop, { code: 'LD-2026-601', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
@@ -174,6 +190,26 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async markLeadNotAnOrder(h) {
     await addLead(h.pool, h.shop, { code: 'LD-2026-631', state: 'needs_glance', arrivedAt: '2026-11-21T09:00:00Z' });
     return () => h.call('markLeadNotAnOrder', { leadId: 'LD-2026-631' }, { session: h.session });
+  },
+  async linkLeadLineToStock(h) {
+    const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-641', state: 'opened', arrivedAt: '2026-11-21T09:00:00Z' });
+    await insertScoped(h.pool, h.shop, 'lead_items', { lead_id: leadId, position: 0, name: 'Kundan Choker', qty: 1 });
+    await addPiece(h.pool, h.shop, 'TAG-8841');
+    return () => h.call('linkLeadLineToStock', { leadId: 'LD-2026-641', lineNo: 0, tagNo: 'TAG-8841' }, { session: h.session });
+  },
+  async unlinkLeadLine(h) {
+    const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-651', state: 'converted', arrivedAt: '2026-11-21T09:00:00Z' });
+    const pieceId = await addPiece(h.pool, h.shop, 'TAG-8842');
+    await insertScoped(h.pool, h.shop, 'lead_items', {
+      lead_id: leadId,
+      position: 0,
+      name: 'Kundan Choker',
+      qty: 1,
+      route_kind: 'stock',
+      route_piece_id: pieceId,
+      routed_at: new Date('2026-11-21T10:00:00Z'),
+    });
+    return () => h.call('unlinkLeadLine', { leadId: 'LD-2026-651', lineNo: 0 }, { session: h.session });
   },
   async retryJobRun(h) {
     await h.pool.query(
@@ -226,6 +262,20 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     return () =>
       h.call('stockOut', { tagNos: ['TAG-9201'], reference: 'REF-1', invoiceNo: 'INV-2026-0901' }, { session: h.session });
   },
+  async requestScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9202');
+    return () => h.call('requestScrap', { tagNo: 'TAG-9202', reason: '108 days unsold.' }, { session: h.session });
+  },
+  async ownerScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9203');
+    const request = await h.call('requestScrap', { tagNo: 'TAG-9203', reason: '108 days unsold.' }, { session: h.session });
+    return () => h.asOwner('ownerScrap', { requestId: request.body.id as string });
+  },
+  async ownerDeclineScrap(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9204');
+    const request = await h.call('requestScrap', { tagNo: 'TAG-9204', reason: '108 days unsold.' }, { session: h.session });
+    return () => h.asOwner('ownerDeclineScrap', { requestId: request.body.id as string });
+  },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
   },
@@ -261,6 +311,59 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     );
     return () => h.call('sendWishes', { items: [{ customerId: code, occasion: 'birthday' }] }, { session: h.session });
   },
+  async sendBroadcast(h) {
+    const { code } = await broadcastDraftCase(h, 'send');
+    return () => h.call('sendBroadcast', { broadcastId: code, version: 1 }, { session: h.session, idempotencyKey: 'audit-send-broadcast' });
+  },
+  async scheduleBroadcast(h) {
+    const { code } = await broadcastDraftCase(h, 'schedule');
+    return () => h.call('scheduleBroadcast', { broadcastId: code, version: 1, sendAt: '2026-12-01T18:00' }, { session: h.session });
+  },
+  async cancelScheduledBroadcast(h) {
+    const { code } = await broadcastDraftCase(h, 'cancel');
+    expect((await h.call('scheduleBroadcast', { broadcastId: code, version: 1, sendAt: '2026-12-01T18:00' }, { session: h.session })).status).toBe(200);
+    return () => h.call('cancelScheduledBroadcast', { broadcastId: code }, { session: h.session });
+  },
+  async sendShowcase(h) {
+    const { id, code } = await addCustomer(h, { name: 'Audit showcase', phone: phone(), optedIn: true, group: 'Wholesale' });
+    await h.pool.query(
+      `insert into consent_events (shop_id, customer_id, kind, source, at) values ($1, $2, 'opt_in', 'counter', '2026-01-01T00:00:00Z')`,
+      [h.shop.shopId, id],
+    );
+    await h.pool.query(
+      `insert into whatsapp_templates (shop_id, name, purpose, language, body, secret_variables, status, created_at, updated_at)
+       values ($1, 'broadcast_showcase_pieces', 'broadcast', 'en', 'Namaste {{1}}\nSee the pieces: {{2}}', '{2}', 'approved', now(), now())
+       on conflict do nothing`,
+      [h.shop.shopId],
+    );
+    // The audit shop outlives a run, so the tag is new each time.
+    const tag = `TAG-92${String(Date.now()).slice(-7)}`;
+    await addPiece(h.pool, h.shop, tag);
+    const draft = await h.call('createShowcaseDraft', { pieceIds: [tag] }, { session: h.session });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    return () =>
+      h.call(
+        'sendShowcase',
+        { showcaseId: draft.body.id, version: 1, to: { kind: 'one', customerId: code } },
+        { session: h.session, idempotencyKey: 'audit-send-showcase' },
+      );
+  },
+  async createShowcaseLink(h) {
+    // The audit shop outlives a run, so the tag is new each time.
+    const tag = `TAG-93${String(Date.now()).slice(-7)}`;
+    await addPiece(h.pool, h.shop, tag);
+    const draft = await h.call('createShowcaseDraft', { pieceIds: [tag] }, { session: h.session });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    return () => h.call('createShowcaseLink', { showcaseId: draft.body.id, version: 1 }, { session: h.session });
+  },
+  async revokeShowcaseLink(h) {
+    const tag = `TAG-94${String(Date.now()).slice(-7)}`;
+    await addPiece(h.pool, h.shop, tag);
+    const draft = await h.call('createShowcaseDraft', { pieceIds: [tag] }, { session: h.session });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    expect((await h.call('createShowcaseLink', { showcaseId: draft.body.id, version: 1 }, { session: h.session })).status).toBe(200);
+    return () => h.call('revokeShowcaseLink', { showcaseId: draft.body.id }, { session: h.session });
+  },
   async updateWishSenders(h) {
     await addSenders(h.pool, h.shop);
     const setup = await h.asOwner('readWishSetup', {});
@@ -293,6 +396,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       h.asOwner('decideDeletionRequest', { requestId: recorded.body.id, version: 1, decision: 'refuse', reason: 'Order still open' });
   },
   async onboardKarigar(h) {
+    await addEntry(h.pool, h.shop, 'specialties', { code: 'SPC-601', name: 'Temple' });
     return () =>
       h.asOwner('onboardKarigar', {
         name: 'Ravi Achari',
@@ -303,6 +407,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       });
   },
   async updateKarigarDetails(h) {
+    await addEntry(h.pool, h.shop, 'specialties', { code: 'SPC-602', name: 'Meenakari' });
     await addKarigar(h.pool, h.shop, 'KG-71');
     return () =>
       h.asOwner('updateKarigarDetails', {
@@ -370,6 +475,28 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       [h.shop.shopId, karigarId],
     );
     return () => h.asOwner('createReturnEntry', { jobId: 'MO-2026-603', amountG: '2.5000' });
+  },
+  async createScale(h) {
+    return () => h.asOwner('createScale', { name: 'Audit balance', readability: '0.001', capacity: '200' });
+  },
+  async updateScale(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-1', name: 'Audit scale 1', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScale', { scaleId: 'SC-AUD-1', version: 1, name: 'Audit scale one', readability: '0.001', capacity: '200' });
+  },
+  async updateScaleStatus(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-2', name: 'Audit scale 2', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScaleStatus', { scaleId: 'SC-AUD-2', version: 1, status: 'retired' });
+  },
+  async updateScaleAssignment(h) {
+    await insertScoped(h.pool, h.shop, 'scales', { code: 'SC-AUD-3', name: 'Audit scale 3', readability_units: 10, capacity_units: 2_000_000 });
+    return () => h.asOwner('updateScaleAssignment', { scaleId: 'SC-AUD-3', version: 1, counterKey: 'Counter 2' });
+  },
+  async createReferenceEntry(h) {
+    return () => h.asOwner('createReferenceEntry', { list: 'categories', name: 'Audit Vanki 604' });
+  },
+  async updateReferenceEntry(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-605', name: 'Audit Kada 605' });
+    return () => h.asOwner('updateReferenceEntry', { list: 'categories', entryId: 'CAT-605', version: 1, name: 'Audit Kada pair 605' });
   },
   async createDesign(h) {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });

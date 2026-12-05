@@ -18,6 +18,7 @@ const sourceIcon: Record<LeadSource, typeof Mail> = { whatsapp: MessageCircle, e
  */
 export function LeadInbox() {
   const { can } = useSession();
+  const { route } = useNavigation();
   if (!can('listLeads')) {
     return (
       <div>
@@ -28,16 +29,18 @@ export function LeadInbox() {
       </div>
     );
   }
-  return <Inbox />;
+  return <Inbox broadcastId={route.params?.broadcastId} />;
 }
-function Inbox() {
+/** The inbox; `broadcastId` lists only the leads that answer that broadcast (EP-34-S9 AC5). */
+export function Inbox({ broadcastId }: { broadcastId?: string }) {
   const { go, route } = useNavigation();
   const { can } = useSession();
   const [tab, setTab] = useState<LeadTab>('glance');
   const [selected, setSelected] = useState<string | null>(route.params?.leadId ?? null);
-  const list = usePagedQuery({ op: 'listLeads', input: { tab } });
+  const input = { tab, ...(broadcastId ? { broadcastId } : {}) };
+  const list = usePagedQuery({ op: 'listLeads', input });
   // The first page's entry: it carries the three tab totals.
-  const first = useQuery(defineQuery({ op: 'listLeads', input: { tab } }));
+  const first = useQuery(defineQuery({ op: 'listLeads', input }));
   const counts = first.data?.counts;
   return (
     <div>
@@ -70,6 +73,14 @@ function Inbox() {
         ))}
         <span className="ml-auto pb-2 text-[13px] text-ink-4">Oldest first</span>
       </div>
+      {broadcastId && (
+        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold bg-gold-soft py-1 pl-3 pr-1 text-sm font-semibold text-gold-ink">
+          <span>Replies to {broadcastId}</span>
+          <button type="button" aria-label="Show all leads" onClick={() => go('leads')} className="rounded-full px-2 py-1 hover:bg-surface">
+            ×
+          </button>
+        </p>
+      )}
       <QueryBoundary label="leads" query={pagedBoundaryQuery(list)}>
         {list.items.length === 0 ? (
           <Card>

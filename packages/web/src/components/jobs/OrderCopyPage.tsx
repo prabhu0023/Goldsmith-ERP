@@ -1,11 +1,14 @@
-import { gramsToUnits, isOverPool, JOB_MESSAGES, unitsToGrams } from '@goldsmith/shared';
-import type { OperationInput } from '@goldsmith/shared';
+import { addShopDays, gramsToUnits, isOverPool, JOB_MESSAGES, LEAD_ROUTE_MESSAGES, unitsToGrams } from '@goldsmith/shared';
+import type { OperationInput, OperationResult } from '@goldsmith/shared';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useAction } from '../../query/use-action';
 import { usePagedQuery } from '../../query/use-paged-query';
+import { defineQuery } from '../../query/query-client';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
+import { LeadPhotos } from '../leads/LeadDrawer';
+import { leadRoutingQuery } from '../leads/lead-routing-queries';
 import { KarigarPicker } from '../people/KarigarPicker';
 import { poolBalanceQuery } from '../pool/pool-queries';
 import { CategoryPicker, PurityPicker, StylePicker } from '../reference/ReferencePicker';
@@ -82,8 +85,14 @@ export function orderCopyErrors(v: OrderCopyValues): Partial<Record<keyof OrderC
   if (qty === null || qty < 1) found.qty = JOB_MESSAGES.qtyRequired;
   return found;
 }
+/** The lead line a send makes (EP-30-S5): the lead code, the zero-based line, the lead's photos. */
+export interface LeadSend {
+  leadId: string;
+  lineNo: number;
+  referenceImageFileIds?: string[];
+}
 /** The send as the server takes it. The gold issued is what was typed, never the hint (FR-19-4). */
-export function orderCopyInput(v: OrderCopyValues): OperationInput<'createOrderCopyAndJob'> {
+export function orderCopyInput(v: OrderCopyValues, lead?: LeadSend): OperationInput<'createOrderCopyAndJob'> {
   return {
     title: v.title.trim(),
     brief: v.brief.trim(),
@@ -98,6 +107,8 @@ export function orderCopyInput(v: OrderCopyValues): OperationInput<'createOrderC
     karigarId: v.karigarId,
     dueDate: v.dueDate,
     goldIssuedG: v.goldIssuedG.trim(),
+    ...(lead ? { leadId: lead.leadId, lineNo: lead.lineNo } : {}),
+    ...(lead?.referenceImageFileIds?.length ? { referenceImageFileIds: lead.referenceImageFileIds } : {}),
   };
 }
 /** Where a refusal shows: under its field when the form has one, else beside "Send the order copy". */
@@ -118,13 +129,92 @@ export function suggestionInput(v: OrderCopyValues): { karigarId: string; qty: n
 export const suggestionHint = (s: { suggestedG: string; targetG: string; allowanceBp: number }): string =>
   `${s.suggestedG} g suggested · ${s.targetG} g target + ${bpPercent(s.allowanceBp)}% wastage`;
 /**
- * `order-copy` without a lead (EP-19-S3, S4): build the order copy, pick the karigar and date,
+ * `order-copy` (EP-19-S3, S4, EP-30-S5). With a `leadId` and `lineNo` it is the make route of a lead
+ * line; without a lead: build the order copy, pick the karigar and date,
  * type the gold issued, send. With a `designId` param it opens as a reorder draft (S13).
  */
 export function OrderCopyPage() {
   const { route } = useNavigation();
   const designId = route.params?.designId;
+  const leadId = route.params?.leadId;
+  const lineNo = route.params?.lineNo;
+  if (leadId) return <LeadOrderCopy leadId={leadId} lineNo={lineNo !== undefined && /^\d+$/.test(lineNo) ? Number(lineNo) : null} />;
   return designId ? <ReorderDraftForm designId={designId} /> : <OrderCopyForm initial={EMPTY_ORDER_COPY} />;
+}
+type RoutingLead = OperationResult<'readLeadRouting'>['lead'];
+type RoutingLine = RoutingLead['lines'][number];
+/** The lead's own title up to the first " · ": "Sharma · haram" reads "Sharma". */
+const titleHead = (title: string): string => title.split(' · ')[0];
+/**
+ * The form's first values for a lead line (EP-30-S5 AC1): the line name as title, "{name} · {style}. "
+ * as the start of the brief, the line's quantity and approximate weight, and a due date three days
+ * before the customer needs it, when there is a date. Nothing else is guessed.
+ */
+export function valuesFromLeadLine(lead: Pick<RoutingLead, 'neededBy'>, line: RoutingLine): OrderCopyValues {
+  const name = line.name ?? '';
+  return {
+    ...EMPTY_ORDER_COPY,
+    title: name,
+    brief: `${name}${line.style ? ` · ${line.style}` : ''}. `,
+    qty: line.qty === null ? '' : String(line.qty),
+    targetGrossG: line.approxWeightG ?? '',
+    dueDate: lead.neededBy ? addShopDays(lead.neededBy, -3) : '',
+  };
+}
+/** "From the Sharma lead · 2 × Kundan Choker, Kundan · this becomes a job on the karigar’s phone". */
+export const leadOrderCopySubtitle = (lead: Pick<RoutingLead, 'title'>, line: RoutingLine): string =>
+  `From the ${titleHead(lead.title)} lead · ${line.qty ?? 1} × ${line.name ?? ''}${line.style ? `, ${line.style}` : ''} · this becomes a job on the karigar’s phone`;
+/** `order-copy` from one line of a lead: reads the lead's lines and photos, then shows the form (EP-30-S5). */
+export function LeadOrderCopy({ leadId, lineNo }: { leadId: string; lineNo: number | null }) {
+  const { go } = useNavigation();
+  const routing = useQuery(leadRoutingQuery(leadId));
+  const detail = useQuery(defineQuery({ op: 'readLead', input: { leadId } }));
+  const lead = routing.data?.lead;
+  const line = lead && lineNo !== null ? lead.lines.find((l) => l.lineNo === lineNo) : undefined;
+  const back = (
+    <Button variant="quiet" onClick={() => go('lead-convert', { leadId })} className="mb-2 -ml-3">
+      Back to the lead
+    </Button>
+  );
+  return (
+    <QueryBoundary label="lead" query={routing}>
+      {lead && lineNo !== null && line?.route && (
+        <div>
+          <PageHeader title="Order copy to a karigar" />
+          <Card className="space-y-3">
+            <Notice tone="wait">{LEAD_ROUTE_MESSAGES.alreadyRouted}</Notice>
+            <Button onClick={() => go('lead-convert', { leadId })}>Back to the lead</Button>
+          </Card>
+        </div>
+      )}
+      {lead && lineNo !== null && line && !line.route && (
+        <QueryBoundary label="lead photos" query={detail}>
+          {detail.data && (
+            <div>
+              {back}
+              <OrderCopyForm
+                key={`${leadId}-${lineNo}`}
+                initial={valuesFromLeadLine(lead, line)}
+                lead={{
+                  send: { leadId, lineNo, referenceImageFileIds: detail.data.lead.attachmentFileIds },
+                  subtitle: leadOrderCopySubtitle(lead, line),
+                }}
+              />
+            </div>
+          )}
+        </QueryBoundary>
+      )}
+      {lead && (lineNo === null || !line) && (
+        <div>
+          <PageHeader title="Order copy to a karigar" />
+          <Card className="space-y-3">
+            <p className="text-[15px] text-ink-2">Choose the line of the lead to make first.</p>
+            <Button onClick={() => go('lead-convert', { leadId })}>Back to the lead</Button>
+          </Card>
+        </div>
+      )}
+    </QueryBoundary>
+  );
 }
 export function ReorderDraftForm({ designId }: { designId: string }) {
   const draft = useQuery(reorderDraftQuery(designId));
@@ -135,7 +225,16 @@ export function ReorderDraftForm({ designId }: { designId: string }) {
     </QueryBoundary>
   );
 }
-export function OrderCopyForm({ initial, karigarNote = null }: { initial: OrderCopyValues; karigarNote?: string | null }) {
+export function OrderCopyForm({
+  initial,
+  karigarNote = null,
+  lead,
+}: {
+  initial: OrderCopyValues;
+  karigarNote?: string | null;
+  /** Set when the send is the make route of a lead line (EP-30-S5). */
+  lead?: { send: LeadSend; subtitle: string };
+}) {
   const { go } = useNavigation();
   const [values, setValues] = useState<OrderCopyValues>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof OrderCopyValues, string>>>({});
@@ -159,11 +258,14 @@ export function OrderCopyForm({ initial, karigarNote = null }: { initial: OrderC
     const found = orderCopyErrors(values);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    settle(await send.run(orderCopyInput(values)));
+    settle(await send.run(orderCopyInput(values, lead?.send)));
   };
   const settle = (answer: Awaited<ReturnType<typeof send.run>>) => {
     setValues((prev) => valuesAfterSend(prev, answer.ok));
-    if (answer.ok) setSent(answer.data.id);
+    if (!answer.ok) return;
+    // From a lead the answer is the job code on the convert screen, not a card here (EP-30-S5 AC3).
+    if (lead) go('lead-convert', { leadId: lead.send.leadId, sent: answer.data.id });
+    else setSent(answer.data.id);
   };
   const grams = (field: GramsField, label: string, placeholder: string, hint?: string, extraError?: string) => (
     <Field label={label} hint={hint} error={errorOf(field) ?? extraError}>
@@ -179,7 +281,7 @@ export function OrderCopyForm({ initial, karigarNote = null }: { initial: OrderC
   );
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <PageHeader title="Order copy to a karigar" subtitle="This becomes a job on the karigar’s phone." />
+      <PageHeader title="Order copy to a karigar" subtitle={lead?.subtitle ?? 'This becomes a job on the karigar’s phone.'} />
       <div className="space-y-5">
         {sent && (
           <Card className="space-y-3">
@@ -189,6 +291,7 @@ export function OrderCopyForm({ initial, karigarNote = null }: { initial: OrderC
         )}
         <Card className="space-y-4">
           <SectionLabel>What you send · the brief</SectionLabel>
+          {lead?.send.referenceImageFileIds && lead.send.referenceImageFileIds.length > 0 && <LeadPhotos fileIds={lead.send.referenceImageFileIds} />}
           {values.designId && <p className="text-sm text-ink-3">Reorder of design {values.designId}. Weights are typed fresh, never copied.</p>}
           <Field label="What it is" error={errorOf('title')}>
             <Input value={values.title} onChange={(e) => change({ title: e.target.value })} placeholder="Chettinad long haram" autoComplete="off" />

@@ -139,7 +139,7 @@ describeDb('Read Settings (EP-13-S1)', () => {
   it('EP-13-S1 AC6: the one location "Main shop" is named; no operation adds, renames or removes a location (D7)', async () => {
     const res = await read(h.owner);
     expect(res.body.location).toEqual({ name: 'Main shop' });
-    expect(Object.keys(contract).filter((op) => /location|branch/i.test(op))).toEqual([]);
+    expect(Object.keys(contract).filter((op) => /location|branch/i.test(op) && op !== 'readGoldLocations')).toEqual([]);
   });
 
   it('EP-13-S1 rule: the row is the session shop\'s; a shopId in the body is ignored', async () => {

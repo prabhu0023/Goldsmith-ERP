@@ -43,6 +43,8 @@ export const piece = z.object({
   soldBy: z.string().nullable(),
   /** The stock-out that billed it, with its tax invoice number (no amount); null unless billed. */
   stockOut: z.object({ id: z.string(), invoiceNo: z.string() }).nullable(),
+  /** The pending scrap request on a parked piece (EP-27); null when there is none. */
+  scrapRequest: z.object({ id: z.string(), requestedBy: z.string(), requestedAt: z.iso.datetime() }).nullable(),
   /** Photo file codes in order. */
   photoFileIds: z.array(z.string()),
   /** Applied edits, oldest first. */

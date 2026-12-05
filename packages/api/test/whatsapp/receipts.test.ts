@@ -127,6 +127,36 @@ describeDb('EP-12-S9 receipts through the webhook job', () => {
     await s.apply(statusesChange(receipt(sent.providerMessageId, 'delivered', READ_AT)));
     expect((await s.times(sent.messageId)).status).toBe('failed');
   });
+  it('EP-34-S11: a message sent for a broadcast passes its receipts on to the recipient row, forward only', async () => {
+    const s = await setup();
+    const priya = await addWaCustomer(pool, s.shop.ctx, { name: 'Priya Malhotra', phone: '+919003744121', optedIn: true });
+    const broadcast = await pool.query<{ id: string }>(
+      `insert into broadcasts (shop_id, code, audience, message, status) values ($1, 'BC-2026-0008', 'VIP Bridal', 'Hello', 'sending') returning id`,
+      [s.shop.shopId],
+    );
+    const sent = await sendTemplateMessage(s.deps, s.shop.ctx, {
+      templateName: 'vip_bridal',
+      recipient: { type: 'customer', id: priya.id },
+      params: ['Priya'],
+      source: { kind: 'broadcast', id: 'BC-2026-0008', requestedByUserId: s.shop.rajesh.id },
+    });
+    if (sent.status !== 'sent') throw new Error('send failed');
+    await pool.query(
+      `insert into broadcast_recipients (shop_id, broadcast_id, customer_id, send_status, provider_message_id) values ($1, $2, $3, 'sent', $4)`,
+      [s.shop.shopId, broadcast.rows[0].id, priya.id, sent.providerMessageId],
+    );
+    const recipient = async () =>
+      (
+        await pool.query(
+          'select send_status, delivered_at, opened_at, skip_reason from broadcast_recipients where shop_id = $1 and provider_message_id = $2',
+          [s.shop.shopId, sent.providerMessageId],
+        )
+      ).rows[0];
+    await s.apply(statusesChange(receipt(sent.providerMessageId, 'read', READ_AT)));
+    expect(await recipient()).toEqual({ send_status: 'read', delivered_at: new Date(READ_AT), opened_at: new Date(READ_AT), skip_reason: null });
+    await s.apply(statusesChange(receipt(sent.providerMessageId, 'delivered', DELIVERED_AT)));
+    expect((await recipient()).send_status).toBe('read');
+  });
   it('AC4: a message sent for an EP-11 notice passes its receipts on to that notice', async () => {
     const s = await setup();
     await setSettings(pool, s.shop, 'notify_whatsapp = true, notify_app = true, notify_email = false');

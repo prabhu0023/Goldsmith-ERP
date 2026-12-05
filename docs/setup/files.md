@@ -76,7 +76,7 @@ A file is class `po` when it is uploaded with `purpose=po`, uploaded onto a lead
 
 `npm run db:reset && npm run db:seed` stores the four JPEGs of `packages/web/src/assets/images/` as `FILE-<year>-00001` to `00004` (uploaded by `Seed`, class `standard`) with their copies (12 objects under `seed/<sha256>` keys, so a re-seed overwrites the same objects), and attaches them where the prototype used them: piece photos, order copy reference images and job reference images. It prints `stored_files 4` and `Bucket goldsmith-files-b holds 12 seed objects.` (lane b). Without storage it prints `File storage is not configured: seed images skipped.` The seed refuses production as before.
 
-`npm run lint` runs `scripts/check-bundled-images.mjs`, which fails when a web file outside its allow-list imports `src/assets/images/` or `src/data/images.ts`. The allow-list is the prototype that still uses them (`data/seed.ts`, `data/images.ts`, `components/leads/OrderCopyBuilder.tsx`), until EP-08-S19 removes those imports. `components/parcels/TagItem.tsx` left the list with EP-21-S7: its "Photo" and "Add more angles" controls upload through `uploadImage` (`packages/web/src/api/files-client.ts`, `POST /api/files?name=…&purpose=image`) and the check screen shows the first photo through `readFileLinks`.
+`npm run lint` runs `scripts/check-bundled-images.mjs`, which fails when a web file outside its allow-list imports `src/assets/images/` or `src/data/images.ts`. The allow-list is the prototype that still uses them (`data/seed.ts`, `data/images.ts`), until EP-08-S19 removes those imports. `components/parcels/TagItem.tsx` left the list with EP-21-S7: its "Photo" and "Add more angles" controls upload through `uploadImage` (`packages/web/src/api/files-client.ts`, `POST /api/files?name=…&purpose=image`) and the check screen shows the first photo through `readFileLinks`.
 
 ## Acceptance criteria and tests
 
@@ -107,7 +107,7 @@ Schema rules (tenant keys, owner and role pairs, audit kinds): `files-schema.tes
 - D1a: the cloud provider, bucket and credentials for staging and production (same provider as the database and api, India region). Only an S3 adapter exists; a provider without an S3 API needs a second adapter.
 - Size limit (10 MB), allowed types (JPEG, PNG, WebP; PDF for POs), link lifetime (15 min) and copy sizes (320 / 1600 px) are working values.
 - Keep periods per class (PO 365 days, others forever) are not decided.
-- G9: whether a public catalogue link may show piece photos to people who are not signed in.
+- G9 (answered): the public showcase link may show a piece photo to people who are not signed in. The page asks for a signed `display` link per piece (`signLink`, the same lifetime as every signed link) and shows only the in-stock pieces of the showcase; see [broadcast.md](broadcast.md).
 - G16: whether bench voice notes are stored as audio files, and who may play them.
 - S13 AC4 is fully met only when EP-08-S19 removes the prototype's image imports and the allow-list is empty.
 - The role checks in `file-roles.ts` move to EP-05's permission list.

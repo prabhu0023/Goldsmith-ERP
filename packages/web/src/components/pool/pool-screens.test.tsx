@@ -1,8 +1,6 @@
 import { LIVE_CATALOGUE, METAL_POOL_ENTITY_ID } from '@goldsmith/shared';
 import type { LiveEnvelope } from '@goldsmith/shared';
-import { PrototypeStoreProvider } from '@prototype';
 import { describe, expect, it } from 'vitest';
-import { initialState } from '../../data/seed';
 import { canOpenRoute } from '../../nav';
 import { createActionController } from '../../query/action-controller';
 import { createConnectionStore } from '../../query/connection';
@@ -10,7 +8,7 @@ import { queriesForEvent } from '../../query/event-query-map';
 import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
-import { Builder } from '../leads/OrderCopyBuilder';
+import { EMPTY_ORDER_COPY, OrderCopyForm } from '../jobs/OrderCopyPage';
 import { MetalPool } from '../stock/MetalPool';
 import { MetalPoolPage } from './MetalPoolPage';
 import { PoolBalance } from './PoolBalance';
@@ -190,38 +188,28 @@ describe('live events and versions (EP-18-S12)', () => {
   });
 });
 describe('order copy screen (EP-18-S10)', () => {
-  const state = initialState();
-  const lead = state.leads.find((l) => l.id === 'LD-2026-208');
-  if (!lead) throw new Error('seed lead missing');
-  const item = lead.items[0];
-  const render = (qty: number, queries: Awaited<ReturnType<typeof cacheWith>>['queries'], connection?: ReturnType<typeof createConnectionStore>) =>
-    renderAs(
-      'Sanjay Seth',
-      'owner',
-      <PrototypeStoreProvider>
-        <Builder lead={lead} item={{ ...item, qty, approxWeightG: 80 }} />
-      </PrototypeStoreProvider>,
-      { queries, connection },
-    );
+  /** The form with `goldIssuedG` typed: 2 pieces of 80.0000 g need about 162 g. */
+  const render = (goldIssuedG: string, queries: Awaited<ReturnType<typeof cacheWith>>['queries'], connection?: ReturnType<typeof createConnectionStore>) =>
+    renderAs('Sanjay Seth', 'owner', <OrderCopyForm initial={{ ...EMPTY_ORDER_COPY, qty: '2', targetGrossG: '80.0000', goldIssuedG }} />, { queries, connection });
   it('AC1: shows the balance of the metal pool from the server', async () => {
     const { queries } = await cacheWith({});
-    const html = render(2, queries);
+    const html = render('162.4000', queries);
     expect(html).toContain('812.5800 g in the metal pool');
     expect(html).not.toContain('The metal pool holds');
   });
   it('AC2: warns with the balance when the gold entered is above it', async () => {
     const { queries } = await cacheWith({});
-    expect(render(12, queries)).toContain('The metal pool holds 812.5800 g.');
+    expect(render('972.8000', queries)).toContain('The metal pool holds 812.5800 g.');
   });
   it('AC4: no warning while the balance read has not answered', () => {
     const clock = fakeTimers();
     const queries = createQueryClient({ api: fakeApi().api, now: clock.now, timers: clock.timers });
-    expect(render(12, queries)).not.toContain('The metal pool holds');
+    expect(render('972.8000', queries)).not.toContain('The metal pool holds');
   });
   it('AC5: sending is disabled offline and says why', async () => {
     const { queries } = await cacheWith({});
     const connection = createConnectionStore({ windowLike: { navigator: { onLine: false }, addEventListener: () => {}, removeEventListener: () => {} } });
-    const html = render(2, queries, connection);
+    const html = render('162.4000', queries, connection);
     expect(html).toMatch(/<button(?=[^>]*disabled="")[^>]*>Send the order copy</);
     expect(html).toContain(connection.getSnapshot().reason);
   });

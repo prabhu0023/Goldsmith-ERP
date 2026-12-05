@@ -10,6 +10,7 @@ import { okResult, pageInput, pageResult } from './contract-fields.js';
 import { customerOperations } from './customers-contract.js';
 import { deletionRequestOperations } from './deletion-requests-contract.js';
 import { leadOperations } from './leads-contract.js';
+import { leadRoutingOperations } from './lead-routing-contract.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 import { settingsOperations } from './settings-contract.js';
@@ -18,7 +19,9 @@ import { notificationOperations } from './notifications-contract.js';
 import { observabilityOperations } from './observability-contract.js';
 import { whatsappOperations } from './whatsapp-contract.js';
 import { wishOperations } from './wishes-contract.js';
+import { broadcastOperations } from './broadcast-contract.js';
 import { pieceOperations } from './pieces-contract.js';
+import { scrapOperations } from './scrap-contract.js';
 import { stockOutOperations } from './stock-out-contract.js';
 import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
@@ -33,6 +36,7 @@ import { karigarPortalOperations } from './karigar-portal-contract.js';
 import { parcelOperations } from './parcels-contract.js';
 import { matchGateOperations } from './match-gate-contract.js';
 import { problemOperations } from './problems-contract.js';
+import { decisionsOperations } from './decisions-contract.js';
 import { todayOperations } from './today-contract.js';
 
 /** Bumped when an operation's input or result changes shape. */
@@ -86,12 +90,14 @@ export const contract = {
   ...userOperations,
   ...customerOperations,
   ...leadOperations,
+  ...leadRoutingOperations,
   ...deletionRequestOperations,
   ...accessReviewOperations,
   ...karigarOperations,
   ...pieceOperations,
   ...editOperations,
   ...stockOutOperations,
+  ...scrapOperations,
   ...poolOperations,
   ...scaleOperations,
   ...filesContract,
@@ -103,11 +109,13 @@ export const contract = {
   ...notificationOperations,
   ...whatsappOperations,
   ...wishOperations,
+  ...broadcastOperations,
   ...jobOperations,
   ...karigarPortalOperations,
   ...parcelOperations,
   ...matchGateOperations,
   ...problemOperations,
+  ...decisionsOperations,
   ...todayOperations,
   ...observabilityOperations,
 } as const;

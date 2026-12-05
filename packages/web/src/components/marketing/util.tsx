@@ -1,17 +1,4 @@
 import type { ReactNode } from 'react';
-import type { Customer, CustomerGroup } from '@goldsmith/shared';
-
-export const GROUPS: CustomerGroup[] = ['VIP Bridal', 'High net worth', 'Regular', 'Wholesale'];
-
-/** The first word of a name, for "Namaste Meera". */
-export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
-
-/** Puts a real name where {name} sits. */
-export const fillName = (template: string, name: string): string => template.replace(/\{name\}/g, firstName(name));
-
-/** Customers an audience would reach: opted in, and in the group when one is chosen. */
-export const reachable = (customers: Customer[], audience: CustomerGroup | 'All'): Customer[] =>
-  customers.filter((c) => c.optedIn && (audience === 'All' || c.group === audience));
 
 /** What a message looks like on the customer's phone. */
 export function PhonePreview({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
