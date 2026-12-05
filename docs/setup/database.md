@@ -1,6 +1,6 @@
 # Database (EP-02)
 
-PostgreSQL schema, migration runner, seed and data-access helpers for the api. Local commands are in the [README](../../README.md#database-local). Stories: [EP-02 stories](../stories/EP-02-stories.md). Tenancy: [D7](../decisions/tenancy-and-branches.md).
+PostgreSQL schema, migration runner, seed and data-access helpers for the api. Local commands are in the [README](../../README.md#database-local). Complete setup and deployment guide for the whole database backend: [database-backend.md](database-backend.md). Stories: [EP-02 stories](../stories/EP-02-stories.md). Tenancy: [D7](../decisions/tenancy-and-branches.md).
 
 Code: `packages/api/migrations/` (SQL), `packages/api/src/db/` (connection, migrator, CLI, data-access layer, seed), `packages/api/test/db/` (one test file per story). Weight helpers: `packages/shared/src/domain/weights.ts`.
 
