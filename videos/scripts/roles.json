@@ -1,0 +1,9 @@
+{
+  "staff": {
+    "label": "Staff (role id `staff`)",
+    "name": "Rajesh Verma",
+    "phone": "98410 11111",
+    "passwordEnv": "JGD_STAFF_PASSWORD",
+    "defaultPassword": "demo-counter-2026"
+  }
+}

@@ -164,6 +164,9 @@ export function valuesFromLeadLine(lead: Pick<RoutingLead, 'neededBy'>, line: Ro
 /** "From the Sharma lead · 2 × Kundan Choker, Kundan · this becomes a job on the karigar’s phone". */
 export const leadOrderCopySubtitle = (lead: Pick<RoutingLead, 'title'>, line: RoutingLine): string =>
   `From the ${titleHead(lead.title)} lead · ${line.qty ?? 1} × ${line.name ?? ''}${line.style ? `, ${line.style}` : ''} · this becomes a job on the karigar’s phone`;
+/** "LD-2026-208 · Ramesh Sharma · line 1 of 2, Temple Haram": the lead a make route starts from, as the lead screens name it. */
+export const leadSourceText = (lead: Pick<RoutingLead, 'leadId' | 'customerName' | 'title' | 'lineCount'>, line: RoutingLine): string =>
+  `${lead.leadId} · ${lead.customerName ?? titleHead(lead.title)} · line ${line.lineNo + 1} of ${lead.lineCount}${line.name ? `, ${line.name}` : ''}`;
 /** `order-copy` from one line of a lead: reads the lead's lines and photos, then shows the form (EP-30-S5). */
 export function LeadOrderCopy({ leadId, lineNo }: { leadId: string; lineNo: number | null }) {
   const { go } = useNavigation();
@@ -198,6 +201,7 @@ export function LeadOrderCopy({ leadId, lineNo }: { leadId: string; lineNo: numb
                 lead={{
                   send: { leadId, lineNo, referenceImageFileIds: detail.data.lead.attachmentFileIds },
                   subtitle: leadOrderCopySubtitle(lead, line),
+                  source: leadSourceText(lead, line),
                 }}
               />
             </div>
@@ -232,8 +236,8 @@ export function OrderCopyForm({
 }: {
   initial: OrderCopyValues;
   karigarNote?: string | null;
-  /** Set when the send is the make route of a lead line (EP-30-S5). */
-  lead?: { send: LeadSend; subtitle: string };
+  /** Set when the send is the make route of a lead line (EP-30-S5); `source` names the lead and line the form came from. */
+  lead?: { send: LeadSend; subtitle: string; source?: string };
 }) {
   const { go } = useNavigation();
   const [values, setValues] = useState<OrderCopyValues>(initial);
@@ -287,6 +291,12 @@ export function OrderCopyForm({
           <Card className="space-y-3">
             <Notice tone="live">Sent as {sent}. It is on the karigar’s phone to accept.</Notice>
             <Button onClick={() => go('job-tracker')}>See the job tracker</Button>
+          </Card>
+        )}
+        {lead?.source && (
+          <Card className="space-y-1">
+            <SectionLabel>Filled in from this lead</SectionLabel>
+            <p className="text-[15px] font-semibold text-ink">{lead.source}</p>
           </Card>
         )}
         <Card className="space-y-4">
