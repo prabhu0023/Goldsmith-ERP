@@ -29,8 +29,8 @@ export type TodayActionRoute = (typeof TODAY_ACTION_ROUTES)[number];
 export const LEAD_CARD_WINDOW_HOURS = 2;
 /** Lead cards shown before the rest fold into one "more leads" card. */
 export const LEAD_CARD_CAP = 3;
-/** Where "Work it" goes: the lead inbox opens the lead's drawer until EP-30-S3 wires `lead-convert` for server leads. */
-export const LEAD_WORK_ROUTE: TodayActionRoute = 'leads';
+/** Where "Work it" goes: the convert screen of the lead (EP-30), where its lines are linked to stock or sent to make. */
+export const LEAD_WORK_ROUTE: TodayActionRoute = 'lead-convert';
 /**
  * The order of the cards (EP-31-S2, decided: leads first). Kinds in one tier rank together, by
  * `since` and then key. Stops and parcel cards follow in the order they were written in the story.

@@ -83,7 +83,7 @@ describe('EP-31 constants', () => {
   it('names the window, the cap, the lead route and the route ids', () => {
     expect(LEAD_CARD_WINDOW_HOURS).toBe(2);
     expect(LEAD_CARD_CAP).toBe(3);
-    expect(LEAD_WORK_ROUTE).toBe('leads');
+    expect(LEAD_WORK_ROUTE).toBe('lead-convert');
     expect(TODAY_ACTION_ROUTES).not.toContain('parcel-clear');
   });
 });
