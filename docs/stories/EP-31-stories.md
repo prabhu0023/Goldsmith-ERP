@@ -134,7 +134,7 @@ Role note: stories where the server builds, ranks or computes on its own use "Sy
 ## EP-31-S6: Staff can see leads near or past the SLA
 
 - **Story ID:** EP-31-S6
-- **Status:** Partial: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
+- **Status:** Done
 - **Title:** Staff can see leads near or past the SLA
 - **As a:** Staff
 - **I want:** a card for each lead that is past its SLA or has 2 hours or less left, most overdue first, at most 3, and one "more leads" card for the rest

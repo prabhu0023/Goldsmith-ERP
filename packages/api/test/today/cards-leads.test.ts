@@ -25,7 +25,7 @@ describeDb('EP-31-S6 leads near or past the SLA', () => {
         tone: 'wait',
         title: "Ramesh Sharma's lead is close to the 8 h limit",
         detail: 'Sharma wedding · arrived 7 hours ago. Open it before the owner is told.',
-        action: { label: 'Work it', route: 'leads', params: { leadId: 'LD-2026-204' } },
+        action: { label: 'Work it', route: 'lead-convert', params: { leadId: 'LD-2026-204' } },
       },
     ]);
   });
@@ -45,7 +45,7 @@ describeDb('EP-31-S6 leads near or past the SLA', () => {
     }
     expect((await cardsOf(h, s.staff)).map((c) => [c.key, c.action])).toEqual([
       ['LD-1', { label: 'Check it', route: 'lead-review', params: { leadId: 'LD-1' } }],
-      ['LD-2', { label: 'Work it', route: 'leads', params: { leadId: 'LD-2' } }],
+      ['LD-2', { label: 'Work it', route: 'lead-convert', params: { leadId: 'LD-2' } }],
     ]);
   });
   it('AC4: five leads near or past the limit give 3 cards, longest elapsed first, and one "2 more leads" card', async () => {

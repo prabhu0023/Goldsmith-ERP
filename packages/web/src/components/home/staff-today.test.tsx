@@ -130,7 +130,7 @@ describe('landing and the heading (EP-31-S3)', () => {
 describe('cards (EP-31-S1, S12)', () => {
   it('shows the cards in the order the server sent them, with their actions', async () => {
     const cards = [
-      card({ key: 'LD-2', kind: 'lead_sla', tone: 'stop', title: 'Late lead', action: { label: 'Work it', route: 'leads', params: { leadId: 'LD-2' } } }),
+      card({ key: 'LD-2', kind: 'lead_sla', tone: 'stop', title: 'Late lead', action: { label: 'Work it', route: 'lead-convert', params: { leadId: 'LD-2' } } }),
       parcelCard('BATCH-2026-044', 'parcel_mismatch'),
       card({ key: 'PR-001', kind: 'job_problem', tone: 'stop', title: 'Job stopped', action: null }),
       card({ key: 'BATCH-2026-043', title: 'Zebra first alphabetically', action: null }),
@@ -230,7 +230,7 @@ describe('live follow (EP-31-S11)', () => {
   it('follows the channel of each parcel card, once each, and no lead, job or piece card', () => {
     const cards = [
       parcelCard('BATCH-2026-044', 'parcel_mismatch'),
-      card({ key: 'LD-1', kind: 'lead_sla', action: { label: 'Work it', route: 'leads', params: { leadId: 'LD-1' } } }),
+      card({ key: 'LD-1', kind: 'lead_sla', action: { label: 'Work it', route: 'lead-convert', params: { leadId: 'LD-1' } } }),
       card({ key: 'PR-001', kind: 'job_problem', action: null }),
       card({ key: 'PR-002', kind: 'piece_problem', action: { label: 'Open piece', route: 'stock', params: { pieceId: 'TAG-1' } } }),
       parcelCard('BATCH-2026-043'),

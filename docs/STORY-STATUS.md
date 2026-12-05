@@ -36,7 +36,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-28](stories/EP-28-stories.md) | 14 | 12 | 1 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
 | [EP-30](stories/EP-30-stories.md) | 9 | 7 | 2 | 0 | 0 | 0 |
-| [EP-31](stories/EP-31-stories.md) | 12 | 11 | 1 | 0 | 0 | 0 |
+| [EP-31](stories/EP-31-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 10 | 3 | 0 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
 | [EP-34](stories/EP-34-stories.md) | 16 | 9 | 7 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 386 | 99 | 54 | 8 | 39 |
+| Total | 586 | 387 | 98 | 54 | 8 | 39 |
 
 ## Partial stories
 
@@ -114,7 +114,6 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-29-S1 System can store inbound messages with channel, sender and attachments: no ParseRun table or confidence score; no AI parser (user decision 2026-12-02).
 - EP-30-S4 Staff can link a line to an in-stock piece without reserving it: the link takes no Idempotency-Key (a repeat is refused as already routed, plan decision, FU-EP30-02)
 - EP-30-S5 Staff can send a line to make through an order copy: the return to `lead-convert` with `sent` after a send runs on a click and no test covers it (the notice and line texts and the refetch are tested)
-- EP-31-S6 Staff can see leads near or past the SLA: "Work it" opens the lead drawer on leads until EP-30-S3 wires lead-convert for server leads (FU-EP31-01)
 - EP-32-S10 Owner can see karigars worst first (G4): days late shows whole days from the interim scorecard; the mockup's average and the rating wait for G4 (FU-EP32-03)
 - EP-32-S11 Owner can see gold sitting too long and act on it (G5): "Melt and remake" opens the EP-27-S9 pick list
 - EP-32-S12 Owner can see the badge and cards update live: no live event for a scrap request, a decline or a job passing its agreed date (FU-EP32-04)
