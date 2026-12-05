@@ -22,7 +22,7 @@ A new database has no shop, and the setup wizard (EP-45) is not built, so you ca
 | Open edit proposals | ED-101 on TAG-9012, ED-102 on TAG-8841 |
 | Files | FILE-2026-00001 to 00004 (the four demo photos) |
 ### Time-dependent numbers
-"Today" means the shop day in Asia/Kolkata. Your database was seeded earlier, so on your database "pieces out today" starts at 0 and "wishes due today" depends on the date you test. The baseline numbers above do not change with time. Lead ages ("arrived N h ago") grow every day.
+The seed moves every demo date by how long ago it ran, so dates such as a lead's needed-by day, parcel arrival times and overdue-day counts depend on the day you seeded (your database: 28 Nov 2026). Read those from the screen; do not expect them to equal the examples. "Today" means the shop day in Asia/Kolkata. Your database was seeded earlier, so on your database "pieces out today" starts at 0 and "wishes due today" depends on the date you test. The baseline numbers above do not change with time. Lead ages ("arrived N h ago") grow every day.
 ### Test accounts
 | Who | Phone to type | Role | Password |
 | --- | --- | --- | --- |
@@ -135,7 +135,7 @@ Data: baseline.
 | 3 | Search `TAG-7702` | Chettinad Temple Haram, in stock, gross `36.2000` g, stone `5.0000` g, pure gold `31.2000` g |
 | 4 | Search `7702` | No piece (search is exact tag, exact HUID, or name contains) |
 | 5 | Search `ts4f5t` | The same piece (HUID, any case) |
-| 6 | Search `haram` | A piece whose name contains it |
+| 6 | Search `haram` | One piece: the first whose name contains it, `TAG-7701` Temple Nakshi Haram (with the owner). This search shows a single piece, not a list |
 | 7 | Click "Check it" on LD-2026-207 | The lead review screen for that lead |
 | 8 | Click "Open parcel" on BATCH-2026-044 | The match screen for that parcel |
 Check: `select status, count(*) from pieces group by 1;` gives billed 23, draft 14, in_stock 42, with_owner 13. Sellable is `in_stock`; held back is draft plus with_owner (27).
@@ -147,7 +147,7 @@ Data: baseline.
 | 2 | Needs a glance | LD-2026-207 "A photo we could not read · +91 90037 44120", LD-2026-208 "Sharma wedding · 2 harams, 1 choker · read automatically", LD-2026-209 "Bulk chain order · Erode wholesaler · 40 pieces". Each says "8 h limit passed · owner told" |
 | 3 | Being worked | LD-2026-210 (Mrs Nair, counter), 211 (Kavitha Jewellers, email), 212 (Dr Fathima Beevi, WhatsApp) being worked; LD-2026-213 (Mrs Lakshmi Narayanan, counter) opened |
 | 4 | All | Also LD-2026-201 and 202 converted, 203 and 204 lost |
-| 5 | Open LD-2026-208 | Customer Ramesh Sharma, phone `+91 98401 55504`, needed by `2026-12-24`, items 2 x Temple Haram (Chettinad, 80.0000 g) and 1 x Kundan Choker (41.5900 g), the original WhatsApp message, and the fields the system read with a "Sure" or "Please check" mark. "Weight of each haram: around 80 g" and the needed-by line are flagged "check this" |
+| 5 | Open LD-2026-208 | Customer Ramesh Sharma, phone `+91 98401 55504`, a needed-by date (the seed shifts it with the day you seeded: `2026-12-16` on a database seeded on 28 Nov), items 2 x Temple Haram (Chettinad, 80.0000 g) and 1 x Kundan Choker (41.5900 g), the original WhatsApp message, and the fields the system read with a "Sure" or "Please check" mark. "Weight of each haram: around 80 g" and the needed-by line are flagged "check this" |
 Check: `select code, source, state from leads order by code;`.
 ### UC-04 Add a lead by hand
 Data: LEAD-OK, LEAD-BAD-1 to 5.
@@ -177,7 +177,7 @@ Data: LD-2026-208 (read automatically, version at least 2).
 | 2 | Clear the customer name and press Check and keep | "Add the customer name." |
 | 3 | Remove all items | "Add at least one item the customer wants." |
 | 4 | Type an impossible needed-by date | "The needed-by date is not a valid date." |
-| 5 | Fix everything (name Ramesh Sharma, phone `+91 98401 55504`, needed by `2026-12-24`, items as read) and press Check and keep | State becomes **opened**, "read cleanly"; Glance count drops from 3 to 2 |
+| 5 | Fix everything (name Ramesh Sharma, phone `+91 98401 55504`, keep the needed-by date shown, items as read) and press Check and keep | State becomes **opened**, "read cleanly"; Glance count drops from 3 to 2 |
 | 6 | Open the same lead again and try to keep it again | "This lead has already been opened." and a note that changes are not saved |
 | 7 | With two browsers on the same lead, keep in one, then keep in the other from the old screen | The second is refused: "Someone else changed this lead. Reload and try again." |
 Check: `select code, state, confidence, version from leads where code = 'LD-2026-208';` and audit kind `lead_confirmed`.
@@ -398,7 +398,7 @@ Check: `select code, status, target_kind from problems order by raised_at desc l
 The screen "Order copy to a karigar" is still the prototype store (UC-26), so the job is created through the api for this test. Staff may also accept, start and mark ready on a karigar's behalf.
 | Step | Action | Expected |
 | --- | --- | --- |
-| 1 | Open Karigar jobs | Lanes: **Sent** MO-2026-125; **Accepted** MO-2026-122; **On the bench** MO-2026-115, 118, 119; **Ready** none. Overdue: MO-2026-115 (3 days) and MO-2026-119 (1 day) on the baseline date. MO-2026-118 shows "Stopped. Only the owner can start it again." |
+| 1 | Open Karigar jobs | Lanes: **Sent** MO-2026-125; **Accepted** MO-2026-122; **On the bench** MO-2026-115, 118, 119; **Ready** none. Overdue: MO-2026-115, MO-2026-119 and MO-2026-118, worst first (the day counts grow every day: 10, 8 and fewer on 5 Dec on a database seeded on 28 Nov). MO-2026-118 shows "Stopped. Only the owner can start it again." |
 | 2 | Filter "Show one karigar": Mahesh Soni, then "Show every karigar" | Only his jobs, then all |
 | 3 | (Api) create the order copy and job with the Order data from section 3 | `MO-2026-126`, status **sent**, allowance 70 (0.7% from Lakshmi Devi), gold issued `66.5000` g. The metal pool balance falls `812.5800` → `746.0800` g |
 | 4 | Refused variants (api): karigar empty / quantity 0 / gold issued `-1` / net `90` with gross `80` | "Pick who makes it." / "How many pieces? Enter a whole number." / "Gold issued cannot be negative." / "The gold inside cannot be more than the whole piece." |
@@ -410,7 +410,7 @@ The screen "Order copy to a karigar" is still the prototype store (UC-26), so th
 | 10 | "Handed over" | A parcel is created at stage 1 (`BATCH-2026-049` in the test run), job status **handed over**; the job leaves the tracker |
 | 11 | Hand it over again | "Mark the job ready before handing it over." |
 | 12 | Create a second job (gold issued `10`), then cancel it while **sent**, reason `ab` | The reason must be at least 3 characters |
-| 13 | Cancel with reason `Customer cancelled the order` | Cancelled; the gold returns to the pool (`746.0800` → back up by the issued amount) |
+| 13 | Cancel with reason `Customer cancelled the order` | Cancelled; the gold returns to the pool, which is back to the value it had before this second job was created |
 | 14 | Accept a job, then try to cancel it | "A job the karigar has accepted cannot be cancelled." |
 | 15 | Try any of this on MO-2026-122 or MO-2026-118 | "This job is stopped. Only the owner can start it again." |
 Check: `select code, status from karigar_jobs where code = 'MO-2026-126';` and `select balance_units from metal_pools;` (`7460800` after step 3). Audit kinds `order_copy_job_created`, `job_accepted`, `job_started`, `job_marked_ready`, `job_handed_over`, `job_cancelled`.
