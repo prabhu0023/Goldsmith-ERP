@@ -67,6 +67,8 @@ A rename keeps the entry's id, so pieces, manifest rows and order copies show th
 
 `npm run db:seed` fills the lists from the prototype: purities 24K (999), 22K (916), 18K (750), 14K (585); styles and specialties Chettinad, Temple, Kundan, Polki, Antique, Jadau, Meenakari; inclusion types stones (ct), kemp, lac and pearls (g, dev only); categories from the distinct piece and manifest kinds. Seeded text is matched by trimmed, case-insensitive name and fills `category_id`, `style_id`, `purity_id` on pieces, `category_id` on manifest rows, `purity_id` on order copies and `specialty_id` on karigar specialties. Values on no prototype list (for example the style "Nakshi") are added and named in one line: `Reference entries added from seed data: …`. The seed has no designs (FU-070).
 
+A shop seeded before the lists existed has empty lists, and `db:seed` refuses a database that already has a shop. Migration `20261205T1307_ep15_backfill_reference_lists.sql` fills, for each shop and only for a list with no entries, the four purities, the seven styles and specialties (plus any other style on a piece or specialty on a karigar) and the categories from piece and manifest kinds. It points order copy purity, manifest row kind and karigar specialty at their entry; pieces and lead items are not pointed. It adds no inclusion types. Test: `packages/api/test/db/reference-backfill.test.ts`.
+
 ## Acceptance map
 
 | Story | Tests |
