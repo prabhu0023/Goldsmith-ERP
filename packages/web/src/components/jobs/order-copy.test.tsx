@@ -14,6 +14,7 @@ import {
   gramsOnBlur,
   LeadOrderCopy,
   leadOrderCopySubtitle,
+  leadSourceText,
   OrderCopyForm,
   OrderCopyPage,
   orderCopyErrors,
@@ -310,6 +311,20 @@ describe('order copy from a lead line (EP-30-S5)', () => {
     expect(html).toContain('Kundan Choker · Kundan. ');
     expect(html).toContain('https://files.test/FILE-1.jpg');
     expect(html).toContain('Send the order copy');
+  });
+  it('names the lead and line the form was filled from, with the lead code and the customer', async () => {
+    const lead = { leadId: 'LD-2026-208', title: 'Sharma · haram', customerName: 'Ramesh Sharma', lineCount: 2 };
+    expect(leadSourceText(lead, line({ lineNo: 1, name: 'Kundan Choker' }))).toBe('LD-2026-208 · Ramesh Sharma · line 2 of 2, Kundan Choker');
+    expect(leadSourceText({ ...lead, customerName: null }, line())).toBe('LD-2026-208 · Sharma · line 1 of 2, Kundan Choker');
+    const { queries } = await seeded([line()]);
+    const html = renderAs('Rajesh Verma', 'staff', <LeadOrderCopy leadId="LD-2026-208" lineNo={0} />, { queries });
+    expect(html).toContain('Filled in from this lead');
+    expect(html).toContain('LD-2026-208 · Ramesh Sharma · line 1 of 1, Kundan Choker');
+  });
+  it('offers the purity, style, category and karigar options on the form', async () => {
+    const { queries } = await seeded([line()]);
+    const html = renderAs('Rajesh Verma', 'staff', <LeadOrderCopy leadId="LD-2026-208" lineNo={0} />, { queries });
+    for (const option of ['22K (916)', 'Chettinad', 'Antique', 'Pendant', 'Lakshmi Devi · KG-01', 'Vijay Kumar · KG-04']) expect(html, option).toContain(`>${option}</option>`);
   });
   it('AC2: the send carries the lead, the line and the lead photos; without a lead it carries none', async () => {
     const lead = { leadId: 'LD-2026-208', lineNo: 1, referenceImageFileIds: ['FILE-1'] };
