@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createActionController } from '../../query/action-controller';
 import { createConnectionStore } from '../../query/connection';
 import { createQueryClient, defineQuery, type QueryClient } from '../../query/query-client';
-import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
+import { answerSettings, fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { leadRoutingQuery } from '../leads/lead-routing-queries';
 import { poolBalanceQuery } from '../pool/pool-queries';
@@ -67,6 +67,8 @@ async function cache(extra: (fake: ReturnType<typeof fakeApi>, queries: QueryCli
   for (const list of ['purities', 'styles', 'categories'] as const) queries.subscribe(referenceQuery(list), () => {});
   extra(fake, queries);
   await flush();
+  // The shop uses the metal pool (the setting is off by default).
+  await answerSettings(fake, queries);
   return { queries, fake };
 }
 const offline = () =>

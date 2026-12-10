@@ -35,6 +35,7 @@ const CHANGED: Record<SettingKey, unknown> = {
   staffNotifyChannels: { whatsapp: true, app: true, email: false },
   karigarNotifyChannels: { whatsapp: false, app: true, email: true },
   ageingThresholdDays: 90,
+  metalPoolEnabled: true,
 };
 
 describeDb('Set Setting (EP-13-S2, S4 to S10)', () => {

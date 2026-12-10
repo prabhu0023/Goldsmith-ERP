@@ -12,6 +12,9 @@ export const poolBalanceQuery = defineQuery({
   input: {},
   versionsOf: (d) => ({ [METAL_POOL_ENTITY_ID]: d.version }),
 });
+/** The pool balance when the shop uses the pool; with the setting off nothing is fetched. */
+export const poolBalanceQueryWhen = (metalPool: boolean) =>
+  metalPool ? poolBalanceQuery : defineQuery({ op: 'readPoolBalance', input: {}, enabled: false });
 export const custodyQuery = defineQuery({ op: 'readCustodySummary', input: {} });
 /** One ledger entry as the server answers it. */
 export type PoolEntryItem = OperationResult<'listPoolEntries'>['items'][number];

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { callOp } from './support/api.ts';
 import { signIn } from './support/session.ts';
 import { FIXTURE_USERS } from './support/users.ts';
 
@@ -13,9 +14,17 @@ async function poolUnits(page: Page): Promise<bigint> {
   return BigInt(`${match[1]}${match[2]}`);
 }
 
+/** Turn the shop's metal pool on (it is off by default; setup only, through the owner's session). */
+async function switchPoolOn(page: Page): Promise<void> {
+  const read = await callOp<{ version: number; settings: { metalPoolEnabled: boolean } }>(page.request, 'readSettings', {});
+  if (read.settings.metalPoolEnabled) return;
+  await callOp(page.request, 'setSetting', { key: 'metalPoolEnabled', value: true, version: read.version });
+}
+
 /** FR-40-11 flow 9 and S12 AC3: the owner scraps TAG-7701 (78.4000 g of pure gold) and the pool shown rises by exactly that. */
 test('scrap-decision: TAG-7701 goes to the pool, which rises by 78.4000 g', async ({ page }) => {
   await signIn(page, FIXTURE_USERS.owner);
+  await switchPoolOn(page);
   const before = await poolUnits(page);
 
   await page.goto('/scrap-decision');

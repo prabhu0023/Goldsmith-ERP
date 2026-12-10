@@ -155,6 +155,12 @@ describe('edits and scrap cards (S5)', () => {
     expect(card.detail).toBe('Temple Nakshi Haram · 108 days unsold · 78.4000 g pure gold · asked by Rajesh');
     expect(card.note).toBe('Marking it scrap closes the piece and puts its gold back in the metal pool to issue again.');
   });
+
+  it('leaves the metal pool out of the note while the pool is switched off', () => {
+    const card = scrapCard(1, [{ pieceName: 'Temple Nakshi Haram', daysInStock: 108, pureUnits: 784000, requestedBy: 'Rajesh Verma' }], false);
+    expect(card.title).toBe('1 piece to be marked as scrap');
+    expect(card.note).toBe('Marking it scrap closes the piece for good.');
+  });
 });
 
 describe('running late cards (S6)', () => {

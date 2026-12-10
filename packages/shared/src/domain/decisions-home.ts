@@ -33,6 +33,8 @@ export const WENT_THROUGH_NOTE =
   'This block should be the long one. If it is ever short while the first block is long, something upstream is wrong, not your rule.';
 export const EDITS_CARD_NOTE = 'You read the change, a token comes to your WhatsApp, and you apply it. Staff never touch the field.';
 export const SCRAP_CARD_NOTE = 'Marking it scrap closes the piece and puts its gold back in the metal pool to issue again.';
+/** The same note while the shop's metal pool is switched off: no gold is booked anywhere. */
+export const SCRAP_CARD_NOTE_NO_POOL = 'Marking it scrap closes the piece for good.';
 export const MISMATCH_STAFF_NOTE = 'Staff cannot release this one, only you can.';
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -171,14 +173,14 @@ export function scrapLine(s: ScrapCardItem): string {
   if (s.requestedBy) parts.push(`asked by ${firstName(s.requestedBy)}`);
   return parts.join(' · ');
 }
-/** The scrap card: `total` pending requests, `named` the oldest of them. */
-export function scrapCard(total: number, named: readonly ScrapCardItem[]): OwnerCardText {
+/** The scrap card: `total` pending requests, `named` the oldest of them; `metalPool` false drops the pool from the note. */
+export function scrapCard(total: number, named: readonly ScrapCardItem[], metalPool = true): OwnerCardText {
   const shown = named.slice(0, EDITS_CARD_NAMED).map(scrapLine);
   const more = total - shown.length;
   return {
     title: `${total} ${plural(total, 'piece', 'pieces')} to be marked as scrap`,
     detail: more > 0 ? `${shown.join(' | ')} | and ${more} more` : shown.join(' | '),
-    note: SCRAP_CARD_NOTE,
+    note: metalPool ? SCRAP_CARD_NOTE : SCRAP_CARD_NOTE_NO_POOL,
   };
 }
 

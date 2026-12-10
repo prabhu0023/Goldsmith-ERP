@@ -4,6 +4,7 @@ import { useQuery } from '../../query/use-query';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { defineQuery } from '../../query/query-client';
 import { useNavigation } from '../../shell/navigation';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { useSession } from '../../shell/session-context';
 import { Button, Card, Input, PageHeader, QueryBoundary, ReadError, StatusChip, cn } from '../ui';
 import { MetalPool } from './MetalPool';
@@ -60,6 +61,7 @@ export function ShowroomStock() {
   const term = useDebounced(text.trim(), SEARCH_DEBOUNCE_MS);
   const [selected, setSelected] = useState<string | null>(route.params?.pieceId ?? null);
   const [showPool, setShowPool] = useState(false);
+  const metalPool = useMetalPoolEnabled();
   const input = stockListInput(pieceChip, term);
   // The first page's answer, for the counts (the same cache entry as the list's first page).
   const first = useQuery(defineQuery({ op: 'listPieces', input }));
@@ -76,7 +78,7 @@ export function ShowroomStock() {
         subtitle={totals.data ? totalsLine(totals.data.inStockCount, totals.data.pureGoldG) : undefined}
         actions={
           <>
-            {role === 'owner' && (
+            {role === 'owner' && metalPool && (
               <Button onClick={() => setShowPool(!showPool)} aria-expanded={showPool}>
                 {showPool ? 'Hide the metal pool' : 'Metal pool'}
               </Button>
@@ -92,7 +94,7 @@ export function ShowroomStock() {
           <ReadError label="stock totals" message={totals.error.message} code={totals.error.code} onRetry={() => void totals.refetch()} />
         </div>
       )}
-      {showPool && role === 'owner' && (
+      {showPool && role === 'owner' && metalPool && (
         <div className="mb-5">
           <MetalPool />
         </div>

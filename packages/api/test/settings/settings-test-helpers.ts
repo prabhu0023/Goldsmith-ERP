@@ -9,7 +9,7 @@ import { newSession, newUser } from '../support/api-harness.js';
 export const RESET_SETTINGS = `pricing_enabled = false, lead_sla_hours = 8, require_edit_token = true,
   notify_whatsapp = true, notify_app = true, notify_email = false, late_lead_audience = 'staff_then_owner',
   auto_send_wishes = false, staff_notify_whatsapp = false, staff_notify_app = true, staff_notify_email = false,
-  karigar_notify_whatsapp = false, karigar_notify_app = true, karigar_notify_email = false, ageing_threshold_days = null, version = 1, updated_at = null, updated_by = null`;
+  karigar_notify_whatsapp = false, karigar_notify_app = true, karigar_notify_email = false, ageing_threshold_days = null, metal_pool_enabled = false, version = 1, updated_at = null, updated_by = null`;
 
 export const RULES_REFUSED = {
   status: 403,

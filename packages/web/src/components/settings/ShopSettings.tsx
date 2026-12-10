@@ -55,6 +55,7 @@ function SettingsPage() {
 function SettingsBody({ read, shopName }: { read: SettingsRead; shopName: string }) {
   const ageing = useSettingSave('ageingThresholdDays', read.version);
   const pricing = useSettingSave('pricingEnabled', read.version);
+  const metalPool = useSettingSave('metalPoolEnabled', read.version);
   const staffChannels = useSettingSave('staffNotifyChannels', read.version);
   const karigarChannels = useSettingSave('karigarNotifyChannels', read.version);
   return (
@@ -106,6 +107,12 @@ function SettingsBody({ read, shopName }: { read: SettingsRead; shopName: string
         <SectionLabel className="mb-3">Pricing</SectionLabel>
         <Card>
           <PricingField stored={read.settings.pricingEnabled} handle={pricing} />
+        </Card>
+      </section>
+      <section>
+        <SectionLabel className="mb-3">Metal pool</SectionLabel>
+        <Card>
+          <MetalPoolField stored={read.settings.metalPoolEnabled} handle={metalPool} />
         </Card>
       </section>
     </div>
@@ -162,6 +169,23 @@ export function PricingField({ stored, handle }: { stored: boolean; handle: Save
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <RuleToggle on={stored} label={stored ? 'On' : 'Off'} disabled={handle.busy} onChange={(v) => void handle.save(v)} />
         <span className="text-sm text-ink-3">One switch, owner-level, defaults off. Weights never change; only the value sockets fill or collapse.</span>
+      </div>
+      <SaveError handle={handle} />
+    </div>
+  );
+}
+
+/** The metal pool switch: off by default; the ledger, its screens and the pool tiles show only when on. */
+export function MetalPoolField({ stored, handle }: { stored: boolean; handle: SaveHandle }) {
+  return (
+    <div>
+      <p className="text-sm font-semibold text-ink-2">Metal pool · {stored ? 'On' : 'Off'}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <RuleToggle on={stored} label={stored ? 'On' : 'Off'} disabled={handle.busy} onChange={(v) => void handle.save(v)} />
+        <span className="text-sm text-ink-3">
+          Off: a job keeps the gold issued to the karigar, but nothing is drawn from a pool balance and the pool screens are hidden. On: gold is issued
+          from the pool and comes back to it.
+        </span>
       </div>
       <SaveError handle={handle} />
     </div>

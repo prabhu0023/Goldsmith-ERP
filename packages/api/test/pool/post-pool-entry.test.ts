@@ -9,6 +9,13 @@ import { postRecovery } from '../../src/pool/post-recovery.js';
 import { addPiece, describeDb, expectPgError, testPool } from '../db/db-test-helpers.js';
 import { balanceOf, entryCount, inTransaction, newPoolShop } from './pool-test-helpers.js';
 
+/** postIssue on a shop with the pool on: it always posts, so the entry is never null. */
+async function postIssueOn(...args: Parameters<typeof postIssue>) {
+  const posted = await postIssue(...args);
+  if (posted === null) throw new Error('postIssue posted nothing; is the pool switched off?');
+  return posted;
+}
+
 const units = (g: string): number => {
   const r = gramsToUnits(g);
   if (!r.ok) throw new Error(r.error);
@@ -185,7 +192,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
   describe('S3 issue', () => {
     it('AC1: 162.4000 g from 812.5800 g leaves 650.1800 g, one entry, one reference', async () => {
       const { ctx } = await newPoolShop(pool, units('812.58'));
-      const posted = await inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: 'MO-2026-118', amountUnits: units('162.4') }));
+      const posted = await inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: 'MO-2026-118', amountUnits: units('162.4') }));
       expect(posted.balanceUnits).toBe(6501800);
       expect(unitsToGrams(posted.balanceUnits)).toBe('650.1800');
       expect(await balanceOf(pool, ctx.shop.shopId)).toBe(6501800);
@@ -201,7 +208,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
       const { ctx } = await newPoolShop(pool, units('812.58'));
       await expect(
         inTransaction(pool, async (tx) => {
-          await postIssue(tx, ctx, { jobCode: 'MO-2026-118', amountUnits: units('162.4') });
+          await postIssueOn(tx, ctx, { jobCode: 'MO-2026-118', amountUnits: units('162.4') });
           throw new Error('job creation failed');
         }),
       ).rejects.toThrow('job creation failed');
@@ -211,7 +218,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
 
     it('AC3: an issue without a job code is refused', async () => {
       const { ctx } = await newPoolShop(pool, units('812.58'));
-      await expect(inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: '', amountUnits: 1000 }))).rejects.toThrow(/job code/);
+      await expect(inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: '', amountUnits: 1000 }))).rejects.toThrow(/job code/);
       expect(await entryCount(pool, ctx.shop.shopId)).toBe(1);
     });
 
@@ -232,7 +239,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
   describe('S4 refusal above the balance', () => {
     it('AC1: 162.4000 g against 150.0000 g is refused with pool_insufficient and the sentence, and nothing changes', async () => {
       const { ctx } = await newPoolShop(pool, units('150'));
-      const attempt = inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: 'MO-2026-118', amountUnits: units('162.4') }));
+      const attempt = inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: 'MO-2026-118', amountUnits: units('162.4') }));
       await expect(attempt).rejects.toMatchObject({ code: 'pool_insufficient', message: 'The metal pool does not have that much gold to issue.' });
       await expect(attempt).rejects.toBeInstanceOf(ApiError);
       expect(POOL_MESSAGES.insufficient).toBe('The metal pool does not have that much gold to issue.');
@@ -242,14 +249,14 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
 
     it('AC2: an issue of exactly the balance succeeds and leaves 0.0000 g', async () => {
       const { ctx } = await newPoolShop(pool, units('150'));
-      const posted = await inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: 'MO-1', amountUnits: units('150') }));
+      const posted = await inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: 'MO-1', amountUnits: units('150') }));
       expect(unitsToGrams(posted.balanceUnits)).toBe('0.0000');
     });
 
     it('AC3: a negative, zero or fractional amount is refused as validation on goldIssuedG', async () => {
       const { ctx } = await newPoolShop(pool, units('150'));
       for (const amountUnits of [-5, 0, 0.5, Number.NaN]) {
-        const attempt = inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: 'MO-1', amountUnits }));
+        const attempt = inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: 'MO-1', amountUnits }));
         await expect(attempt, String(amountUnits)).rejects.toBeInstanceOf(ValidationError);
         await expect(attempt, String(amountUnits)).rejects.toMatchObject({ code: 'validation', field: 'goldIssuedG' });
       }
@@ -264,7 +271,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
 
   describe('S5 concurrency', () => {
     const issue = (ctx: Awaited<ReturnType<typeof newPoolShop>>['ctx'], jobCode: string, g: string) =>
-      inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode, amountUnits: units(g) })).then(
+      inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode, amountUnits: units(g) })).then(
         () => 'ok',
         (e: unknown) => (e instanceof ApiError ? e.code : 'crashed'),
       );
@@ -395,7 +402,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
       const { ctx } = await newPoolShop(pool, units('100'));
       await expect(
         inTransaction(pool, async (tx) => {
-          await postIssue(tx, ctx, { jobCode: 'MO-1', amountUnits: units('10') });
+          await postIssueOn(tx, ctx, { jobCode: 'MO-1', amountUnits: units('10') });
           throw new Error('rolled back');
         }),
       ).rejects.toThrow('rolled back');
@@ -404,7 +411,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
 
     it('AC2: a committed posting leaves one metal_pool.changed row with the new version and no weights', async () => {
       const { ctx } = await newPoolShop(pool, units('100'));
-      const posted = await inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: 'MO-1', amountUnits: units('10') }));
+      const posted = await inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: 'MO-1', amountUnits: units('10') }));
       const rows = await events(ctx.shop.shopId);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
@@ -419,7 +426,7 @@ describeDb('metal pool posting core (EP-18-S1, S3, S4, S5, S6, S12)', () => {
 
     it('a refused posting leaves no outbox row', async () => {
       const { ctx } = await newPoolShop(pool, units('1'));
-      await expect(inTransaction(pool, (tx) => postIssue(tx, ctx, { jobCode: 'MO-1', amountUnits: units('10') }))).rejects.toMatchObject({
+      await expect(inTransaction(pool, (tx) => postIssueOn(tx, ctx, { jobCode: 'MO-1', amountUnits: units('10') }))).rejects.toMatchObject({
         code: 'pool_insufficient',
       });
       expect(await events(ctx.shop.shopId)).toEqual([]);

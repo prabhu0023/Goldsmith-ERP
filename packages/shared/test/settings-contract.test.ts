@@ -22,6 +22,7 @@ describe('shop settings contract (EP-13)', () => {
       staffNotifyChannels: { whatsapp: false, app: true, email: false },
       karigarNotifyChannels: { whatsapp: false, app: true, email: false },
       ageingThresholdDays: null,
+      metalPoolEnabled: false,
     });
     expect(Object.keys(SETTING_DEFAULTS)).toEqual([...SETTING_KEYS]);
     for (const key of SETTING_KEYS) expect(SETTING_VALUE_SCHEMAS[key].safeParse(SETTING_DEFAULTS[key]).success, key).toBe(true);

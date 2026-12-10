@@ -1,6 +1,17 @@
 # Metal pool ledger (EP-18)
 The shop has one metal pool: a balance of gold in grams and an append-only ledger of the entries that moved it. Code: `packages/api/src/pool/`; contract: `packages/shared/src/contract/pool-contract.ts`; rules and sentences: `packages/shared/src/domain/metal-pool.ts`; schema: migration `20261128T1200_ep18_metal_pool_ledger.sql` (extends `metal_pools` and `pool_entries` from `0007_metal_pool.sql`).
 Every weight is an integer number of 0.0001 g in the database and in audit values (`balanceG`, `deltaG` keys hold units), and a four-decimal gram string in the contract (`"812.5800"`; an entry's `deltaG` is signed, `"-162.4000"`). There is no price or money field anywhere.
+## Switched off by default
+The pool is a shop setting, `metalPoolEnabled` (column `settings.metal_pool_enabled`, migration `20261209T1158_metal_pool_setting.sql`), and it is **off** for every shop until the owner turns it on under Shop settings → Metal pool. Switch: `packages/api/src/pool/pool-switch.ts`; the web reads it with `useMetalPoolEnabled()` (`packages/web/src/shell/pricing.ts`).
+
+While it is off:
+- `createOrderCopyAndJob` still stores the job's gold issued (`gold_issued_units`, zero is still refused) but `postIssue` posts nothing and checks no balance, so a job is never refused with `pool_insufficient`. Settlement, the karigar scorecard and the gold with a karigar read the job's figures and keep working.
+- `cancelJob` posts no `returned` entry (the audit says `Job <code> cancelled`, `returnedG` 0) and `ownerScrap` closes the piece and the request with no `recovered` entry (`pool_entry_code` stays empty).
+- `createOpeningEntry`, `createReturnEntry` and `createAdjustmentEntry` are refused with 422 `rule_refused` "The metal pool is switched off. Turn it on in Shop settings first.". The reads still answer.
+- The web hides the Metal pool rail item and page, the Decisions "Metal pool" tile, the Showroom stock pool panel, and the pool lines on the order copy and the scrap decision; the Decisions scrap card note leaves the pool out.
+
+Turning it on resumes the ledger from the balance it had: nothing posted while it was off is back-filled, so a job sent while off draws no gold when the pool comes back, and cancelling it later returns nothing (a cancel returns only the job's `issued` entries less its returns). The owner's manual return is still capped by the job's gold issued, so the owner may book gold a karigar brings back from such a job. API tests: test shops (`newShop`) have the pool on; `test/pool/pool-switched-off.test.ts` covers the off state.
+
 ## Operations
 | Operation | Kind | Who | Input | Answer |
 | --- | --- | --- | --- | --- |

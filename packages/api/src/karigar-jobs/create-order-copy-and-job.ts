@@ -163,7 +163,8 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
     );
     await tx.client.query('set constraints karigar_jobs_order_copy_id_fkey immediate');
 
-    // 8. The gold leaves the pool for the job; zero or too much is refused here.
+    // 8. The gold leaves the pool for the job; zero or too much is refused here. With the pool
+    //    switched off zero is still refused but nothing is drawn (postIssue answers null).
     await postIssue(tx, ctx, { jobCode, amountUnits: input.goldIssuedG });
 
     // 9. The reference images, on the order copy.

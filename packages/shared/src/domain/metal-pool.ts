@@ -18,6 +18,8 @@ export const POOL_MESSAGES = {
   openingExists: 'The metal pool already has entries. Record an adjustment instead.',
   returnTooMuch: 'That is more gold than was issued for this job and not yet returned.',
   alreadyRecovered: 'The gold of this piece is already back in the metal pool.',
+  /** An owner posting while the shop's `metalPoolEnabled` setting is off. */
+  switchedOff: 'The metal pool is switched off. Turn it on in Shop settings first.',
 } as const;
 
 /** The balance after one entry. Both figures must be safe integers; a result below zero is refused. */
