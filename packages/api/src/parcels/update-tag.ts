@@ -17,6 +17,7 @@ import { type contract, DomainError, PARCEL_MESSAGES } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { Handler } from '../pipeline/registry.js';
+import { replacePieceInclusions } from '../reference/piece-inclusions.js';
 import { assertParcelOpen, lockParcel, recomputeStage } from './parcel-store.js';
 import { hasOpenProblem, syncParcelVerdict } from './parcel-verdict.js';
 import {
@@ -30,6 +31,7 @@ import {
   lockPiece,
   piecePhotos,
   scaleCodeOf,
+  stonesForAudit,
   tagAuditValues,
   tagColumns,
   trayNoOf,
@@ -55,9 +57,12 @@ export const updateTag: Handler<typeof contract.updateTag> = async (tx, ctx, inp
     ctx,
     wanted.filter((code) => !photosBefore.some((p) => p.file === code)),
   );
+  const stonesBefore = input.inclusions === undefined ? undefined : await stonesForAudit(tx, piece.id);
   const before = tagAuditValues(piece, {
     grossUnits: Number(piece.gross_units),
     stoneUnits: Number(piece.stone_units),
+    ...(stonesBefore === undefined ? {} : { stones: stonesBefore }),
+    ...(input.waxG === undefined ? {} : { waxUnits: piece.wax_units === null ? null : Number(piece.wax_units) }),
     scaleCode: await scaleCodeOf(tx, ctx, piece.scale_id),
     trayNo: await trayNoOf(tx, ctx, parcel.id, piece.tray_weighing_id),
     photoFileIds: photosBefore.map((p) => p.file),
@@ -82,6 +87,7 @@ export const updateTag: Handler<typeof contract.updateTag> = async (tx, ctx, inp
     parcel.id,
     piece.id,
   ]);
+  if (input.inclusions !== undefined) await replacePieceInclusions(tx, ctx.shop, piece.id, input.inclusions);
   for (const p of photosBefore) if (!wanted.includes(p.file)) await detachPhoto(tx, ctx, p.attachment);
   await attachPhotos(tx, ctx, tag.tagNo, added);
   if (recheck) {
@@ -108,6 +114,10 @@ export const updateTag: Handler<typeof contract.updateTag> = async (tx, ctx, inp
         scaleCode: input.scaleId,
         trayNo: tag.trayNo,
         photoFileIds: [...photosBefore.map((p) => p.file).filter((code) => wanted.includes(code)), ...added.map((f) => f.code)],
+        ...(input.inclusions === undefined
+          ? {}
+          : { stones: input.inclusions.map((s) => ({ typeId: s.inclusionTypeId, weightUnits: s.weightG })) }),
+        ...(input.waxG === undefined ? {} : { waxUnits: input.waxG }),
       }),
       checked: false,
       ...(checkCleared ? { checkCleared: true } : {}),

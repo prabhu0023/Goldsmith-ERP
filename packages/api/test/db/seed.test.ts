@@ -95,7 +95,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
       categories: 11,
       styles: 8,
       purities: 4,
-      inclusion_types: 4,
+      inclusion_types: 11,
       specialties: 7,
       staff_members: 3,
       users: 6,
@@ -214,12 +214,10 @@ describeDb('prototype seed (EP-02-S13)', () => {
       expect(categories).toContain(kind);
     }
     expect(new Set(categories.map((c) => c.toLowerCase())).size).toBe(categories.length);
-    expect(await codes('select name, unit from inclusion_types order by sort_order')).toEqual([
-      { name: 'stones', unit: 'ct' },
-      { name: 'kemp', unit: 'g' },
-      { name: 'lac', unit: 'g' },
-      { name: 'pearls', unit: 'g' },
-    ]);
+    expect(await codes('select name, unit, kundan_only from inclusion_types order by sort_order')).toEqual([
+      ['Stones', false], ['Pearls', false], ['Beads', false], ['Lab stones', false], ['White stone / AD', false], ['Coral', false],
+      ['Lab beads', false], ['Special green / red', false], ['Real emerald', true], ['Uncut', true], ['Real ruby', true],
+    ].map(([name, kundan_only]) => ({ name, unit: 'g', kundan_only })));
   });
   it('EP-15-S2 AC4: maps the manifest of BATCH-2026-044 and TAG-8841 to their entries', async () => {
     const rows = await codes(

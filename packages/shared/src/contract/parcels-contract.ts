@@ -18,6 +18,7 @@ import {
   weightG,
 } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
+import { inclusionRowInput } from './reference-contract.js';
 import { ERROR_CODES } from './error-codes.js';
 const parcelCode = z.string().trim().min(1).max(64);
 const karigarCode = z.string().trim().min(1).max(64);
@@ -53,7 +54,15 @@ const tagFields = {
   size: z.string().trim().max(40).optional(),
   stoneCount: z.number().int().min(0).max(100_000).optional(),
   grossG: weightG,
+  /**
+   * The total of every stone on the piece. With `inclusions` it must equal their sum plus `waxG`
+   * (the slip's S, P, B, LS, WS/AD, C, LSB, SS, E, Un, R and wax lines); without them it is the one lump weight.
+   */
   stoneG: weightG,
+  /** The stones by type, one row per kind, as the karigar's slip lists them. Replaces the piece's list when sent. */
+  inclusions: z.array(inclusionRowInput).max(40).optional(),
+  /** The wax weight of the model (slip "Wax wt"); part of `stoneG`, so it is taken off the gross. */
+  waxG: weightG.optional(),
   scaleId: z.string().trim().max(64),
   /** The 1-based tray, when the parcel was weighed in trays. */
   trayNo: z.number().int().min(1).optional(),
@@ -77,6 +86,8 @@ export const parcelListItem = z.object({
   oldestDraftAt: z.string().nullable(),
   version: z.number().int(),
 });
+/** One stone line of a piece as a read gives it: the type by code and name, the words and the grams. */
+export const pieceStone = z.object({ typeId: z.string(), type: z.string(), label: z.string(), weightG: z.string() });
 const weightTriple = { grossG: z.string(), stoneG: z.string(), netG: z.string() };
 /** One parcel as the arrival, tag and check screens read it. */
 export const parcelDetail = z.object({
@@ -110,6 +121,11 @@ export const parcelDetail = z.object({
       huid: z.string().nullable(),
       stoneCount: z.number().int().nullable(),
       ...weightTriple,
+      /** The stones by type, in slip order, and the wax weight. */
+      stones: z.array(pieceStone),
+      waxG: z.string().nullable(),
+      /** The description written on the tag, shown in the piece drawer. */
+      note: z.string().nullable(),
       scaleId: z.string().nullable(),
       trayNo: z.number().int().nullable(),
       taggedByName: z.string().nullable(),

@@ -61,6 +61,9 @@ export function piece(itemNo: number, kindId: string, kind: string, over: Partia
     checked: false,
     retag: null,
     photoFileIds: [],
+    stones: [],
+    waxG: null,
+    note: null,
     version: 1,
     ...over,
   };

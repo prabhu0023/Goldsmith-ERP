@@ -36,6 +36,8 @@ const PIECE = {
   huid: null,
   grossG: '84.5000',
   stoneG: '6.1000',
+  stones: [],
+  waxG: null,
   pureGoldG: '78.4000',
   stoneCount: null,
   size: null,

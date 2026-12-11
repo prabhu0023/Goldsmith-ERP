@@ -7,7 +7,7 @@
  * converts nothing between carats and grams: both are typed, and only the gram figure is used by
  * the match gate (EP-23). The conversion rule is an open question (EP-15 section 17).
  */
-import type { inclusionRowInput } from '@goldsmith/shared';
+import { type inclusionRowInput, unitsToGrams } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { z } from 'zod';
 import type { ShopContext } from '../db/shop-context.js';
@@ -88,4 +88,26 @@ export async function replacePieceInclusions(tx: Tx, shop: ShopContext, pieceId:
       [shop.shopId, pieceId, position, row.typeId, row.label, row.weightUnits, row.caratUnits],
     );
   }
+}
+
+/** A stone line as the reads give it: the type by code and name, the words and four-decimal grams. */
+export interface StoneLine {
+  typeId: string;
+  type: string;
+  label: string;
+  weightG: string;
+}
+/** The stones of several pieces at once, by piece id, each in stored (slip) order; one query for any number of pieces. */
+export async function readStonesOfPieces(client: Queryable, pieceIds: readonly string[]): Promise<Map<string, StoneLine[]>> {
+  const out = new Map<string, StoneLine[]>(pieceIds.map((id) => [id, []]));
+  if (pieceIds.length === 0) return out;
+  const { rows } = await client.query<{ piece_id: string; code: string; type_name: string; label: string; weight_units: string }>(
+    `select i.piece_id, t.code, t.name as type_name, i.label, i.weight_units
+       from piece_inclusions i join inclusion_types t on t.shop_id = i.shop_id and t.id = i.inclusion_type_id
+      where i.piece_id = any($1::uuid[])
+      order by i.piece_id, i.position`,
+    [pieceIds],
+  );
+  for (const r of rows) out.get(r.piece_id)?.push({ typeId: r.code, type: r.type_name, label: r.label, weightG: unitsToGrams(Number(r.weight_units)) });
+  return out;
 }
