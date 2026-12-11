@@ -277,7 +277,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
     for (const p of PROTOTYPE_PURITIES) await addEntry('purities', p.label, { label: p.label, fineness: p.fineness });
     for (const name of PROTOTYPE_STYLES) await addEntry('styles', name);
     for (const name of PROTOTYPE_STYLES) await addEntry('specialties', name);
-    for (const it of PROTOTYPE_INCLUSION_TYPES) await addEntry('inclusion_types', it.name, { unit: it.unit });
+    for (const it of PROTOTYPE_INCLUSION_TYPES) await addEntry('inclusion_types', it.name, { unit: it.unit, kundan_only: it.kundanOnly });
     for (const p of state.pieces) await entryFor('styles', p.style);
     for (const p of state.pieces) await entryFor('categories', p.kind);
     for (const pc of state.parcels) for (const m of pc.manifest) await entryFor('categories', m.kind);

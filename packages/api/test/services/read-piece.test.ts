@@ -41,6 +41,8 @@ describeDb('readPiece (EP-08, FU-013)', () => {
         huid: 'AB1234',
         grossG: '48.6500',
         stoneG: '7.0600',
+        stones: [],
+        waxG: null,
         pureGoldG: '41.5900',
         stoneCount: 3,
         size: '18 in',

@@ -5,7 +5,18 @@
  * stopped piece is not gone). A make line names its job and karigar. No money field exists. An
  * unknown or other shop's lead is not_found; the read takes no lock.
  */
-import { type contract, type OperationResult, pieceGone, shopDate, unitsToGrams } from '@goldsmith/shared';
+import {
+  type contract,
+  type JourneyStep,
+  type OperationResult,
+  pieceGone,
+  shopDate,
+  stockLineSteps,
+  unitsToGrams,
+  type WorkOrderFacts,
+  workOrderSteps,
+} from '@goldsmith/shared';
+import type { Tx } from '../pipeline/operation-transaction.js';
 import type { Handler } from '../pipeline/registry.js';
 import { loadLead } from './lead-store.js';
 type LineRoute = OperationResult<'readLeadRouting'>['lead']['lines'][number]['route'];
@@ -27,6 +38,69 @@ interface LineRow {
   job_code: string | null;
   job_status: string | null;
   karigar_name: string | null;
+  job_title: string | null;
+  job_due_date: Date | null;
+  job_confirmed_date: Date | null;
+  job_gold_issued_units: string | null;
+  job_id: string | null;
+  job_sent_at: Date | null;
+  job_handed_over_at: Date | null;
+  job_stopped: boolean | null;
+  job_cancelled_at: Date | null;
+  piece_sold_at: Date | null;
+}
+
+/** The work order's own facts that the step list needs: audit times, its parcel and its pieces. */
+interface JobExtras {
+  acceptedAt: Date | null;
+  onBenchAt: Date | null;
+  readyAt: Date | null;
+  parcel: { code: string; stage: number; status: 'open' | 'stopped' | 'released'; released_at: Date | null } | null;
+  pieces: { total: number; inStock: number; sold: number; firstInStockAt: Date | null; lastSoldAt: Date | null };
+}
+const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
+const AUDIT_STEP = { job_accepted: 'acceptedAt', job_started: 'onBenchAt', job_marked_ready: 'readyAt' } as const;
+
+/** Per job id: when the karigar steps happened (from the audit log), its parcel, and its pieces by state. */
+async function jobExtras(tx: Tx, shopId: string, jobs: { id: string; code: string }[]): Promise<Map<string, JobExtras>> {
+  const out = new Map<string, JobExtras>();
+  if (jobs.length === 0) return out;
+  for (const j of jobs) {
+    out.set(j.id, { acceptedAt: null, onBenchAt: null, readyAt: null, parcel: null, pieces: { total: 0, inStock: 0, sold: 0, firstInStockAt: null, lastSoldAt: null } });
+  }
+  const byCode = new Map(jobs.map((j) => [j.code, j.id]));
+  const audit = await tx.client.query<{ entity_id: string; kind: keyof typeof AUDIT_STEP; at: Date }>(
+    `select entity_id, kind, max(at) as at from audit_entries
+      where shop_id = $1 and entity_id = any($2::text[]) and kind = any($3::text[]) group by entity_id, kind`,
+    [shopId, jobs.map((j) => j.code), Object.keys(AUDIT_STEP)],
+  );
+  for (const row of audit.rows) {
+    const id = byCode.get(row.entity_id);
+    if (id !== undefined) (out.get(id) as JobExtras)[AUDIT_STEP[row.kind]] = row.at;
+  }
+  const parcels = await tx.client.query<{ job_id: string; code: string; stage: number; status: 'open' | 'stopped' | 'released'; released_at: Date | null }>(
+    `select j.id as job_id, pa.code, pa.stage, pa.status, pa.released_at
+       from karigar_jobs j join parcels pa on pa.shop_id = j.shop_id and pa.id = j.parcel_id
+      where j.shop_id = $1 and j.id = any($2::uuid[])`,
+    [shopId, jobs.map((j) => j.id)],
+  );
+  for (const row of parcels.rows) (out.get(row.job_id) as JobExtras).parcel = row;
+  const pieces = await tx.client.query<{ job_id: string; total: string; in_stock: string; sold: string; first_in_stock: Date | null; last_sold: Date | null }>(
+    `select job_id, count(*) as total, count(*) filter (where status = 'in_stock') as in_stock,
+            count(*) filter (where status = 'billed') as sold, min(in_stock_at) as first_in_stock, max(sold_at) as last_sold
+       from pieces where shop_id = $1 and job_id = any($2::uuid[]) and status <> 'scrapped' group by job_id`,
+    [shopId, jobs.map((j) => j.id)],
+  );
+  for (const row of pieces.rows) {
+    (out.get(row.job_id) as JobExtras).pieces = {
+      total: Number(row.total),
+      inStock: Number(row.in_stock),
+      sold: Number(row.sold),
+      firstInStockAt: row.first_in_stock,
+      lastSoldAt: row.last_sold,
+    };
+  }
+  return out;
 }
 export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (tx, ctx, input) => {
   const lead = await loadLead(tx.client, ctx.shop, input.leadId);
@@ -40,7 +114,10 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
     `select i.position, i.name, i.style, i.qty, i.approx_weight_units::text as approx_weight_units, i.route_kind, i.routed_at,
             ru.name as routed_by_name, p.tag_no, p.name as piece_name, p.kind as piece_kind,
             p.gross_units::text as gross_units, p.stone_units::text as stone_units, p.status as piece_status,
-            j.code as job_code, j.status as job_status, k.name as karigar_name
+            j.code as job_code, j.status as job_status, k.name as karigar_name, j.title as job_title,
+            j.due_date as job_due_date, j.confirmed_date as job_confirmed_date, j.gold_issued_units::text as job_gold_issued_units,
+            j.id as job_id, j.sent_at as job_sent_at, j.handed_over_at as job_handed_over_at, j.stopped as job_stopped,
+            j.cancelled_at as job_cancelled_at, p.sold_at as piece_sold_at
        from lead_items i
        left join users ru on ru.shop_id = i.shop_id and ru.id = i.routed_by
        left join pieces p on p.shop_id = i.shop_id and p.id = i.route_piece_id
@@ -49,6 +126,11 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
       where i.shop_id = $1 and i.lead_id = $2
       order by i.position`,
     [ctx.shop.shopId, lead.id],
+  );
+  const extras = await jobExtras(
+    tx,
+    ctx.shop.shopId,
+    rows.flatMap((row) => (row.route_kind === 'make' && row.job_id !== null && row.job_code !== null ? [{ id: row.job_id, code: row.job_code }] : [])),
   );
   const lines = rows.map((row) => {
     const routedAt = row.routed_at?.toISOString() ?? null;
@@ -68,13 +150,25 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
           status: row.piece_status,
           gone: pieceGone(row.piece_status),
         },
+        steps: stockLineSteps({ routedAt, tagNo: row.tag_no, status: row.piece_status, soldAt: iso(row.piece_sold_at) }),
       };
     } else if (row.route_kind === 'make' && row.job_code !== null) {
+      const agreed = row.job_confirmed_date ?? row.job_due_date;
+      const extra = extras.get(row.job_id ?? '') as JobExtras;
+      const steps: JourneyStep[] = workOrderSteps(factsOf(row, extra, agreed));
       route = {
         kind: 'make',
         routedAt,
         routedByName: row.routed_by_name,
-        job: { jobId: row.job_code, status: row.job_status ?? '', karigarName: row.karigar_name },
+        steps,
+        job: {
+          jobId: row.job_code,
+          status: row.job_status ?? '',
+          karigarName: row.karigar_name,
+          title: row.job_title,
+          agreedDate: agreed === null ? null : shopDate(agreed.getTime()),
+          goldIssuedG: unitsToGrams(Number(row.job_gold_issued_units ?? 0)),
+        },
       };
     }
     return {
@@ -101,3 +195,21 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
     },
   };
 };
+
+function factsOf(row: LineRow, extra: JobExtras, agreed: Date | null): WorkOrderFacts {
+  return {
+    status: (row.job_status ?? 'sent') as WorkOrderFacts['status'],
+    stopped: row.job_stopped === true,
+    cancelledAt: iso(row.job_cancelled_at),
+    sentAt: iso(row.job_sent_at ?? row.routed_at),
+    acceptedAt: iso(extra.acceptedAt),
+    agreedDate: agreed === null ? null : shopDate(agreed.getTime()),
+    onBenchAt: iso(extra.onBenchAt),
+    readyAt: iso(extra.readyAt),
+    handedOverAt: iso(row.job_handed_over_at),
+    parcel: extra.parcel
+      ? { code: extra.parcel.code, stage: extra.parcel.stage as 1 | 2 | 3, status: extra.parcel.status, releasedAt: iso(extra.parcel.released_at) }
+      : null,
+    pieces: { ...extra.pieces, firstInStockAt: iso(extra.pieces.firstInStockAt), lastSoldAt: iso(extra.pieces.lastSoldAt) },
+  };
+}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { KarigarFrame, PrototypeNotice } from '@prototype';
-import { navFor, routeTitles } from '../../nav';
+import { navFor, routeTitles, withoutMetalPool } from '../../nav';
 import { useNavigation } from '../../shell/navigation';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { useRailBadges } from '../../shell/rail-badges';
 import { useSession } from '../../shell/session-context';
 import { isPrototypeRoute, screenFor } from '../registry';
@@ -16,6 +17,7 @@ export function AppShell() {
   const { role, shopName } = useSession();
   const { route, go, notice } = useNavigation();
   const badges = useRailBadges(role);
+  const metalPool = useMetalPoolEnabled();
   const [menuOpen, setMenuOpen] = useState(false);
   const Screen = screenFor(route.id);
   const prototype = isPrototypeRoute(route.id);
@@ -48,7 +50,7 @@ export function AppShell() {
   }
   const rail = (
     <Rail
-      sections={navFor(role)}
+      sections={metalPool ? navFor(role) : withoutMetalPool(navFor(role))}
       routeId={route.id}
       badges={badges}
       onNavigate={(id) => go(id)}

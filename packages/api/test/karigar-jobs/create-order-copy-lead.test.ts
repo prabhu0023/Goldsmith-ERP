@@ -157,6 +157,28 @@ describeDb('EP-30-S5 a lead line sent to a karigar as an order copy', () => {
     expect(await lineAudit(ctx(s), 'LD-2026-511')).toEqual([]);
     expect(await leadAlerts(ctx(s), 'LD-2026-511')).toEqual([]);
   });
+  it('the lead and its work order are tied both ways: the lead names the job with its details, the tracker card names the lead', async () => {
+    const s = await newJobShop(h);
+    await addLineLead(ctx(s), 'LD-2026-513', [{ name: 'Kundan Choker' }], 'opened', s.staffId);
+    const jobId = (await send(s, 'LD-2026-513', 0)).body.id as string;
+    const routing = await h.call('readLeadRouting', { leadId: 'LD-2026-513' }, { session: s.staff });
+    expect(routing.status).toBe(200);
+    const lead = routing.body.lead as { lines: { route: { kind: string; job: Record<string, unknown> } }[] };
+    expect(lead.lines[0].route).toMatchObject({
+      kind: 'make',
+      job: { jobId, status: 'sent', karigarName: 'Lakshmi Devi', title: 'Chettinad long haram', agreedDate: '2026-11-28', goldIssuedG: '162.4000' },
+    });
+    const tracker = await h.call('readJobTracker', {}, { session: s.staff });
+    const cards = Object.values(tracker.body.lanes as Record<string, { id: string; leadId: string | null }[]>).flat();
+    expect(cards.find((c) => c.id === jobId)?.leadId).toBe('LD-2026-513');
+  });
+  it('a job sent without a lead has no lead on its tracker card', async () => {
+    const s = await newJobShop(h);
+    const jobId = (await send(s, undefined, undefined)).body.id as string;
+    const tracker = await h.call('readJobTracker', {}, { session: s.staff });
+    const cards = Object.values(tracker.body.lanes as Record<string, { id: string; leadId: string | null }[]>).flat();
+    expect(cards.find((c) => c.id === jobId)?.leadId).toBeNull();
+  });
   it('S5: the karigar reads the job with no lead id, name or phone', async () => {
     const s = await newJobShop(h);
     await addLineLead(ctx(s), 'LD-2026-512', [{ name: 'Choker' }]);

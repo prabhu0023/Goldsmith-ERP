@@ -45,30 +45,58 @@ const OVERLAY_INIT = () => {
   setInterval(() => { build(); window.__jgdRender && window.__jgdRender(); }, 400);
 };
 
+import { spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 export class Stage {
-  constructor(page, { pace = 1 } = {}) {
+  constructor(page, { pace = 1, narrate = null } = {}) {
     this.page = page;
     this.pace = pace;
+    // narrate: { voice, dir, t0 }. Each caption is spoken; the hold waits for the speech to finish.
+    this.narrate = narrate;
+    this.speech = [];
     this.title = '';
     this.mouse = { x: 960, y: 540 };
   }
   static async attach(context, opts) {
     await context.addInitScript(OVERLAY_INIT);
+    if (opts?.narrate) opts.narrate.t0 = Date.now();
     const page = await context.newPage();
     return new Stage(page, opts);
+  }
+  /** Make the speech file for a sentence, note when it starts in the video, return its length in ms. */
+  prepare(text) {
+    const n = this.narrate;
+    if (!n) return null;
+    mkdirSync(n.dir, { recursive: true });
+    const file = join(n.dir, `${String(this.speech.length + 1).padStart(3, '0')}.aiff`);
+    const r = spawnSync('say', ['-v', n.voice, '-r', String(n.rate), '-o', file, text.replace(/\s+/g, ' ')]);
+    if (r.status !== 0) throw new Error(`say failed for: ${text}`);
+    const p = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+    return { file, ms: Math.round(parseFloat(p.stdout) * 1000), text };
+  }
+  /** Call right after the caption is on screen: the sentence starts now. Returns its length in ms. */
+  mark(item) {
+    if (!item) return 0;
+    this.speech.push({ file: item.file, at: Math.max(0, Date.now() - this.narrate.t0 - 250), ms: item.ms, text: item.text });
+    return item.ms;
   }
   /** Wait so a viewer can read; ms is scaled by --pace. */
   async hold(ms = 1500) { await this.page.waitForTimeout(ms * this.pace); }
   /** Set the caption: the use case name (fixed per clip) and the current step sentence. */
   async say(step, { hold = 1800 } = {}) {
+    const wait = hold * this.pace;
+    const item = this.prepare(step);
     await this.page.evaluate(([title, step]) => {
       sessionStorage.setItem('__jgd_caption', JSON.stringify({ title, step }));
       window.__jgdRender && window.__jgdRender();
     }, [this.title, step]);
-    await this.hold(hold);
+    const ms = this.mark(item);
+    await this.page.waitForTimeout(Math.max(wait, ms ? ms + 600 : 0));
   }
   /** Full-screen title card shown for a few seconds (page must already be loaded). */
   async card(kicker, title, sub = '', ms = 3500) {
+    const item = this.prepare(`${title}. ${sub}`);
     await this.page.evaluate(([k, t, s]) => {
       const el = document.getElementById('__jgd_card');
       document.getElementById('__jgd_card_kicker').textContent = k;
@@ -76,7 +104,8 @@ export class Stage {
       document.getElementById('__jgd_card_sub').textContent = s;
       el.style.display = 'flex';
     }, [kicker, title, sub]);
-    await this.hold(ms);
+    const spoken = this.mark(item);
+    await this.page.waitForTimeout(Math.max(ms * this.pace, spoken ? spoken + 600 : 0));
     await this.page.evaluate(() => { document.getElementById('__jgd_card').style.display = 'none'; });
   }
   async goto(path) {

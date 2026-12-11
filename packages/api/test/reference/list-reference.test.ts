@@ -57,7 +57,7 @@ describeDb('listReference (EP-15-S1 AC6)', () => {
       { id: 'PUR-002', name: '22K', status: 'active', sortOrder: 2, version: 1, label: '22K', fineness: 916 },
     ]);
     expect((await list({ list: 'inclusionTypes' })).body.entries).toEqual([
-      { id: 'INC-001', name: 'stones', status: 'active', sortOrder: 1, version: 1, unit: 'ct' },
+      { id: 'INC-001', name: 'stones', status: 'active', sortOrder: 1, version: 1, unit: 'ct', kundanOnly: false },
     ]);
   });
   it('a karigar gets only the entries on own jobs (EP-05-S3)', async () => {

@@ -3,7 +3,10 @@
  * by hand. Used by the query tests only; nothing in the app imports this file.
  */
 import { LIVE_CATALOGUE, type LiveClient, type LiveEnvelope, type LiveEventMeta, type LiveStatus, type LiveTimers } from '@goldsmith/shared';
+import { SETTING_DEFAULTS, type Settings } from '@goldsmith/shared';
 import type { ApiClient } from '../api/api-client';
+import { settingsQuery } from '../components/settings/settings-queries';
+import { createQueryClient, type QueryClient } from './query-client';
 
 type AnyAnswer = { ok: true; data: unknown } | { ok: false; code: string; message: string; field?: string; network?: true };
 export interface FakeCall {
@@ -146,4 +149,40 @@ export function fakeLive(initial: LiveStatus = 'open') {
       for (const fn of [...refetchFns]) fn();
     },
   };
+}
+
+/** Read Settings as the server answers it, with `over` on top of the seed defaults. */
+export const settingsAnswer = (over: Partial<Settings> = {}): AnyAnswer =>
+  ok({
+    ok: true,
+    settings: { ...SETTING_DEFAULTS, ...over },
+    leadSlaCounting: 'clock_hours',
+    version: 1,
+    updatedAt: null,
+    updatedBy: null,
+    location: { name: 'Main shop' },
+  });
+
+/**
+ * Answer Read Settings on `fake` and read it once into `queries`, so `useMetalPoolEnabled` and
+ * `usePricingEnabled` see the value on the first render. The metal pool is on unless told.
+ */
+export async function answerSettings(
+  fake: ReturnType<typeof fakeApi>,
+  queries: QueryClient,
+  over: Partial<Settings> = { metalPoolEnabled: true },
+): Promise<void> {
+  fake.on('readSettings', () => settingsAnswer(over));
+  // A refetch, so a second call replaces an earlier answer in the same cache.
+  await queries.refetch(settingsQuery);
+  await flush();
+}
+
+/** A cache whose only read is the settings, with the metal pool on: the pool screens' other reads are still pending. */
+export async function metalPoolOnCache() {
+  const fake = fakeApi();
+  const clock = fakeTimers();
+  const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+  await answerSettings(fake, queries);
+  return { fake, queries, clock };
 }

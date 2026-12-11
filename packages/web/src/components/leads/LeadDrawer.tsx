@@ -9,9 +9,10 @@ import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Input, Notice, QueryBoundary, StatusChip } from '../ui';
 import { formatCustomerPhone } from '../people/customer-rows';
-import { canConvert, canMarkLost, slaLine, weightLabel } from './lead-rows';
+import { canConvert, canMarkLost, convertLabel, slaLine, weightLabel } from './lead-rows';
 import type { LeadDetail } from './lead-rows';
 import { sourceLabel } from './util';
+import { LeadWorkOrders } from './WorkOrderInfo';
 /** Starting or losing a lead changes the inbox, the drawer, the rail badge, the late-lead list and the convert screen. */
 const affectsReads = () => [{ op: 'listLeads' }, { op: 'readLead' }, { op: 'readRailBadges' }, { op: 'readLateLeads' }, { op: 'readLeadRouting' }];
 export const startWorkingLead = defineAction({ op: 'startWorkingLead', affects: affectsReads });
@@ -79,6 +80,7 @@ export function LeadBody({ lead }: { lead: LeadDetail }) {
           <p>{lead.lostReason}</p>
         </DrawerSection>
       )}
+      {canConvert(lead.state) && <LeadWorkOrders leadId={lead.leadId} />}
       <LeadActions lead={lead} />
     </>
   );
@@ -112,8 +114,8 @@ function LeadActions({ lead }: { lead: LeadDetail }) {
         </div>
       )}
       {canConvert(lead.state) && can('readLeadRouting') && (
-        <Button variant={lead.state === 'opened' ? 'secondary' : 'primary'} onClick={() => go('lead-convert', { leadId: lead.leadId })}>
-          Convert this lead
+        <Button variant={lead.state === 'converted' || lead.state === 'opened' ? 'secondary' : 'primary'} onClick={() => go('lead-convert', { leadId: lead.leadId })}>
+          {convertLabel(lead.state)}
         </Button>
       )}
       {canMarkLost(lead.state) && can('markLeadLost') && <MarkLost leadId={lead.leadId} />}

@@ -28,6 +28,7 @@ import { attach, detach } from '../files/attachments.js';
 import { ValidationError } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import type { OperationCtx } from '../pipeline/registry.js';
+import { readPieceInclusions } from '../reference/piece-inclusions.js';
 import { assertActiveReferences, resolveReference } from '../reference/reference-store.js';
 import { assertHuidFree, assertTagNumberFree, withHuidUniqueViolations, withTagUniqueViolations } from '../reference/tag-checks.js';
 import { checkWeighingScale } from '../scales/check-weighing-scale.js';
@@ -52,6 +53,7 @@ export interface PieceRow {
   stone_count: number | null;
   gross_units: number;
   stone_units: number;
+  wax_units: number | null;
   scale_id: string | null;
   tray_weighing_id: string | null;
   tagged_by_name: string | null;
@@ -66,7 +68,7 @@ export interface PieceRow {
 export async function lockPiece(tx: Tx, ctx: OperationCtx, tagNo: string): Promise<PieceRow | null> {
   const { rows } = await tx.client.query<PieceRow>(
     `select id, tag_no, parcel_id, status, name, kind, category_id, purity, purity_id, style, style_id, collection, size, huid,
-            stone_count, gross_units, stone_units, scale_id, tray_weighing_id, tagged_by_name, note, version,
+            stone_count, gross_units, stone_units, wax_units, scale_id, tray_weighing_id, tagged_by_name, note, version,
             retag_requested_at
        from pieces where shop_id = $1 and tag_no = $2 for update`,
     [ctx.shop.shopId, normaliseTagNumber(tagNo)],
@@ -101,6 +103,22 @@ export interface CheckedTag {
   trayWeighingId: string | null;
   trayNo: number | null;
 }
+/**
+ * The stones listed by type (the slip's lines) are one row per kind, and their total plus the wax
+ * weight is the piece's stone weight: a lump figure that differs would take gold the slip never listed.
+ */
+function checkStoneLines(input: TagInput): void {
+  if (input.inclusions === undefined) return;
+  const seen = new Set<string>();
+  let total = 0;
+  for (const [i, row] of input.inclusions.entries()) {
+    if (seen.has(row.inclusionTypeId)) throw new ValidationError(`inclusions.${i}.inclusionTypeId`, PARCEL_MESSAGES.stoneTypeTwice);
+    seen.add(row.inclusionTypeId);
+    total += row.weightG;
+  }
+  total += input.waxG ?? 0;
+  if (total !== input.stoneG) throw new ValidationError('stoneG', PARCEL_MESSAGES.stonesTotalMismatch);
+}
 /** Run every tag check of the module comment; `existing` is the piece being re-tagged, if any. */
 export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, input: TagInput, existing: PieceRow | null): Promise<CheckedTag> {
   const shopId = ctx.shop.shopId;
@@ -114,6 +132,7 @@ export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, 
     scaleId: input.scaleId,
   });
   if (refusal !== null) throw new DomainError(refusal);
+  checkStoneLines(input);
   let scaleUuid: string;
   try {
     ({ scaleUuid } = await checkWeighingScale(tx, ctx, input.scaleId, input.grossG));
@@ -194,6 +213,7 @@ export function tagColumns(tag: CheckedTag, input: TagInput): Record<string, unk
     stone_count: input.stoneCount ?? null,
     gross_units: input.grossG,
     stone_units: input.stoneG,
+    wax_units: input.waxG ?? null,
     scale_id: tag.scaleUuid,
     tray_weighing_id: tag.trayWeighingId,
     note: input.note || null,
@@ -210,6 +230,9 @@ export function tagAuditValues(tag: { kind: string | null; name: string; purity:
   scaleCode: string | null;
   trayNo: number | null;
   photoFileIds: string[];
+  /** The stones by type (type code and units); left out of the entry when not given. */
+  stones?: ReadonlyArray<{ typeId: string; weightUnits: number }>;
+  waxUnits?: number | null;
 }): Record<string, unknown> {
   return {
     kind: tag.kind,
@@ -218,6 +241,8 @@ export function tagAuditValues(tag: { kind: string | null; name: string; purity:
     huid: tag.huid,
     grossG: values.grossUnits,
     stoneG: values.stoneUnits,
+    ...(values.stones === undefined ? {} : { stones: values.stones.map((s) => `${s.typeId} ${s.weightUnits}`) }),
+    ...(values.waxUnits === undefined ? {} : { waxG: values.waxUnits }),
     scaleId: values.scaleCode,
     trayNo: values.trayNo,
     photoFileIds: values.photoFileIds,
@@ -281,4 +306,9 @@ export async function trayNoOf(tx: Tx, ctx: OperationCtx, parcelId: string, weig
     [ctx.shop.shopId, parcelId, weighingId],
   );
   return rows[0]?.n ?? null;
+}
+
+/** The piece's stones as the audit entry records them (type code and units), in slip order. */
+export async function stonesForAudit(tx: Tx, pieceId: string): Promise<Array<{ typeId: string; weightUnits: number }>> {
+  return (await readPieceInclusions(tx.client, pieceId)).map((s) => ({ typeId: s.inclusionTypeId, weightUnits: s.weightUnits }));
 }

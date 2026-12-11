@@ -24,13 +24,31 @@ const linkedPiece = z.object({
   /** Derived at read time: `sold` for a billed piece, `scrapped` for a scrapped one, else null (a stopped piece is not gone). */
   gone: z.enum(['sold', 'scrapped']).nullable(),
 });
+/** One step of a line's journey (shared/src/domain/lead-journey.ts). */
+const journeyStep = z.object({
+  key: z.string(),
+  label: z.string(),
+  state: z.enum(['done', 'now', 'todo', 'stopped']),
+  at: z.string().nullable(),
+  note: z.string().nullable(),
+});
 const routedBy = { routedAt: z.string().nullable(), routedByName: z.string().nullable() };
 const lineRoute = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece }),
+  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece, steps: z.array(journeyStep) }),
   z.object({
     kind: z.literal('make'),
     ...routedBy,
-    job: z.object({ jobId: z.string(), status: z.string(), karigarName: z.string().nullable() }),
+    steps: z.array(journeyStep),
+    job: z.object({
+      jobId: z.string(),
+      status: z.string(),
+      karigarName: z.string().nullable(),
+      /** The work order's own title and figures, so the lead shows it without opening the job. No money field. */
+      title: z.string().nullable(),
+      /** Shop date (YYYY-MM-DD): the confirmed date, else the due date. */
+      agreedDate: z.string().nullable(),
+      goldIssuedG: z.string(),
+    }),
   }),
 ]);
 /** The lead as a routing command leaves it: its state and version, and how many of its lines have a route. */

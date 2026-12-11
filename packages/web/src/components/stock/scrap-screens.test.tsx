@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canOpenRoute } from '../../nav';
 import { createActionController } from '../../query/action-controller';
 import { createQueryClient, type QueryClient, type QueryDef } from '../../query/query-client';
-import { fail, fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
+import { answerSettings, fail, fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { poolBalanceQuery } from '../pool/pool-queries';
 import { isPrototypeRoute, screenFor } from '../registry';
@@ -36,6 +36,8 @@ const PIECE = {
   huid: null,
   grossG: '84.5000',
   stoneG: '6.1000',
+  stones: [],
+  waxG: null,
   pureGoldG: '78.4000',
   stoneCount: null,
   size: null,
@@ -178,8 +180,12 @@ describe('ask to scrap (EP-27-S2, S3 AC5)', () => {
   });
 });
 describe('the decision screen (EP-27-S5, S6, S7)', () => {
-  const detail = (request: ScrapItem = REQUEST()) =>
-    cacheWith({ readScrapRequest: () => ok({ ok: true, request }), readPoolBalance: () => ok(pool) }, [scrapRequestQuery('SR-101'), poolBalanceQuery]);
+  /** The request and the pool answered, with the shop's metal pool on unless told. */
+  const detail = async (request: ScrapItem = REQUEST(), metalPoolEnabled = true) => {
+    const cached = await cacheWith({ readScrapRequest: () => ok({ ok: true, request }), readPoolBalance: () => ok(pool) }, [scrapRequestQuery('SR-101'), poolBalanceQuery]);
+    await answerSettings(cached.fake, cached.queries, { metalPoolEnabled });
+    return cached;
+  };
   it('AC2: the facts, who asked and why, and the pool 812.5800 g now and 890.9800 g after', async () => {
     const { queries } = await detail();
     const words = text(asSanjay(<DecideFor requestId="SR-101" />, queries));
@@ -194,6 +200,15 @@ describe('the decision screen (EP-27-S5, S6, S7)', () => {
     expect(words).toContain('If you mark it scrap');
     expect(words).toContain('which then holds 890.9800 g (now 812.5800 g)');
     expect(words).toContain('If you decline');
+  });
+  it('with the metal pool switched off: no pool figures, the piece just closes, and the owner still decides', async () => {
+    const { queries } = await detail(REQUEST(), false);
+    const html = asSanjay(<DecideFor requestId="SR-101" />, queries);
+    const words = text(html);
+    expect(words).toContain('Pure gold in this piece 78.4000 g');
+    expect(words).toContain('The piece closes for good and leaves the showroom stock.');
+    expect(words).not.toContain('metal pool');
+    expect(html).toMatch(/<button[^>]*>Mark it scrapped<\/button>/);
   });
   it('the pool after figure is added on integer units', () => {
     expect(poolAfterG(8125800, '78.4000')).toBe('890.9800');

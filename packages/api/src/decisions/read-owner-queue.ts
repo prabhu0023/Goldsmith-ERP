@@ -24,6 +24,7 @@ import { readOverdueJobs } from '../karigar-jobs/read-overdue-jobs.js';
 import type { Handler } from '../pipeline/registry.js';
 import { listMismatchedParcels, listOpenProblemRows, type OpenProblem, readOpenEdits, recentGapsByKarigar } from './queue-queries.js';
 import { listPendingScrap } from './scrap-seam.js';
+import { isMetalPoolEnabled } from '../settings/settings-store.js';
 
 type Card = OperationResult<'readOwnerQueue'>['cards'][number];
 
@@ -96,7 +97,7 @@ export const readOwnerQueue: Handler<typeof contract.readOwnerQueue> = async (tx
       key: 'scrap',
       kind: 'scrap',
       block: 'blocking',
-      ...scrapCard(scrap.total, scrap.named),
+      ...scrapCard(scrap.total, scrap.named, await isMetalPoolEnabled(tx.client, ctx.shop)),
       action: { label: 'Decide', route: 'scrap-decision', params: {} },
       problemId: null,
     });

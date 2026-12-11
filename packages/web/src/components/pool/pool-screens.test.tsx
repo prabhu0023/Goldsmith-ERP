@@ -6,7 +6,7 @@ import { createActionController } from '../../query/action-controller';
 import { createConnectionStore } from '../../query/connection';
 import { queriesForEvent } from '../../query/event-query-map';
 import { createQueryClient, defineQuery } from '../../query/query-client';
-import { fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
+import { answerSettings, fakeApi, fakeTimers, flush, metalPoolOnCache, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { EMPTY_ORDER_COPY, OrderCopyForm } from '../jobs/OrderCopyPage';
 import { MetalPool } from '../stock/MetalPool';
@@ -43,6 +43,8 @@ async function cacheWith(answers: { balance?: Answer; entries?: Answer; custody?
   fake.on('readPoolBalance', () => answers.balance ?? ok(balance(8125800)));
   fake.on('listPoolEntries', (input) => ((input as { pageSize?: number }).pageSize === 8 ? (answers.entries8 ?? answers.entries) : answers.entries) ?? ok({ ok: true, items: [], nextCursor: null, pageSize: 50 }));
   fake.on('readCustodySummary', () => answers.custody ?? ok(custody));
+  // The shop uses the metal pool (the setting is off by default).
+  await answerSettings(fake, queries);
   queries.subscribe(poolBalanceQuery, () => {});
   queries.subscribe(defineQuery({ op: 'listPoolEntries', input: poolListInput(NO_POOL_FILTERS) }), () => {});
   queries.subscribe(defineQuery({ op: 'listPoolEntries', input: poolListInput(NO_POOL_FILTERS, 8) }), () => {});
@@ -52,8 +54,17 @@ async function cacheWith(answers: { balance?: Answer; entries?: Answer; custody?
 }
 const page = (items: unknown[]) => ok({ ok: true, items, nextCursor: null, pageSize: 50 });
 describe('metal pool screen (EP-18-S9, S10, S11, S12)', () => {
-  it('S9 AC3: while the reads are pending the owner sees loading and no empty state', () => {
-    const html = renderAs('Sanjay Seth', 'owner', <MetalPoolPage />);
+  it('with the metal pool switched off the owner sees one sentence and no ledger', async () => {
+    const { queries, fake } = await cacheWith({ entries: page([entry({})]) });
+    await answerSettings(fake, queries, { metalPoolEnabled: false });
+    const html = renderAs('Sanjay Seth', 'owner', <MetalPoolPage />, { queries });
+    expect(html).toContain('The metal pool is switched off. Turn it on in Shop settings to issue gold from it again.');
+    expect(html).not.toContain('MO-2026-118');
+    expect(html).not.toContain('Record the opening balance');
+  });
+  it('S9 AC3: while the reads are pending the owner sees loading and no empty state', async () => {
+    const { queries } = await metalPoolOnCache();
+    const html = renderAs('Sanjay Seth', 'owner', <MetalPoolPage />, { queries });
     expect(html).toContain('Loading the metal pool balance…');
     expect(html).toContain('Loading the metal pool ledger…');
     expect(html).toContain('Loading the gold custody summary…');
@@ -200,6 +211,14 @@ describe('order copy screen (EP-18-S10)', () => {
   it('AC2: warns with the balance when the gold entered is above it', async () => {
     const { queries } = await cacheWith({});
     expect(render('972.8000', queries)).toContain('The metal pool holds 812.5800 g.');
+  });
+  it('with the metal pool switched off: no balance, no warning, and the gold is recorded on the job', async () => {
+    const { queries, fake } = await cacheWith({});
+    await answerSettings(fake, queries, { metalPoolEnabled: false });
+    const html = render('972.8000', queries);
+    expect(html).not.toContain('in the metal pool');
+    expect(html).not.toContain('The metal pool holds');
+    expect(html).toContain('the gold issued is recorded on it');
   });
   it('AC4: no warning while the balance read has not answered', () => {
     const clock = fakeTimers();

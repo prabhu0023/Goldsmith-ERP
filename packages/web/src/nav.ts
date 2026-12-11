@@ -106,6 +106,11 @@ export function navFor(role: RoleId): NavSection[] {
   return [];
 }
 
+/** A rail without the Metal pool item, while the shop's `metalPoolEnabled` setting is off. */
+export function withoutMetalPool(sections: NavSection[]): NavSection[] {
+  return sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== 'metal-pool') }));
+}
+
 export const landingRoute: Record<RoleId, RouteId> = LANDING_ROUTES;
 
 export const isActive = (item: NavItem, routeId: RouteId): boolean => item.id === routeId || (item.also?.includes(routeId) ?? false);

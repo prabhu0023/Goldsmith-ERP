@@ -48,6 +48,8 @@ const facts = (over: Record<string, unknown> = {}) => ({
     stoneG: '7.0600',
     pureGoldG: '41.5900',
     stoneCount: 5,
+    stones: [],
+    waxG: null,
     size: '16 in adjustable dori',
     status: 'in_stock',
     version: 3,
@@ -190,6 +192,23 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
   const TWO_EDITS = historyPage([ed102Applied(), ed102Applied({ editId: 'ED-090', field: 'huid', from: '', to: '9X82K1', deltaG: null, netBeforeG: null, netAfterG: null, proposedBy: { name: 'Deepak Rao' } })]);
   const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) =>
     cacheWith({ readPiece: (_i, n) => answer(n), listPieceEditHistory: () => ok(TWO_EDITS) }, [pieceQuery('TAG-8841'), pieceEditHistoryQuery('TAG-8841')]);
+  it('shows the stone slip lines and the wax under the weight breakdown', async () => {
+    const stones = [
+      { typeId: 'INC-001', type: 'Stones', label: 'Stones', weightG: '4.1000' },
+      { typeId: 'INC-011', type: 'Real ruby', label: 'Real ruby', weightG: '1.7100' },
+    ];
+    const { queries } = await drawerCache(() => ok(facts({ stones, waxG: '1.2500' })));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    for (const text of ['Stone weight (total of the slip)', 'Stones on this piece', 'Real ruby', '1.7100 g', 'Wax', '1.2500 g', 'minus 7.0600 g of stones, pearls and lac and wax']) {
+      expect(html).toContain(text);
+    }
+  });
+  it('keeps the one lump stone figure for a piece tagged without a slip', async () => {
+    const { queries } = await drawerCache(() => ok(facts()));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Stones, pearls, lac');
+    expect(html).not.toContain('Stones on this piece');
+  });
   it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25), Add to a sale (EP-26) and Share (EP-34), and no value', async () => {
     const { queries } = await drawerCache(() => ok(facts()));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);

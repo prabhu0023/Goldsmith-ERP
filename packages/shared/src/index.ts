@@ -49,6 +49,7 @@ export * from './domain/inclusions.js';
 export * from './domain/job-timers.js';
 export * from './domain/karigar-jobs.js';
 export * from './domain/karigars.js';
+export * from './domain/lead-journey.js';
 export * from './domain/lead-routing.js';
 export * from './domain/leads.js';
 export * from './domain/log-redaction.js';

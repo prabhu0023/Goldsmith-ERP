@@ -30,12 +30,24 @@ export const PROTOTYPE_PURITIES = [
 ] as const;
 /** The prototype styles, also the specialties (OnboardKarigar.tsx SPECIALTIES). */
 export const PROTOTYPE_STYLES = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'] as const;
-/** Inclusion types for dev and staging only; which are weighed in carats is still open (EP-15-S2). */
+/**
+ * The stone types on the karigar's weight slip, in slip order, all weighed in grams; the three
+ * the slip marks with a circled K (real emerald, uncut, real ruby) show only for Kundan pieces.
+ * Dev and staging only: the shop's own list is the owner's (EP-15-S2). Migration 20261209T1200
+ * gives the same list to shops that already exist.
+ */
 export const PROTOTYPE_INCLUSION_TYPES = [
-  { name: 'stones', unit: 'ct' },
-  { name: 'kemp', unit: 'g' },
-  { name: 'lac', unit: 'g' },
-  { name: 'pearls', unit: 'g' },
+  { name: 'Stones', unit: 'g', kundanOnly: false },
+  { name: 'Pearls', unit: 'g', kundanOnly: false },
+  { name: 'Beads', unit: 'g', kundanOnly: false },
+  { name: 'Lab stones', unit: 'g', kundanOnly: false },
+  { name: 'White stone / AD', unit: 'g', kundanOnly: false },
+  { name: 'Coral', unit: 'g', kundanOnly: false },
+  { name: 'Lab beads', unit: 'g', kundanOnly: false },
+  { name: 'Special green / red', unit: 'g', kundanOnly: false },
+  { name: 'Real emerald', unit: 'g', kundanOnly: true },
+  { name: 'Uncut', unit: 'g', kundanOnly: true },
+  { name: 'Real ruby', unit: 'g', kundanOnly: true },
 ] as const;
 /** "22K (916)", as the purity picker shows it. */
 export const purityOptionLabel = (label: string, fineness: number): string => `${label} (${fineness})`;

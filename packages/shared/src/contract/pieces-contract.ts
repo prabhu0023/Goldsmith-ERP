@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { pageInput, pageResult } from './contract-fields.js';
+import { pieceStone } from './parcels-contract.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
 const pieceStatus = z.enum(['draft', 'with_owner', 'stopped', 'in_stock', 'billed', 'scrapped']);
@@ -24,6 +25,9 @@ export const piece = z.object({
   /** Gross minus stones, from integer units. */
   pureGoldG: z.string(),
   stoneCount: z.number().int().nullable(),
+  /** The stones by type, in slip order, and the wax weight. */
+  stones: z.array(pieceStone),
+  waxG: z.string().nullable(),
   size: z.string().nullable(),
   status: pieceStatus,
   version: z.number().int(),

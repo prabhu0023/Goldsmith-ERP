@@ -13,6 +13,7 @@ import { isRouteId, type RouteId } from '../../nav';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { useSession } from '../../shell/session-context';
 import { days } from '../jobs/job-queries';
 import { CLEAR_WORDS } from '../problems/ProblemBanner';
@@ -183,19 +184,20 @@ const grams = (g: string): ReactNode => (
 
 function GoldBlock() {
   const read = useQuery(goldLocationsQuery);
+  const metalPool = useMetalPoolEnabled();
   const d = read.data;
   return (
     <Block label="Where the gold is right now">
       <QueryBoundary label="gold locations" query={read}>
         {d && (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={`grid gap-3 sm:grid-cols-2 ${metalPool ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
             <GoldTile label="Gold on the floor" figure={grams(d.floor.pureGoldG)} line={`${plural(d.floor.pieceCount, 'piece')}, ready to sell`} />
             <GoldTile
               label="Gold with karigars"
               figure={grams(d.withKarigars.goldG)}
               line={`${plural(d.withKarigars.openJobs, 'open job')} · ${d.withKarigars.pastDateJobs} past their date`}
             />
-            <GoldTile label="Metal pool" figure={grams(d.pool.balanceG)} line="free to issue" />
+            {metalPool && <GoldTile label="Metal pool" figure={grams(d.pool.balanceG)} line="free to issue" />}
             <GoldTile label="Pieces out today" figure={String(d.outToday.pieceCount)} line={`${groupGrams(d.outToday.pureGoldG)} g pure gold`} />
           </div>
         )}

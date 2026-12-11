@@ -50,19 +50,22 @@ export function ReferencePicker({ list, value, onChange, label, limitTo, error }
   };
   return (
     <QueryBoundary label={`${noun} list`} query={query}>
-      <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-ink-2">
-        {label}
-      </label>
-      <Select id={selectId} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
-        <option value="">Pick a {noun}</option>
-        {retiredCurrent && <option value={retiredCurrent.id}>{`${entryLabel(retiredCurrent)} (retired)`}</option>}
-        {offered.map((e) => (
-          <option key={e.id} value={e.id}>
-            {optionText(e)}
-          </option>
-        ))}
-      </Select>
-      {error && <p className="mt-1 text-[13px] font-semibold text-stop">{error}</p>}
+      {/* One block, so a grid of fields keeps the label above its own list. */}
+      <div>
+        <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-ink-2">
+          {label}
+        </label>
+        <Select id={selectId} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
+          <option value="">Pick a {noun}</option>
+          {retiredCurrent && <option value={retiredCurrent.id}>{`${entryLabel(retiredCurrent)} (retired)`}</option>}
+          {offered.map((e) => (
+            <option key={e.id} value={e.id}>
+              {optionText(e)}
+            </option>
+          ))}
+        </Select>
+        {error && <p className="mt-1 text-[13px] font-semibold text-stop">{error}</p>}
+      </div>
     </QueryBoundary>
   );
 }

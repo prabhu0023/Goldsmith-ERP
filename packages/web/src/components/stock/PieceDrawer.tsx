@@ -56,7 +56,7 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
           ? {
               label: 'Pure gold in this piece',
               value: <span className="font-mono text-[26px] font-semibold tabular text-ink">{piece.pureGoldG} g</span>,
-              note: `${piece.grossG} g on the scale, minus ${piece.stoneG} g of stones, pearls and lac`,
+              note: `${piece.grossG} g on the scale, minus ${piece.stoneG} g of stones, pearls and lac${piece.waxG !== null ? ' and wax' : ''}`,
             }
           : undefined
       }
@@ -126,18 +126,32 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
           </Fact>
         </dl>
       </DrawerSection>
-      <DrawerSection title="Weight breakdown">
+      <DrawerSection title="Weight breakdown" defaultOpen>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           <Fact label="On the scale">
             <span className="font-mono tabular">{piece.grossG} g</span>
           </Fact>
-          <Fact label="Stones, pearls, lac">
+          <Fact label={piece.stones.length > 0 || piece.waxG !== null ? 'Stone weight (total of the slip)' : 'Stones, pearls, lac'}>
             <span className="font-mono tabular">{piece.stoneG} g</span>
           </Fact>
           <Fact label="Pure gold">
             <span className="font-mono tabular">{piece.pureGoldG} g</span>
           </Fact>
         </dl>
+        {(piece.stones.length > 0 || piece.waxG !== null) && (
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 sm:grid-cols-3" aria-label="Stones on this piece">
+            {piece.stones.map((s) => (
+              <Fact key={s.typeId} label={s.type}>
+                <span className="font-mono tabular">{s.weightG} g</span>
+              </Fact>
+            ))}
+            {piece.waxG !== null && (
+              <Fact label="Wax">
+                <span className="font-mono tabular">{piece.waxG} g</span>
+              </Fact>
+            )}
+          </dl>
+        )}
       </DrawerSection>
       <DrawerSection title={count === undefined ? 'Edit history' : `Edit history · ${count} ${count === 1 ? 'entry' : 'entries'}`}>
         <QueryBoundary label="edit history" query={edits}>

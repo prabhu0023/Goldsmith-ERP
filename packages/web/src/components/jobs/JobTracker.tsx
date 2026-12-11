@@ -3,8 +3,9 @@ import type { ActionDef } from '../../query/action-controller';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
+import { useSession } from '../../shell/session-context';
 import { KarigarPicker } from '../people/KarigarPicker';
-import { ActionButton, ActionError, Button, Card, Field, Input, PageHeader, QueryBoundary, SectionLabel } from '../ui';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, QueryBoundary, SectionLabel, cn } from '../ui';
 import { acceptJob, cancelJob, days, handOverJob, jobTrackerQuery, markJobReady, shopDateLabel, startJob } from './job-queries';
 import type { TrackerCard } from './job-queries';
 type LaneId = 'sent' | 'accepted' | 'on_bench' | 'ready';
@@ -21,13 +22,18 @@ export const LANES: readonly { id: LaneId; label: string }[] = [
 /** "Mahesh Soni · 3 days over" for a late job, the karigar's name alone otherwise. */
 export const cardKarigarLine = (c: Pick<TrackerCard, 'karigar' | 'overdueDays'>): string =>
   c.overdueDays > 0 ? `${c.karigar.name} · ${days(c.overdueDays)} over` : c.karigar.name;
+/** Whether the tracker lists a job: it is open (not handed over, not cancelled). */
+export const isOpenJob = (t: { overdue: readonly { id: string }[]; lanes: Record<string, readonly { id: string }[]> }, id: string): boolean =>
+  [...t.overdue, ...Object.values(t.lanes).flat()].some((c) => c.id === id);
 /**
  * The job tracker (EP-19-S8): open jobs in their status lanes, and the late ones again in the
  * Overdue lane, worst first. Staff and the owner record the karigar's steps (decision 3b); only a
  * job still in Sent can be cancelled (decision 2a).
  */
 export function JobTracker() {
-  const { go } = useNavigation();
+  const { go, route } = useNavigation();
+  // A lead's "Open job" names the job to show (route param `jobId`).
+  const focus = route.params?.jobId ?? null;
   const [karigarId, setKarigarId] = useState('');
   const tracker = useQuery(jobTrackerQuery(karigarId || undefined));
   const t = tracker.data;
@@ -53,15 +59,18 @@ export function JobTracker() {
       <QueryBoundary label="job tracker" query={tracker}>
         {t && (
           <div className="space-y-4">
+            {focus && !isOpenJob(t, focus) && (
+              <Notice tone="wait">{focus} is not an open job any more: it was handed over or cancelled.</Notice>
+            )}
             {t.total === 0 && (
               <Card>
                 <p className="text-[15px] text-ink-2">{karigarId ? 'No open jobs for this karigar.' : 'No open jobs.'}</p>
               </Card>
             )}
-            <Lane label="Overdue" cards={t.overdue} late />
+            <Lane label="Overdue" cards={t.overdue} late focus={focus} />
             <div className="grid gap-4 lg:grid-cols-4">
               {LANES.map((lane) => (
-                <Lane key={lane.id} label={lane.label} cards={t.lanes[lane.id]} />
+                <Lane key={lane.id} label={lane.label} cards={t.lanes[lane.id]} focus={focus} />
               ))}
             </div>
           </div>
@@ -70,7 +79,7 @@ export function JobTracker() {
     </div>
   );
 }
-function Lane({ label, cards, late = false }: { label: string; cards: readonly TrackerCard[]; late?: boolean }) {
+function Lane({ label, cards, late = false, focus }: { label: string; cards: readonly TrackerCard[]; late?: boolean; focus: string | null }) {
   return (
     <section aria-label={label}>
       <SectionLabel className="mb-2">
@@ -82,7 +91,7 @@ function Lane({ label, cards, late = false }: { label: string; cards: readonly T
         <ul className={late ? 'grid gap-3 md:grid-cols-2 lg:grid-cols-4' : 'space-y-3'}>
           {cards.map((c) => (
             <li key={c.id}>
-              <JobCard card={c} withActions={!late} />
+              <JobCard card={c} withActions={!late} focused={c.id === focus} />
             </li>
           ))}
         </ul>
@@ -90,15 +99,29 @@ function Lane({ label, cards, late = false }: { label: string; cards: readonly T
     </section>
   );
 }
-function JobCard({ card, withActions }: { card: TrackerCard; withActions: boolean }) {
+function JobCard({ card, withActions, focused }: { card: TrackerCard; withActions: boolean; focused: boolean }) {
+  const { go } = useNavigation();
+  const { can } = useSession();
   return (
-    <Card className={card.overdueDays > 0 ? 'space-y-2 border-l-4 border-l-wait' : 'space-y-2'}>
+    <Card className={cn(card.overdueDays > 0 ? 'space-y-2 border-l-4 border-l-wait' : 'space-y-2', focused && 'ring-2 ring-gold')}>
       <p className="text-[15px] font-semibold text-ink">
         {card.title ?? 'Job'}
         {card.qty !== null && <span className="font-normal text-ink-3"> × {card.qty}</span>}
       </p>
       <p className="font-mono text-sm text-ink-3">{card.id}</p>
       <p className="text-sm text-ink-2">{cardKarigarLine(card)}</p>
+      {card.leadId && (
+        <p className="text-sm text-ink-3">
+          From lead{' '}
+          {can('listLeads') ? (
+            <button type="button" className="font-mono font-semibold text-ink underline" onClick={() => go('leads', { leadId: card.leadId as string })}>
+              {card.leadId}
+            </button>
+          ) : (
+            <span className="font-mono">{card.leadId}</span>
+          )}
+        </p>
+      )}
       <p className="text-sm text-ink-3">{card.agreedDate ? `Agreed ${shopDateLabel(card.agreedDate)}` : 'No date agreed yet'}</p>
       {card.stopped && <p className="text-sm font-semibold text-stop">Stopped. Only the owner can start it again.</p>}
       {withActions && <CardActions card={card} />}

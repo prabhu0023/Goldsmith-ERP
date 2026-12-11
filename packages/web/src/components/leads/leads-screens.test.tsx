@@ -173,12 +173,17 @@ describe('lead drawer (EP-28-S3 AC5, S4 AC4, S10, S11)', () => {
     expect(body).not.toContain('Start working');
     expect(body).not.toContain('limit passed');
   });
-  it('EP-30: an opened lead and one being worked offer "Convert this lead"; one that needs a glance or is lost does not', () => {
+  it('EP-30: a lead that is opened, being worked or converted offers its routing screen in the words for its state; one that needs a glance or is lost does not', () => {
+    const wording = { opened: 'Convert this lead', being_worked: 'Continue converting', converted: 'View routing' } as const;
     for (const state of ['opened', 'being_worked', 'converted'] as const) {
-      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).toContain('Convert this lead');
+      const html = renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />);
+      expect(html, state).toContain(wording[state]);
     }
+    // A converted lead is never asked to be converted again.
+    expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'converted' })} />)).not.toContain('Convert this lead');
     for (const state of ['needs_glance', 'lost'] as const) {
-      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).not.toContain('Convert this lead');
+      const html = renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />);
+      for (const words of Object.values(wording)) expect(html, state).not.toContain(words);
     }
   });
   it('a converted or lost lead offers neither action and a lost one shows its reason', () => {

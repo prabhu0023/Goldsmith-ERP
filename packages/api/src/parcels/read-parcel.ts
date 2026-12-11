@@ -8,6 +8,7 @@
 import { type contract, netUnits, type OperationResult, type ParcelStage, type ParcelStatus, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
+import { readStonesOfPieces } from '../reference/piece-inclusions.js';
 type Detail = OperationResult<'readParcel'>['parcel'];
 interface ParcelRow {
   id: string;
@@ -61,6 +62,8 @@ interface PieceRow {
   retag_reason: string | null;
   photo_file_ids: string[];
   version: number;
+  wax_units: string | null;
+  note: string | null;
 }
 const grams = (gross: number, stone: number) => ({
   grossG: unitsToGrams(gross),
@@ -106,7 +109,7 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
     await tx.client.query<PieceRow>(
       `select p.id, p.tag_no, p.name, p.category_id, c.code as category_code, coalesce(c.name, p.kind) as kind,
               pu.code as purity_code, st.code as style_code, p.collection, p.size, p.huid, p.stone_count,
-              p.gross_units, p.stone_units, s.code as scale_code, p.tray_weighing_id, p.tagged_by_name, p.tagged_at,
+              p.gross_units, p.stone_units, p.wax_units, s.code as scale_code, p.tray_weighing_id, p.tagged_by_name, p.tagged_at, p.note,
               exists (select 1 from parcel_qc_ticks t where t.shop_id = p.shop_id and t.parcel_id = p.parcel_id and t.piece_id = p.id) as checked,
               p.retag_requested_by_name, p.retag_requested_at, p.retag_reason,
               array(select f.code from attachments a
@@ -126,6 +129,7 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
     )
   ).rows;
   const trayNoOf = new Map(weighings.map((w, i) => [w.id, i + 1]));
+  const stonesOf = await readStonesOfPieces(tx.client, pieces.map((p) => p.id));
   // Pieces per kind: by category when the row has one, else by the kind's words.
   const keyOf = (categoryId: string | null, kind: string | null) => (categoryId !== null ? `c:${categoryId}` : `k:${kind ?? ''}`);
   const remaining = new Map<string, number>();
@@ -174,6 +178,9 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
       huid: p.huid,
       stoneCount: p.stone_count,
       ...grams(p.gross_units, p.stone_units),
+      stones: stonesOf.get(p.id) ?? [],
+      waxG: p.wax_units === null ? null : unitsToGrams(Number(p.wax_units)),
+      note: p.note,
       scaleId: p.scale_code,
       trayNo: p.tray_weighing_id === null ? null : (trayNoOf.get(p.tray_weighing_id) ?? null),
       taggedByName: p.tagged_by_name,

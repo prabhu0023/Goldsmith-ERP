@@ -11,6 +11,7 @@
 import { type contract, type PieceState, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
+import { readStonesOfPieces } from '../reference/piece-inclusions.js';
 interface PieceRow {
   id: string;
   tag_no: string;
@@ -22,6 +23,7 @@ interface PieceRow {
   huid: string | null;
   gross_units: string;
   stone_units: string;
+  wax_units: string | null;
   stone_count: number | null;
   size: string | null;
   status: PieceState;
@@ -64,7 +66,7 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
   const shopId = ctx.shop.shopId;
   const { rows } = await tx.client.query<PieceRow>(
     `select p.id, p.tag_no, p.name, p.kind, p.collection, p.style, p.purity, p.huid, p.gross_units::text as gross_units,
-            p.stone_units::text as stone_units, p.stone_count, p.size, p.status, p.version, p.in_stock_at, p.sold_at, p.note,
+            p.stone_units::text as stone_units, p.wax_units::text as wax_units, p.stone_count, p.size, p.status, p.version, p.in_stock_at, p.sold_at, p.note,
             k.code as maker_code, k.name as maker_name, pa.code as parcel_code, d.code as design_code,
             case when p.design_id is null then null
                  else (select count(*)::int from order_copies oc where oc.shop_id = p.shop_id and oc.design_id = p.design_id)
@@ -125,6 +127,8 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       stoneG: unitsToGrams(stone),
       pureGoldG: unitsToGrams(gross - stone),
       stoneCount: row.stone_count,
+      stones: (await readStonesOfPieces(tx.client, [row.id])).get(row.id) ?? [],
+      waxG: row.wax_units === null ? null : unitsToGrams(Number(row.wax_units)),
       size: row.size,
       status: row.status,
       version: row.version,
