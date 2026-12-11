@@ -24,6 +24,7 @@ export interface OpenJobRow {
   version: number;
   karigar_code: string;
   karigar_name: string;
+  lead_code: string | null;
 }
 
 /** The shop's open jobs, earliest agreed date first; `karigarId` (karigars.id) narrows to one karigar. */
@@ -36,9 +37,11 @@ export async function openJobs(tx: Tx, shop: ShopContext, karigarId?: string): P
   }
   const { rows } = await tx.client.query<OpenJobRow>(
     `select j.code, j.title, j.qty, j.status, j.stopped, j.due_date, j.confirmed_date, j.cancelled_at,
-            j.last_reminder_at, j.version, k.code as karigar_code, k.name as karigar_name
+            j.last_reminder_at, j.version, k.code as karigar_code, k.name as karigar_name, l.code as lead_code
        from karigar_jobs j
        join karigars k on k.shop_id = j.shop_id and k.id = j.karigar_id
+       left join order_copies oc on oc.shop_id = j.shop_id and oc.id = j.order_copy_id
+       left join leads l on l.shop_id = oc.shop_id and l.id = oc.lead_id
       where j.shop_id = $1 and j.status <> 'handed_over' and j.cancelled_at is null${karigarSql}
       order by coalesce(j.confirmed_date, j.due_date) nulls last, j.code`,
     params,
@@ -57,6 +60,7 @@ const toCard = (row: OpenJobRow, now: Date) => ({
   ...jobTimes(row, now),
   stopped: row.stopped,
   version: row.version,
+  leadId: row.lead_code,
 });
 
 /** Worst first, then by job code. */

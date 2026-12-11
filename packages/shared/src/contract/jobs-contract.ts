@@ -71,6 +71,8 @@ export const trackerCard = z.object({
   overdueDays: z.number().int(),
   stopped: z.boolean(),
   version: z.number().int(),
+  /** The lead this job was made from (its code), or null for a job sent without one. Desk only: no customer field. */
+  leadId: z.string().nullable(),
 });
 
 const lane = z.array(trackerCard);

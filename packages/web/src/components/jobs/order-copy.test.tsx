@@ -347,7 +347,7 @@ describe('order copy from a lead line (EP-30-S5)', () => {
     for (const op of ['readLeadRouting', 'readLead', 'listLeads', 'readRailBadges']) expect(fake.callsOf(op), op).toHaveLength(2);
   });
   it('AC4: a line already routed shows "That line has already been routed." with a way back, and no form', async () => {
-    const route = { kind: 'make', routedAt: '2026-11-21T10:00:00.000Z', routedByName: 'Rajesh Verma', job: { jobId: 'MO-2026-118', status: 'sent', karigarName: 'Lakshmi Devi' } };
+    const route = { kind: 'make', routedAt: '2026-11-21T10:00:00.000Z', routedByName: 'Rajesh Verma', steps: [], job: { jobId: 'MO-2026-118', status: 'sent', karigarName: 'Lakshmi Devi', title: 'Temple Haram', agreedDate: '2026-11-28', goldIssuedG: '162.4000' } };
     const { queries } = await seeded([line({ route })]);
     const html = renderAs('Rajesh Verma', 'staff', <LeadOrderCopy leadId="LD-2026-208" lineNo={0} />, { queries });
     expect(html).toContain('That line has already been routed.');
