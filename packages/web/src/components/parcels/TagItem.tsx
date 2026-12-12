@@ -16,6 +16,7 @@ import { useQuery } from '../../query/use-query';
 import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
 import { ProblemBanner } from '../problems/ProblemBanner';
+import { PrintTagButton } from '../stock/print/PrintTagButton';
 import { CategoryPicker, PurityPicker, referenceQuery, StylePicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, Textarea, cn } from '../ui';
 import {
@@ -335,6 +336,14 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
               {line}
             </Notice>
           ))}
+          {editing && (
+            <Card>
+              <div className="flex flex-wrap items-center gap-3">
+                <PrintTagButton tagNos={[editing.tagNo]} label="Print label" />
+                <p className="text-sm text-ink-3">Prints the saved tag. Save the tag first if you changed anything.</p>
+              </div>
+            </Card>
+          )}
           {!frozen && !editing && expected > 0 && tagged >= expected ? (
             <Card>
               <p className="mb-3 text-[15px] text-ink-2">Every item on the list is tagged.</p>

@@ -10,6 +10,7 @@ import { ProblemBanner } from '../problems/ProblemBanner';
 import { StopTheLine } from '../problems/StopTheLine';
 import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Modal, Notice, QueryBoundary, StatusChip, Textarea } from '../ui';
 import { decidedWhen, type EditHistoryPage, historyLine, type OpenEdit, openLine, pieceEditHistoryQuery } from './edit-queries';
+import { PrintTagButton } from './print/PrintTagButton';
 import { requestScrapAction } from './scrap-queries';
 import { daysText, JUST_NOW_MS, linksById, photoLinksQuery, pieceQuery, stateWord, type PieceFacts } from './stock-queries';
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -41,6 +42,7 @@ export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: nu
  * number. "Ask to scrap" opens a dialog for an in-stock piece (staff and owner); a piece parked with the owner
  * shows who asked. "Share" is shown for an in-stock piece to staff and owner and opens `catalogue` (EP-34-S13) with
  * the tag and `mode: 'one'`: a one-piece showcase with "To one person" selected.
+ * "Print tag" opens the browser print dialog for this piece's label.
  */
 export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => void }) {
   const read = useQuery(pieceQuery(tagNo));
@@ -80,6 +82,7 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusChip kind="piece" value={piece.status} label={headerWord(piece)} />
+        {role !== 'karigar' && <PrintTagButton tagNos={[piece.tagNo]} label="Print tag" size="sm" />}
         {piece.status === 'in_stock' && (
           <Button variant="primary" size="sm" onClick={() => go('stock-out', { pieceId: piece.tagNo })}>
             Add to a sale

@@ -167,4 +167,14 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
     expect(html).not.toContain('<fieldset disabled=""');
     expect(html).toContain('The owner asked for TAG-9107 to be weighed again.');
   });
+  it('a saved piece shows "Print label" and its hint, outside the disabled fieldset; a new piece shows neither', async () => {
+    const saved = SEVEN[6];
+    const html = await render(parcel044({ status: 'released' }), { editing: saved, reservedTagNo: null });
+    expect(html).toContain('Print label');
+    expect(html).toContain('Prints the saved tag. Save the tag first if you changed anything.');
+    expect(html.indexOf('Print label')).toBeLessThan(html.indexOf('<fieldset'));
+    const fresh = await render();
+    expect(fresh).not.toContain('Print label');
+    expect(fresh).not.toContain('Prints the saved tag.');
+  });
 });
