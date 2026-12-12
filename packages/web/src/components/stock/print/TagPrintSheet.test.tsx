@@ -221,9 +221,10 @@ describe('fit: barcode', () => {
 });
 describe('fit: top panel', () => {
   const rowBottom = (row: number) => topRowTopMm(TAG_CONFIG, row) + topText.rowPitchMm;
-  it("sets the old tag's type (2.6 mm em, a 1.9 mm cap height) and rows 3.6 mm apart", () => {
-    expect(fontMm.weights).toBe(2.6);
-    expect(fontMm.weights * 0.716).toBeCloseTo(1.9, 1);
+  it("sets the type 2 px (0.53 mm) larger than the old tag's 2.6 / 2.2 mm, rows 3.6 mm apart", () => {
+    const px = 25.4 / 96;
+    expect(fontMm.weights).toBeCloseTo(2.6 + 2 * px, 2);
+    expect(fontMm.code).toBeCloseTo(2.2 + 2 * px, 2);
     expect(topText.rowPitchMm).toBe(3.6);
     expect(topText.rowPitchMm).toBeGreaterThan(fontMm.weights * 0.716);
   });

@@ -172,10 +172,11 @@ export const TAG_CONFIG: TagConfig = {
   paper: { widthMm: 'driver', align: 'right', edgeMm: 0 },
   // Everything below is MEASURED-FROM-PHOTO of the owner's printed tag (A831712) against the ruler, about
   // 7.5 px per mm, +-0.5 mm: confirm on a real print.
-  // Type: the old tag's sizes (the owner's choice): GW/NW 2.6 mm em (about 7.4 pt, a 1.9 mm cap height),
-  // stones 2.1 mm. code: 2.2 mm, smaller than GW/NW, because TAG-0526-0001 (13 characters) is nearly twice
-  // as long as A831712.
-  fontMm: { weights: 2.6, code: 2.2, stones: 2.1 },
+  // Type: 2 px (0.53 mm) larger than the old tag's, the owner's choice: GW/NW 3.13 mm em (about 8.9 pt,
+  // was 2.6), code 2.73 mm (was 2.2). code stays smaller than GW/NW because TAG-0526-0001 (13 characters)
+  // is nearly twice as long as A831712. stones stay 2.1 mm: at 2.63 mm, "WS/AD:999.999" (18.9 mm) and
+  // "SW:999.999" (14.5 mm) no longer fit their columns (15.9 and 13.1 mm wide).
+  fontMm: { weights: 3.13, code: 2.73, stones: 2.1 },
   weightLabels: { gross: 'GW', net: 'NW' },
   separator: ':',
   // Three rows (GW, NW, item code) 3.6 mm apart as on the old tag, 1 mm from the left edge, 0.5 mm under the

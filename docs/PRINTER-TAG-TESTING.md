@@ -68,7 +68,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `gapMm`: the spacing between labels on a continuous roll.
    - `rotation`: 0 (today: upright 30 x 40 mm page), 90 or 270 (tag turned onto a 40 x 30 mm page). How the label is turned on the page (section 3).
    - `paper`: `widthMm` (`'driver'` today: the driver's paper), `align` (`right` today) and `edgeMm` (0 today). Where the whole tag sits on the roll (section 3).
-   - `fontMm`: `weights` (2.6), `code` (2.2) and `stones` (2.1): the old tag's sizes.
+   - `fontMm`: `weights` (3.13) and `code` (2.73): 2 px larger than the old tag's 2.6 and 2.2. `stones` (2.1): the old tag's size, the largest at which `WS/AD:999.999` still fits its column.
    - `weightLabels` (`GW` and `NW`) and `separator` (`:`, so it prints `GW:.000` with no space, as the old tag does).
    - `topText`: `leftMm` (1), `firstRowTopMm` (4.65) and `rowPitchMm` (3.6) of the three top rows.
    - `stones`: `leftMm` (1), `rightColumnPct` (47), `firstRowTopMm` (1.15) and `rowPitchMm` (3.1) of the bottom panel.
@@ -201,7 +201,7 @@ Weights print with 3 decimals, rounded half up from the 4 stored. Zero prints `.
 Open points to settle:
 - The barcode: tags in the current format encode as 8 digits in Code 128 C and fit. A tag with no digits-only form (older `TAG-NNNN`, hand-typed) encodes in full in Code 128 B and does not fit the box (section 7). A counter past 9999 (9 digits) does not fit either
 - The barcode box is 25 mm wide (measured bars were 18 mm) and leaves 0.2 mm to spare for 8 digits: check on a real print
-- The item code text is 2.2 mm type, smaller than GW and NW, so the 13-character `TAG-MMYY-NNNN` ends before the pre-printed logo
+- The item code text is 2.73 mm type, smaller than GW and NW, so the 13-character `TAG-MMYY-NNNN` ends before the pre-printed logo
 - Whether Kundan weight is deducted from the gross like other stone weights (it is today)
 - The panel sizes, the zero neck, the tail (27 x 2 mm, centred), the barcode box, the text rows, the stone columns and the logo are from a photo (about +-1 mm); confirm with a caliper. The top margin of the rows, the logo's margins and the stone font are working values
 - Whether the tail is part of the printed sticker or blank, and whether the driver paper is 30 x 40 mm (57 mm wide with the tail)
