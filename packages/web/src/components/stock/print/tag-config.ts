@@ -67,6 +67,14 @@ export interface TagConfig {
   tail: TailConfig;
   /** The spacing between labels on a continuous roll; 0 for pre-cut labels. */
   gapMm: number;
+  /**
+   * How the label is turned on the page the printer is given. 0: the page is the label as drawn
+   * (30 wide x 40 tall). 90 or 270: the page is the label turned a quarter turn (40 wide x 30 tall) and
+   * the label is drawn turned onto it, clockwise for 90 and anticlockwise for 270. Use 90 or 270 when
+   * the printer feeds the label sideways, so the tag comes out reading left to right instead of top to
+   * bottom. If it comes out upside down, switch between 90 and 270.
+   */
+  rotation: 0 | 90 | 270;
   fontMm: { weights: number; code: number; stones: number };
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
@@ -141,6 +149,8 @@ export const TAG_CONFIG: TagConfig = {
     centreFromBottomMm: 10, // vertically centred on the 20 mm bottom panel (photo: about 10.5 mm)
   },
   gapMm: 0,
+  // The owner's TVS printer printed the 0-degree page sideways (left to right). 90 turns it to top to bottom.
+  rotation: 90,
   // weights: MEASURED-FROM-PHOTO cap height about 2.4 mm. Arial capitals are 0.716 em tall, so the em is
   // 2.4 / 0.716 = 3.35 mm (about 9.5 pt).
   // code: WORKING VALUE, smaller than the measured 3.35 mm. "TAG-0526-0001" at 3.35 mm is 24 mm wide and
@@ -203,8 +213,21 @@ export const panelsLeftMm = (c: TagConfig): number => (c.tail.side === 'left' ? 
 export const labelWidthMm = (c: TagConfig): number => panelsWidthMm(c) + tailReservedMm(c);
 /** The label height: top panel, neck and bottom panel. The tail lies beside the bottom panel and adds none. */
 export const labelHeightMm = (c: TagConfig): number => c.topPanel.heightMm + c.neckMm + c.bottomPanel.heightMm;
-/** The page height the driver is given: the label plus the gap below it. */
-export const pageHeightMm = (c: TagConfig): number => labelHeightMm(c) + c.gapMm;
+/** Whether the label is drawn a quarter turn onto its page. */
+export const isTurned = (c: TagConfig): boolean => c.rotation !== 0;
+/** The page width the driver is given: the label width, or with a quarter turn its height plus the gap. */
+export const pageWidthMm = (c: TagConfig): number => (isTurned(c) ? labelHeightMm(c) + c.gapMm : labelWidthMm(c));
+/** The page height the driver is given: the label plus the gap below it, or with a quarter turn the label width. */
+export const pageHeightMm = (c: TagConfig): number => (isTurned(c) ? labelWidthMm(c) : labelHeightMm(c) + c.gapMm);
+/**
+ * The CSS transform that puts the label, drawn upright from the page's top left corner, onto the page.
+ * Turned about the top left corner, then moved back into the page. No scale: millimetres stay millimetres.
+ */
+export function labelTransform(c: TagConfig): string | null {
+  if (c.rotation === 90) return `translateX(${labelHeightMm(c)}mm) rotate(90deg)`;
+  if (c.rotation === 270) return `translateY(${labelWidthMm(c)}mm) rotate(-90deg)`;
+  return null;
+}
 /** The top of the bottom panel, from the top of the label. */
 export const bottomPanelTopMm = (c: TagConfig): number => c.topPanel.heightMm + c.neckMm;
 /** The top of the tail strip, from the top of the label. */

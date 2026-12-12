@@ -1,13 +1,15 @@
 import { createPortal } from 'react-dom';
 import { TagLabel, type TagLabelData } from './TagLabel';
-import { labelWidthMm, pageHeightMm, TAG_CONFIG, type TagConfig } from './tag-config';
+import { labelTransform, pageHeightMm, pageWidthMm, TAG_CONFIG, type TagConfig } from './tag-config';
 
 /**
- * The print stylesheet: the page is exactly one label, every other part of the app is hidden, and
- * each label ends its page. Sizes are millimetres only; nothing scales or zooms the label.
+ * The print stylesheet: the page is exactly one label (turned when `rotation` says so), every other
+ * part of the app is hidden, and each label ends its page. Margins are 0, which also leaves Chrome no
+ * room for its header and footer (date, time, title, address). Sizes are millimetres only; nothing
+ * scales or zooms the label.
  */
 export function tagPrintCss(config: TagConfig = TAG_CONFIG): string {
-  const w = `${labelWidthMm(config)}mm`;
+  const w = `${pageWidthMm(config)}mm`;
   const h = `${pageHeightMm(config)}mm`;
   return [
     `@page { size: ${w} ${h}; margin: 0; }`,
@@ -24,6 +26,7 @@ export function tagPrintCss(config: TagConfig = TAG_CONFIG): string {
 
 /** One page per label, in order, with the stylesheet that prints them. */
 export function TagPrintPages({ labels, config = TAG_CONFIG }: { labels: readonly TagLabelData[]; config?: TagConfig }) {
+  const turn = labelTransform(config);
   return (
     <div className="tag-print-root" aria-hidden="true">
       <style>{tagPrintCss(config)}</style>
@@ -31,7 +34,13 @@ export function TagPrintPages({ labels, config = TAG_CONFIG }: { labels: readonl
         // The same tag can print several times in a row, so the position is part of the key.
         // biome-ignore lint/suspicious/noArrayIndexKey: copies of one tag are identical and never reorder
         <div className="tag-print-page" key={`${label.tagNo}-${i}`}>
-          <TagLabel data={label} config={config} />
+          {turn ? (
+            <div className="tag-print-turn" style={{ width: 'max-content', transformOrigin: '0 0', transform: turn }}>
+              <TagLabel data={label} config={config} />
+            </div>
+          ) : (
+            <TagLabel data={label} config={config} />
+          )}
         </div>
       ))}
     </div>

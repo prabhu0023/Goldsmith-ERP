@@ -29,7 +29,7 @@ Where the buttons are:
 
 1. Install the TVS printer driver supplied for the model.
 2. Open Printers and scanners, choose the printer, then Printing preferences.
-3. Create a user-defined paper size equal to the label: width x height, where width is the wider panel plus the tail (30 mm today, tail off; 57 mm if the tail is turned on) and height is top panel + neck + bottom panel (20 + 0 + 20 = 40 mm today). For a continuous roll use the label plus the gap, which is width x (height + gapMm).
+3. Create a user-defined paper size equal to the label: width x height, where the label is 30 mm wide (57 mm if the tail is turned on) and 40 mm tall. With `rotation` 90 or 270 (today), the paper size is turned: 40 mm wide x 30 mm tall. For a continuous roll use the label plus the gap, which is width x (height + gapMm).
 4. Set the media type to match the roll: label with gaps, continuous, or black mark.
 5. Set darkness and speed. Start in the middle and adjust after a test print.
 6. After loading a roll, run the printer's media calibration or auto-sense.
@@ -46,9 +46,13 @@ Where the buttons are:
 | Headers and footers | Off |
 | Background graphics | On |
 | Pages | One label per page |
-| Layout | Portrait, unless the label is landscape in the driver |
+| Layout | Leave as Chrome sets it. The page size comes from the app (40 x 30 mm today) |
 
 If a label prints blank or shrunken, check Scale and Margins first.
+
+**Date, time, title or address printed on the tag.** Those are Chrome's headers and footers, not part of the label. The label's stylesheet sets every page margin to 0, which leaves Chrome no room for them. If they still print: set Margins to None and untick Headers and footers under More settings. Chrome remembers both for the next print.
+
+**Label prints sideways (left to right instead of top to bottom).** The TVS printer feeds this label sideways, so the page the app sends is the label turned a quarter turn: 40 mm wide x 30 mm tall (`rotation: 90` in `tag-config.ts`). Create the driver paper size as 40 x 30 mm, not 30 x 40 mm. If the tag comes out upside down, set `rotation: 270`. Set `rotation: 0` only if the printer feeds the label upright, with a 30 x 40 mm driver paper size.
 
 ## 4. Changing tag-config.ts after the tag size is confirmed
 
@@ -57,6 +61,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `neckMm`: the unprinted gap between the panels (0: the line between them is a fold).
    - `tail`: `enabled` (false), `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10). See section 5a.
    - `gapMm`: the spacing between labels on a continuous roll.
+   - `rotation`: 90 (today), 270 or 0. How the label is turned on the page (section 3).
    - `fontMm`: `weights` (3.35, a 2.4 mm cap height), `code` (2.8) and `stones` (1.7).
    - `weightLabels` (`GW` and `NW`).
    - `topText`: `leftMm` (2.5), `firstRowTopMm` (5.8) and `rowPitchMm` (3.6) of the three top rows.
