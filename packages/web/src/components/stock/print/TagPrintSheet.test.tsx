@@ -57,9 +57,9 @@ describe('tagPrintCss', () => {
     expect(tagPrintCss(turned)).toContain(`size: ${labelHeightMm(TAG_CONFIG) + 3}mm ${labelWidthMm(TAG_CONFIG)}mm`);
   });
   it('prints on a horizontal page by default, 40 wide x 30 tall, with the tag turned to read vertically', () => {
-    expect(TAG_CONFIG.rotation).toBe(90);
+    expect(TAG_CONFIG.rotation).toBe(270);
     expect(tagPrintCss()).toContain('size: 40mm 30mm');
-    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('rotate(90deg)');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('transform:translateY(30mm) rotate(-90deg)');
     const upright = { ...TAG_CONFIG, rotation: 0 as const };
     expect(tagPrintCss(upright)).toContain('size: 30mm 40mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={upright} />)).not.toContain('rotate(');
@@ -84,7 +84,7 @@ describe('tagPrintCss', () => {
     expect(tagPrintCss({ ...TAG_CONFIG, rotation: 0, paper: { widthMm: 20, align: 'right' } })).toContain('size: 30mm 40mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('margin-left:0mm');
     // Turned, the tag is 40 mm across the page: on 50 mm paper it starts 10 mm in.
-    const turnedWide = { ...TAG_CONFIG, rotation: 90 as const, paper: { widthMm: 50, align: 'right' as const } };
+    const turnedWide = { ...TAG_CONFIG, rotation: 270 as const, paper: { widthMm: 50, align: 'right' as const } };
     expect(tagPrintCss(turnedWide)).toContain('size: 50mm 30mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={turnedWide} />)).toContain('margin-left:10mm');
   });
