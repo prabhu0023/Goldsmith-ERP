@@ -33,6 +33,12 @@ export interface TagConfig {
   /** The spacing between labels on a continuous roll; 0 for pre-cut labels. */
   gapMm: number;
   fontMm: { weights: number; code: number; stones: number };
+  /** The abbreviations printed before the top panel's gross and net weights. */
+  weightLabels: { gross: string; net: string };
+  /** The share of the bottom panel's width taken by the left column; the right column takes the rest. */
+  leftColumnPct: number;
+  /** The space kept between neighbouring cells of a row (the code and logo, the extra cells). */
+  cellGapMm: number;
   /** Decimals printed on every weight. The stored four are rounded half up to this. */
   weightDecimals: number;
   /** What a zero weight prints. The owner's old tag prints '.000'; set '0.000' to change. */
@@ -71,6 +77,9 @@ export const TAG_CONFIG: TagConfig = {
   neckMm: 6,
   gapMm: 0,
   fontMm: { weights: 2, code: 2.8, stones: 1.8 },
+  weightLabels: { gross: 'GW', net: 'NW' },
+  leftColumnPct: 50,
+  cellGapMm: 1,
   weightDecimals: 3,
   zeroText: '.000',
   barcode: { heightMm: 7, dpi: 203, moduleDots: 2, quietModules: 10 },

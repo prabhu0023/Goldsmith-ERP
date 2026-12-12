@@ -15,7 +15,7 @@ import {
   topContentHeightMm,
 } from './tag-config';
 const label = (tagNo: string): TagLabelData => ({ tagNo, grossG: '10.0000', netG: '9.0000', stones: [] });
-const { topPanel, bottomPanel, fontMm, logo, barcode } = TAG_CONFIG;
+const { topPanel, bottomPanel, fontMm, logo, barcode, weightLabels, cellGapMm, leftColumnPct } = TAG_CONFIG;
 describe('tagPrintCss', () => {
   it('sets the page to one label with no margin and hides everything else when printing', () => {
     const css = tagPrintCss();
@@ -64,12 +64,12 @@ describe('fit: barcode', () => {
 });
 describe('fit: top panel', () => {
   it('fits the widest gross and net lines', () => {
-    for (const line of ['GW: 100000.000', 'NW: 100000.000']) {
+    for (const line of [`${weightLabels.gross}: 100000.000`, `${weightLabels.net}: 100000.000`]) {
       expect(estimateTextWidthMm(line, fontMm.weights)).toBeLessThanOrEqual(panelPrintableWidthMm(topPanel));
     }
   });
   it('fits a 13-character code beside the logo', () => {
-    const rowMm = estimateTextWidthMm('TAG-1299-9999', fontMm.code) + logo.widthMm + 1;
+    const rowMm = estimateTextWidthMm('TAG-1299-9999', fontMm.code) + logo.widthMm + cellGapMm;
     expect(rowMm).toBeLessThanOrEqual(panelPrintableWidthMm(topPanel));
   });
   it('fits every line inside the printable height', () => {
@@ -78,16 +78,18 @@ describe('fit: top panel', () => {
 });
 describe('fit: bottom panel', () => {
   const worst = '100000.000';
-  it('fits the widest cell in half the printable width', () => {
-    for (const field of TAG_CONFIG.stoneFields) {
-      expect(estimateTextWidthMm(`${field.abbr}: ${worst}`, fontMm.stones)).toBeLessThanOrEqual(panelPrintableWidthMm(bottomPanel) / 2);
+  it('fits the widest cell in its column', () => {
+    const columnMm = { left: (panelPrintableWidthMm(bottomPanel) * leftColumnPct) / 100, right: (panelPrintableWidthMm(bottomPanel) * (100 - leftColumnPct)) / 100 };
+    for (const field of TAG_CONFIG.stoneFields.filter((f) => f.column !== 'extra')) {
+      const limit = columnMm[field.column as 'left' | 'right'];
+      expect(estimateTextWidthMm(`${field.abbr}: ${worst}`, fontMm.stones)).toBeLessThanOrEqual(limit);
     }
   });
   it('fits the extra row with all three extras at worst-case weight', () => {
     const extras = TAG_CONFIG.stoneFields.filter((f) => f.column === 'extra');
     expect(extras).toHaveLength(3);
-    // 1 mm is kept between neighbouring cells.
-    const rowMm = extras.reduce((sum, f) => sum + estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones), 0) + (extras.length - 1);
+    // cellGapMm is kept between neighbouring cells.
+    const rowMm = extras.reduce((sum, f) => sum + estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones), 0) + (extras.length - 1) * cellGapMm;
     expect(rowMm).toBeLessThanOrEqual(panelPrintableWidthMm(bottomPanel));
   });
   it('fits every row inside the printable height', () => {

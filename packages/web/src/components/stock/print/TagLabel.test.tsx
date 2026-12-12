@@ -46,8 +46,16 @@ describe('TagLabel', () => {
   });
   it('shows gross and net weight with three decimals', () => {
     const html = render(data());
-    expect(html).toContain('>GW: 48.650<');
-    expect(html).toContain('>NW: 41.590<');
+    const { gross, net } = TAG_CONFIG.weightLabels;
+    expect(html).toContain(`>${gross}: 48.650<`);
+    expect(html).toContain(`>${net}: 41.590<`);
+  });
+  it('prints the weight abbreviations and column split the config gives', () => {
+    const html = render(data(), { ...TAG_CONFIG, weightLabels: { gross: 'G.Wt', net: 'N.Wt' }, leftColumnPct: 60 });
+    expect(html).toContain('>G.Wt: 48.650<');
+    expect(html).toContain('>N.Wt: 41.590<');
+    expect(html).toContain('width:60%');
+    expect(html).toContain('width:40%');
   });
   it('shows the eight fixed stone cells, zero as .000', () => {
     const html = render(data({ stones: [] }));

@@ -52,6 +52,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `neckMm`: the unprinted gap between the panels.
    - `gapMm`: the spacing between labels on a continuous roll.
    - `fontMm`: `weights`, `code` and `stones`.
+   - `weightLabels` (`GW` and `NW`), `leftColumnPct` (50, the bottom panel's left column share) and `cellGapMm` (1, kept between neighbouring cells). The fit tests read these values.
    - `weightDecimals` (3) and `zeroText` (`'.000'`; set `'0.000'` to change the zero style).
    - `barcode.heightMm`, `barcode.dpi`, `barcode.moduleDots` and `barcode.quietModules`.
    - `itemCodeOf`: the one-line choice of the code that is encoded in the barcode and printed.

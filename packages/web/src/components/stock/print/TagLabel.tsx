@@ -93,9 +93,9 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
     >
       <div className="tag-top" style={panelStyle(config.topPanel)}>
         <Barcode code={code} config={config} />
-        <div style={weightLine}>{`GW: ${weight(data.grossG)}`}</div>
-        <div style={weightLine}>{`NW: ${weight(data.netG)}`}</div>
-        <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={weightLine}>{`${config.weightLabels.gross}: ${weight(data.grossG)}`}</div>
+        <div style={weightLine}>{`${config.weightLabels.net}: ${weight(data.netG)}`}</div>
+        <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between', gap: mm(config.cellGapMm) }}>
           <span style={{ ...nowrap, fontSize: mm(fontMm.code), lineHeight: LINE_HEIGHT, fontWeight: 700 }}>{code}</span>
           <Logo config={config} />
         </div>
@@ -106,7 +106,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
           {[cells.left, cells.right].map((column, i) => (
             // The two columns are fixed in position and never reorder.
             // biome-ignore lint/suspicious/noArrayIndexKey: left then right, fixed
-            <div key={i} style={{ width: '50%' }}>
+            <div key={i} style={{ width: `${i === 0 ? config.leftColumnPct : 100 - config.leftColumnPct}%` }}>
               {column.map((cell) => (
                 <div key={cell.abbr} style={stoneCell}>{`${cell.abbr}: ${cell.text}`}</div>
               ))}
@@ -114,7 +114,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
           ))}
         </div>
         {cells.extra.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'nowrap', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexWrap: 'nowrap', justifyContent: 'space-between', gap: mm(config.cellGapMm) }}>
             {cells.extra.map((cell) => (
               <span key={cell.abbr} style={stoneCell}>{`${cell.abbr}: ${cell.text}`}</span>
             ))}
