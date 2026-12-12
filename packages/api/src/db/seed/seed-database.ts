@@ -16,6 +16,10 @@
  * specialties, inclusion types) and the distinct piece and manifest kinds (categories). Seeded
  * text is mapped to entries by trimmed, case-insensitive name; a seeded value that matches no
  * entry is added and named in one log line, so no reference is left empty.
+ *
+ * Categories are the owner's five (Chettinad, Semi Nakas, E.F, Cash, Nakas) only: the prototype's
+ * eleven kinds are filed under them before seeding (demo-categories.ts), so none is seeded as a
+ * category and a fresh db:reset shows only the five. Pieces get a sub-type where one fits.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -44,6 +48,7 @@ import type { Tx } from '../../pipeline/operation-transaction.js';
 import { nextCode } from '../codes.js';
 import { insertScoped, loadShopContext } from '../shop-context.js';
 import { withTransaction } from '../transaction.js';
+import { withDemoCategories } from './demo-categories.js';
 import { loadPrototypeState } from './prototype-loader.js';
 
 export const SHOP_NAME = 'Jai Gulab Dev Jewellers';
@@ -176,7 +181,7 @@ const nameKey = (name: string): string => name.trim().toLowerCase();
 export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promise<Record<string, number>> {
   if (options.appEnv === 'production') throw new SeedRefusedError('db:seed is refused when APP_ENV=production');
   const log = options.log ?? (() => {});
-  const state = await loadPrototypeState();
+  const { state, subTypeOfPiece } = withDemoCategories(await loadPrototypeState());
   const now = options.now ?? new Date();
   const offset = now.getTime() - DEMO_BASE;
   const time = (ms: number | null): Date | null => (ms === null ? null : new Date(ms + offset));
@@ -282,12 +287,14 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
     for (const name of PROTOTYPE_STYLES) await addEntry('specialties', name);
     for (const it of PROTOTYPE_INCLUSION_TYPES) await addEntry('inclusion_types', it.name, { unit: it.unit, kundan_only: it.kundanOnly });
     for (const p of state.pieces) await entryFor('styles', p.style);
+    const subTypeIds = new Map<string, string>();
     // The shop's default categories and their sub-types come first, so they are CAT-001 to CAT-005.
     for (const category of DEFAULT_PIECE_CATEGORIES) {
       const categoryId = await addEntry('categories', category.name);
       for (const [i, subType] of category.subTypes.entries()) {
         const code = await nextCode(client, ctx, { table: 'category_sub_types', prefix: SUB_TYPE_CODE_PREFIX });
-        await ins('category_sub_types', { category_id: categoryId, code, name: subType, status: 'active', sort_order: i + 1 });
+        const row = await ins('category_sub_types', { category_id: categoryId, code, name: subType, status: 'active', sort_order: i + 1 });
+        subTypeIds.set(`${categoryId}:${nameKey(subType)}`, row.id as string);
       }
     }
     for (const p of state.pieces) await entryFor('categories', p.kind);
@@ -415,6 +422,9 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
 
     for (const p of state.pieces) {
       const pieceId = ref('piece', p.id);
+      const pieceCategoryId = await entryFor('categories', p.kind);
+      const subTypeName = subTypeOfPiece.get(p.id);
+      const pieceSubTypeId = subTypeName && pieceCategoryId ? (subTypeIds.get(`${pieceCategoryId}:${nameKey(subTypeName)}`) ?? null) : null;
       await ins('pieces', {
         id: pieceId,
         tag_no: p.id,
@@ -423,7 +433,8 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         collection: p.collection,
         style: p.style,
         purity: p.purity,
-        category_id: await entryFor('categories', p.kind),
+        category_id: pieceCategoryId,
+        sub_type_id: pieceSubTypeId,
         style_id: await entryFor('styles', p.style),
         purity_id: await entryFor('purities', p.purity),
         huid: p.huid === '' ? null : p.huid,

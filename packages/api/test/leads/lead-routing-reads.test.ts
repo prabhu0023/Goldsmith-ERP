@@ -48,9 +48,10 @@ describeDb('lead routing reads on the seed (EP-30-S3 AC1, S6, load budget)', () 
       { lineNo: 0, name: 'Temple Haram', style: 'Chettinad', qty: 2, approxWeightG: '80.0000', route: null },
       { lineNo: 1, name: 'Kundan Choker', style: 'Kundan', qty: 1, approxWeightG: '41.5900', route: null },
     ]);
+    // A line matches a piece by its kind, and the seeded kinds are the owner's five categories now
+    // (TAG-8841 is a Nakas), so the line "Kundan Choker" finds nothing until a decision is taken on it.
     const items = matches.body.items as Array<{ tagNo: string; grossG: string }>;
-    expect(items.map((i) => i.tagNo)).toContain('TAG-8841');
-    expect(items.find((i) => i.tagNo === 'TAG-8841')).toMatchObject({ kind: expect.stringMatching(/choker/i) });
+    expect(items).toEqual([]);
   });
   it('S3 AC2: no in-stock Temple Haram on the seed gives an empty list', async () => {
     const res = await app.call('listLeadLineMatches', { leadId: 'LD-2026-208', lineNo: 0 }, app.sessions.rajesh);

@@ -21,10 +21,10 @@ test('parcel-arrival, parcel-tag by two staff, parcel-qc and parcel-match exact'
   await rajesh.getByLabel('Order reference (if there is one)').fill('PO-E2E-0001');
   await rajesh.getByLabel('Everything on the scale together').fill('30.0000');
   await rajesh.getByLabel(/^Of that, the stones/).fill('3.0000');
-  await rajesh.getByLabel('Kind of item').selectOption({ label: 'Kundan Choker' });
+  await rajesh.getByLabel('Kind of item').selectOption({ label: 'Nakas' });
   await rajesh.getByLabel('How many').fill('1');
   await rajesh.getByRole('button', { name: 'Add another kind of item' }).click();
-  await rajesh.getByLabel('Another kind').selectOption({ label: 'Meenakari Pendant' });
+  await rajesh.getByLabel('Another kind').selectOption({ label: 'E.F' });
   await rajesh.getByLabel('How many').nth(1).fill('1');
   await rajesh.getByRole('button', { name: 'Start tagging · 0 of 2' }).click();
   await expect(rajesh.getByRole('heading', { name: 'Tag item 1 of 2' })).toBeVisible();
@@ -37,7 +37,7 @@ test('parcel-arrival, parcel-tag by two staff, parcel-qc and parcel-match exact'
   await expect(deepak.getByText('Also tagging: Rajesh Verma')).toBeVisible();
 
   // Rajesh saves item 1; Deepak's page must show it, and the time is recorded (S12 AC2).
-  await pickOption(rajesh.getByLabel('Kind of item'), /^Kundan Choker/);
+  await pickOption(rajesh.getByLabel('Kind of item'), /^Nakas/);
   await rajesh.getByLabel('On the scale now').fill('20.0000');
   await rajesh.getByLabel(/^Stones, kemp, lac/).fill('2.0000');
   const savedAt = Date.now();
@@ -49,7 +49,7 @@ test('parcel-arrival, parcel-tag by two staff, parcel-qc and parcel-match exact'
   expect(liveMs).toBeLessThan(LIVE_LIMIT_MS);
 
   // Deepak saves the last item and lands on the match screen.
-  await pickOption(deepak.getByLabel('Kind of item'), /^Meenakari Pendant/);
+  await pickOption(deepak.getByLabel('Kind of item'), /^E\.F/);
   await deepak.getByLabel('On the scale now').fill('10.0000');
   await deepak.getByLabel(/^Stones, kemp, lac/).fill('1.0000');
   await deepak.getByRole('button', { name: /^Save tag · go to match/ }).click();

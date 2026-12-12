@@ -88,6 +88,20 @@ describe('reference pickers (EP-15-S5)', () => {
       ['CAT-003', 'Polki Kada · 2 of these still to tag'],
     ]);
   });
+  it('on a tag, a kind the owner retired after the parcel was listed is still offered from the manifest, marked as retired', async () => {
+    const kinds = [entry('CAT-001', 'Temple Haram', 1, { status: 'retired' }), entry('CAT-002', 'Nakas', 2), entry('CAT-003', 'Kasu Mala', 3, { status: 'retired' })];
+    const { queries } = await cache('categories', () => ok({ ok: true, entries: kinds }));
+    const html = render(
+      <CategoryPicker label="Kind of item" value="CAT-001" onChange={() => {}} limitTo={[{ id: 'CAT-001', remaining: 2 }, { id: 'CAT-002', remaining: 1 }]} />,
+      queries,
+    );
+    // CAT-003 is retired and not on the manifest: not offered. The held CAT-001 shows once.
+    expect(options(html)).toEqual([
+      ['', 'Pick a category'],
+      ['CAT-001', 'Temple Haram (retired) · 2 of these still to tag'],
+      ['CAT-002', 'Nakas · 1 of these still to tag'],
+    ]);
+  });
   describe('sub-type picker', () => {
     const sub = (id: string, categoryId: string, name: string, sortOrder: number, status = 'active') => ({ id, categoryId, name, status, sortOrder, version: 1 });
     const subTypes = [

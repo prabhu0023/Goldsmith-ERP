@@ -33,7 +33,7 @@ export interface ReferencePickerProps {
   value: string;
   onChange: (code: string) => void;
   label: string;
-  /** Offer only these entries, with how many are still to tag (the manifest on `parcel-tag`, BR-15-4). */
+  /** Offer only these entries, with how many are still to tag (the manifest on `parcel-tag`, BR-15-4). A retired entry among them is offered too, marked "(retired)": the parcel lists it already. */
   limitTo?: readonly LimitedEntry[];
   error?: string;
 }
@@ -49,12 +49,13 @@ export function ReferencePicker({ list, value, onChange, label, limitTo, error }
   const noun = REFERENCE_NOUN[list];
   const entries = query.data?.entries ?? [];
   const remaining = new Map(limitTo?.map((l) => [l.id, l.remaining]));
-  const offered = entries.filter((e) => e.status === 'active' && (limitTo === undefined || remaining.has(e.id)));
+  const offered = entries.filter((e) => (limitTo === undefined ? e.status === 'active' : remaining.has(e.id)));
   const current = entries.find((e) => e.id === value);
-  const retiredCurrent = current && current.status === 'retired' ? current : undefined;
+  const retiredCurrent = current && current.status === 'retired' && !remaining.has(current.id) ? current : undefined;
   const optionText = (e: ReferenceEntry) => {
     const left = remaining.get(e.id);
-    return left === undefined ? entryLabel(e) : `${entryLabel(e)} · ${left} of these still to tag`;
+    const label = e.status === 'retired' ? `${entryLabel(e)} (retired)` : entryLabel(e);
+    return left === undefined ? label : `${label} · ${left} of these still to tag`;
   };
   return (
     <QueryBoundary label={`${noun} list`} query={query}>

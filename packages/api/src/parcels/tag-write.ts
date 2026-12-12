@@ -5,7 +5,8 @@
  *
  *   1. the parcel has a weighing ("Weigh the parcel before tagging.");
  *   2. the piece's own fields (checkTagInput, integer units) and its scale (registered, active);
- *   3. kind, purity and style are active list entries (a retired one the piece holds stays valid);
+ *   3. kind, purity and style are active list entries (a retired one the piece holds stays valid,
+ *      and so does a retired kind the parcel's manifest lists);
  *   4. the kind is on the manifest and has room left (the re-tagged piece itself not counted);
  *   5. the tag number and the HUID are on no other piece (EP-15-S7, S8);
  *   6. the tray, when the parcel was weighed in trays, is one of its weighings.
@@ -159,7 +160,16 @@ export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, 
     if (err instanceof ValidationError) throw new ValidationError('scaleId', PARCEL_MESSAGES.pickPieceScale);
     throw err;
   }
-  const categoryId = await resolveReference(tx, ctx.shop, 'categories', input.kindId, { field: 'kindId', existingId: existing?.category_id });
+  // A kind the owner retired after the parcel was listed stays valid for this parcel: its manifest holds it.
+  const { rows: onManifest } = await tx.client.query<{ id: string }>(
+    `select c.id from categories c join parcel_manifest_rows r on r.shop_id = c.shop_id and r.category_id = c.id
+      where c.shop_id = $1 and c.code = $2 and r.parcel_id = $3 limit 1`,
+    [shopId, input.kindId, parcel.id],
+  );
+  const categoryId = await resolveReference(tx, ctx.shop, 'categories', input.kindId, {
+    field: 'kindId',
+    existingId: onManifest[0]?.id ?? existing?.category_id,
+  });
   const subTypeId = await checkSubType(tx, ctx, categoryId, input.subTypeId, existing?.sub_type_id);
   const refs = await assertActiveReferences(
     tx,

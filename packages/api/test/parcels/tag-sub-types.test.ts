@@ -1,11 +1,11 @@
 /**
  * EP-15: the optional sub-type on a tag. It must be a sub-type of the chosen category and active;
  * a retired one stays on the piece that holds it; a re-tag without one clears it. A tag saved
- * without a sub-type is stored as before.
+ * without a sub-type is stored as before. A retired category on the parcel's manifest can still be tagged.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
-import { addSubType } from '../reference/reference-test-helpers.js';
+import { addEntry, addSubType } from '../reference/reference-test-helpers.js';
 import { type Harness, startHarness } from '../support/api-harness.js';
 import { KINDS, newParcelShop, type ParcelShop, pieceVersion, saveTag, TAG_9108, weighedParcel } from './parcel-test-helpers.js';
 describeDb('EP-15 the sub-type of a tag', () => {
@@ -73,5 +73,13 @@ describeDb('EP-15 the sub-type of a tag', () => {
     );
     expect((await retag(s)).status).toBe(200);
     expect(await stored(s)).toEqual([null]);
+  });
+  it('a kind retired after the parcel was listed can still be tagged on that parcel, and a retired kind off the manifest is refused', async () => {
+    const s = await setup();
+    await h.pool.query(`update categories set status = 'retired' where shop_id = $1 and code = $2`, [s.shop.shopId, KINDS.haram.code]);
+    expect((await saveTag(h, s)).status).toBe(200);
+    expect(await stored(s)).toEqual([null]);
+    await addEntry(h.pool, s.shop, 'categories', { code: 'CAT-090', name: 'Old kind', status: 'retired' });
+    expect(await saveTag(h, s, { tagNo: 'TAG-9109', kindId: 'CAT-090' })).toEqual(validation('kindId', 'Old kind is no longer on the category list.'));
   });
 });
