@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../query/query-client';
 import { fail, fakeApi, fakeTimers, ok } from '../../../query/test-support';
 import type { TagLabelData } from './TagLabel';
-import { buildTagJob, loadTagLabels, MAX_COPIES, PRINT_WORDS, startPrint } from './useTagPrint';
+import { buildTagJob, loadTagLabels, MAX_COPIES, PRINT_FALLBACK_MS, PRINT_WORDS, startPrint } from './useTagPrint';
 
 const label = (tagNo: string): TagLabelData => ({
   tagNo,
@@ -36,13 +36,14 @@ describe('buildTagJob', () => {
   });
 });
 
-function fakeEnv(order: 'afterprint-first' | 'return-first' | 'both') {
-  const log = { prints: 0, closed: 0, removed: 0 };
+function fakeEnv(order: 'afterprint-during-print' | 'return-only') {
+  const log = { prints: 0, closed: 0, removed: 0, timers: 0, cancelled: 0 };
   let listener: (() => void) | null = null;
+  let timer: { cb: () => void; ms: number } | null = null;
   const env = {
     print() {
       log.prints += 1;
-      if (order === 'afterprint-first' || order === 'both') listener?.();
+      if (order === 'afterprint-during-print') listener?.();
     },
     onAfterPrint(cb: () => void) {
       listener = cb;
@@ -50,33 +51,47 @@ function fakeEnv(order: 'afterprint-first' | 'return-first' | 'both') {
         log.removed += 1;
       };
     },
+    setTimer(cb: () => void, ms: number) {
+      log.timers += 1;
+      timer = { cb, ms };
+      return () => {
+        log.cancelled += 1;
+        timer = null;
+      };
+    },
   };
-  return { env, log, fireAfterPrint: () => listener?.() };
+  return { env, log, fireAfterPrint: () => listener?.(), fireTimer: () => timer?.cb(), timerMs: () => timer?.ms };
 }
 
 describe('startPrint', () => {
-  it('prints once and closes once when afterprint fires first', () => {
-    const { env, log } = fakeEnv('afterprint-first');
+  it('closes once when afterprint fires while print() blocks, with no fallback timer', () => {
+    const { env, log } = fakeEnv('afterprint-during-print');
     startPrint(env, () => {
       log.closed += 1;
     });
-    expect(log).toMatchObject({ prints: 1, closed: 1 });
+    expect(log).toMatchObject({ prints: 1, closed: 1, removed: 1, timers: 0 });
   });
-  it('closes once when print() returns first and afterprint comes later', () => {
-    const { env, log, fireAfterPrint } = fakeEnv('return-first');
+  it('stays open when print() returns, until afterprint fires', () => {
+    const { env, log, fireAfterPrint } = fakeEnv('return-only');
     startPrint(env, () => {
       log.closed += 1;
     });
+    expect(log).toMatchObject({ prints: 1, closed: 0, timers: 1 });
     fireAfterPrint();
-    expect(log).toMatchObject({ prints: 1, closed: 1, removed: 1 });
+    expect(log).toMatchObject({ closed: 1, removed: 1, cancelled: 1 });
+    fireAfterPrint();
+    expect(log.closed).toBe(1);
   });
-  it('closes once when both happen', () => {
-    const { env, log, fireAfterPrint } = fakeEnv('both');
+  it('closes on the fallback timer when afterprint never fires', () => {
+    const { env, log, fireTimer, fireAfterPrint, timerMs } = fakeEnv('return-only');
     startPrint(env, () => {
       log.closed += 1;
     });
+    expect(timerMs()).toBe(PRINT_FALLBACK_MS);
+    fireTimer();
+    expect(log).toMatchObject({ closed: 1, removed: 1 });
     fireAfterPrint();
-    expect(log).toMatchObject({ prints: 1, closed: 1 });
+    expect(log.closed).toBe(1);
   });
 });
 

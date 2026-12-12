@@ -25,29 +25,38 @@ export function buildTagJob(labels: readonly TagLabelData[], copies = 1): TagLab
   return labels.flatMap((label) => Array.from({ length: n }, () => label));
 }
 
+/** How long the sheet stays mounted when no afterprint event arrives. */
+export const PRINT_FALLBACK_MS = 120_000;
+
 /** The part of the browser the print flow needs. */
 export interface PrintEnv {
   print(): void;
   /** Calls `cb` when the print dialog closes; returns the remover. */
   onAfterPrint(cb: () => void): () => void;
+  /** Calls `cb` once after `ms`; returns the canceller. */
+  setTimer(cb: () => void, ms: number): () => void;
 }
 
 /**
- * Opens the print dialog once and calls `onClosed` once, on afterprint or when print() returns,
- * whichever comes first (Chrome holds print() until the dialog closes).
+ * Opens the print dialog once and calls `onClosed` once, on afterprint or, if that never comes,
+ * PRINT_FALLBACK_MS after print() returns. It does not close when print() returns: browsers that
+ * return before the preview is built still need the sheet mounted. Chrome fires afterprint when the
+ * dialog closes, so it closes there as before.
  */
 export function startPrint(env: PrintEnv, onClosed: () => void): void {
   let closed = false;
   let off: (() => void) | null = null;
+  let cancel: (() => void) | null = null;
   const finish = () => {
     if (closed) return;
     closed = true;
     off?.();
+    cancel?.();
     onClosed();
   };
   off = env.onAfterPrint(finish);
   env.print();
-  finish();
+  if (!closed) cancel = env.setTimer(finish, PRINT_FALLBACK_MS);
 }
 
 const windowEnv = (): PrintEnv => ({
@@ -55,6 +64,10 @@ const windowEnv = (): PrintEnv => ({
   onAfterPrint: (cb) => {
     window.addEventListener('afterprint', cb);
     return () => window.removeEventListener('afterprint', cb);
+  },
+  setTimer: (cb, ms) => {
+    const id = window.setTimeout(cb, ms);
+    return () => window.clearTimeout(id);
   },
 });
 

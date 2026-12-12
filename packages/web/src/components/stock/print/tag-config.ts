@@ -15,7 +15,9 @@ export interface TagConfig {
   heightMm: number;
   gapMm: number;
   marginMm: { top: number; right: number; bottom: number; left: number };
-  fontMm: { name: number; tagNo: number; detail: number };
+  fontMm: { name: number; tagNo: number; detail: number; weights: number };
+  /** The space between the gross, net and stone weights, which always share one line. */
+  weightsGapMm: number;
   barcode: {
     heightMm: number;
     /** Printer resolution in dots per inch. */
@@ -27,12 +29,16 @@ export interface TagConfig {
   };
 }
 
+/** Line height, as a multiple of the font size, of every text line on the label. */
+export const LINE_HEIGHT = 1.15;
+
 export const TAG_CONFIG: TagConfig = {
   widthMm: 56,
   heightMm: 25,
   gapMm: 0,
   marginMm: { top: 1.5, right: 2, bottom: 1.5, left: 2 },
-  fontMm: { name: 2.6, tagNo: 2.8, detail: 2.2 },
+  fontMm: { name: 2.6, tagNo: 2.8, detail: 2.2, weights: 2 },
+  weightsGapMm: 1,
   barcode: { heightMm: 7, dpi: 203, moduleDots: 2, quietModules: 10 },
 };
 

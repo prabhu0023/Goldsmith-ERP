@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { PieceFacts } from '../stock-queries';
 import { code128Bars } from './code128';
-import { moduleMm, TAG_CONFIG, type TagConfig } from './tag-config';
+import { LINE_HEIGHT, moduleMm, TAG_CONFIG, type TagConfig } from './tag-config';
 
 /**
  * What one printed tag shows. Weights are the server's four-decimal gram strings, never floats.
@@ -71,7 +71,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
     data.size,
   ].filter((p): p is string => Boolean(p));
   const identity = [data.purity, data.huid ? `HUID ${data.huid}` : null].filter((p): p is string => Boolean(p));
-  const detail: CSSProperties = { fontSize: mm(fontMm.detail), lineHeight: 1.15, ...oneLine };
+  const detail: CSSProperties = { fontSize: mm(fontMm.detail), lineHeight: LINE_HEIGHT, ...oneLine };
   return (
     <div
       className="tag-label"
@@ -88,16 +88,25 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
         flexDirection: 'column',
       }}
     >
-      <div style={{ fontSize: mm(fontMm.name), lineHeight: 1.15, fontWeight: 700, ...oneLine }}>{data.name}</div>
+      <div style={{ fontSize: mm(fontMm.name), lineHeight: LINE_HEIGHT, fontWeight: 700, ...oneLine }}>{data.name}</div>
       {identity.length > 0 && <div style={detail}>{identity.join('  ')}</div>}
-      <div style={{ ...detail, display: 'flex', flexWrap: 'wrap', columnGap: mm(fontMm.detail), textOverflow: 'clip' }}>
+      <div
+        style={{
+          ...detail,
+          fontSize: mm(fontMm.weights),
+          display: 'flex',
+          flexWrap: 'nowrap',
+          columnGap: mm(config.weightsGapMm),
+          textOverflow: 'clip',
+        }}
+      >
         <span style={{ whiteSpace: 'nowrap' }}>{`Gross ${data.grossG} g`}</span>
         <span style={{ whiteSpace: 'nowrap' }}>{`Net ${data.netG} g`}</span>
         <span style={{ whiteSpace: 'nowrap' }}>{`Stone ${data.stoneG} g`}</span>
       </div>
       {stones.length > 0 && <div style={detail}>{stones.join(' · ')}</div>}
       <Barcode tagNo={data.tagNo} config={config} />
-      <div style={{ fontSize: mm(fontMm.tagNo), lineHeight: 1.15, fontWeight: 700, ...oneLine }}>{data.tagNo}</div>
+      <div style={{ fontSize: mm(fontMm.tagNo), lineHeight: LINE_HEIGHT, fontWeight: 700, ...oneLine }}>{data.tagNo}</div>
     </div>
   );
 }

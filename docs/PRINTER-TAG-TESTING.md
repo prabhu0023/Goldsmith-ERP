@@ -7,6 +7,7 @@ How to set up and test tag printing on a Windows PC with a TVS label printer. Th
 - It calls the browser's `window.print()`. The person picks the printer in the print dialog.
 - There is no connector, no USB access, no TSPL or other printer language, no silent printing and no printer discovery.
 - The label shows the name, purity, HUID, gross, net and stone weights, the stone count and size when entered, a barcode and the tag number. It has no price.
+- Chrome on Windows is the supported target. Other browsers (Firefox, Safari, Edge on other systems) are untested.
 - Printing changes no stock status. It calls no action on the server. Reprinting is always allowed.
 - The app can only say "Sent to the print dialog". It cannot tell whether a label came out, so it never says so. Check the tag in your hand.
 - The tag size in `tag-config.ts` (56 mm x 25 mm, 203 DPI) is a placeholder. The real tag size is still unconfirmed. Confirm the label size, printer and DPI before relying on a print.
