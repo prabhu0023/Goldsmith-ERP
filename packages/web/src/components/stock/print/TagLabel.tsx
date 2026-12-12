@@ -132,7 +132,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
   const stoneCell = (cell: StoneCell, column: 'left' | 'right', row: number) => (
     <div
       key={cell.abbr}
-      style={{ ...placed(stoneCellBoxMm(config, column, row)), ...nowrap, fontSize: mm(fontMm.stones), lineHeight: mm(stones.rowPitchMm) }}
+      style={{ ...placed(stoneCellBoxMm(config, column, row)), ...nowrap, fontSize: mm(fontMm.stones), fontWeight: config.stonesFontWeight, lineHeight: mm(stones.rowPitchMm) }}
     >{`${cell.abbr}${config.separator}${cell.text}`}</div>
   );
   const slots = extraSlots(config);

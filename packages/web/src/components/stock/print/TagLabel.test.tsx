@@ -107,6 +107,9 @@ describe('TagLabel', () => {
     expect(html.indexOf('>RW:.000<')).toBeGreaterThan(order[4]);
     expect(html.indexOf('>WS/AD:.000<')).toBeLessThan(html.indexOf('>CW:.000<'));
   });
+  it('prints the stone cells in the font weight the config gives', () => {
+    expect(render(data())).toContain(`font-size:${TAG_CONFIG.fontMm.stones}mm;font-weight:${TAG_CONFIG.stonesFontWeight}`);
+  });
   it('shows the eight fixed stone cells, zero as .000', () => {
     const html = render(data({ stones: [] }));
     for (const abbr of ['SW', 'KW', 'PW', 'BW', 'EW', 'RW', 'WS/AD', 'CW']) expect(html).toContain(`>${abbr}:.000<`);

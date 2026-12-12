@@ -263,11 +263,15 @@ describe('fit: bottom panel', () => {
     expect(fixed.filter((f) => f.column === 'left').map((f) => f.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW']);
     expect(fixed.filter((f) => f.column === 'right').map((f) => f.abbr)).toEqual(['RW', 'WS/AD', 'CW']);
   });
+  it('prints the stone cells bold, so they do not print faint next to GW and NW', () => {
+    expect(TAG_CONFIG.stonesFontWeight).toBe(700);
+    expect(estimateTextWidthMm('WS/AD:999.999', 2.1, 700)).toBeGreaterThan(estimateTextWidthMm('WS/AD:999.999', 2.1, 400));
+  });
   it('fits the widest cell inside its column, and so inside the panel, at 999.999', () => {
     for (const f of fixed) {
       const column = f.column as 'left' | 'right';
       const box = stoneCellBoxMm(TAG_CONFIG, column, 0);
-      const width = estimateTextWidthMm(`${f.abbr}${TAG_CONFIG.separator}${worst}`, fontMm.stones);
+      const width = estimateTextWidthMm(`${f.abbr}${TAG_CONFIG.separator}${worst}`, fontMm.stones, TAG_CONFIG.stonesFontWeight);
       expect(width, f.abbr).toBeLessThanOrEqual(columnWidthMm(TAG_CONFIG, column));
       expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
     }
@@ -284,7 +288,7 @@ describe('fit: bottom panel', () => {
     extras.forEach((f, i) => {
       const slot = slots[i];
       const box = stoneCellBoxMm(TAG_CONFIG, slot.column, slot.row);
-      const width = estimateTextWidthMm(`${f.abbr}${TAG_CONFIG.separator}${worst}`, fontMm.stones);
+      const width = estimateTextWidthMm(`${f.abbr}${TAG_CONFIG.separator}${worst}`, fontMm.stones, TAG_CONFIG.stonesFontWeight);
       expect(width, f.abbr).toBeLessThanOrEqual(box.widthMm);
       expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
       expect(box.topMm + box.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm);

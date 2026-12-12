@@ -68,7 +68,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `gapMm`: the spacing between labels on a continuous roll.
    - `rotation`: 0 (today: upright 30 x 40 mm page), 90 or 270 (tag turned onto a 40 x 30 mm page). How the label is turned on the page (section 3).
    - `paper`: `widthMm` (`'driver'` today: the driver's paper), `align` (`right` today) and `edgeMm` (0 today). Where the whole tag sits on the roll (section 3).
-   - `fontMm`: `weights` (3.13) and `code` (2.73): 2 px larger than the old tag's 2.6 and 2.2. `stones` (2.1): the old tag's size, the largest at which `WS/AD:999.999` still fits its column.
+   - `fontMm`: `weights` (3.13) and `code` (2.73): 2 px larger than the old tag's 2.6 and 2.2. `stones` (2.1): the old tag's size, the largest at which `WS/AD:999.999` still fits its column. `stonesFontWeight` (700): the stone cells print bold so they are not faint next to GW and NW.
    - `weightLabels` (`GW` and `NW`) and `separator` (`:`, so it prints `GW:.000` with no space, as the old tag does).
    - `topText`: `leftMm` (1), `firstRowTopMm` (4.65) and `rowPitchMm` (3.6) of the three top rows.
    - `stones`: `leftMm` (1), `rightColumnPct` (47), `firstRowTopMm` (1.15) and `rowPitchMm` (3.1) of the bottom panel.

@@ -86,6 +86,8 @@ export interface TagConfig {
    */
   paper: { widthMm: number | null | 'driver'; align: 'left' | 'right'; edgeMm: number };
   fontMm: { weights: number; code: number; stones: number };
+  /** The CSS font weight of the bottom panel's stone cells: 400 regular, 700 bold. */
+  stonesFontWeight: 400 | 700;
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
   /** What goes between an abbreviation and its weight. The owner's tag prints 'GW:.000', with no space. */
@@ -177,6 +179,9 @@ export const TAG_CONFIG: TagConfig = {
   // is nearly twice as long as A831712. stones stay 2.1 mm: at 2.63 mm, "WS/AD:999.999" (18.9 mm) and
   // "SW:999.999" (14.5 mm) no longer fit their columns (15.9 and 13.1 mm wide).
   fontMm: { weights: 3.13, code: 2.73, stones: 2.1 },
+  // Bold: the owner saw the stone cells print faint next to the larger GW/NW. Bold Arial still fits:
+  // "WS/AD:999.999" is 15.3 mm in the 15.9 mm right column.
+  stonesFontWeight: 700,
   weightLabels: { gross: 'GW', net: 'NW' },
   separator: ':',
   // Three rows (GW, NW, item code) 3.6 mm apart as on the old tag, 1 mm from the left edge, 0.5 mm under the
@@ -312,9 +317,17 @@ const ARIAL_EM: Record<string, number> = {
   n: 0.556, t: 0.278, w: 0.722,
 };
 for (const d of '0123456789') ARIAL_EM[d] = 0.556;
+/** Arial Bold advances where they differ from regular; digits, '.', ' ' and '/' are the same. */
+const ARIAL_BOLD_EM: Record<string, number> = {
+  ...ARIAL_EM,
+  ':': 0.333, '-': 0.333,
+  A: 0.722, B: 0.722, C: 0.722, D: 0.722, E: 0.667, F: 0.611, G: 0.778, H: 0.722, I: 0.278, J: 0.556, K: 0.722, L: 0.611, M: 0.833,
+  N: 0.722, O: 0.778, P: 0.667, Q: 0.778, R: 0.722, S: 0.667, T: 0.611, U: 0.722, V: 0.667, W: 0.944, X: 0.667, Y: 0.667, Z: 0.611,
+  n: 0.611, t: 0.333, w: 0.778,
+};
 /** Regular-weight Arial text width in millimetres, from the advance widths, so a test can bound a line without a browser. */
-export const estimateTextWidthMm = (text: string, fontMm: number): number =>
-  [...text].reduce((sum, ch) => sum + (ARIAL_EM[ch] ?? 0.944), 0) * fontMm;
+export const estimateTextWidthMm = (text: string, fontMm: number, fontWeight: 400 | 700 = 400): number =>
+  [...text].reduce((sum, ch) => sum + ((fontWeight === 700 ? ARIAL_BOLD_EM : ARIAL_EM)[ch] ?? 0.944), 0) * fontMm;
 /** Code 128 subset B modules for `chars` characters: start 11, 11 each, check 11, stop 13. */
 export const code128Modules = (chars: number): number => 35 + 11 * chars;
 /** Code 128 subset C modules for an even `digits` count: start 11, 11 per pair, check 11, stop 13. */
