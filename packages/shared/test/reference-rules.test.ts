@@ -9,6 +9,8 @@ import {
   formatTagNumber,
   huidUsedMessage,
   normaliseTagNumber,
+  scannedTagNumber,
+  tagDigitsOnly,
   purityCode,
   purityOptionLabel,
   REFERENCE_MESSAGES,
@@ -38,6 +40,29 @@ describe('tag number format TAG-MMYY-NNNN (EP-15-S6, Q2)', () => {
     expect(tagNumberNumber('TAG-2026-8841')).toBe(8841);
     expect(tagNumberNumber('Ring 4')).toBeNull();
     expect(tagUsedMessage('TAG-8841')).toBe('TAG-8841 is already used on another piece.');
+  });
+});
+describe('tag number from the barcode: digits only or full', () => {
+  it('turns the digits-only form back into the stored tag, and leaves the full form as typed', () => {
+    expect(scannedTagNumber('05260001')).toBe('TAG-0526-0001');
+    expect(scannedTagNumber(' 12269418\n')).toBe('TAG-1226-9418');
+    expect(scannedTagNumber('112610000')).toBe('TAG-1126-10000');
+    expect(scannedTagNumber('tag-0526-0001')).toBe('TAG-0526-0001');
+  });
+  it('leaves any value that is not 8 to 13 digits alone', () => {
+    for (const raw of ['0526000', '9404', 'TAG-9404', 'Ring 4', '0526 0001']) expect(scannedTagNumber(raw), raw).toBe(raw.trim().toUpperCase());
+  });
+  it('gives the digits-only form of a TAG-MMYY-NNNN tag and none for any other tag', () => {
+    expect(tagDigitsOnly('TAG-0526-0001')).toBe('05260001');
+    expect(tagDigitsOnly('tag-1126-10000')).toBe('112610000');
+    expect(tagDigitsOnly('TAG-9404')).toBeNull();
+    expect(tagDigitsOnly('TAG-052-0001')).toBeNull();
+    expect(tagDigitsOnly('Ring 4')).toBeNull();
+  });
+  it('round-trips: the digits of a tag scan back to that tag', () => {
+    for (const tag of ['TAG-0526-0001', 'TAG-1226-9418', 'TAG-0127-0012', 'TAG-1126-10000']) {
+      expect(scannedTagNumber(tagDigitsOnly(tag) as string)).toBe(tag);
+    }
   });
 });
 describe('HUID rule (EP-15-S8)', () => {

@@ -1,29 +1,37 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { code128Bars } from './code128';
+import { code128Bars, code128CBars } from './code128';
 import type { TagLabelData } from './TagLabel';
 import { TagPrintPages, tagPrintCss } from './TagPrintSheet';
 import {
-  bottomContentHeightMm,
+  barcodeWidthMm,
+  bottomPanelTopMm,
+  code128CModules,
   code128Modules,
+  columnWidthMm,
   estimateTextWidthMm,
+  extraSlots,
   labelHeightMm,
   labelWidthMm,
+  logoBoxMm,
   MIN_MODULE_DOTS,
-  maxBarcodeChars,
+  maxBarcodeLength,
   moduleMm,
   pageHeightMm,
-  panelPrintableHeightMm,
-  panelPrintableWidthMm,
+  panelsLeftMm,
+  stoneCellBoxMm,
+  stoneContentBottomMm,
   TAG_CONFIG,
-  topContentHeightMm,
+  tailTopMm,
+  topRowTopMm,
   WORST_CASE_TEXT,
 } from './tag-config';
 const label = (tagNo: string): TagLabelData => ({ tagNo, grossG: '10.0000', netG: '9.0000', stones: [] });
-const { topPanel, bottomPanel, fontMm, logo, barcode, weightLabels, cellGapMm, leftColumnPct } = TAG_CONFIG;
-// The code the config chooses to encode, taken from a real-looking tag. If the choice changes to another
-// field, give this sample that field and every fit test below follows.
-const chosenCode = TAG_CONFIG.itemCodeOf(label('TAG-0526-0001'));
+const { topPanel, bottomPanel, fontMm, logo, barcode, weightLabels, topText, tail } = TAG_CONFIG;
+/** Floating point slack for sums of millimetres. */
+const EPS = 1e-6;
+// Tag numbers of the current format, as the label is printed with. The longest counter is 4 digits.
+const SAMPLE_TAGS = ['TAG-0526-0001', 'TAG-1226-9418', 'TAG-1299-9999'];
 describe('tagPrintCss', () => {
   it('sets the page to one label with no margin and hides everything else when printing', () => {
     const css = tagPrintCss();
@@ -72,86 +80,166 @@ describe('TagPrintPages', () => {
     expect(html).toContain('aria-hidden="true"');
   });
 });
-// Fit tests. They guard later edits of tag-config.ts.
+// Fit tests. They guard later edits of tag-config.ts. Text widths are an Arial estimate, not a browser.
+describe('fit: panels and tail', () => {
+  it('stacks the panels directly: about 41 mm tall in all', () => {
+    expect(TAG_CONFIG.neckMm).toBe(0);
+    expect(labelHeightMm(TAG_CONFIG)).toBe(topPanel.heightMm + TAG_CONFIG.neckMm + bottomPanel.heightMm);
+    expect(bottomPanelTopMm(TAG_CONFIG)).toBe(topPanel.heightMm);
+  });
+  it('is the panels plus the tail wide, and the tail adds no height', () => {
+    const noTail = { ...TAG_CONFIG, tail: { ...tail, enabled: false } };
+    expect(labelWidthMm(TAG_CONFIG) - labelWidthMm(noTail)).toBe(tail.lengthMm);
+    expect(labelHeightMm(TAG_CONFIG)).toBe(labelHeightMm(noTail));
+  });
+  it('keeps the tail beside the bottom panel, inside the label, and centred where the config says', () => {
+    expect(tailTopMm(TAG_CONFIG)).toBeGreaterThanOrEqual(bottomPanelTopMm(TAG_CONFIG));
+    expect(tailTopMm(TAG_CONFIG) + tail.widthMm).toBeLessThanOrEqual(bottomPanelTopMm(TAG_CONFIG) + bottomPanel.heightMm + EPS);
+    expect(labelHeightMm(TAG_CONFIG) - (tailTopMm(TAG_CONFIG) + tail.widthMm / 2)).toBeCloseTo(tail.centreFromBottomMm, 6);
+    if (tail.side === 'left') expect(panelsLeftMm(TAG_CONFIG)).toBe(tail.lengthMm);
+  });
+});
 describe('fit: barcode', () => {
-  const printable = Math.min(panelPrintableWidthMm(topPanel), panelPrintableWidthMm(bottomPanel));
-  const widthOf = (code: string) => (code128Bars(code).modules + 2 * barcode.quietModules) * moduleMm(TAG_CONFIG);
-  it('keeps the bars at or above the narrowest scannable width', () => {
+  const box = barcode;
+  const cMm = (digits: string) => barcodeWidthMm(TAG_CONFIG, code128CBars(digits).modules);
+  it('keeps the bars at or above the narrowest scannable width, at 203 DPI', () => {
+    expect(barcode.dpi).toBe(203);
     expect(barcode.moduleDots).toBeGreaterThanOrEqual(MIN_MODULE_DOTS);
     expect(moduleMm(TAG_CONFIG)).toBeGreaterThanOrEqual(0.25 - 0.005);
     expect(barcode.quietModules).toBeGreaterThanOrEqual(10);
   });
-  it('counts modules the way the encoder does', () => {
+  it('lies inside the top panel and above the text rows', () => {
+    expect(box.leftMm + box.widthMm).toBeLessThanOrEqual(topPanel.widthMm);
+    expect(box.topMm + box.heightMm).toBeLessThanOrEqual(topText.firstRowTopMm + EPS);
+  });
+  it('counts modules the way the encoders do', () => {
     for (const code of ['A831712', 'TAG-9101', 'TAG-0526-0001']) expect(code128Modules(code.length)).toBe(code128Bars(code).modules);
+    for (const digits of ['05260001', '12269418', '00']) expect(code128CModules(digits.length)).toBe(code128CBars(digits).modules);
   });
-  it('reports the longest code that fits the printable width at 203 DPI', () => {
-    // 28 mm printable (31 mm panel, 1.5 mm margins), 10 quiet modules each side. Config, not test, owns the inputs.
-    expect(printable).toBe(28);
-    expect(maxBarcodeChars(TAG_CONFIG, printable, 2)).toBe(5); // 2 dots = 0.25 mm
-    expect(maxBarcodeChars(TAG_CONFIG, printable, 1.5)).toBe(8); // 1.5 dots = 0.19 mm, below the scannable floor
-    expect(maxBarcodeChars(TAG_CONFIG, 56 - 4, 2)).toBe(13); // the old 56 mm placeholder panel
+  it('fits every current-format tag, as digits in Code 128 C, with the quiet zones, inside the box', () => {
+    for (const tag of SAMPLE_TAGS) {
+      const { value, subset } = TAG_CONFIG.barcodeOf({ tagNo: tag });
+      expect(subset).toBe('C');
+      expect(value).toMatch(/^\d{8}$/);
+      expect(cMm(value), tag).toBeLessThanOrEqual(box.widthMm);
+    }
+    expect(cMm('05260001')).toBeCloseTo(24.77, 1);
   });
-  // KNOWN FAILING, on purpose. The tag number TAG-MMYY-NNNN (13 characters) needs about 49.5 mm at 2 dots
-  // and the 31 mm panel gives 28 mm. Do NOT shrink the bars to make it pass. The owner must pick a short
-  // code (itemCodeOf in tag-config.ts) or wider media. When the chosen code fits, this test starts
-  // passing, vitest reports it as failed, and the .fails below must be removed.
-  it.fails(`fits the chosen code (${chosenCode}, ${chosenCode.length} characters) in each panel at the configured bar width`, () => {
-    for (const panel of [topPanel, bottomPanel]) expect(widthOf(chosenCode)).toBeLessThanOrEqual(panelPrintableWidthMm(panel));
+  it('is tall enough: at least 15 percent of the bar width', () => {
+    const barsMm = code128CBars('05260001').modules * moduleMm(TAG_CONFIG);
+    expect(box.heightMm).toBeGreaterThanOrEqual(0.15 * barsMm - 0.05);
   });
-  it('fits a 4 character code at the configured bar width, so the check can pass at all', () => {
-    expect(widthOf('A831')).toBeLessThanOrEqual(printable);
+  it('reports the longest code that fits the box at 2 dots and 203 DPI', () => {
+    // 25 mm box / 0.25 mm = 99 modules, minus 2 x 10 quiet = 79: B is 35 + 11 x chars, C is 35 + 11 x pairs.
+    expect(maxBarcodeLength(TAG_CONFIG, 'B')).toBe(4);
+    expect(maxBarcodeLength(TAG_CONFIG, 'C')).toBe(8);
+    // The 18 mm bars-only box measured on the photo holds less once the quiet zones are inside it.
+    expect(maxBarcodeLength(TAG_CONFIG, 'B', 18)).toBe(1);
+    expect(maxBarcodeLength(TAG_CONFIG, 'C', 18)).toBe(2);
   });
-  it('would not fit the real tag numbers: this is the number to show the owner', () => {
-    expect(widthOf('TAG-0526-0001')).toBeGreaterThan(printable);
-    expect(maxBarcodeChars(TAG_CONFIG, printable)).toBeLessThan('TAG-0526-0001'.length);
+  it('does not fit a 9 digit code (a counter past 9999) in the box, and the max length says so', () => {
+    expect(cMm('112610000')).toBeGreaterThan(box.widthMm);
+    expect(9).toBeGreaterThan(maxBarcodeLength(TAG_CONFIG, 'C'));
+  });
+  // The full TAG-MMYY-NNNN text is never encoded: in Code 128 B it is 13 characters, 178 modules, 44.5 mm
+  // with the quiet zones, wider than the 30 mm panel. The barcode carries its 8 digits in Code 128 C and the
+  // full text is printed on the item-code row for people. The scan side restores the tag from the digits.
+  it('does not encode the long TAG-MMYY-NNNN text: it would be 44.5 mm, and the digits are used instead', () => {
+    const tag = 'TAG-0526-0001';
+    expect(barcodeWidthMm(TAG_CONFIG, code128Bars(tag).modules)).toBeGreaterThan(topPanel.widthMm);
+    expect(barcodeWidthMm(TAG_CONFIG, code128Bars(tag).modules)).toBeGreaterThan(box.widthMm);
+    expect(maxBarcodeLength(TAG_CONFIG, 'B')).toBeLessThan(tag.length);
+    expect(TAG_CONFIG.barcodeOf({ tagNo: tag })).toEqual({ value: '05260001', subset: 'C' });
+    expect(TAG_CONFIG.itemCodeOf({ tagNo: tag })).toBe(tag);
+  });
+  it('writes a tag with no digits-only form in full in Code 128 B, and says it does not fit the box', () => {
+    for (const tag of ['TAG-9404', 'TAG-052-0001', 'RING 4']) {
+      expect(TAG_CONFIG.barcodeOf({ tagNo: tag }), tag).toEqual({ value: tag, subset: 'B' });
+      expect(barcodeWidthMm(TAG_CONFIG, code128Bars(tag).modules), tag).toBeGreaterThan(box.widthMm);
+    }
   });
 });
 describe('fit: top panel', () => {
-  it('fits the widest gross and net lines', () => {
+  const rowBottom = (row: number) => topRowTopMm(TAG_CONFIG, row) + topText.rowPitchMm;
+  it('sets the measured type: cap height about 2.4 mm in a line pitch of about 3.6 mm', () => {
+    expect(fontMm.weights * 0.716).toBeCloseTo(2.4, 1);
+    expect(topText.rowPitchMm).toBe(3.6);
+    expect(topText.rowPitchMm).toBeGreaterThan(fontMm.weights * 0.716);
+  });
+  it('keeps the three rows under the barcode and inside the panel', () => {
+    expect(topRowTopMm(TAG_CONFIG, 0)).toBeGreaterThanOrEqual(barcode.topMm + barcode.heightMm);
+    expect(rowBottom(2)).toBeLessThanOrEqual(topPanel.heightMm);
+  });
+  it('fits the widest gross and net lines inside the panel', () => {
     for (const line of [`${weightLabels.gross}: ${WORST_CASE_TEXT.weight}`, `${weightLabels.net}: ${WORST_CASE_TEXT.weight}`]) {
-      expect(estimateTextWidthMm(line, fontMm.weights)).toBeLessThanOrEqual(panelPrintableWidthMm(topPanel));
+      expect(topText.leftMm + estimateTextWidthMm(line, fontMm.weights), line).toBeLessThanOrEqual(topPanel.widthMm);
     }
   });
-  it('fits the chosen code beside the logo', () => {
-    const rowMm = estimateTextWidthMm(chosenCode, fontMm.code) + logo.widthMm + cellGapMm;
-    expect(rowMm).toBeLessThanOrEqual(panelPrintableWidthMm(topPanel));
+  it('keeps the logo inside the panel, below the net row, at its size', () => {
+    const box = logoBoxMm(TAG_CONFIG);
+    expect(box.leftMm).toBeGreaterThanOrEqual(0);
+    expect(box.leftMm + box.widthMm).toBeLessThanOrEqual(topPanel.widthMm + EPS);
+    expect(box.topMm + box.heightMm).toBeLessThanOrEqual(topPanel.heightMm + EPS);
+    expect(box.topMm).toBeGreaterThanOrEqual(rowBottom(1) - EPS);
+    expect([logo.widthMm, logo.heightMm]).toEqual([4.5, 6]);
   });
-  it('fits every line inside the printable height', () => {
-    expect(topContentHeightMm(TAG_CONFIG)).toBeLessThanOrEqual(panelPrintableHeightMm(topPanel));
+  it('fits the item code beside the logo for every current-format tag', () => {
+    const box = logoBoxMm(TAG_CONFIG);
+    for (const tag of SAMPLE_TAGS) {
+      const text = TAG_CONFIG.itemCodeOf({ tagNo: tag });
+      expect(topText.leftMm + estimateTextWidthMm(text, fontMm.code), tag).toBeLessThanOrEqual(box.leftMm - 0.5);
+    }
+  });
+  it('would run into the logo at the full measured type size: the reason the code font is smaller', () => {
+    const text = TAG_CONFIG.itemCodeOf({ tagNo: SAMPLE_TAGS[0] });
+    expect(fontMm.code).toBeLessThan(fontMm.weights);
+    expect(topText.leftMm + estimateTextWidthMm(text, fontMm.weights)).toBeGreaterThan(logoBoxMm(TAG_CONFIG).leftMm);
   });
 });
 describe('fit: bottom panel', () => {
   const worst = WORST_CASE_TEXT.stone;
-  it('fits the widest cell in its column', () => {
-    const columnMm = { left: (panelPrintableWidthMm(bottomPanel) * leftColumnPct) / 100, right: (panelPrintableWidthMm(bottomPanel) * (100 - leftColumnPct)) / 100 };
-    for (const field of TAG_CONFIG.stoneFields.filter((f) => f.column !== 'extra')) {
-      const limit = columnMm[field.column as 'left' | 'right'];
-      expect(estimateTextWidthMm(`${field.abbr}: ${worst}`, fontMm.stones)).toBeLessThanOrEqual(limit);
+  const fixed = TAG_CONFIG.stoneFields.filter((f) => f.column !== 'extra');
+  const extras = TAG_CONFIG.stoneFields.filter((f) => f.column === 'extra');
+  it('puts the right column at 56 percent of the panel and the rows 3.2 mm apart', () => {
+    expect(TAG_CONFIG.stones.rightColumnPct).toBe(56);
+    expect(TAG_CONFIG.stones.rowPitchMm).toBe(3.2);
+    expect(TAG_CONFIG.stones.leftMm).toBe(2);
+    expect(stoneCellBoxMm(TAG_CONFIG, 'right', 0).leftMm).toBeCloseTo(0.56 * bottomPanel.widthMm, 6);
+    expect(stoneCellBoxMm(TAG_CONFIG, 'left', 1).topMm - stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm).toBeCloseTo(3.2, 6);
+  });
+  it('lists SW KW PW BW EW on the left and RW WS/AD CW on the right', () => {
+    expect(fixed.filter((f) => f.column === 'left').map((f) => f.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW']);
+    expect(fixed.filter((f) => f.column === 'right').map((f) => f.abbr)).toEqual(['RW', 'WS/AD', 'CW']);
+  });
+  it('fits the widest cell inside its column, and so inside the panel, at 999.999', () => {
+    for (const f of fixed) {
+      const column = f.column as 'left' | 'right';
+      const box = stoneCellBoxMm(TAG_CONFIG, column, 0);
+      const width = estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones);
+      expect(width, f.abbr).toBeLessThanOrEqual(columnWidthMm(TAG_CONFIG, column));
+      expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
     }
   });
-  it('fits each extra cell on a row of its own at worst-case weight', () => {
-    const extras = TAG_CONFIG.stoneFields.filter((f) => f.column === 'extra');
+  it('has a fixed place for every extra cell, so none is dropped when all are non-zero', () => {
+    const slots = extraSlots(TAG_CONFIG);
+    expect(slots.length).toBeGreaterThanOrEqual(extras.length);
+    expect(new Set(slots.map((s) => `${s.column}${s.row}`)).size).toBe(slots.length);
+    const taken = new Set(['left', 'right'].flatMap((column) => fixed.filter((f) => f.column === column).map((_, row) => `${column}${row}`)));
+    for (const slot of slots) expect(taken.has(`${slot.column}${slot.row}`), `${slot.column} ${slot.row} is taken by a fixed cell`).toBe(false);
+  });
+  it('fits each extra cell inside its slot and the panel at worst-case weight', () => {
+    const slots = extraSlots(TAG_CONFIG);
+    extras.forEach((f, i) => {
+      const slot = slots[i];
+      const box = stoneCellBoxMm(TAG_CONFIG, slot.column, slot.row);
+      const width = estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones);
+      expect(width, f.abbr).toBeLessThanOrEqual(box.widthMm);
+      expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
+      expect(box.topMm + box.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm);
+    });
+  });
+  it('keeps every row, with the extras row, inside the panel height', () => {
+    expect(stoneContentBottomMm(TAG_CONFIG)).toBeLessThanOrEqual(bottomPanel.heightMm);
     expect(extras.map((f) => f.abbr)).toEqual(['LS', 'LSB', 'SS', 'Un wt']);
-    for (const f of extras) {
-      expect(estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones), f.abbr).toBeLessThanOrEqual(panelPrintableWidthMm(bottomPanel));
-    }
-  });
-  it('fits every row inside the printable height', () => {
-    expect(bottomContentHeightMm(TAG_CONFIG)).toBeLessThanOrEqual(panelPrintableHeightMm(bottomPanel));
-  });
-});
-describe('label size', () => {
-  it('is the top panel, the neck and the bottom panel high', () => {
-    expect(labelHeightMm(TAG_CONFIG)).toBe(topPanel.heightMm + TAG_CONFIG.neckMm + bottomPanel.heightMm);
-  });
-  it('is the panels plus the tail wide, and the tail adds no height', () => {
-    const noTail = { ...TAG_CONFIG, tail: { ...TAG_CONFIG.tail, enabled: false } };
-    expect(labelWidthMm(TAG_CONFIG) - labelWidthMm(noTail)).toBe(TAG_CONFIG.tail.lengthMm);
-    expect(labelHeightMm(TAG_CONFIG)).toBe(labelHeightMm(noTail));
-  });
-  it('keeps the tail beside the bottom panel, inside the label', () => {
-    const { tail } = TAG_CONFIG;
-    expect(tail.topOffsetMm).toBeGreaterThanOrEqual(0);
-    expect(tail.topOffsetMm + tail.widthMm).toBeLessThanOrEqual(bottomPanel.heightMm);
   });
 });

@@ -6,14 +6,18 @@ How to set up and test tag printing on a Windows PC with a TVS label printer. Th
 
 - It calls the browser's `window.print()`. The person picks the printer in the print dialog.
 - There is no connector, no USB access, no TSPL or other printer language, no silent printing and no printer discovery.
-- The label is a two-panel die-cut label, about 31 mm wide and 20 mm tall per panel, stacked directly (no neck; the line between them is a fold), about 41 mm tall in all. The top panel prints the barcode, `GW:` (gross weight), `NW:` (net weight), and a row with the item code on the left and the logo on the right. The bottom panel prints the stone weights by type as `ABBR: weight` cells in two columns, then extra cells for lab stones, lab beads, special green / red and uncut weight when the piece has them. It has no price. A thin tail strip (about 3 mm wide, 25 to 30 mm long) runs off the left edge of the bottom panel. It is the tie that attaches the tag to the piece (section 5a).
+- The label is a two-panel die-cut label. The top panel is about 30 x 20 mm and the bottom panel about 31 x 21 mm, stacked directly (no neck; the line between them is a fold), about 41 mm tall in all. Everything on a panel sits at a fixed position in millimetres from the panel's top left corner, so nothing wraps or moves when a value is longer or shorter.
+  - Top panel: the barcode (box 2.5 mm from the top and left, 3 mm tall), then three text rows at a 3.6 mm line pitch: `GW:` (gross weight), `NW:` (net weight) and the item code (the full tag number, `TAG-MMYY-NNNN`), and the logo (about 4.5 x 6 mm) at the bottom right.
+  - Bottom panel: stone weights as `ABBR: weight`, rows 3.2 mm apart, 2 mm from the left edge. Left column: SW, KW, PW, BW, EW. Right column, starting at 56 percent of the panel width: RW, WS/AD, CW. Extra cells (LS, LSB, SS, Un wt) print only when not zero, in the free right-column rows and one more row below.
+  - It has no price.
+  - A thin tail strip (about 27 mm long and 2 mm wide, vertically centred on the bottom panel, 10.5 mm from its bottom edge) runs off the left edge of the bottom panel. It is the tie that attaches the tag to the piece (section 5a).
 - Name, purity, HUID, size and stone count are no longer printed, because the old tag has none of them. Wax and setting pcs are not printed either (the old tag has no slot).
 - Weights print with 3 decimals, rounded half up from the 4 stored. A zero weight prints `.000`, the owner's old-tag style.
 - Chrome on Windows is the supported target. Other browsers (Firefox, Safari, Edge on other systems) are untested.
 - Printing changes no stock status. It calls no action on the server. Reprinting is always allowed.
 - The app can only say "Sent to the print dialog". It cannot tell whether a label came out, so it never says so. Check the tag in your hand.
-- The tag size in `tag-config.ts` (two panels of 31 mm x 20 mm, no neck, a 28 mm x 3 mm tail on the left of the bottom panel, 203 DPI) was measured from a photo of the owner's tag against a ruler. It is approximate. Confirm every size with a caliper or ruler on the real sticker, and confirm the printer and DPI, before relying on a print.
-- **The barcode does not fit with the tag number.** A 13-character `TAG-MMYY-NNNN` needs about 49.5 mm at a 2-dot bar. The 31 mm panel gives 28 mm. A print today would cut the bars at the panel edge, and a cut barcode will not scan. See section 7. The fix is the owner's choice and is not made yet.
+- Every size and position in `tag-config.ts` was measured from a photo of the owner's tag against a ruler, to about +-1 mm, and is marked MEASURED-FROM-PHOTO there. Values not measured are marked WORKING VALUE. Confirm each with a caliper or ruler on a real printed sticker before relying on a print. The printer is 203 DPI (confirmed by the owner): one dot is 0.125 mm.
+- **The barcode carries the tag number as 8 digits, not as text.** A tag `TAG-MMYY-NNNN` is encoded as the digits `MMYYNNNN` (`TAG-0526-0001` is `05260001`) in Code 128 subset C. The full `TAG-MMYY-NNNN` is printed as text on the item-code row. A scanner reads the 8 digits; the stock-out scan box and the stock search turn them back into the tag (section 7). A tag that is not in this format (older `TAG-9404`, hand-typed) has no digits-only form: it is encoded in full in Code 128 B, which is wider than the barcode box and is cut off at the box. The print still goes ahead, but that barcode will not scan (section 7).
 
 Where the buttons are:
 
@@ -25,7 +29,7 @@ Where the buttons are:
 
 1. Install the TVS printer driver supplied for the model.
 2. Open Printers and scanners, choose the printer, then Printing preferences.
-3. Create a user-defined paper size equal to the label: width x height, where width is the panels plus the tail (31 + 28 = 59 mm today) and height is top panel + neck + bottom panel (41 mm today). For a continuous roll use the label plus the gap, which is width x (height + gapMm).
+3. Create a user-defined paper size equal to the label: width x height, where width is the wider panel plus the tail (31 + 27 = 58 mm today) and height is top panel + neck + bottom panel (20 + 0 + 21 = 41 mm today). For a continuous roll use the label plus the gap, which is width x (height + gapMm).
 4. Set the media type to match the roll: label with gaps, continuous, or black mark.
 5. Set darkness and speed. Start in the middle and adjust after a test print.
 6. After loading a roll, run the printer's media calibration or auto-sense.
@@ -49,28 +53,32 @@ If a label prints blank or shrunken, check Scale and Margins first.
 ## 4. Changing tag-config.ts after the tag size is confirmed
 
 1. Edit only `packages/web/src/components/stock/print/tag-config.ts`. The fields are:
-   - `topPanel` and `bottomPanel`: each has `widthMm`, `heightMm` and `marginMm` (top, right, bottom, left).
+   - `topPanel` and `bottomPanel`: each has `widthMm` and `heightMm` (30 x 20 and 31 x 21).
    - `neckMm`: the unprinted gap between the panels (0: the line between them is a fold).
-   - `tail`: `enabled`, `printed`, `side` (`left` or `right`), `lengthMm`, `widthMm` and `topOffsetMm`. See section 5a.
+   - `tail`: `enabled`, `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10.5). See section 5a.
    - `gapMm`: the spacing between labels on a continuous roll.
-   - `fontMm`: `weights`, `code` and `stones`.
-   - `weightLabels` (`GW` and `NW`), `leftColumnPct` (50, the bottom panel's left column share) and `cellGapMm` (1, kept between neighbouring cells). The fit tests read these values.
+   - `fontMm`: `weights` (3.35, a 2.4 mm cap height), `code` (2.8) and `stones` (1.8).
+   - `weightLabels` (`GW` and `NW`).
+   - `topText`: `leftMm` (2.5), `firstRowTopMm` (5.8) and `rowPitchMm` (3.6) of the three top rows.
+   - `stones`: `leftMm` (2), `rightColumnPct` (56), `firstRowTopMm` (1.5) and `rowPitchMm` (3.2) of the bottom panel.
    - `weightDecimals` (3) and `zeroText` (`'.000'`; set `'0.000'` to change the zero style).
-   - `barcode.heightMm`, `barcode.dpi`, `barcode.moduleDots` and `barcode.quietModules`.
-   - `itemCodeOf`: the one-line choice of the code that is encoded in the barcode and printed.
-   - `logo`: `imagePath`, `text`, `widthMm`, `heightMm` and `fontMm`.
+   - `barcode`: the box (`leftMm`, `topMm`, `widthMm`, `heightMm`) and `dpi` (203), `moduleDots` (2) and `quietModules` (10). The box width includes the quiet zones.
+   - `itemCodeOf`: the text printed on the item-code row (the full tag number).
+   - `barcodeOf`: what the barcode encodes, and in which Code 128 subset.
+   - `logo`: `imagePath`, `text`, `widthMm`, `heightMm`, `fontMm`, `rightMm` and `bottomMm`.
    - `stoneFields`: the abbreviation table, with each stone type name and its column (`left`, `right` or `extra`).
    - `WORST_CASE_TEXT`: the longest weight text the fit tests assume (`100000.000` for gross and net, `999.999` for a stone cell).
 2. Run `npm run test -w @goldsmith/web`.
-3. Print one tag and measure it with a ruler: label width, each panel height, the neck, barcode height and margins.
+3. Print one tag and measure it with a ruler: label width, each panel height, the barcode box, the text rows, the stone columns, the logo and the tail.
 
-Real tag numbers look like `TAG-MMYY-NNNN` (13 characters). They do not fit the 31 mm panel (section 7).
 Fit tests in `TagPrintSheet.test.tsx` fail when something no longer fits, so run the web tests after editing `tag-config.ts`:
-- Barcode: the bars are at least 2 dots (0.25 mm) wide with 10 quiet modules, and the longest code that fits is asserted (section 7). The test that the chosen code fits the printable width of each panel is marked `it.fails`: it is known to fail today. Once the chosen code fits, vitest reports that test as failed; remove the `.fails` then.
-- Top panel: the widest `GW:` and `NW:` lines (`100000.000`), the code-and-logo row for the chosen code, and the content height all fit.
-- Bottom panel: the widest cell fits its column at `999.999`, each extra cell fits the printable width, and the rows fit the printable height with every extra cell on its own row.
-- Label size: width is the panels plus the tail, height is top panel + neck + bottom panel, and the tail lies inside the bottom panel's height.
-These tests estimate text width with conservative Arial widths, not a browser, so a real print is still the proof. A stone weight of 1000 g or more does not fit its cell and is cut at the panel edge.
+- Panels and tail: the panels are stacked with the neck the config gives, the tail lies beside the bottom panel and is centred as configured.
+- Barcode: the box lies inside the top panel above the text rows; bars are at least 2 dots (0.25 mm) wide with 10 quiet modules; every current-format tag (`TAG-0526-0001`, `TAG-1226-9418`, `TAG-1299-9999`) encodes as 8 digits in Code 128 C and fits the box with its quiet zones; the longest code that fits is asserted (section 7). One test documents why the long `TAG-MMYY-NNNN` text is not encoded, and one that a tag with no digits-only form does not fit.
+- Top panel: the widest `GW:` and `NW:` lines (`100000.000`) stay inside the panel, the rows lie under the barcode inside the panel, the logo lies inside the panel and below the net row, and the item code ends before the logo.
+- Bottom panel: the widest cell (`999.999`) fits its column and the panel, every extra cell has its own place and fits it, and the rows, with the extras row, fit the panel height.
+
+These tests estimate text width from Arial advance widths, not a browser, so a real print is still the proof. A stone weight of 1000 g or more does not fit its cell and is cut at the panel edge.
+
 ## 5. Pre-cut and continuous rolls
 
 - Pre-cut or gap-sensed labels: `gapMm: 0`, driver paper size = the label.
@@ -81,42 +89,56 @@ These tests estimate text width with conservative Arial widths, not a browser, s
 - Text or barcode cut through at the edge means the page is shorter than the label, or the sensor is out of step.
 
 ## 5a. The tail strip
-The tail is the tie that attaches the tag to the piece. It runs off the left edge of the bottom panel, outside both panels (about 3 mm wide, 25 to 30 mm long; 28 mm is used). All numbers are in `tail` in `tag-config.ts`.
+
+The tail is the tie that attaches the tag to the piece. It runs off the left edge of the bottom panel, outside both panels (about 27 mm long and 2 mm wide, centred on the 21 mm bottom panel, so its middle is 10.5 mm from the panel's bottom edge). All numbers are in `tail` in `tag-config.ts`.
+
 - `enabled`: `false` means there is no tail and the page is only as wide as the panels.
 - `printed`: `true` draws a thin outline of the strip as part of the sticker. `false` reserves the space and leaves it blank (the default).
 - `side`: `left` or `right`. With `left`, the panels start `lengthMm` from the label's left edge.
-- `topOffsetMm`: the distance from the top of the bottom panel to the strip. This is not measured (it is centred); measure it on the real tag.
-Whenever `enabled` is `true`, the page width includes the tail, printed or blank, so nothing is clipped. If the driver paper size is only the 31 mm panel, set `enabled: false` or make the driver paper 59 mm wide.
+- `centreFromBottomMm`: the distance from the bottom edge of the bottom panel to the middle of the strip.
+
+Whenever `enabled` is `true`, the page width includes the tail, printed or blank, so nothing is clipped. If the driver paper size is only the 31 mm panel, set `enabled: false` or make the driver paper 58 mm wide.
+
 ## 6. DPI and bar width
 
-- 203 DPI is 0.125 mm per dot. 300 DPI is 0.0847 mm per dot.
-- The narrowest bar (module) must be a whole number of dots. `moduleDots` 2 at 203 DPI is 0.246 mm. `moduleDots` 3 at 300 DPI is 0.254 mm.
+- The printer is 203 DPI (confirmed by the owner). One dot is 0.125 mm.
+- The narrowest bar (module) must be a whole number of dots. `moduleDots` 2 at 203 DPI is 0.25 mm. The config uses 2 dots.
 - Never go below 2 dots. Prefer 0.25 mm or wider for jewellery tags, which get scuffed.
-- Keep a quiet zone of at least 10 modules on each side.
-- Bar height: at least 6 mm, or 15 percent of the barcode width.
+- Keep a quiet zone of at least 10 modules (2.5 mm) on each side. The barcode box width in `tag-config.ts` includes the quiet zones.
+- Bar height: at least 15 percent of the bar width. The 3 mm box is 15 percent of the 19.8 mm of bars, just enough. Do not make the box shorter.
 - Set `barcode.dpi` and `barcode.moduleDots` to match the printer. The browser and driver round fractional dots, which spoils bar widths.
 - The barcode width depends on the length of the encoded code (see section 7).
 
 ## 7. Barcode format and fit
-The barcode is Code 128, subset B, and encodes `itemCodeOf()` from `tag-config.ts`: that one line chooses what is encoded. Today it is the app's tag number (`TAG-MMYY-NNNN`, 13 characters). The owner's old tags use an item code like `A831712` (7 characters), which needs a real item-code field on the piece before `itemCodeOf` can return it. The owner has not decided between the two. Confirm the customer's scanner has Code 128 enabled.
-**The 13-character tag number does not fit.** Code 128 B needs 35 + 11 x characters modules, plus 10 quiet modules each side. At 203 DPI:
-| Module | Width | Printable width | Longest code that fits |
-| --- | --- | --- | --- |
-| 2 dots | 0.25 mm | 28 mm (the 31 mm panel) | 5 characters |
-| 1.5 dots | 0.19 mm | 28 mm (the 31 mm panel) | 8 characters |
-| 2 dots | 0.25 mm | 52 mm (the old 56 mm placeholder) | 13 characters |
-- `TAG-0526-0001` at 2 dots needs about 49.5 mm; the panel gives 28 mm.
-- Even the 7-character `A831712` needs about 33 mm at 2 dots, more than 28 mm. It fits only with bars narrower than the scannable floor, less quiet zone, or wider media.
-- Do not shrink the bars to fit. The config refuses fewer than 2 dots (0.25 mm). 1.5 dots is shown only to give the number; a 203 DPI printer cannot print half a dot and it is not a recommended setting.
-- Printing with the tag number today cuts the bars at the panel edge. Do not print a label for use until the owner chooses: a code of at most 5 characters, wider media, or another barcode type (none is built).
-`maxBarcodeChars` in `tag-config.ts` computes these numbers, and the fit test asserts them.
+
+What is encoded is set by `barcodeOf()` in `tag-config.ts`; what is printed as text is set by `itemCodeOf()`.
+
+- A tag `TAG-MMYY-NNNN` is encoded as its digits only, `MMYYNNNN`, in Code 128 subset C (two digits per symbol). `TAG-0526-0001` is `05260001`. The printed text on the item-code row is the full `TAG-0526-0001`.
+- 8 digits in Code 128 C are 79 modules, 19.8 mm of bars at 0.25 mm. With 10 quiet modules on each side that is 99 modules, 24.8 mm. The barcode box is 25 mm wide (it includes the quiet zones), starts 2.5 mm from the panel's left edge and ends 27.5 mm from it, inside the 30 mm panel. The 18 mm width read off the photo was the old tag's bars; the new box is wider so the quiet zones are kept.
+- The full `TAG-0526-0001` is not encoded. In Code 128 B it is 13 characters, 178 modules, 44.5 mm with the quiet zones, wider than the 30 mm panel. A test documents this.
+- An odd digit count (a counter past 9999, such as `TAG-1126-10000`, 9 digits) starts in subset B for the first digit and switches to C. It needs 101 modules, 30.3 mm with the quiet zones, and does not fit the box. Such a tag would be cut off, as below.
+- A tag that is not in the `TAG-MMYY-NNNN` format (older `TAG-9404`, hand-typed) has no digits-only form. It is encoded in full in Code 128 B (35 + 11 per character modules): `TAG-9404` is 123 modules, 35.8 mm with the quiet zones, wider than the 25 mm box. The barcode is cut off at the box edge and will not scan, but the print is not stopped. Tag these pieces by hand or reprint with a short tag.
+
+Longest code that fits the 25 mm box at 203 DPI, 2 dots (0.25 mm), with 10 quiet modules each side (99 modules, 79 for the code):
+
+| Code 128 subset | Longest code that fits |
+| --- | --- |
+| B (any ASCII character) | 4 characters |
+| C (digits only, two per symbol) | 8 digits |
+
+`maxBarcodeLength` in `tag-config.ts` computes these numbers, and the fit test asserts them. The 8 digits leave 0.2 mm to spare in the 25 mm box, which is inside the +-1 mm of the photo measurement: confirm the box on a real print.
+
+Scanning the digits: a scanner reads `05260001`. The stock-out scan box and `readPiece` turn 8 to 13 digits into `TAG-MMYY-NNNN` (`scannedTagNumber` in `@goldsmith/shared`), and the stock search finds the tag from the digits as well. The full `TAG-MMYY-NNNN`, typed or scanned, still works. A value that is not all digits is looked up as typed. Confirm the customer's scanner has Code 128 enabled, with subset C (every standard Code 128 scanner reads it).
+
 ## 8. Physical scan test
 
 On-screen barcode rendering is not proof of scannability. Only a physical scan of a printed label is.
 
 Checklist, with a real scanner:
 
-- [ ] Print a sample such as `TAG-9101`. The scanner returns the exact text, with the prefix and hyphen and no extra characters.
+- [ ] Print a sample such as `TAG-0526-0001`. The scanner returns the 8 digits `05260001` with no extra characters, and the stock-out scan box adds `TAG-0526-0001`.
+- [ ] Scan the digits in the stock search box. It finds the same piece.
+- [ ] Print a tag with no digits-only form (for example `TAG-9404`) and confirm the barcode is cut at its box (known; the print still goes ahead).
 - [ ] Scan at normal counter distance.
 - [ ] Scan at an angle.
 - [ ] Scan after rubbing the label with a thumb.
@@ -127,6 +149,8 @@ Checklist, with a real scanner:
 - [ ] Confirm no price appears on any label.
 - [ ] Fold: the label folds on the line between the panels, and no text or bar crosses it.
 - [ ] Tail: the tail strip is where the config puts it (side, length, thickness, height) and nothing is cut off the page.
+- [ ] Measure, against the config: the barcode box, the three top rows (3.6 mm pitch), the logo, the stone rows (3.2 mm pitch) and the right column (56 percent of the panel width).
+- [ ] Legibility: the item code (2.8 mm type) and the stone cells (1.8 mm, about 5 pt) read clearly on the sticker.
 - [ ] Die-cut alignment: each panel sits inside its die-cut shape with even margins, across a run of 20 labels.
 - [ ] Zero style: zero weights read `.000` as on the old tag, or `0.000` if the owner changes it.
 - [ ] Record the printer model, DPI, label size, roll type, driver version and Chrome version.
@@ -156,7 +180,7 @@ Abbreviations (the owner's old-tag list), set in `stoneFields`:
 | SS | Special green / red | extra |
 | Un wt | Uncut (Kundan only) | extra |
 
-Cells in the left and right columns always print, with zero as `.000`. Extra cells print only when the weight is not zero; they wrap onto further rows. The Un wt cell is the uncut weight, kept as its own Kundan-only line.
+Cells in the left and right columns always print, with zero as `.000`. Extra cells print only when the weight is not zero. They never wrap: each has a fixed place, first the free rows of the right column (rows 4 and 5), then one row under both columns (left, then right). LS, LSB, SS and Un wt all fit. The Un wt cell is the uncut weight, kept as its own Kundan-only line.
 Kundan weight is a stone type like the others (name `Kundan weight`, grams, Kundan pieces only, last on the tag page's stone list). It is added up into the stone weight and taken off the gross, so it reduces the pure gold like pearls or stones do, and it counts in the parcel match. Run `npm run db:migrate` so existing shops get it. A stone type that no field names is not printed: add it to `stoneFields`.
 
 Weights print with 3 decimals, rounded half up from the 4 stored. Zero prints `.000`.
@@ -164,12 +188,14 @@ Weights print with 3 decimals, rounded half up from the 4 stored. Zero prints `.
 ## 10. Open points and what is not built
 
 Open points to settle:
-- The barcode value and fit: the 13-character tag number does not fit (section 7). Choose a short code of at most 5 characters, or other media
+- The barcode: tags in the current format encode as 8 digits in Code 128 C and fit. A tag with no digits-only form (older `TAG-NNNN`, hand-typed) encodes in full in Code 128 B and does not fit the box (section 7). A counter past 9999 (9 digits) does not fit either
+- The barcode box is 25 mm wide (measured bars were 18 mm) and leaves 0.2 mm to spare for 8 digits: check on a real print
+- The item code text is 2.8 mm type, smaller than the measured 3.35 mm, so `TAG-MMYY-NNNN` fits beside the logo
 - Whether Kundan weight is deducted from the gross like other stone weights (it is today)
-- The panel sizes, the zero neck and the tail (25 or 30 mm long, thickness, height position, printed or blank) are from a photo; confirm with a caliper
-- Whether the tail is part of the printed sticker or blank, and whether the driver paper is 59 mm wide
+- The panel sizes, the zero neck, the tail (27 x 2 mm, centred), the barcode box, the text rows, the stone columns and the logo are from a photo (about +-1 mm); confirm with a caliper. The top margin of the rows, the logo's margins and the stone font are working values
+- Whether the tail is part of the printed sticker or blank, and whether the driver paper is 58 mm wide
 - Stone cells print up to `999.999` g; heavier is cut at the panel edge
-- The stone font is small (1.6 mm, about 4.5 pt); check legibility on a test print
+- The stone font is small (1.8 mm, about 5 pt, so `WS/AD: 999.999` fits its 13.6 mm column); check legibility on a test print
 - The label stock
 - The logo file
 - `.000` or `0.000` for zero
@@ -177,9 +203,8 @@ Open points to settle:
 - Wax and setting pcs are not printed (the old tag has no slot)
 - Stone types outside `stoneFields` are not printed
 - Kundan fields are not required to save
-- The printer model
-- The printer DPI
-- The scanner's barcode format
+- The printer model (the DPI, 203, is confirmed)
+- The scanner's barcode format (Code 128 with subset C)
 - The roll type (pre-cut, gap-sensed, continuous, black mark)
 Phase 2, not built:
 

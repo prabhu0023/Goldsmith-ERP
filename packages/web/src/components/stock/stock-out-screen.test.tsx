@@ -178,6 +178,14 @@ describe('adding a tag (EP-26-S4)', () => {
   it('a typed tag is trimmed and upper-cased', () => {
     expect(normalizeTag('  tag-8841 ')).toBe('TAG-8841');
   });
+  it('a scan of the barcode (digits only, MMYYNNNN) is read as the full tag, and the full tag as itself', () => {
+    expect(normalizeTag('05260001\n')).toBe('TAG-0526-0001');
+    expect(normalizeTag('TAG-0526-0001')).toBe('TAG-0526-0001');
+    expect(normalizeTag(' tag-0526-0001 ')).toBe('TAG-0526-0001');
+    // A tag with no digits-only form is looked up as typed.
+    expect(normalizeTag('TAG-9404')).toBe('TAG-9404');
+    expect(normalizeTag('9404')).toBe('9404');
+  });
   async function lookup(typed: string, answer: ReturnType<typeof ok> | ReturnType<typeof fail>) {
     const fake = fakeApi();
     const clock = fakeTimers();
@@ -189,6 +197,20 @@ describe('adding a tag (EP-26-S4)', () => {
   }
   it('AC1: an in-stock piece is added under the tag the server holds', async () => {
     expect(await lookup('tag-8841', ok(piece()))).toEqual({ ok: true, tagNo: 'TAG-8841' });
+  });
+  it('a scanned 8-digit barcode asks the server for the full tag and is added under it', async () => {
+    const fake = fakeApi();
+    const clock = fakeTimers();
+    const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    const asked: unknown[] = [];
+    fake.on('readPiece', (input) => {
+      asked.push(input);
+      return ok(piece({ tagNo: 'TAG-0526-0001' }));
+    });
+    const def = pieceQuery(normalizeTag('05260001'));
+    await queries.refetch(def);
+    expect(asked).toEqual([{ tagNo: 'TAG-0526-0001' }]);
+    expect(checkTag(queries.getSnapshot(def))).toEqual({ ok: true, tagNo: 'TAG-0526-0001' });
   });
   it('AC3: a billed piece is not added and the line reads "TAG-7914 is not in stock."; a draft piece too', async () => {
     expect(await lookup('TAG-7914', ok(piece({ tagNo: 'TAG-7914', status: 'billed' })))).toEqual({ ok: false, line: 'TAG-7914 is not in stock.' });

@@ -1,8 +1,12 @@
 /**
- * A Code 128 subset B encoder for the tag barcode. Subset B covers ASCII 32 to 126, which holds the
- * letters and digits of a tag number such as TAG-9101. No dependency, no subset switching.
+ * A Code 128 encoder for the tag barcode, no dependency. Subset B covers ASCII 32 to 126, which holds
+ * the letters and digits of a tag number such as TAG-9101. Subset C packs two digits into each symbol,
+ * so a digits-only code is about half as wide (05260001 is 79 modules in C, 123 in B). Subset C is
+ * only for digits; a code with an odd number of digits starts in B for its first digit.
  */
 const START_B = 104;
+const START_C = 105;
+const CODE_C = 99;
 const STOP = 106;
 
 /** Bar and space widths, in modules, for symbol values 0 to 106. The stop (106) has seven widths. */
@@ -44,11 +48,11 @@ export function code128Values(text: string): number[] {
   return [START_B, ...Array.from(text, (ch) => ch.charCodeAt(0) - 32), code128Checksum(text), STOP];
 }
 
-/** The black bars in whole module units, from x = 0, with no quiet zone. */
-export function code128Bars(text: string): { bars: { x: number; width: number }[]; modules: number } {
+/** The black bars in whole module units for a list of symbol values, from x = 0, with no quiet zone. */
+function barsOfValues(values: readonly number[]): { bars: { x: number; width: number }[]; modules: number } {
   const bars: { x: number; width: number }[] = [];
   let x = 0;
-  for (const value of code128Values(text)) {
+  for (const value of values) {
     const widths = CODE128_PATTERNS[value];
     for (let i = 0; i < widths.length; i += 1) {
       const width = Number(widths[i]);
@@ -57,4 +61,35 @@ export function code128Bars(text: string): { bars: { x: number; width: number }[
     }
   }
   return { bars, modules: x };
+}
+
+/** The black bars in whole module units, from x = 0, with no quiet zone. */
+export function code128Bars(text: string): { bars: { x: number; width: number }[]; modules: number } {
+  return barsOfValues(code128Values(text));
+}
+
+function checkDigits(digits: string): void {
+  if (!/^[0-9]+$/.test(digits)) throw new RangeError('A subset C barcode is digits only (0 to 9), and needs at least one.');
+}
+
+/**
+ * Subset C symbol values: start, the check value, the stop. An even digit count is Start C and one
+ * symbol per pair. An odd count is Start B, the first digit, Code C, then the pairs (a lone digit
+ * stays in B). Pairs are symbol values 00 to 99.
+ */
+export function code128CValues(digits: string): number[] {
+  checkDigits(digits);
+  const odd = digits.length % 2 === 1;
+  const body: number[] = [];
+  if (odd) body.push(digits.charCodeAt(0) - 32);
+  if (odd && digits.length > 1) body.push(CODE_C);
+  for (let i = odd ? 1 : 0; i < digits.length; i += 2) body.push(Number(digits.slice(i, i + 2)));
+  const start = odd ? START_B : START_C;
+  const sum = body.reduce((total, value, i) => total + (i + 1) * value, start);
+  return [start, ...body, sum % 103, STOP];
+}
+
+/** The bars of a digits-only code in subset C, from x = 0, with no quiet zone. */
+export function code128CBars(digits: string): { bars: { x: number; width: number }[]; modules: number } {
+  return barsOfValues(code128CValues(digits));
 }

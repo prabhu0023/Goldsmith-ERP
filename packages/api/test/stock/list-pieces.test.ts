@@ -163,6 +163,11 @@ describeDb('listPieces (EP-22-S3, S4)', () => {
       expect(tags(exact)).toEqual(['TAG-8841']);
       expect(items(exact)[0].name).toBe('Antique Kundan Choker');
     });
+    it('a scanned barcode (digits only, MMYYNNNN) finds the tag it stands for, and only that tag', async () => {
+      expect(tags(await list({ q: '01268841' }))).toEqual(['TAG-0126-8841']);
+      expect(tags(await list({ q: ' 01268841\n' }))).toEqual(['TAG-0126-8841']);
+      expect(tags(await list({ q: '01268842' }))).toEqual([]);
+    });
     it('AC2: the HUID matches ignoring case', async () => {
       expect(tags(await list({ q: '9x82k1' }))).toEqual(['TAG-8841']);
     });

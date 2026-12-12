@@ -2,8 +2,21 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { findCurrency } from '../../../test-support/currency';
 import type { PieceFacts } from '../stock-queries';
-import { code128Bars } from './code128';
-import { labelHeightMm, labelWidthMm, panelsLeftMm, TAG_CONFIG, type TagConfig } from './tag-config';
+import { code128Bars, code128CBars } from './code128';
+import {
+  bottomPanelTopMm,
+  extraSlots,
+  labelHeightMm,
+  labelWidthMm,
+  panelsLeftMm,
+  panelsWidthMm,
+  rightColumnLeftMm,
+  stoneCellBoxMm,
+  TAG_CONFIG,
+  type TagConfig,
+  tailTopMm,
+  topRowTopMm,
+} from './tag-config';
 import { TagLabel, type TagLabelData, toTagLabel } from './TagLabel';
 const data = (over: Partial<TagLabelData> = {}): TagLabelData => ({
   tagNo: 'TAG-9101',
@@ -44,18 +57,55 @@ describe('TagLabel', () => {
     expect(html).toContain('shape-rendering="crispEdges"');
     expect(html.match(/<rect /g)).toHaveLength(code128Bars('TAG-9101').bars.length);
   });
+  it('encodes the digits of a TAG-MMYY-NNNN tag in Code 128 C and prints the full tag as text', () => {
+    const html = render(data({ tagNo: 'TAG-0526-0001' }));
+    expect(html).toContain('aria-label="Barcode 05260001"');
+    expect(html).toContain('>TAG-0526-0001<');
+    expect(html).not.toContain('Barcode TAG-0526-0001');
+    expect(html.match(/<rect /g)).toHaveLength(code128CBars('05260001').bars.length);
+  });
+  it('encodes the full tag in Code 128 B when it has no digits-only form, and still prints', () => {
+    const html = render(data({ tagNo: 'TAG-9404' }));
+    expect(html).toContain('aria-label="Barcode TAG-9404"');
+    expect(html).toContain('>TAG-9404<');
+  });
+  it('cuts the barcode off at its box rather than drawing past it', () => {
+    const { leftMm, topMm, widthMm, heightMm } = TAG_CONFIG.barcode;
+    expect(render(data())).toContain(`class="tag-barcode" style="position:absolute;left:${leftMm}mm;top:${topMm}mm;width:${widthMm}mm;height:${heightMm}mm;overflow:hidden"`);
+  });
+  it('places the three text rows at the row pitch, from the left the config gives', () => {
+    const html = render(data({ tagNo: 'TAG-0526-0001' }));
+    const { leftMm, rowPitchMm } = TAG_CONFIG.topText;
+    for (const [row, text] of [[0, 'GW: 48.650'], [1, 'NW: 41.590'], [2, 'TAG-0526-0001']] as const) {
+      expect(html).toContain(`position:absolute;left:${leftMm}mm;top:${Number(topRowTopMm(TAG_CONFIG, row).toFixed(4))}mm;height:${rowPitchMm}mm`);
+      expect(html).toContain(`>${text}<`);
+    }
+  });
   it('shows gross and net weight with three decimals', () => {
     const html = render(data());
     const { gross, net } = TAG_CONFIG.weightLabels;
     expect(html).toContain(`>${gross}: 48.650<`);
     expect(html).toContain(`>${net}: 41.590<`);
   });
-  it('prints the weight abbreviations and column split the config gives', () => {
-    const html = render(data(), { ...TAG_CONFIG, weightLabels: { gross: 'G.Wt', net: 'N.Wt' }, leftColumnPct: 60 });
+  it('prints the weight abbreviations the config gives', () => {
+    const html = render(data(), { ...TAG_CONFIG, weightLabels: { gross: 'G.Wt', net: 'N.Wt' } });
     expect(html).toContain('>G.Wt: 48.650<');
     expect(html).toContain('>N.Wt: 41.590<');
-    expect(html).toContain('width:60%');
-    expect(html).toContain('width:40%');
+  });
+  it('places the stone cells in two columns at the row pitch, the right one at the config percent', () => {
+    const html = render(data());
+    const { leftMm, topMm } = stoneCellBoxMm(TAG_CONFIG, 'left', 1);
+    expect(html).toContain(`left:${leftMm}mm;top:${Number(topMm.toFixed(4))}mm;width:${Number((rightColumnLeftMm(TAG_CONFIG) - leftMm).toFixed(4))}mm;height:${TAG_CONFIG.stones.rowPitchMm}mm`);
+    expect(html).toContain(`left:${Number(rightColumnLeftMm(TAG_CONFIG).toFixed(4))}mm;top:${TAG_CONFIG.stones.firstRowTopMm}mm`);
+    const moved = render(data(), { ...TAG_CONFIG, stones: { ...TAG_CONFIG.stones, rightColumnPct: 60 } });
+    expect(moved).toContain(`left:${Number(((TAG_CONFIG.bottomPanel.widthMm * 60) / 100).toFixed(4))}mm;top:${TAG_CONFIG.stones.firstRowTopMm}mm`);
+  });
+  it('puts SW KW PW BW EW down the left and RW WS/AD CW down the right, in rows', () => {
+    const html = render(data({ stones: [] }));
+    const order = ['SW', 'KW', 'PW', 'BW', 'EW'].map((abbr) => html.indexOf(`>${abbr}: .000<`));
+    expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true);
+    expect(html.indexOf('>RW: .000<')).toBeGreaterThan(order[4]);
+    expect(html.indexOf('>WS/AD: .000<')).toBeLessThan(html.indexOf('>CW: .000<'));
   });
   it('shows the eight fixed stone cells, zero as .000', () => {
     const html = render(data({ stones: [] }));
@@ -77,6 +127,21 @@ describe('TagLabel', () => {
     expect(html).toContain('>LS: 1.200<');
     expect(html).toContain('>SS: 0.500<');
     expect(html).not.toContain('LSB:');
+  });
+  it('prints all four extra cells at their own places when every one is not zero', () => {
+    const html = render(
+      data({
+        stones: [
+          { type: 'Lab stones', weightG: '999.9990' },
+          { type: 'Lab beads', weightG: '999.9990' },
+          { type: 'Special green / red', weightG: '999.9990' },
+          { type: 'Uncut', weightG: '999.9990' },
+        ],
+      }),
+    );
+    for (const abbr of ['LS', 'LSB', 'SS', 'Un wt']) expect(html).toContain(`>${abbr}: 999.999<`);
+    const tops = new Set(extraSlots(TAG_CONFIG).map((slot) => `${slot.column}${slot.row}`));
+    expect(tops.size).toBe(4);
   });
   it('prints KW from the Kundan weight line, and Un wt from the uncut line only when it is not zero', () => {
     const html = render(
@@ -102,15 +167,18 @@ describe('TagLabel', () => {
     const html = render(data());
     for (const part of ['Antique', 'HUID', '22K', '9X82K1']) expect(html).not.toContain(part);
   });
-  it('leaves the neck empty, at the height the config gives', () => {
-    expect(render(data())).toContain(`<div class="tag-neck" style="height:${TAG_CONFIG.neckMm}mm"></div>`);
-    expect(render(data(), { ...TAG_CONFIG, neckMm: 4 })).toContain('<div class="tag-neck" style="height:4mm"></div>');
+  it('starts the bottom panel under the top panel and the neck', () => {
+    const { topPanel, bottomPanel } = TAG_CONFIG;
+    expect(render(data())).toContain(`class="tag-bottom" style="position:absolute;left:${panelsLeftMm(TAG_CONFIG)}mm;top:${topPanel.heightMm}mm;width:${bottomPanel.widthMm}mm;height:${bottomPanel.heightMm}mm;overflow:hidden"`);
+    const neck = { ...TAG_CONFIG, neckMm: 4 };
+    expect(bottomPanelTopMm(neck)).toBe(topPanel.heightMm + 4);
+    expect(render(data(), neck)).toContain(`top:${topPanel.heightMm + 4}mm;width:${bottomPanel.widthMm}mm`);
   });
   it('reserves the tail beside the bottom panel and starts the panels after it', () => {
-    const { tail, topPanel, neckMm } = TAG_CONFIG;
+    const { tail, topPanel } = TAG_CONFIG;
     const html = render(data());
-    expect(html).toContain(`class="tag-tail" style="position:absolute;left:0mm;top:${topPanel.heightMm + neckMm + tail.topOffsetMm}mm;width:${tail.lengthMm}mm;height:${tail.widthMm}mm`);
-    expect(html).toContain(`margin-left:${panelsLeftMm(TAG_CONFIG)}mm`);
+    expect(html).toContain(`class="tag-tail" style="position:absolute;left:0mm;top:${tailTopMm(TAG_CONFIG)}mm;width:${tail.lengthMm}mm;height:${tail.widthMm}mm`);
+    expect(html).toContain(`class="tag-top" style="position:absolute;left:${panelsLeftMm(TAG_CONFIG)}mm;top:0mm;width:${topPanel.widthMm}mm;height:${topPanel.heightMm}mm`);
     expect(panelsLeftMm(TAG_CONFIG)).toBe(tail.lengthMm);
   });
   it('draws the tail outline only when it is printed', () => {
@@ -121,11 +189,11 @@ describe('TagLabel', () => {
   it('puts the tail after the panels when it is on the right, and leaves it out when off', () => {
     const tail = TAG_CONFIG.tail;
     const right = render(data(), { ...TAG_CONFIG, tail: { ...tail, side: 'right' } });
-    expect(right).toContain(`left:${TAG_CONFIG.topPanel.widthMm}mm`);
-    expect(right).toContain('margin-left:0mm');
+    expect(right).toContain(`class="tag-tail" style="position:absolute;left:${panelsWidthMm(TAG_CONFIG)}mm`);
+    expect(right).toContain('class="tag-top" style="position:absolute;left:0mm');
     const off = render(data(), { ...TAG_CONFIG, tail: { ...tail, enabled: false } });
     expect(off).not.toContain('tag-tail');
-    expect(off).toContain(`width:${TAG_CONFIG.topPanel.widthMm}mm;height:${labelHeightMm(TAG_CONFIG)}mm`);
+    expect(off).toContain(`width:${panelsWidthMm(TAG_CONFIG)}mm;height:${labelHeightMm(TAG_CONFIG)}mm`);
   });
   it('shows the logo text when there is no image and the image when there is a path', () => {
     expect(render(data())).toContain('>JD<');
@@ -134,9 +202,9 @@ describe('TagLabel', () => {
     expect(html).toContain('src="/logo.png"');
     expect(html).toContain('alt="JD"');
   });
-  it('encodes and prints the item code the config chooses', () => {
-    const html = render(data(), { ...TAG_CONFIG, itemCodeOf: () => 'A447444' });
-    expect(html).toContain('aria-label="Barcode A447444"');
+  it('prints the item code and encodes the barcode value the config chooses', () => {
+    const html = render(data(), { ...TAG_CONFIG, itemCodeOf: () => 'A447444', barcodeOf: () => ({ value: '447444', subset: 'C' }) });
+    expect(html).toContain('aria-label="Barcode 447444"');
     expect(html).toContain('>A447444<');
     expect(html).not.toContain('TAG-9101');
   });

@@ -6,7 +6,7 @@
  * HUID matches by its end ignoring case ("8841" finds TAG-8841), the name or collection by part.
  * Counts ignore the search. Keyset paging on (sort time desc, id desc). No value field.
  */
-import { type contract, type StockFilter, unitsToGrams, WITH_QC_STATES } from '@goldsmith/shared';
+import { type contract, normaliseTagNumber, scannedTagNumber, type StockFilter, unitsToGrams, WITH_QC_STATES } from '@goldsmith/shared';
 import { SOLD_OUT_SQL } from '../designs/design-store.js';
 import { clampPageSize, decodeCursor, encodeCursor, INVALID_CURSOR_MESSAGE } from '../pipeline/paging.js';
 import { ValidationError } from '../pipeline/api-errors.js';
@@ -45,8 +45,15 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
   if (q !== '') {
     params.push(likeEscape(q));
     const t = `$${params.length}::text`;
+    // A scanned barcode is digits only (05260001): it also finds the tag it stands for.
+    const scanned = scannedTagNumber(q);
+    let scannedTag = '';
+    if (scanned !== normaliseTagNumber(q)) {
+      params.push(scanned);
+      scannedTag = ` or p.tag_no = $${params.length}::text`;
+    }
     where.push(`(upper(p.tag_no) like '%' || upper(${t}) or lower(p.huid) like '%' || lower(${t})
-                 or p.name ilike '%' || ${t} || '%' or p.collection ilike '%' || ${t} || '%')`);
+                 or p.name ilike '%' || ${t} || '%' or p.collection ilike '%' || ${t} || '%'${scannedTag})`);
   }
   if (input.cursor !== undefined) {
     const [sortText, id] = decodeCursor(input.cursor);

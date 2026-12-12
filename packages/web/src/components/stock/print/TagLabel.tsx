@@ -1,18 +1,23 @@
 import { type CSSProperties, useState } from 'react';
 import type { PieceFacts } from '../stock-queries';
-import { code128Bars } from './code128';
+import { code128Bars, code128CBars } from './code128';
 import {
-  LINE_HEIGHT,
+  type BoxMm,
+  bottomPanelTopMm,
+  extraSlots,
   labelHeightMm,
   labelWidthMm,
+  logoBoxMm,
   moduleMm,
-  type PanelConfig,
   panelsLeftMm,
   panelsWidthMm,
+  stoneCellBoxMm,
   TAG_CONFIG,
   type TagConfig,
+  tailTopMm,
+  topRowTopMm,
 } from './tag-config';
-import { formatTagWeight, stoneWeights } from './tag-format';
+import { formatTagWeight, type StoneCell, stoneWeights } from './tag-format';
 /**
  * What one printed tag shows. Weights are the server's four-decimal gram strings, never floats.
  * The label has no price or value field: it is never given one.
@@ -34,58 +39,70 @@ export function toTagLabel(piece: PieceFacts): TagLabelData {
 }
 const mm = (n: number): string => `${Number(n.toFixed(4))}mm`;
 const nowrap: CSSProperties = { whiteSpace: 'nowrap' };
-function Barcode({ code, config }: { code: string; config: TagConfig }) {
-  const { bars, modules } = code128Bars(code);
+/** An absolutely placed box, from its parent's top left corner. */
+const placed = (b: Pick<BoxMm, 'leftMm' | 'topMm'> & Partial<Pick<BoxMm, 'widthMm' | 'heightMm'>>): CSSProperties => ({
+  position: 'absolute',
+  left: mm(b.leftMm),
+  top: mm(b.topMm),
+  ...(b.widthMm === undefined ? {} : { width: mm(b.widthMm) }),
+  ...(b.heightMm === undefined ? {} : { height: mm(b.heightMm) }),
+});
+/**
+ * The barcode in its box, cut off at the box edge. The bars are drawn at whole-dot modules with the
+ * quiet zones on each side; a code too long for the box is cut, never shrunk.
+ */
+function Barcode({ data, config }: { data: TagLabelData; config: TagConfig }) {
+  const { value, subset } = config.barcodeOf(data);
+  const { bars, modules } = subset === 'C' ? code128CBars(value) : code128Bars(value);
   const quiet = config.barcode.quietModules;
   const total = modules + 2 * quiet;
   return (
-    <svg
-      role="img"
-      aria-label={`Barcode ${code}`}
-      shapeRendering="crispEdges"
-      preserveAspectRatio="none"
-      viewBox={`0 0 ${total} 1`}
-      style={{ display: 'block', flex: 'none', width: mm(total * moduleMm(config)), height: mm(config.barcode.heightMm) }}
-    >
-      {bars.map((bar) => (
-        <rect key={bar.x} x={quiet + bar.x} y={0} width={bar.width} height={1} fill="#000" />
-      ))}
-    </svg>
+    <div className="tag-barcode" style={{ ...placed(config.barcode), overflow: 'hidden' }}>
+      <svg
+        role="img"
+        aria-label={`Barcode ${value}`}
+        shapeRendering="crispEdges"
+        preserveAspectRatio="none"
+        viewBox={`0 0 ${total} 1`}
+        style={{ display: 'block', width: mm(total * moduleMm(config)), height: mm(config.barcode.heightMm) }}
+      >
+        {bars.map((bar) => (
+          <rect key={bar.x} x={quiet + bar.x} y={0} width={bar.width} height={1} fill="#000" />
+        ))}
+      </svg>
+    </div>
   );
 }
-/** The shop logo: the image when one is configured and loads, else its text in bold. */
+/** The shop logo: the image when one is configured and loads, else its text in bold, centred in its box. */
 function Logo({ config }: { config: TagConfig }) {
-  const { imagePath, text, widthMm, heightMm, fontMm } = config.logo;
+  const { imagePath, text, fontMm } = config.logo;
   const [broken, setBroken] = useState(false);
+  const box = logoBoxMm(config);
   if (imagePath && !broken) {
     return (
       <img
         src={imagePath}
         alt={text}
         onError={() => setBroken(true)}
-        style={{ display: 'block', flex: 'none', width: mm(widthMm), height: mm(heightMm), objectFit: 'contain' }}
+        style={{ ...placed(box), objectFit: 'contain' }}
       />
     );
   }
-  return <span style={{ ...nowrap, fontSize: mm(fontMm), lineHeight: LINE_HEIGHT, fontWeight: 700 }}>{text}</span>;
+  return (
+    <div
+      className="tag-logo"
+      style={{ ...placed(box), ...nowrap, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: mm(fontMm), fontWeight: 700 }}
+    >
+      {text}
+    </div>
+  );
 }
-/** A panel as its own box with its own margins, placed after the tail when the tail is on the left. */
-const panelStyle = (p: PanelConfig, leftMm: number): CSSProperties => ({
-  width: mm(p.widthMm),
-  height: mm(p.heightMm),
-  boxSizing: 'border-box',
-  padding: `${mm(p.marginMm.top)} ${mm(p.marginMm.right)} ${mm(p.marginMm.bottom)} ${mm(p.marginMm.left)}`,
-  marginLeft: mm(leftMm),
-  overflow: 'hidden',
-  display: 'flex',
-  flexDirection: 'column',
-});
 /**
  * The tail strip beside the bottom panel. It is always laid out (the space is reserved); only its
  * outline is drawn when `tail.printed` is true.
  */
 function Tail({ config }: { config: TagConfig }) {
-  const { tail, topPanel, neckMm } = config;
+  const { tail } = config;
   if (!tail.enabled) return null;
   return (
     <div
@@ -93,7 +110,7 @@ function Tail({ config }: { config: TagConfig }) {
       style={{
         position: 'absolute',
         left: mm(tail.side === 'left' ? 0 : panelsWidthMm(config)),
-        top: mm(topPanel.heightMm + neckMm + tail.topOffsetMm),
+        top: mm(tailTopMm(config)),
         width: mm(tail.lengthMm),
         height: mm(tail.widthMm),
         boxSizing: 'border-box',
@@ -102,14 +119,29 @@ function Tail({ config }: { config: TagConfig }) {
     />
   );
 }
+/** One panel: a clipped box at its place in the label; its children are placed from its top left corner. */
+const panelStyle = (widthMm: number, heightMm: number, leftMm: number, topMm: number): CSSProperties => ({
+  ...placed({ leftMm, topMm, widthMm, heightMm }),
+  overflow: 'hidden',
+});
 /** One tag at its real size: the top panel, the neck (none today) and the bottom panel, with the tail beside it. */
 export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; config?: TagConfig }) {
-  const { fontMm } = config;
+  const { fontMm, topText, stones } = config;
   const code = config.itemCodeOf(data);
   const weight = (g: string) => formatTagWeight(g, config.weightDecimals, config.zeroText);
   const cells = stoneWeights(data.stones, config.stoneFields, config.weightDecimals, config.zeroText);
-  const weightLine: CSSProperties = { ...nowrap, fontSize: mm(fontMm.weights), lineHeight: LINE_HEIGHT };
-  const stoneCell: CSSProperties = { ...nowrap, fontSize: mm(fontMm.stones), lineHeight: LINE_HEIGHT };
+  const topRow = (row: number, size: number, text: string) => (
+    <div style={{ ...placed({ leftMm: topText.leftMm, topMm: topRowTopMm(config, row), heightMm: topText.rowPitchMm }), ...nowrap, fontSize: mm(size), lineHeight: mm(topText.rowPitchMm) }}>
+      {text}
+    </div>
+  );
+  const stoneCell = (cell: StoneCell, column: 'left' | 'right', row: number) => (
+    <div
+      key={cell.abbr}
+      style={{ ...placed(stoneCellBoxMm(config, column, row)), ...nowrap, fontSize: mm(fontMm.stones), lineHeight: mm(stones.rowPitchMm) }}
+    >{`${cell.abbr}: ${cell.text}`}</div>
+  );
+  const slots = extraSlots(config);
   return (
     <div
       className="tag-label"
@@ -124,36 +156,18 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
         fontFamily: 'Arial, Helvetica, sans-serif',
       }}
     >
-      <div className="tag-top" style={panelStyle(config.topPanel, panelsLeftMm(config))}>
-        <Barcode code={code} config={config} />
-        <div style={weightLine}>{`${config.weightLabels.gross}: ${weight(data.grossG)}`}</div>
-        <div style={weightLine}>{`${config.weightLabels.net}: ${weight(data.netG)}`}</div>
-        <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between', gap: mm(config.cellGapMm) }}>
-          <span style={{ ...nowrap, fontSize: mm(fontMm.code), lineHeight: LINE_HEIGHT, fontWeight: 700 }}>{code}</span>
-          <Logo config={config} />
-        </div>
-      </div>
       <Tail config={config} />
-      <div className="tag-neck" style={{ height: mm(config.neckMm) }} />
-      <div className="tag-bottom" style={panelStyle(config.bottomPanel, panelsLeftMm(config))}>
-        <div style={{ display: 'flex', flexWrap: 'nowrap' }}>
-          {[cells.left, cells.right].map((column, i) => (
-            // The two columns are fixed in position and never reorder.
-            // biome-ignore lint/suspicious/noArrayIndexKey: left then right, fixed
-            <div key={i} style={{ width: `${i === 0 ? config.leftColumnPct : 100 - config.leftColumnPct}%` }}>
-              {column.map((cell) => (
-                <div key={cell.abbr} style={stoneCell}>{`${cell.abbr}: ${cell.text}`}</div>
-              ))}
-            </div>
-          ))}
-        </div>
-        {cells.extra.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: mm(config.cellGapMm) }}>
-            {cells.extra.map((cell) => (
-              <span key={cell.abbr} style={stoneCell}>{`${cell.abbr}: ${cell.text}`}</span>
-            ))}
-          </div>
-        )}
+      <div className="tag-top" style={panelStyle(config.topPanel.widthMm, config.topPanel.heightMm, panelsLeftMm(config), 0)}>
+        <Barcode data={data} config={config} />
+        {topRow(0, fontMm.weights, `${config.weightLabels.gross}: ${weight(data.grossG)}`)}
+        {topRow(1, fontMm.weights, `${config.weightLabels.net}: ${weight(data.netG)}`)}
+        {topRow(2, fontMm.code, code)}
+        <Logo config={config} />
+      </div>
+      <div className="tag-bottom" style={panelStyle(config.bottomPanel.widthMm, config.bottomPanel.heightMm, panelsLeftMm(config), bottomPanelTopMm(config))}>
+        {cells.left.map((cell, row) => stoneCell(cell, 'left', row))}
+        {cells.right.map((cell, row) => stoneCell(cell, 'right', row))}
+        {cells.extra.slice(0, slots.length).map((cell, i) => stoneCell(cell, slots[i].column, slots[i].row))}
       </div>
     </div>
   );

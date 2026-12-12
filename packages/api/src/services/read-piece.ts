@@ -5,10 +5,10 @@
  * it gives the drawer's facts: maker, parcel and design by code, days in stock in Asia/Kolkata
  * days, how often the design was reordered, photo file codes, applied edits, the state history
  * and who billed it (EP-22-S6 AC4: the seller's name reaches other browsers through this read;
- * EP-26-S4, S10, S11: the tag matches ignoring case, a sold piece names its stock-out's seller and
+ * EP-26-S4, S10, S11: the tag matches ignoring case, and the barcode's digits-only form (05260001) finds TAG-0526-0001, a sold piece names its stock-out's seller and
  * gives the stock-out code and tax invoice number, never an amount; EP-27: the pending scrap request).
  */
-import { type contract, type PieceState, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
+import { type contract, type PieceState, scannedTagNumber, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { readStonesOfPieces } from '../reference/piece-inclusions.js';
@@ -86,8 +86,8 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
        left join designs d on d.shop_id = p.shop_id and d.id = p.design_id
        left join stock_outs so on so.shop_id = p.shop_id and so.id = p.stock_out_id
        left join users seller on seller.shop_id = so.shop_id and seller.id = so.seller_user_id
-      where p.shop_id = $1 and p.tag_no = upper($2)`,
-    [shopId, input.tagNo],
+      where p.shop_id = $1 and p.tag_no = $2`,
+    [shopId, scannedTagNumber(input.tagNo)],
   );
   const row = rows[0];
   if (!row) throw new NotFoundError('Piece', input.tagNo);

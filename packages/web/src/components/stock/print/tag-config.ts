@@ -1,18 +1,18 @@
+import { tagDigitsOnly } from '@goldsmith/shared';
 /**
  * The one place the printed tag's size and layout live.
  *
  * The tag is a two-panel die-cut label: a top panel (barcode, gross and net weight, item code and
  * logo) stacked directly on a bottom panel (stone weights by type). The line between them is a
- * fold, so the neck is 0. A thin tail strip runs off one edge of the bottom panel; it is the tie
- * that attaches the tag to the piece.
+ * fold, so the neck is 0. A thin tail strip runs off the left edge of the bottom panel; it is the
+ * tie that attaches the tag to the piece.
  *
- * MEASURED-FROM-PHOTO: the panel size (31 x 20 mm), the zero neck and the tail (3 mm wide, 25 to 30
- * mm long, on the left of the bottom panel) were read off a photo of the owner's real tag against
- * a ruler. They are approximate. Confirm each with a caliper or ruler on the real sticker, then edit
- * this file and nothing else. Margins, fonts, logo size and the tail's height position are not
- * measured: they are working values.
+ * MEASURED-FROM-PHOTO: every number marked so below was read off a photo of the owner's real tag
+ * against a ruler, accurate to about +-1 mm. Confirm each on a real printed sticker with a caliper
+ * or ruler, then edit this file and nothing else. A number marked WORKING VALUE was not measured.
  *
- * Every length is in millimetres, including the font sizes.
+ * Every length is in millimetres, including the font sizes. Everything on a panel is placed
+ * absolutely from the panel's top left corner, so text never wraps or pushes its neighbours.
  *
  * gapMm: 0 for pre-cut or gap-sensed labels, where the driver paper size equals the label. For a
  * continuous roll, set it to the spacing wanted between tags: the page height becomes
@@ -21,7 +21,12 @@
 export interface PanelConfig {
   widthMm: number;
   heightMm: number;
-  marginMm: { top: number; right: number; bottom: number; left: number };
+}
+export interface BoxMm {
+  leftMm: number;
+  topMm: number;
+  widthMm: number;
+  heightMm: number;
 }
 /** One stone-weight cell: the abbreviation printed, the stone type it sums, and where it prints. */
 export interface StoneField {
@@ -46,8 +51,13 @@ export interface TailConfig {
   lengthMm: number;
   /** The thickness of the strip (its width across). */
   widthMm: number;
-  /** The distance from the top of the bottom panel to the top of the strip. */
-  topOffsetMm: number;
+  /** The distance from the bottom edge of the bottom panel to the middle of the strip. */
+  centreFromBottomMm: number;
+}
+/** What the barcode encodes: the characters, and the Code 128 subset that writes them. */
+export interface BarcodeContent {
+  value: string;
+  subset: 'B' | 'C';
 }
 export interface TagConfig {
   topPanel: PanelConfig;
@@ -60,31 +70,40 @@ export interface TagConfig {
   fontMm: { weights: number; code: number; stones: number };
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
-  /** The share of the bottom panel's width taken by the left column; the right column takes the rest. */
-  leftColumnPct: number;
-  /** The space kept between neighbouring cells of a row (the code and logo, the extra cells). */
-  cellGapMm: number;
+  /** The top panel's three text rows (gross, net, item code), placed from the panel's left and top. */
+  topText: { leftMm: number; firstRowTopMm: number; rowPitchMm: number };
+  /**
+   * The bottom panel's two columns. The left column starts `leftMm` from the panel's left edge, the
+   * right column at `rightColumnPct` of the panel width. Rows start `firstRowTopMm` from the panel's top.
+   */
+  stones: { leftMm: number; rightColumnPct: number; firstRowTopMm: number; rowPitchMm: number };
   /** Decimals printed on every weight. The stored four are rounded half up to this. */
   weightDecimals: number;
   /** What a zero weight prints. The owner's old tag prints '.000'; set '0.000' to change. */
   zeroText: string;
-  barcode: {
-    heightMm: number;
-    /** Printer resolution in dots per inch. */
+  /**
+   * The barcode box on the top panel. Its width includes the quiet zones: the bars and the
+   * `quietModules` empty modules on each side all lie inside it. It is exactly 2 dots per module
+   * at the printer's DPI, never narrower.
+   */
+  barcode: BoxMm & {
+    /** Printer resolution in dots per inch. 203 is confirmed by the owner: 1 dot is 0.125 mm. */
     dpi: number;
     /** Printer dots in the narrowest bar. */
     moduleDots: number;
     /** Empty modules kept clear on each side of the bars. */
     quietModules: number;
   };
-  /**
-   * The code that is both encoded in the barcode and printed under it: the ONE line to change to
-   * encode a different field. Today it is the app's tag number (TAG-MMYY-NNNN, 13 characters), which
-   * does NOT fit the 31 mm panel at a scannable bar width (see maxBarcodeChars and the fit tests).
-   * The owner has not yet chosen between it and a short 7-character code like his old A831712, which
-   * needs a real item-code field on the piece.
-   */
+  /** The code printed as text on the item-code row. It is the full tag number, TAG-MMYY-NNNN. */
   itemCodeOf: (d: { tagNo: string }) => string;
+  /**
+   * What the barcode encodes. A TAG-MMYY-NNNN tag encodes its digits only (MMYYNNNN) in Code 128
+   * subset C, which is about half as wide as the full text. Any other tag (older TAG-NNNN, hand-typed)
+   * has no digits-only form: it encodes the full tag in subset B, which is wider than the barcode box
+   * and is cut off there (the print still goes ahead). The scan side maps the digits back to the tag
+   * (`scannedTagNumber` in @goldsmith/shared).
+   */
+  barcodeOf: (d: { tagNo: string }) => BarcodeContent;
   logo: {
     /** A URL under packages/web/public/ (never an import), or null to print the text. */
     imagePath: string | null;
@@ -92,43 +111,68 @@ export interface TagConfig {
     widthMm: number;
     heightMm: number;
     fontMm: number;
+    /** The distance from the top panel's right edge to the logo. */
+    rightMm: number;
+    /** The distance from the top panel's bottom edge to the logo. */
+    bottomMm: number;
   };
   stoneFields: readonly StoneField[];
 }
-/** Line height, as a multiple of the font size, of every text line on the label. */
-export const LINE_HEIGHT = 1.15;
 /** The narrowest bar the app allows, in printer dots. Below it jewellery tags stop scanning once scuffed. */
 export const MIN_MODULE_DOTS = 2;
 /**
  * The longest weight text each fit test assumes. A weight longer than this can be clipped by its
  * panel, so it is a limit of the label, not just of the test. Gross and net are 100000.000. A stone
- * cell is 999.999: a 28 mm panel cannot hold 100000.000 in a cell at a readable size.
+ * cell is 999.999: the right column (13.6 mm) holds "WS/AD: 999.999" at the stone font, with 0.2 mm to spare.
  */
 export const WORST_CASE_TEXT = { weight: '100000.000', stone: '999.999' } as const;
 export const TAG_CONFIG: TagConfig = {
-  // MEASURED-FROM-PHOTO (approximate, confirm with a caliper): each panel about 31 mm wide x 20 mm
-  // tall, stacked directly, so about 41 mm in all. The margins are working values, not measured.
-  topPanel: { widthMm: 31, heightMm: 20, marginMm: { top: 1, right: 1.5, bottom: 1, left: 1.5 } },
-  bottomPanel: { widthMm: 31, heightMm: 20, marginMm: { top: 1, right: 1.5, bottom: 1, left: 1.5 } },
+  // MEASURED-FROM-PHOTO (+-1 mm, confirm on a real sticker): top panel about 30 x 20 mm, bottom panel
+  // about 31 x 21 mm, stacked directly, so about 41 mm in all.
+  topPanel: { widthMm: 30, heightMm: 20 },
+  bottomPanel: { widthMm: 31, heightMm: 21 },
   neckMm: 0, // measured from photo: no neck, the line between the panels is a fold
   tail: {
     enabled: true,
     printed: false, // reserved blank until the owner says the tail is part of the printed sticker
     side: 'left', // measured from photo
-    lengthMm: 28, // measured from photo: 25 to 30 mm, the middle is used
-    widthMm: 3, // measured from photo
-    topOffsetMm: 8.5, // NOT measured: centred on the 20 mm panel
+    lengthMm: 27, // measured from photo
+    widthMm: 2, // measured from photo
+    centreFromBottomMm: 10.5, // measured from photo: vertically centred on the 21 mm bottom panel
   },
   gapMm: 0,
-  fontMm: { weights: 2, code: 2, stones: 1.6 },
+  // weights: MEASURED-FROM-PHOTO cap height about 2.4 mm. Arial capitals are 0.716 em tall, so the em is
+  // 2.4 / 0.716 = 3.35 mm (about 9.5 pt).
+  // code: WORKING VALUE, smaller than the measured 3.35 mm. "TAG-0526-0001" at 3.35 mm is 24 mm wide and
+  // would run into the logo; at 2.8 mm (about 7.9 pt) it is 20 mm and fits beside it.
+  // stones: WORKING VALUE (the photo gives only the row pitch). 1.8 mm (about 5 pt) is what lets
+  // "WS/AD: 999.999" fit the 13.6 mm right column. Check legibility on a test print.
+  fontMm: { weights: 3.35, code: 2.8, stones: 1.8 },
   weightLabels: { gross: 'GW', net: 'NW' },
-  leftColumnPct: 43,
-  cellGapMm: 1,
+  // MEASURED-FROM-PHOTO: three rows (GW, NW, item code) at a line pitch of about 3.6 mm, below the
+  // barcode, starting at the barcode's left edge. firstRowTopMm is a WORKING VALUE (just under the barcode).
+  topText: { leftMm: 2.5, firstRowTopMm: 5.8, rowPitchMm: 3.6 },
+  // MEASURED-FROM-PHOTO: row pitch about 3.2 mm, left padding about 2 mm, right column at about 56% of the
+  // panel width (132 of 236 px in the photo, so the right column is the other 104 px). firstRowTopMm is a
+  // WORKING VALUE: five rows plus the extras row end at 1.5 + 6 x 3.2 = 20.7 mm of the 21 mm panel.
+  stones: { leftMm: 2, rightColumnPct: 56, firstRowTopMm: 1.5, rowPitchMm: 3.2 },
   weightDecimals: 3,
   zeroText: '.000',
-  barcode: { heightMm: 7, dpi: 203, moduleDots: MIN_MODULE_DOTS, quietModules: 10 },
+  // Barcode box. Position MEASURED-FROM-PHOTO (2.5 mm from the top and left), height 3 mm measured.
+  // The measured bars were about 18 mm wide, but an 8-digit Code 128 C code is 79 modules: 19.8 mm of bars
+  // plus 2 x 2.5 mm of quiet zone is 24.8 mm at 0.25 mm per module. The box is therefore widened to 25 mm
+  // (WORKING VALUE) and still ends 27.5 mm from the panel's left edge, inside the 30 mm panel.
+  // DPI 203 is confirmed by the owner; a 2-dot module is 0.25 mm.
+  barcode: { leftMm: 2.5, topMm: 2.5, widthMm: 25, heightMm: 3, dpi: 203, moduleDots: MIN_MODULE_DOTS, quietModules: 10 },
   itemCodeOf: (d) => d.tagNo,
-  logo: { imagePath: null, text: 'JD', widthMm: 8, heightMm: 4, fontMm: 3 },
+  barcodeOf: (d) => {
+    const digits = tagDigitsOnly(d.tagNo);
+    return digits === null ? { value: d.tagNo, subset: 'B' } : { value: digits, subset: 'C' };
+  },
+  // Logo size MEASURED-FROM-PHOTO (about 4.5 x 6 mm, bottom right of the top panel); its distance from
+  // the right and bottom edges is a WORKING VALUE. The bottom margin puts the logo's top at the end of
+  // the net-weight row.
+  logo: { imagePath: null, text: 'JD', widthMm: 4.5, heightMm: 6, fontMm: 3, rightMm: 1.5, bottomMm: 1 },
   // KW is KUNDAN weight (the owner confirmed). Un wt is the uncut weight, a Kundan-only cell that
   // prints only when it is not zero. The other abbreviations are the owner's old-tag list: S.Wt,
   // P.Wt, B.Wt, E.Wt, R.Wt, W.S/A.D, C.Wt, L.S.Wt, L.B.Wt, special stones.
@@ -148,11 +192,7 @@ export const TAG_CONFIG: TagConfig = {
   ],
 };
 /** The width of the narrowest bar: a whole number of printer dots, so bars never blur. */
-export const moduleMm = (c: TagConfig): number => (c.barcode.moduleDots * 25.4) / c.barcode.dpi;
-/** The panel width inside its left and right margins. */
-export const panelPrintableWidthMm = (p: PanelConfig): number => p.widthMm - p.marginMm.left - p.marginMm.right;
-/** The panel height inside its top and bottom margins. */
-export const panelPrintableHeightMm = (p: PanelConfig): number => p.heightMm - p.marginMm.top - p.marginMm.bottom;
+export const moduleMm = (c: TagConfig, moduleDots: number = c.barcode.moduleDots): number => (moduleDots * 25.4) / c.barcode.dpi;
 /** The width of the two stacked panels: the wider of them. */
 export const panelsWidthMm = (c: TagConfig): number => Math.max(c.topPanel.widthMm, c.bottomPanel.widthMm);
 /** The space the tail adds to the label width: its length when there is a tail, else 0. */
@@ -165,36 +205,82 @@ export const labelWidthMm = (c: TagConfig): number => panelsWidthMm(c) + tailRes
 export const labelHeightMm = (c: TagConfig): number => c.topPanel.heightMm + c.neckMm + c.bottomPanel.heightMm;
 /** The page height the driver is given: the label plus the gap below it. */
 export const pageHeightMm = (c: TagConfig): number => labelHeightMm(c) + c.gapMm;
+/** The top of the bottom panel, from the top of the label. */
+export const bottomPanelTopMm = (c: TagConfig): number => c.topPanel.heightMm + c.neckMm;
+/** The top of the tail strip, from the top of the label. */
+export const tailTopMm = (c: TagConfig): number => bottomPanelTopMm(c) + c.bottomPanel.heightMm - c.tail.centreFromBottomMm - c.tail.widthMm / 2;
+/** The top of top-panel text row `row` (0 gross, 1 net, 2 item code), from the top of the panel. */
+export const topRowTopMm = (c: TagConfig, row: number): number => c.topText.firstRowTopMm + row * c.topText.rowPitchMm;
+/** The logo's box on the top panel. */
+export const logoBoxMm = (c: TagConfig): BoxMm => ({
+  leftMm: c.topPanel.widthMm - c.logo.rightMm - c.logo.widthMm,
+  topMm: c.topPanel.heightMm - c.logo.bottomMm - c.logo.heightMm,
+  widthMm: c.logo.widthMm,
+  heightMm: c.logo.heightMm,
+});
+/** Where the bottom panel's right column starts, from the panel's left edge. */
+export const rightColumnLeftMm = (c: TagConfig): number => (c.bottomPanel.widthMm * c.stones.rightColumnPct) / 100;
+/** The room of each bottom-panel column: the left column up to the right one, the right column to the panel edge. */
+export const columnWidthMm = (c: TagConfig, column: 'left' | 'right'): number =>
+  column === 'left' ? rightColumnLeftMm(c) - c.stones.leftMm : c.bottomPanel.widthMm - rightColumnLeftMm(c);
+/** One bottom-panel cell's box: the column's left edge, the row's top, the column's width and the row pitch. */
+export const stoneCellBoxMm = (c: TagConfig, column: 'left' | 'right', row: number): BoxMm => ({
+  leftMm: column === 'left' ? c.stones.leftMm : rightColumnLeftMm(c),
+  topMm: c.stones.firstRowTopMm + row * c.stones.rowPitchMm,
+  widthMm: columnWidthMm(c, column),
+  heightMm: c.stones.rowPitchMm,
+});
+/** The rows of the longer fixed column. */
+const stoneRows = (c: TagConfig): number =>
+  Math.max(c.stoneFields.filter((f) => f.column === 'left').length, c.stoneFields.filter((f) => f.column === 'right').length);
 /**
- * A conservative text width in millimetres, so a test can bound a line without a browser. Digits are
- * 0.556 em (Arial); every other character is counted at 0.78 em, wider than any character used here.
+ * Where the extra cells (printed only when not zero) go, in order: first the free rows of the shorter
+ * column, then one more row below both columns, left then right. Two columns of fixed rows leave no
+ * room for wrapping, so an extra has a fixed place and a test checks the config has a place for every one.
  */
+export function extraSlots(c: TagConfig): { column: 'left' | 'right'; row: number }[] {
+  const count = (column: 'left' | 'right') => c.stoneFields.filter((f) => f.column === column).length;
+  const rows = stoneRows(c);
+  const slots: { column: 'left' | 'right'; row: number }[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (const column of ['left', 'right'] as const) if (row >= count(column)) slots.push({ column, row });
+  }
+  slots.push({ column: 'left', row: rows }, { column: 'right', row: rows });
+  return slots;
+}
+/** The bottom of the lowest row the bottom panel uses, from the panel's top: the fixed rows plus the extras row. */
+export const stoneContentBottomMm = (c: TagConfig): number => c.stones.firstRowTopMm + (stoneRows(c) + 1) * c.stones.rowPitchMm;
+/** The Arial advance of a character in em; any character not listed is counted at the widest, so a test errs high. */
+const ARIAL_EM: Record<string, number> = {
+  ' ': 0.278, '.': 0.278, ':': 0.278, '/': 0.278, '-': 0.333,
+  A: 0.667, B: 0.667, C: 0.722, D: 0.722, E: 0.667, F: 0.611, G: 0.778, H: 0.722, I: 0.278, J: 0.5, K: 0.667, L: 0.556, M: 0.833,
+  N: 0.722, O: 0.778, P: 0.667, Q: 0.778, R: 0.722, S: 0.667, T: 0.611, U: 0.722, V: 0.667, W: 0.944, X: 0.667, Y: 0.667, Z: 0.611,
+  n: 0.556, t: 0.278, w: 0.722,
+};
+for (const d of '0123456789') ARIAL_EM[d] = 0.556;
+/** Regular-weight Arial text width in millimetres, from the advance widths, so a test can bound a line without a browser. */
 export const estimateTextWidthMm = (text: string, fontMm: number): number =>
-  [...text].reduce((sum, ch) => sum + (/\d/.test(ch) ? 0.556 : 0.78), 0) * fontMm;
-/** The height the top panel's lines need: barcode, gross line, net line, then the code and logo row. */
-export const topContentHeightMm = (c: TagConfig): number =>
-  c.barcode.heightMm + 2 * c.fontMm.weights * LINE_HEIGHT + Math.max(c.fontMm.code * LINE_HEIGHT, c.logo.heightMm);
+  [...text].reduce((sum, ch) => sum + (ARIAL_EM[ch] ?? 0.944), 0) * fontMm;
 /** Code 128 subset B modules for `chars` characters: start 11, 11 each, check 11, stop 13. */
 export const code128Modules = (chars: number): number => 35 + 11 * chars;
+/** Code 128 subset C modules for an even `digits` count: start 11, 11 per pair, check 11, stop 13. */
+export const code128CModules = (digits: number): number => 35 + 11 * (digits / 2);
+/** The width of a barcode of `modules` modules with the configured quiet zones, in millimetres. */
+export const barcodeWidthMm = (c: TagConfig, modules: number): number => (modules + 2 * c.barcode.quietModules) * moduleMm(c);
 /**
- * The most characters a Code 128 B barcode can have and still fit `printableWidthMm` with the
- * configured quiet zones, at `moduleDots` printer dots per narrow bar (default: the configured one).
- * Never rounds up. 0 means not even one character fits.
+ * The most characters (subset B) or digits (subset C, an even count) that fit `widthMm` with the
+ * quiet zones inside it, at `moduleDots` printer dots per narrow bar and `dpi` (default: the configured
+ * ones). Never rounds up. 0 means not even one symbol fits.
  */
-export function maxBarcodeChars(c: TagConfig, printableWidthMm: number, moduleDots: number = c.barcode.moduleDots): number {
-  const module = (moduleDots * 25.4) / c.barcode.dpi;
-  const barModules = Math.floor(printableWidthMm / module + 1e-9) - 2 * c.barcode.quietModules;
-  return Math.max(0, Math.floor((barModules - 35) / 11));
+export function maxBarcodeLength(
+  c: TagConfig,
+  subset: 'B' | 'C',
+  widthMm: number = c.barcode.widthMm,
+  moduleDots: number = c.barcode.moduleDots,
+  dpi: number = c.barcode.dpi,
+): number {
+  const module = (moduleDots * 25.4) / dpi;
+  const barModules = Math.floor(widthMm / module + 1e-9) - 2 * c.barcode.quietModules;
+  const symbols = Math.max(0, Math.floor((barModules - 35) / 11));
+  return subset === 'B' ? symbols : symbols * 2;
 }
-/**
- * The height the bottom panel's lines need: the longer column, plus one row for every extra cell.
- * That counts each extra on its own row, the worst case, since extras wrap.
- */
-export const bottomContentHeightMm = (c: TagConfig): number => {
-  const rows = Math.max(
-    c.stoneFields.filter((f) => f.column === 'left').length,
-    c.stoneFields.filter((f) => f.column === 'right').length,
-  );
-  const extras = c.stoneFields.filter((f) => f.column === 'extra').length;
-  return (rows + extras) * c.fontMm.stones * LINE_HEIGHT;
-};
