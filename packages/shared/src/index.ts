@@ -23,6 +23,7 @@ export * from './contract/karigars-contract.js';
 export * from './contract/scales-contract.js';
 export * from './contract/files-contract.js';
 export * from './contract/reference-contract.js';
+export * from './contract/category-sub-types-contract.js';
 export * from './contract/designs-contract.js';
 export * from './contract/notifications-contract.js';
 export * from './contract/observability-contract.js';

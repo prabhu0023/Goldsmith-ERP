@@ -199,6 +199,8 @@ export const OPERATION_RULES = {
   // Reference data (EP-15): the tag counter and the HUID check are for the shop floor.
   reserveTagNumber: shopFloor,
   checkHuid: shopFloor,
+  // Sub-types of a category: owner and staff read them; only the owner changes them (below).
+  listSubTypes: shopFloor,
   // The design master (EP-15-S10, S11): owner and staff create designs and set a piece's design.
   createDesign: shopFloor,
   setPieceDesign: shopFloor,
@@ -259,6 +261,8 @@ export const OPERATION_RULES = {
   // The lists every picker reads (EP-15-S3, FR-15-3).
   createReferenceEntry: ownerOnly(LISTS_REFUSED),
   updateReferenceEntry: ownerOnly(LISTS_REFUSED),
+  createSubType: ownerOnly(LISTS_REFUSED),
+  updateSubType: ownerOnly(LISTS_REFUSED),
   onboardKarigar: karigarWrites,
   updateKarigarDetails: karigarWrites,
   updateKarigarWastage: karigarWrites,

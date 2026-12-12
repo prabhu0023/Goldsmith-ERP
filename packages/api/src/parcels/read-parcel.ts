@@ -44,6 +44,8 @@ interface PieceRow {
   category_id: string | null;
   category_code: string | null;
   kind: string | null;
+  sub_type_code: string | null;
+  sub_type: string | null;
   purity_code: string | null;
   style_code: string | null;
   collection: string | null;
@@ -108,6 +110,7 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
   const pieces = (
     await tx.client.query<PieceRow>(
       `select p.id, p.tag_no, p.name, p.category_id, c.code as category_code, coalesce(c.name, p.kind) as kind,
+              sub.code as sub_type_code, sub.name as sub_type,
               pu.code as purity_code, st.code as style_code, p.collection, p.size, p.huid, p.stone_count,
               p.gross_units, p.stone_units, p.wax_units, s.code as scale_code, p.tray_weighing_id, p.tagged_by_name, p.tagged_at, p.note,
               exists (select 1 from parcel_qc_ticks t where t.shop_id = p.shop_id and t.parcel_id = p.parcel_id and t.piece_id = p.id) as checked,
@@ -120,6 +123,7 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
               p.version
          from pieces p
          left join categories c on c.shop_id = p.shop_id and c.id = p.category_id
+         left join category_sub_types sub on sub.shop_id = p.shop_id and sub.id = p.sub_type_id
          left join purities pu on pu.shop_id = p.shop_id and pu.id = p.purity_id
          left join styles st on st.shop_id = p.shop_id and st.id = p.style_id
          left join scales s on s.shop_id = p.shop_id and s.id = p.scale_id
@@ -171,6 +175,8 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
       name: p.name,
       kindId: p.category_code,
       kind: p.kind,
+      subTypeId: p.sub_type_code,
+      subType: p.sub_type,
       purityId: p.purity_code,
       styleId: p.style_code,
       collection: p.collection,

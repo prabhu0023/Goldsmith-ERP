@@ -31,6 +31,7 @@ import { filesContract } from './files-contract.js';
 import { designOperations } from './designs-contract.js';
 import { editOperations } from './edits-contract.js';
 import { referenceOperations } from './reference-contract.js';
+import { categorySubTypeOperations } from './category-sub-types-contract.js';
 import { jobOperations } from './jobs-contract.js';
 import { karigarPortalOperations } from './karigar-portal-contract.js';
 import { parcelOperations } from './parcels-contract.js';
@@ -105,6 +106,7 @@ export const contract = {
   ...auditOperations,
   ...liveOperations,
   ...referenceOperations,
+  ...categorySubTypeOperations,
   ...designOperations,
   ...notificationOperations,
   ...whatsappOperations,

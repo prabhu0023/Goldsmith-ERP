@@ -22,6 +22,7 @@ import {
   type OperationArgs,
   PARCEL_MESSAGES,
   PROBLEM_MESSAGES,
+  REFERENCE_MESSAGES,
 } from '@goldsmith/shared';
 import { StaleWriteError } from '../db/versioned.js';
 import { attach, detach } from '../files/attachments.js';
@@ -43,6 +44,7 @@ export interface PieceRow {
   name: string;
   kind: string | null;
   category_id: string | null;
+  sub_type_id: string | null;
   purity: string | null;
   purity_id: string | null;
   style: string | null;
@@ -67,7 +69,7 @@ export interface PieceRow {
  */
 export async function lockPiece(tx: Tx, ctx: OperationCtx, tagNo: string): Promise<PieceRow | null> {
   const { rows } = await tx.client.query<PieceRow>(
-    `select id, tag_no, parcel_id, status, name, kind, category_id, purity, purity_id, style, style_id, collection, size, huid,
+    `select id, tag_no, parcel_id, status, name, kind, category_id, sub_type_id, purity, purity_id, style, style_id, collection, size, huid,
             stone_count, gross_units, stone_units, wax_units, scale_id, tray_weighing_id, tagged_by_name, note, version,
             retag_requested_at
        from pieces where shop_id = $1 and tag_no = $2 for update`,
@@ -93,6 +95,7 @@ export interface CheckedTag {
   tagNo: string;
   name: string;
   categoryId: string;
+  subTypeId: string | null;
   kind: string;
   purityId: string | null;
   purity: string | null;
@@ -119,6 +122,22 @@ function checkStoneLines(input: TagInput): void {
   total += input.waxG ?? 0;
   if (total !== input.stoneG) throw new ValidationError('stoneG', PARCEL_MESSAGES.stonesTotalMismatch);
 }
+/**
+ * The sub-type's uuid, or null when none was sent (a re-tag without one clears it). It must belong
+ * to the chosen category and be active; a retired one stays valid only on the piece that holds it.
+ */
+async function checkSubType(tx: Tx, ctx: OperationCtx, categoryId: string, code: string | undefined, heldId: string | null | undefined): Promise<string | null> {
+  if (code === undefined) return null;
+  const { rows } = await tx.client.query<{ id: string; name: string; status: string; category_id: string }>(
+    'select id, name, status, category_id from category_sub_types where shop_id = $1 and code = $2 for share',
+    [ctx.shop.shopId, code],
+  );
+  const row = rows[0];
+  if (!row) throw new ValidationError('subTypeId', REFERENCE_MESSAGES.unknown('sub-type'));
+  if (row.category_id !== categoryId) throw new ValidationError('subTypeId', REFERENCE_MESSAGES.subTypeNotOfCategory);
+  if (row.status !== 'active' && row.id !== heldId) throw new ValidationError('subTypeId', REFERENCE_MESSAGES.retired(row.name, 'sub-type'));
+  return row.id;
+}
 /** Run every tag check of the module comment; `existing` is the piece being re-tagged, if any. */
 export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, input: TagInput, existing: PieceRow | null): Promise<CheckedTag> {
   const shopId = ctx.shop.shopId;
@@ -141,6 +160,7 @@ export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, 
     throw err;
   }
   const categoryId = await resolveReference(tx, ctx.shop, 'categories', input.kindId, { field: 'kindId', existingId: existing?.category_id });
+  const subTypeId = await checkSubType(tx, ctx, categoryId, input.subTypeId, existing?.sub_type_id);
   const refs = await assertActiveReferences(
     tx,
     ctx.shop,
@@ -186,6 +206,7 @@ export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, 
     tagNo,
     name: input.name,
     categoryId,
+    subTypeId,
     kind,
     purityId: refs.purityId ?? null,
     purity: await label('purities', 'label', refs.purityId),
@@ -203,6 +224,7 @@ export function tagColumns(tag: CheckedTag, input: TagInput): Record<string, unk
     name: tag.name,
     kind: tag.kind,
     category_id: tag.categoryId,
+    sub_type_id: tag.subTypeId,
     purity: tag.purity,
     purity_id: tag.purityId,
     style: tag.style,

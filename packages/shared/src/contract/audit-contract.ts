@@ -187,9 +187,12 @@ export const OPERATION_AUDIT_KINDS = {
   readRailBadges: null,
   // Reference data (EP-15): reserveTagNumber is exempt with a reason in AUDIT_EXEMPT_OPERATIONS.
   listReference: null,
+  listSubTypes: null,
   reserveTagNumber: null,
   checkHuid: null,
   createReferenceEntry: ['reference_entry_added'],
+  createSubType: ['reference_entry_added'],
+  updateSubType: ['reference_entry_renamed', 'reference_entry_reordered', 'reference_entry_retired', 'reference_entry_reactivated'],
   updateReferenceEntry: ['reference_entry_renamed', 'reference_entry_reordered', 'reference_entry_retired', 'reference_entry_reactivated'],
   createDesign: ['design_added'],
   updateDesign: ['design_edited', 'design_retired'],

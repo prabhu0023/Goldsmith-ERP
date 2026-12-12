@@ -21,6 +21,19 @@ export const REFERENCE_NOUN = {
   inclusionTypes: 'inclusion type',
   specialties: 'specialty',
 } as const satisfies Record<ReferenceList, string>;
+/**
+ * The categories every shop starts with, in order, and the sub-types each one has (owner decision,
+ * EP-15). Chettinad has none. The owner renames, adds and retires them in the lists afterwards.
+ */
+export const DEFAULT_PIECE_CATEGORIES = [
+  { name: 'Chettinad', subTypes: [] },
+  { name: 'Semi Nakas', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+  { name: 'E.F', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+  { name: 'Cash', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+  { name: 'Nakas', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+] as const;
+/** The code prefix of a category's sub-types: SUB-001. */
+export const SUB_TYPE_CODE_PREFIX = 'SUB';
 /** The prototype purities in order (parcels/util.ts PURITIES); fineness in parts per thousand. */
 export const PROTOTYPE_PURITIES = [
   { label: '24K', fineness: 999 },
@@ -57,6 +70,8 @@ export const REFERENCE_MESSAGES = {
   /** "Antique is no longer on the style list." */
   retired: (name: string, noun: string): string => `${name} is no longer on the ${noun} list.`,
   styleForMake: 'Pick a style from the list before this item is made.',
+  /** A tag saved with a sub-type that belongs to another category. */
+  subTypeNotOfCategory: 'Pick a sub-type of the chosen category, or leave it empty.',
 } as const;
 /** The longest list entry name the owner may save. */
 export const REFERENCE_NAME_MAX = 60;
@@ -72,4 +87,6 @@ export const REFERENCE_ADMIN_MESSAGES = {
   /** The purity's fineness or the inclusion type's unit sent for a list that has none. */
   notForList: (field: string, noun: string): string => `A ${noun} has no ${field}.`,
   position: (count: number): string => `Pick a place from 1 to ${count}.`,
+  /** "Light is already a sub-type of Nakas." (the stored spelling) */
+  subTypeDuplicate: (name: string, category: string): string => `${name} is already a sub-type of ${category}.`,
 } as const;

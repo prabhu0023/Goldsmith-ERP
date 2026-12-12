@@ -498,6 +498,18 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-605', name: 'Audit Kada 605' });
     return () => h.asOwner('updateReferenceEntry', { list: 'categories', entryId: 'CAT-605', version: 1, name: 'Audit Kada pair 605' });
   },
+  async createSubType(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-606', name: 'Audit Nakas 606' });
+    return () => h.asOwner('createSubType', { categoryId: 'CAT-606', name: 'Audit Light 606' });
+  },
+  async updateSubType(h) {
+    const categoryId = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-607', name: 'Audit Nakas 607' });
+    await h.pool.query(
+      `insert into category_sub_types (shop_id, category_id, code, name, sort_order) values ($1, $2, 'SUB-607', 'Audit Light 607', 1)`,
+      [h.shop.shopId, categoryId],
+    );
+    return () => h.asOwner('updateSubType', { subTypeId: 'SUB-607', version: 1, name: 'Audit Exclusive 607' });
+  },
   async createDesign(h) {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });
     await addEntry(h.pool, h.shop, 'styles', { code: 'STY-601', name: 'Audit Style 601' });

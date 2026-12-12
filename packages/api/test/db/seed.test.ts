@@ -92,7 +92,8 @@ describeDb('prototype seed (EP-02-S13)', () => {
       scales: state.scales.length,
       karigars: 3,
       karigar_specialties: 5,
-      categories: 11,
+      categories: 16,
+      category_sub_types: 12,
       styles: 8,
       purities: 4,
       inclusion_types: 11,
@@ -196,6 +197,24 @@ describeDb('prototype seed (EP-02-S13)', () => {
     const seven = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'];
     expect(await names('specialties')).toEqual(seven);
     expect((await names('styles')).slice(0, 7)).toEqual(seven);
+  });
+  it('EP-15: seeds the default categories first, with Light, Exclusive and Kundan under the four that have them', async () => {
+    expect((await names('categories')).slice(0, 5)).toEqual(['Chettinad', 'Semi Nakas', 'E.F', 'Cash', 'Nakas']);
+    expect(await codes('select code from categories order by sort_order limit 5')).toEqual(
+      ['CAT-001', 'CAT-002', 'CAT-003', 'CAT-004', 'CAT-005'].map((code) => ({ code })),
+    );
+    const rows = await codes(
+      `select c.name as category, string_agg(s.name, ', ' order by s.sort_order) as sub_types, min(s.code) as first_code
+         from categories c join category_sub_types s on s.category_id = c.id group by c.name, c.sort_order order by c.sort_order`,
+    );
+    expect(rows).toEqual(
+      [
+        ['Semi Nakas', 'SUB-001'],
+        ['E.F', 'SUB-004'],
+        ['Cash', 'SUB-007'],
+        ['Nakas', 'SUB-010'],
+      ].map(([category, first_code]) => ({ category, sub_types: 'Light, Exclusive, Kundan', first_code })),
+    );
   });
   it('EP-15-S2 AC3: seeds every distinct kind as a category, and the inclusion types with a unit', async () => {
     const categories = await names('categories');

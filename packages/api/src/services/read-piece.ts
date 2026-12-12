@@ -17,6 +17,7 @@ interface PieceRow {
   tag_no: string;
   name: string;
   kind: string | null;
+  sub_type: string | null;
   collection: string | null;
   style: string | null;
   purity: string | null;
@@ -65,7 +66,7 @@ const editValue = (units: string | null, count: number | null, text: string | nu
 export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const { rows } = await tx.client.query<PieceRow>(
-    `select p.id, p.tag_no, p.name, p.kind, p.collection, p.style, p.purity, p.huid, p.gross_units::text as gross_units,
+    `select p.id, p.tag_no, p.name, coalesce(c.name, p.kind) as kind, sub.name as sub_type, p.collection, p.style, p.purity, p.huid, p.gross_units::text as gross_units,
             p.stone_units::text as stone_units, p.wax_units::text as wax_units, p.stone_count, p.size, p.status, p.version, p.in_stock_at, p.sold_at, p.note,
             k.code as maker_code, k.name as maker_name, pa.code as parcel_code, d.code as design_code,
             case when p.design_id is null then null
@@ -78,6 +79,8 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
                      and f.removed_at is null
                    order by a.position) as photo_file_ids
        from pieces p
+       left join categories c on c.shop_id = p.shop_id and c.id = p.category_id
+       left join category_sub_types sub on sub.shop_id = p.shop_id and sub.id = p.sub_type_id
        left join karigars k on k.shop_id = p.shop_id and k.id = p.made_by_id
        left join parcels pa on pa.shop_id = p.shop_id and pa.id = p.parcel_id
        left join designs d on d.shop_id = p.shop_id and d.id = p.design_id
@@ -119,6 +122,7 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       tagNo: row.tag_no,
       name: row.name,
       kind: row.kind,
+      subType: row.sub_type,
       collection: row.collection,
       style: row.style,
       purity: row.purity,

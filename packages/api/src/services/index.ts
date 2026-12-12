@@ -35,9 +35,12 @@ import { readGoldWithKarigar } from '../pool/read-gold-with-karigar.js';
 import { readPoolBalance } from '../pool/read-pool-balance.js';
 import { checkHuid } from '../reference/check-huid.js';
 import { createReferenceEntry } from '../reference/create-reference-entry.js';
+import { createSubType } from '../reference/create-sub-type.js';
 import { listReference } from '../reference/list-reference.js';
+import { listSubTypes } from '../reference/list-sub-types.js';
 import { reserveTagNumber } from '../reference/reserve-tag-number.js';
 import { updateReferenceEntry } from '../reference/update-reference-entry.js';
+import { updateSubType } from '../reference/update-sub-type.js';
 import { scaleHandlers } from '../scales/index.js';
 import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
@@ -80,6 +83,9 @@ export const handlers: Handlers<typeof contract> = {
   listReference,
   createReferenceEntry,
   updateReferenceEntry,
+  listSubTypes,
+  createSubType,
+  updateSubType,
   reserveTagNumber,
   checkHuid,
   listMyNotifications,

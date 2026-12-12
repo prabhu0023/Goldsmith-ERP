@@ -21,6 +21,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import {
   AUDIT_ACTION_ENTITY,
+  DEFAULT_PIECE_CATEGORIES,
   DEMO_BASE,
   type FileOwnerType,
   type FileRole,
@@ -33,6 +34,7 @@ import {
   PROTOTYPE_STYLES,
   REFERENCE_CODE_PREFIX,
   shopDate,
+  SUB_TYPE_CODE_PREFIX,
 } from '@goldsmith/shared';
 import type pg from 'pg';
 import type { AppEnv } from '../../config.js';
@@ -53,6 +55,7 @@ export const SEEDED_TABLES = [
   'settings',
   'scales',
   'categories',
+  'category_sub_types',
   'styles',
   'purities',
   'inclusion_types',
@@ -279,6 +282,14 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
     for (const name of PROTOTYPE_STYLES) await addEntry('specialties', name);
     for (const it of PROTOTYPE_INCLUSION_TYPES) await addEntry('inclusion_types', it.name, { unit: it.unit, kundan_only: it.kundanOnly });
     for (const p of state.pieces) await entryFor('styles', p.style);
+    // The shop's default categories and their sub-types come first, so they are CAT-001 to CAT-005.
+    for (const category of DEFAULT_PIECE_CATEGORIES) {
+      const categoryId = await addEntry('categories', category.name);
+      for (const [i, subType] of category.subTypes.entries()) {
+        const code = await nextCode(client, ctx, { table: 'category_sub_types', prefix: SUB_TYPE_CODE_PREFIX });
+        await ins('category_sub_types', { category_id: categoryId, code, name: subType, status: 'active', sort_order: i + 1 });
+      }
+    }
     for (const p of state.pieces) await entryFor('categories', p.kind);
     for (const pc of state.parcels) for (const m of pc.manifest) await entryFor('categories', m.kind);
     for (const k of state.karigars) for (const name of splitSpecialties(k.specialty)) await entryFor('specialties', name);

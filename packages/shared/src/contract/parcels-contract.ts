@@ -15,6 +15,7 @@ import {
   pageResult,
   purityCode,
   styleCode,
+  subTypeCode,
   weightG,
 } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
@@ -46,6 +47,8 @@ const tagFields = {
   parcelId: parcelCode,
   tagNo,
   kindId: categoryCode,
+  /** Optional; one of the chosen category's sub-types. Left out clears it. */
+  subTypeId: subTypeCode.optional(),
   name: z.string().trim().max(200),
   huid: z.string().trim().max(16).optional(),
   purityId: purityCode.optional(),
@@ -114,6 +117,8 @@ export const parcelDetail = z.object({
       name: z.string(),
       kindId: z.string().nullable(),
       kind: z.string().nullable(),
+      subTypeId: z.string().nullable(),
+      subType: z.string().nullable(),
       purityId: z.string().nullable(),
       styleId: z.string().nullable(),
       collection: z.string().nullable(),

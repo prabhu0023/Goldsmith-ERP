@@ -45,6 +45,7 @@ describeDb('readPiece (EP-08, FU-013)', () => {
         waxG: null,
         pureGoldG: '41.5900',
         stoneCount: 3,
+        subType: null,
         size: '18 in',
         status: 'in_stock',
         version: 1,

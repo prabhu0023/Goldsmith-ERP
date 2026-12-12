@@ -16,6 +16,8 @@ export const piece = z.object({
   tagNo: z.string(),
   name: z.string(),
   kind: z.string().nullable(),
+  /** The sub-type name within the category, when one was chosen. */
+  subType: z.string().nullable(),
   collection: z.string().nullable(),
   style: z.string().nullable(),
   purity: z.string().nullable(),
