@@ -155,8 +155,9 @@ export const TAG_CONFIG: TagConfig = {
     centreFromBottomMm: 10, // vertically centred on the 20 mm bottom panel (photo: about 10.5 mm)
   },
   gapMm: 0,
-  // Upright (vertical): the owner asked for the tag printed vertically, 30 wide x 40 tall.
-  rotation: 0,
+  // The page is horizontal (40 wide x 30 tall) and the tag, wording included, is turned onto it so
+  // it reads vertically: the owner's choice. 270 if it comes out upside down, 0 for an upright page.
+  rotation: 90,
   // The whole tag sits against the right edge of the paper. widthMm is the driver paper width: NOT KNOWN
   // yet. Set it to the roll width (for example 50); while it is null the page is the label's 30 mm.
   paper: { widthMm: null, align: 'right' },

@@ -46,13 +46,15 @@ Where the buttons are:
 | Headers and footers | Off |
 | Background graphics | On |
 | Pages | One label per page |
-| Layout | Leave as Chrome sets it. The page size comes from the app (30 x 40 mm today) |
+| Layout | Leave as Chrome sets it. The page size comes from the app (40 x 30 mm today) |
 
 If a label prints blank or shrunken, check Scale and Margins first.
 
 **Date, time, title or address printed on the tag.** Those are Chrome's headers and footers, not part of the label. The label's stylesheet sets every page margin to 0, which leaves Chrome no room for them. If they still print: set Margins to None and untick Headers and footers under More settings. Chrome remembers both for the next print.
 
-**Direction and place on the paper.** The tag prints upright (vertical), 30 mm wide x 40 mm tall (`rotation: 0` in `tag-config.ts`). If the printer feeds it sideways, `rotation: 90` (or `270` if then upside down) sends a 40 x 30 mm page with the tag turned onto it; the driver paper size must be turned the same way. When the driver paper is wider than the tag, set `paper.widthMm` to that width: the page becomes that wide and the whole tag sits against its right edge (`paper.align: 'right'`, or `'left'`). The tag keeps its size. While `paper.widthMm` is `null`, the page is exactly the tag's 30 mm.
+**Direction and place on the paper.** The page is horizontal, 40 mm wide x 30 mm tall, and the tag (30 x 40 mm) is turned onto it so its wording reads vertically (`rotation: 90` in `tag-config.ts`). Set the driver paper size to 40 x 30 mm. If the tag comes out upside down, set `rotation: 270`; `rotation: 0` sends an upright 30 x 40 mm page. When the driver paper is wider than the page, set `paper.widthMm` to that width: the whole tag then sits against its right edge (`paper.align: 'right'`, or `'left'`). While `paper.widthMm` is `null`, the page is exactly 40 mm wide.
+
+**Tag printed in the middle of the paper, with a date and time.** Both mean Chrome is not using the app's page size. It has put the 40 x 30 mm page on a different paper size, centred it, and used its own margins, where it prints the date, time, title and address. Fix it in the print dialog: Paper size the same as the driver paper (40 x 30 mm), Margins None, Scale Default, and under More settings untick Headers and footers. The app cannot switch Chrome's headers off itself; it can only leave no margin for them, which it does.
 
 ## 4. Changing tag-config.ts after the tag size is confirmed
 
@@ -61,7 +63,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `neckMm`: the unprinted gap between the panels (0: the line between them is a fold).
    - `tail`: `enabled` (false), `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10). See section 5a.
    - `gapMm`: the spacing between labels on a continuous roll.
-   - `rotation`: 0 (today, upright), 90 or 270. How the label is turned on the page (section 3).
+   - `rotation`: 90 (today: horizontal page, tag reads vertically), 270 or 0. How the label is turned on the page (section 3).
    - `paper`: `widthMm` (the driver paper width, `null` today) and `align` (`right` today). Where the whole tag sits on wider paper (section 3).
    - `fontMm`: `weights` (3.35, a 2.4 mm cap height), `code` (2.8) and `stones` (1.7).
    - `weightLabels` (`GW` and `NW`).
