@@ -236,10 +236,9 @@ describe('fit: top panel', () => {
       expect(topText.leftMm + estimateTextWidthMm(line, fontMm.weights), line).toBeLessThanOrEqual(topPanel.widthMm);
     }
   });
-  it('has no margin: the barcode starts at the top and the rows follow straight under it', () => {
-    expect(barcode.topMm).toBeLessThanOrEqual(0.5);
-    expect(topRowTopMm(TAG_CONFIG, 0) - (barcode.topMm + barcode.heightMm)).toBeLessThanOrEqual(0.2 + EPS);
-    expect(topPanel.heightMm - rowBottom(2)).toBeLessThanOrEqual(0.3 + EPS);
+  it("halves the old tag's top margin: 1.15 mm above the barcode instead of 2.3", () => {
+    expect(barcode.topMm).toBeCloseTo(2.3 / 2, 6);
+    expect(topRowTopMm(TAG_CONFIG, 0) - (barcode.topMm + barcode.heightMm)).toBeCloseTo(0.5, 6);
   });
   it('fits the item code inside the panel for every current-format tag', () => {
     for (const tag of SAMPLE_TAGS) {
@@ -290,18 +289,30 @@ describe('fit: bottom panel', () => {
       expect(box.topMm + box.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm);
     });
   });
-  it('starts the stones straight under the top rows and ends EW 30.1 mm from the top of the tag', () => {
-    expect(TAG_CONFIG.stones.firstRowTopMm).toBeLessThanOrEqual(0.2 + EPS);
+  it("halves the old tag's space between the tag number and the stones (4.65 -> 2.3 mm); EW ends 33.25 mm down", () => {
+    const codeBottom = topRowTopMm(TAG_CONFIG, 2) + topText.rowPitchMm;
+    const swTop = topPanel.heightMm + TAG_CONFIG.neckMm + stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm;
+    expect(swTop - codeBottom).toBeCloseTo(2.3, 6);
     const ew = stoneCellBoxMm(TAG_CONFIG, 'left', 4);
-    expect(topPanel.heightMm + TAG_CONFIG.neckMm + ew.topMm + ew.heightMm).toBeCloseTo(30.1, 6);
+    expect(topPanel.heightMm + TAG_CONFIG.neckMm + ew.topMm + ew.heightMm).toBeCloseTo(33.25, 6);
   });
-  it('keeps the logo space inside the bottom panel, below every stone row, extras included, at its size', () => {
+  it('keeps the logo space inside the bottom panel and clear of every fixed row and the first three extras', () => {
     const box = logoBoxMm(TAG_CONFIG);
     expect(box.leftMm).toBeGreaterThanOrEqual(0);
     expect(box.leftMm + box.widthMm).toBeLessThanOrEqual(bottomPanel.widthMm + EPS);
     expect(box.topMm + box.heightMm).toBeLessThanOrEqual(bottomPanel.heightMm + EPS);
-    expect(box.topMm).toBeGreaterThanOrEqual(stoneContentBottomMm(TAG_CONFIG) - EPS);
     expect([logo.widthMm, logo.heightMm]).toEqual([4.5, 6]);
+    const overlaps = (b: { leftMm: number; topMm: number; widthMm: number; heightMm: number }) =>
+      b.leftMm < box.leftMm + box.widthMm && box.leftMm < b.leftMm + b.widthMm && b.topMm < box.topMm + box.heightMm && box.topMm < b.topMm + b.heightMm;
+    for (const column of ['left', 'right'] as const) {
+      TAG_CONFIG.stoneFields.filter((f) => f.column === column).forEach((f, row) => {
+        expect(overlaps(stoneCellBoxMm(TAG_CONFIG, column, row)), f.abbr).toBe(false);
+      });
+    }
+    const slots = extraSlots(TAG_CONFIG);
+    for (const slot of slots.slice(0, 3)) expect(overlaps(stoneCellBoxMm(TAG_CONFIG, slot.column, slot.row))).toBe(false);
+    // Known: the fourth extra (Un wt) sits where the logo is. It prints only when the uncut weight is not zero.
+    expect(overlaps(stoneCellBoxMm(TAG_CONFIG, slots[3].column, slots[3].row))).toBe(true);
   });
   it('keeps every row, with the extras row, inside the panel height', () => {
     expect(stoneContentBottomMm(TAG_CONFIG)).toBeLessThanOrEqual(bottomPanel.heightMm);

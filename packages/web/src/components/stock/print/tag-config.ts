@@ -147,11 +147,12 @@ export const MIN_MODULE_DOTS = 2;
  */
 export const WORST_CASE_TEXT = { weight: '100000.000', stone: '999.999' } as const;
 export const TAG_CONFIG: TagConfig = {
-  // The label is 30 mm wide and 40 mm tall (the owner's stated size). NO MARGINS (the owner's choice): the
-  // top panel is only as tall as its content (barcode and three rows, 14.4 mm) and the stone weights start
-  // straight under it; the bottom panel takes the rest of the 40 mm.
-  topPanel: { widthMm: 30, heightMm: 14.4 },
-  bottomPanel: { widthMm: 30, heightMm: 25.6 },
+  // The label is 30 mm wide and 40 mm tall (the owner's stated size). MARGINS HALVED (the owner's choice),
+  // from the old-tag layout: the space above the barcode 2.3 -> 1.15 mm, and the space between the tag
+  // number and the stone weights 4.65 -> 2.3 mm. The top panel ends 1.15 mm under the tag number row and
+  // the bottom panel takes the rest of the 40 mm.
+  topPanel: { widthMm: 30, heightMm: 16.6 },
+  bottomPanel: { widthMm: 30, heightMm: 23.4 },
   neckMm: 0, // measured from photo: no neck, the line between the panels is a fold
   tail: {
     enabled: false, // the tail lies outside the 30 x 40 mm label, so the page does not reserve width for it
@@ -177,30 +178,33 @@ export const TAG_CONFIG: TagConfig = {
   fontMm: { weights: 2.6, code: 2.2, stones: 2.1 },
   weightLabels: { gross: 'GW', net: 'NW' },
   separator: ':',
-  // Three rows (GW, NW, item code) 3.6 mm apart as on the old tag, 1 mm from the left edge, straight
-  // under the barcode (no margin): 3.4 + 3 x 3.6 = 14.2 mm, inside the 14.4 mm top panel.
-  topText: { leftMm: 1, firstRowTopMm: 3.4, rowPitchMm: 3.6 },
+  // Three rows (GW, NW, item code) 3.6 mm apart as on the old tag, 1 mm from the left edge, 0.5 mm under the
+  // barcode as before: 4.65 + 3 x 3.6 = 15.45 mm, 1.15 mm inside the 16.6 mm top panel.
+  topText: { leftMm: 1, firstRowTopMm: 4.65, rowPitchMm: 3.6 },
   // Stone rows 3.1 mm apart as on the old tag, 1 mm from the left edge, the right column (RW, WS/AD, CW)
-  // at 47% of the width, starting 0.2 mm into the bottom panel (no margin). EW, the fifth row, ends
-  // 0.2 + 5 x 3.1 = 15.7 mm into the bottom panel, 30.1 mm from the tag's top; the extras row ends at 18.8 mm.
-  stones: { leftMm: 1, rightColumnPct: 47, firstRowTopMm: 0.2, rowPitchMm: 3.1 },
+  // at 47% of the width, starting 1.15 mm into the bottom panel (2.3 mm under the tag number in all). EW,
+  // the fifth row, ends 1.15 + 5 x 3.1 = 16.65 mm into the bottom panel, 33.25 mm from the tag's top; the
+  // extras row ends at 19.75 mm.
+  stones: { leftMm: 1, rightColumnPct: 47, firstRowTopMm: 1.15, rowPitchMm: 3.1 },
   weightDecimals: 3,
   zeroText: '.000',
-  // Barcode box, 3 mm tall, 0.3 mm from the top (no margin). The box starts at the panel's left edge, so its
+  // Barcode box, 3 mm tall, 1.15 mm from the top (half the old tag's 2.3 mm). The box starts at the panel's left edge, so its
   // 2.5 mm quiet zone puts the bars 2.5 mm in, as on the old tag.
   // The measured bars were about 18 mm wide, but an 8-digit Code 128 C code is 79 modules: 19.8 mm of bars
   // plus 2 x 2.5 mm of quiet zone is 24.8 mm at 0.25 mm per module. The box is therefore widened to 25 mm
   // (WORKING VALUE) and ends 25 mm from the panel's left edge, inside the 30 mm panel.
   // DPI 203 is confirmed by the owner; a 2-dot module is 0.25 mm.
-  barcode: { leftMm: 0, topMm: 0.3, widthMm: 25, heightMm: 3, dpi: 203, moduleDots: MIN_MODULE_DOTS, quietModules: 10 },
+  barcode: { leftMm: 0, topMm: 1.15, widthMm: 25, heightMm: 3, dpi: 203, moduleDots: MIN_MODULE_DOTS, quietModules: 10 },
   itemCodeOf: (d) => d.tagNo,
   barcodeOf: (d) => {
     const digits = tagDigitsOnly(d.tagNo);
     return digits === null ? { value: d.tagNo, subset: 'B' } : { value: digits, subset: 'C' };
   },
   // The JD logo is PRE-PRINTED on the label stock: the app prints nothing there (imagePath null). With
-  // the margins gone it no longer fits beside the item code, so its space is kept at the bottom right of the
-  // tag, under the stone weights, about 4.5 x 6 mm. WORKING VALUE: check where it sits on the real stock.
+  // the stone weights moved up it no longer fits beside the item code, so its space is kept at the bottom
+  // right of the tag, under the stone weights, about 4.5 x 6 mm. It is clear of every fixed row and of the
+  // first three extras; the fourth extra (Un wt), when not zero, prints into it. WORKING VALUE: check where
+  // it sits on the real stock.
   logo: { imagePath: null, text: 'JD', widthMm: 4.5, heightMm: 6, fontMm: 3, rightMm: 1.5, bottomMm: 0.5 },
   // KW is KUNDAN weight (the owner confirmed). Un wt is the uncut weight, a Kundan-only cell that
   // prints only when it is not zero. The other abbreviations are the owner's old-tag list: S.Wt,
