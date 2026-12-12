@@ -46,6 +46,7 @@ export const PROTOTYPE_STYLES = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Anti
 /**
  * The stone types on the karigar's weight slip, in slip order, all weighed in grams; the three
  * the slip marks with a circled K (real emerald, uncut, real ruby) show only for Kundan pieces.
+ * Kundan weight (the old tag's KW) is the last line, also Kundan only; migration 20261212T1100 adds it.
  * Dev and staging only: the shop's own list is the owner's (EP-15-S2). Migration 20261209T1200
  * gives the same list to shops that already exist.
  */
@@ -61,6 +62,7 @@ export const PROTOTYPE_INCLUSION_TYPES = [
   { name: 'Real emerald', unit: 'g', kundanOnly: true },
   { name: 'Uncut', unit: 'g', kundanOnly: true },
   { name: 'Real ruby', unit: 'g', kundanOnly: true },
+  { name: 'Kundan weight', unit: 'g', kundanOnly: true },
 ] as const;
 /** "22K (916)", as the purity picker shows it. */
 export const purityOptionLabel = (label: string, fineness: number): string => `${label} (${fineness})`;

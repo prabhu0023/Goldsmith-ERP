@@ -30,6 +30,8 @@ describe('stoneWeights', () => {
     { type: 'White stone / AD', weightG: '0.0001' },
     { type: 'Lab beads', weightG: '1.5000' },
     { type: 'Lab stones', weightG: '0.0000' },
+    { type: 'Kundan weight', weightG: '2.5000' },
+    { type: 'Uncut', weightG: '0.7500' },
     { type: 'Kemp', weightG: '3.0000' },
   ];
   const cells = stoneWeights(rows, TAG_CONFIG.stoneFields);
@@ -37,13 +39,16 @@ describe('stoneWeights', () => {
     expect(cells.left.map((c) => c.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW']);
     expect(cells.right.map((c) => c.abbr)).toEqual(['RW', 'WS/AD', 'CW']);
     expect(cells.left[0]).toEqual({ abbr: 'SW', text: '7.060' });
-    expect(cells.left[1]).toEqual({ abbr: 'KW', text: '.000' });
+    expect(cells.left[1]).toEqual({ abbr: 'KW', text: '2.500' });
   });
   it('sums rows of one type by name, ignoring case and spacing', () => {
     expect(cells.right[1]).toEqual({ abbr: 'WS/AD', text: '0.124' });
   });
   it('lists only non-zero extra fields', () => {
-    expect(cells.extra).toEqual([{ abbr: 'LSB', text: '1.500' }]);
+    expect(cells.extra).toEqual([
+      { abbr: 'LSB', text: '1.500' },
+      { abbr: 'Un wt', text: '0.750' },
+    ]);
   });
   it('does not print a type no field names', () => {
     const all = [...cells.left, ...cells.right, ...cells.extra];

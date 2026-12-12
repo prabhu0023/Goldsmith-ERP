@@ -1,7 +1,17 @@
 import { type CSSProperties, useState } from 'react';
 import type { PieceFacts } from '../stock-queries';
 import { code128Bars } from './code128';
-import { LINE_HEIGHT, labelHeightMm, labelWidthMm, moduleMm, type PanelConfig, TAG_CONFIG, type TagConfig } from './tag-config';
+import {
+  LINE_HEIGHT,
+  labelHeightMm,
+  labelWidthMm,
+  moduleMm,
+  type PanelConfig,
+  panelsLeftMm,
+  panelsWidthMm,
+  TAG_CONFIG,
+  type TagConfig,
+} from './tag-config';
 import { formatTagWeight, stoneWeights } from './tag-format';
 /**
  * What one printed tag shows. Weights are the server's four-decimal gram strings, never floats.
@@ -59,18 +69,40 @@ function Logo({ config }: { config: TagConfig }) {
   }
   return <span style={{ ...nowrap, fontSize: mm(fontMm), lineHeight: LINE_HEIGHT, fontWeight: 700 }}>{text}</span>;
 }
-/** A panel as its own box with its own margins, centred in the label. */
-const panelStyle = (p: PanelConfig): CSSProperties => ({
+/** A panel as its own box with its own margins, placed after the tail when the tail is on the left. */
+const panelStyle = (p: PanelConfig, leftMm: number): CSSProperties => ({
   width: mm(p.widthMm),
   height: mm(p.heightMm),
   boxSizing: 'border-box',
   padding: `${mm(p.marginMm.top)} ${mm(p.marginMm.right)} ${mm(p.marginMm.bottom)} ${mm(p.marginMm.left)}`,
-  margin: '0 auto',
+  marginLeft: mm(leftMm),
   overflow: 'hidden',
   display: 'flex',
   flexDirection: 'column',
 });
-/** One tag at its real size: the top panel, the unprinted neck and the bottom panel. */
+/**
+ * The tail strip beside the bottom panel. It is always laid out (the space is reserved); only its
+ * outline is drawn when `tail.printed` is true.
+ */
+function Tail({ config }: { config: TagConfig }) {
+  const { tail, topPanel, neckMm } = config;
+  if (!tail.enabled) return null;
+  return (
+    <div
+      className="tag-tail"
+      style={{
+        position: 'absolute',
+        left: mm(tail.side === 'left' ? 0 : panelsWidthMm(config)),
+        top: mm(topPanel.heightMm + neckMm + tail.topOffsetMm),
+        width: mm(tail.lengthMm),
+        height: mm(tail.widthMm),
+        boxSizing: 'border-box',
+        border: tail.printed ? '0.2mm solid #000' : 'none',
+      }}
+    />
+  );
+}
+/** One tag at its real size: the top panel, the neck (none today) and the bottom panel, with the tail beside it. */
 export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; config?: TagConfig }) {
   const { fontMm } = config;
   const code = config.itemCodeOf(data);
@@ -84,6 +116,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
       style={{
         width: mm(labelWidthMm(config)),
         height: mm(labelHeightMm(config)),
+        position: 'relative',
         boxSizing: 'border-box',
         overflow: 'hidden',
         background: '#fff',
@@ -91,7 +124,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
         fontFamily: 'Arial, Helvetica, sans-serif',
       }}
     >
-      <div className="tag-top" style={panelStyle(config.topPanel)}>
+      <div className="tag-top" style={panelStyle(config.topPanel, panelsLeftMm(config))}>
         <Barcode code={code} config={config} />
         <div style={weightLine}>{`${config.weightLabels.gross}: ${weight(data.grossG)}`}</div>
         <div style={weightLine}>{`${config.weightLabels.net}: ${weight(data.netG)}`}</div>
@@ -100,8 +133,9 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
           <Logo config={config} />
         </div>
       </div>
+      <Tail config={config} />
       <div className="tag-neck" style={{ height: mm(config.neckMm) }} />
-      <div className="tag-bottom" style={panelStyle(config.bottomPanel)}>
+      <div className="tag-bottom" style={panelStyle(config.bottomPanel, panelsLeftMm(config))}>
         <div style={{ display: 'flex', flexWrap: 'nowrap' }}>
           {[cells.left, cells.right].map((column, i) => (
             // The two columns are fixed in position and never reorder.
@@ -114,7 +148,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
           ))}
         </div>
         {cells.extra.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'nowrap', justifyContent: 'space-between', gap: mm(config.cellGapMm) }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: mm(config.cellGapMm) }}>
             {cells.extra.map((cell) => (
               <span key={cell.abbr} style={stoneCell}>{`${cell.abbr}: ${cell.text}`}</span>
             ))}

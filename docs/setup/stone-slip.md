@@ -1,6 +1,6 @@
 # Stone slip on the tag page
 
-The tag page has one weight box per stone type, in the order of the paper weight slip: Stones, Pearls, Beads, Lab stones, White stone / AD, Coral, Lab beads, Special green / red, and for Kundan pieces only Real emerald, Uncut, Real ruby and Wax.
+The tag page has one weight box per stone type, in the order of the paper weight slip: Stones, Pearls, Beads, Lab stones, White stone / AD, Coral, Lab beads, Special green / red, and for Kundan pieces only Real emerald, Uncut, Real ruby, Kundan weight (the old tag's KW) and Wax.
 
 - All weights are in grams. The boxes, including wax, add up to the stone weight, and that total is taken off the gross to give the pure gold.
 - The server refuses a save where the lines and wax do not add up to the stone weight, or list a type twice.
