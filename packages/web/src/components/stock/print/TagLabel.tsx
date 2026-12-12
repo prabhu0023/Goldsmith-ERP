@@ -156,12 +156,12 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
         {topRow(0, fontMm.weights, `${config.weightLabels.gross}${config.separator}${weight(data.grossG)}`)}
         {topRow(1, fontMm.weights, `${config.weightLabels.net}${config.separator}${weight(data.netG)}`)}
         {topRow(2, fontMm.code, code)}
-        <Logo config={config} />
       </div>
       <div className="tag-bottom" style={panelStyle(config.bottomPanel.widthMm, config.bottomPanel.heightMm, panelsLeftMm(config), bottomPanelTopMm(config))}>
         {cells.left.map((cell, row) => stoneCell(cell, 'left', row))}
         {cells.right.map((cell, row) => stoneCell(cell, 'right', row))}
         {cells.extra.slice(0, slots.length).map((cell, i) => stoneCell(cell, slots[i].column, slots[i].row))}
+        <Logo config={config} />
       </div>
     </div>
   );
