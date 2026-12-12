@@ -13,7 +13,7 @@ import { shareParams, startPieceOf } from '../marketing/catalogue-queries';
 import { pieceEditHistoryQuery } from './edit-queries';
 import { problemsOnQuery } from '../problems/problem-queries';
 import { problem } from '../problems/problem-test-support';
-import { EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
+import { drawerSubtitle, EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
 import { PieceList, reorderRoute, selectedLine, ShowroomStock, SoldOutList } from './ShowroomStock';
 import { askedLine, groupGrams, orderAnotherLabel, pieceQuery, SOLD_OUT_PAGE_SIZE, stockListInput, stockTotalsQuery, totalsLine } from './stock-queries';
 const card = (over: Record<string, unknown> = {}) => ({
@@ -42,6 +42,7 @@ const facts = (over: Record<string, unknown> = {}) => ({
     tagNo: 'TAG-8841',
     name: 'Antique Kundan Choker',
     kind: 'Choker',
+    subType: null,
     collection: 'Festive Bridal 2026',
     style: 'Kundan',
     purity: '22K',
@@ -210,6 +211,14 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
     expect(html).toContain('Stones, pearls, lac');
     expect(html).not.toContain('Stones on this piece');
+  });
+  it('the subtitle shows the kind and the sub-type when the piece has one, and the old line when it has none', async () => {
+    const { queries } = await drawerCache(() => ok(facts({ subType: 'Light' })));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('Festive Bridal 2026 · Choker · Light · 16 in adjustable dori');
+    const none = await drawerCache(() => ok(facts()));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, none.queries)).toContain('Festive Bridal 2026 · 16 in adjustable dori');
+    expect(drawerSubtitle({ collection: null, style: null, kind: 'Nakas', subType: 'Exclusive', size: null })).toBe('Nakas · Exclusive');
+    expect(drawerSubtitle({ collection: null, style: null, kind: 'Nakas', subType: null, size: '7' })).toBe('Nakas · 7');
   });
   it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25), Add to a sale (EP-26) and Share (EP-34), and no value', async () => {
     const { queries } = await drawerCache(() => ok(facts()));

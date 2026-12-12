@@ -4,7 +4,7 @@
  */
 import { defineQuery, createQueryClient } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
-import { referenceQuery } from '../reference/ReferencePicker';
+import { referenceQuery, subTypeQuery } from '../reference/ReferencePicker';
 import type { ParcelDetail, ParcelPiece } from './parcel-queries';
 import { parcelQuery } from './parcel-queries';
 import { myLastScaleQuery, scalesQuery } from './scale-queries';
@@ -23,6 +23,12 @@ export const CATEGORIES = [
   entry(KIND.kada, 'Polki Kada · pair', 3),
   entry(KIND.pendant, 'Meenakari Pendant', 4),
   entry('CAT-009', 'Vanki', 5),
+];
+export const SUB_TYPES = [
+  { id: 'SUB-001', categoryId: KIND.choker, name: 'Light', status: 'active', sortOrder: 1, version: 1 },
+  { id: 'SUB-002', categoryId: KIND.choker, name: 'Exclusive', status: 'active', sortOrder: 2, version: 1 },
+  { id: 'SUB-003', categoryId: KIND.choker, name: 'Heavy', status: 'retired', sortOrder: 3, version: 1 },
+  { id: 'SUB-004', categoryId: KIND.kada, name: 'Pair set', status: 'active', sortOrder: 1, version: 1 },
 ];
 export const PURITIES = [entry('PUR-002', '22K', 1, { label: '22K', fineness: 916 })];
 export const STYLES = [entry('STY-001', 'Nakshi', 1)];
@@ -45,6 +51,8 @@ export function piece(itemNo: number, kindId: string, kind: string, over: Partia
     name: kind,
     kindId,
     kind,
+    subTypeId: null,
+    subType: null,
     purityId: 'PUR-002',
     styleId: null,
     collection: null,
@@ -119,6 +127,7 @@ export async function parcelCache({ parcel, more = {} }: { parcel?: ParcelDetail
   const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
   const lists: Record<string, unknown[]> = { categories: CATEGORIES, purities: PURITIES, styles: STYLES };
   fake.on('listScales', () => ok({ ok: true, items: SCALES, nextCursor: null, pageSize: 200 }));
+  fake.on('listSubTypes', () => ok({ ok: true, entries: SUB_TYPES }));
   fake.on('readMyLastScale', () => ok({ ok: true, scaleId: null }));
   fake.on('listReference', (input) => ok({ ok: true, entries: lists[(input as { list: string }).list] ?? [] }));
   fake.on('listKarigarPicker', () =>
@@ -128,6 +137,7 @@ export async function parcelCache({ parcel, more = {} }: { parcel?: ParcelDetail
   for (const [op, handler] of Object.entries(more)) fake.on(op, handler);
   queries.subscribe(scalesQuery, () => {});
   queries.subscribe(myLastScaleQuery, () => {});
+  queries.subscribe(subTypeQuery(), () => {});
   for (const list of ['categories', 'purities', 'styles'] as const) queries.subscribe(referenceQuery(list), () => {});
   queries.subscribe(defineQuery({ op: 'listKarigarPicker', input: {} }), () => {});
   if (parcel) queries.subscribe(parcelQuery(parcel.id), () => {});

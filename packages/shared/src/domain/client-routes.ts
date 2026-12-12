@@ -30,6 +30,7 @@ export const CLIENT_ROUTE_IDS = [
   'staff-directory',
   'staff-new',
   'scales',
+  'piece-categories',
   'security',
   'shop-settings',
   'wishes',

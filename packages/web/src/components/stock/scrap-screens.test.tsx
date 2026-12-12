@@ -30,6 +30,7 @@ const PIECE = {
   tagNo: 'TAG-7701',
   name: 'Temple Nakshi Haram',
   kind: 'Haram',
+  subType: null,
   collection: null,
   style: null,
   purity: '22K',

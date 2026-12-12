@@ -17,7 +17,7 @@ import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { PrintTagButton } from '../stock/print/PrintTagButton';
-import { CategoryPicker, PurityPicker, referenceQuery, StylePicker } from '../reference/ReferencePicker';
+import { CategoryPicker, PurityPicker, referenceQuery, StylePicker, SubTypePicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, Textarea, cn } from '../ui';
 import {
   grossToSend,
@@ -147,6 +147,8 @@ function TagScreen({ parcelId, pieceTagNo }: { parcelId: string; pieceTagNo: str
     </QueryBoundary>
   );
 }
+/** The sub-type held after the kind changes from `before` to `after`: kept for the same kind, else cleared (it belongs to one category). */
+export const subTypeAfterKindChange = (before: string, after: string, subTypeId: string): string => (before === after ? subTypeId : '');
 export interface TagFormProps {
   parcel: ParcelDetail;
   editing?: ParcelPiece;
@@ -164,6 +166,12 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const frozen = frozenReason(parcel, editing);
   const recheck = parcel.status === 'stopped' && frozen === null;
   const [kindId, setKindId] = useState(editing?.kindId ?? kinds.find((k) => k.left > 0)?.kindId ?? '');
+  const [subTypeId, setSubTypeId] = useState(editing?.subTypeId ?? '');
+  // A sub-type belongs to one category, so choosing another category clears it.
+  const pickKind = (id: string) => {
+    setSubTypeId(subTypeAfterKindChange(kindId, id, subTypeId));
+    setKindId(id);
+  };
   const [tagNo, setTagNo] = useState(editing?.tagNo ?? reservedTagNo ?? '');
   // A number reserved after the form opened (or again, because another save took it, S11 AC3)
   // replaces the shown one unless the person typed their own.
@@ -231,6 +239,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
       parcelId: parcel.id,
       tagNo: tagNo.trim(),
       kindId,
+      ...(subTypeId ? { subTypeId } : {}),
       // The tag takes the kind's name; a re-tag of the same kind keeps the name it was saved with.
       name: (editing && editing.kindId === kindId ? editing.name : '') || picked?.kind || '',
       ...(huid.trim() ? { huid: huid.trim().toUpperCase() } : {}),
@@ -357,8 +366,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                 <SectionLabel className="mb-3">What it is</SectionLabel>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <CategoryPicker label="Kind of item" value={kindId} onChange={setKindId} limitTo={limitTo} />
+                    <CategoryPicker label="Kind of item" value={kindId} onChange={pickKind} limitTo={limitTo} />
                     {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
+                    <div className="mt-3 empty:hidden">
+                      <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
+                    </div>
                   </div>
                   <Field label="New tag number" hint="Suggested. Change it if the tag on the piece differs.">
                     <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} className="font-mono" />

@@ -27,6 +27,14 @@ export function headerWord(p: Pick<PieceFacts, 'status' | 'daysInStock'>): strin
   if (p.status === 'billed') return 'Billed · locked';
   return stateWord(p.status);
 }
+/**
+ * The line under the piece name: the collection, else the style, else the kind, then the size. A piece
+ * with a sub-type shows its kind and sub-type instead, after the collection or style when it has one.
+ */
+export function drawerSubtitle(p: Pick<PieceFacts, 'collection' | 'style' | 'kind' | 'subType' | 'size'>): string | undefined {
+  const lead = p.subType ? [p.collection || p.style, p.kind, p.subType] : [p.collection || p.style || p.kind];
+  return [...lead, p.size].filter(Boolean).join(' · ') || undefined;
+}
 /** "Sold by Deepak Rao just now" within a minute of the sale (server time), else with the shop time. */
 export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: number): string | null {
   if (p.soldAt === null) return null;
@@ -52,7 +60,7 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
       open
       onClose={onClose}
       title={piece?.name ?? tagNo}
-      subtitle={piece ? [piece.collection || piece.style || piece.kind, piece.size].filter(Boolean).join(' · ') || undefined : undefined}
+      subtitle={piece ? drawerSubtitle(piece) : undefined}
       hero={
         piece
           ? {

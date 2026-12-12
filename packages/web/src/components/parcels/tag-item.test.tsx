@@ -8,7 +8,7 @@ import { fail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { kindsLeft, pureGold, reserveTag, reservedTagTaken, saveTag } from './parcel-queries';
 import { inputValue, KIND, parcel044, parcelCache, piece, SEVEN } from './parcel-test-support';
-import { frozenReason, kindNotice, presenceLines, TagForm, uploadInOrder } from './TagItem';
+import { frozenReason, kindNotice, presenceLines, subTypeAfterKindChange, TagForm, uploadInOrder } from './TagItem';
 const noop = () => {};
 async function render(parcel = parcel044(), props: Partial<Parameters<typeof TagForm>[0]> = {}) {
   const { queries } = await parcelCache({ parcel });
@@ -36,6 +36,36 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
     expect(html).toContain('Meenakari Pendant · 2 of these still to tag');
     expect(html).not.toContain('Polki Kada · pair · 0 of these');
     expect(html).not.toContain('Vanki');
+  });
+  it('the sub-type picker offers only the active sub-types of the chosen kind, and nothing for a kind without any', async () => {
+    const choker = await render(parcel044(), { editing: piece(2, KIND.choker, 'Kundan Choker'), reservedTagNo: null });
+    expect(choker).toContain('Sub-type');
+    expect(choker).toContain('>Light<');
+    expect(choker).toContain('>Exclusive<');
+    expect(choker).not.toContain('Heavy');
+    expect(choker).not.toContain('Pair set');
+    const haram = await render();
+    expect(haram).not.toContain('Sub-type');
+    expect(haram).not.toContain('>Light<');
+  });
+  it('a re-tag opens with the sub-type the piece holds, a retired one marked', async () => {
+    const light = piece(2, KIND.choker, 'Kundan Choker', { subTypeId: 'SUB-001', subType: 'Light' });
+    expect(await render(parcel044(), { editing: light, reservedTagNo: null })).toMatch(/<option value="SUB-001" selected="">Light<\/option>/);
+    const heavy = piece(2, KIND.choker, 'Kundan Choker', { subTypeId: 'SUB-003', subType: 'Heavy' });
+    expect(await render(parcel044(), { editing: heavy, reservedTagNo: null })).toMatch(/<option value="SUB-003" selected="">Heavy \(retired\)<\/option>/);
+  });
+  it('the sub-type is kept for the same kind and cleared when the kind changes', () => {
+    expect(subTypeAfterKindChange(KIND.choker, KIND.choker, 'SUB-001')).toBe('SUB-001');
+    expect(subTypeAfterKindChange(KIND.choker, KIND.kada, 'SUB-001')).toBe('');
+    expect(subTypeAfterKindChange(KIND.choker, KIND.kada, '')).toBe('');
+  });
+  it('a save carries the sub-type code', async () => {
+    const { queries, fake } = await parcelCache({ parcel: parcel044() });
+    fake.on('saveTag', () => ok({ ok: true }));
+    const save = createActionController({ def: saveTag, api: fake.api, queries, newKey: () => 'k1' });
+    const input = { parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', kindId: KIND.choker, subTypeId: 'SUB-001', name: 'Kundan Choker', grossG: '84.5000', stoneG: '6.1000', scaleId: 'SC-BENCH' };
+    await save.run(input);
+    expect(fake.callsOf('saveTag')[0].input).toEqual(input);
   });
   it('S6 AC2: the pure gold line reads 78.4000 g for 84.5000 and 6.1000', () => {
     expect(pureGold([{ gross: '84.5000', stone: '6.1000' }])).toEqual({ netG: '78.4000', formula: '84.5000 − 6.1000' });

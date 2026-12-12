@@ -20,6 +20,16 @@ export const updateReferenceEntryAction = defineAction({
   op: 'updateReferenceEntry',
   affects: () => [{ op: 'listReference' }, { op: 'listAuditEntries' }],
 });
+/** A sub-type added by the owner under a category. The sub-type read and the security log are read again. */
+export const createSubTypeAction = defineAction({
+  op: 'createSubType',
+  affects: () => [{ op: 'listSubTypes' }, { op: 'listAuditEntries' }],
+});
+/** A sub-type rename, move within its category, retire or reactivate. A stale version refetches the list. */
+export const updateSubTypeAction = defineAction({
+  op: 'updateSubType',
+  affects: () => [{ op: 'listSubTypes' }, { op: 'listAuditEntries' }],
+});
 /** The line under an entry's name: "22K (916)", "weighed in carats", or nothing. */
 export function entryDetail(list: ReferenceList, entry: ReferenceEntry): string | null {
   if (list === 'purities' && entry.fineness !== undefined) return `${entry.fineness} parts per thousand`;

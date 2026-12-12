@@ -32,6 +32,7 @@ const PIECE: PieceFacts = {
   tagNo: 'TAG-8841',
   name: 'Antique Kundan Choker',
   kind: 'Choker',
+  subType: null,
   collection: 'Festive Bridal 2026',
   style: 'Kundan',
   purity: '22K',

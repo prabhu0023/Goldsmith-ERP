@@ -56,7 +56,7 @@ function ListEditor({ list }: { list: ReferenceList }) {
     </div>
   );
 }
-function AddEntry({ list }: { list: ReferenceList }) {
+export function AddEntry({ list }: { list: ReferenceList }) {
   const create = useAction(createReferenceEntryAction);
   const [form, setForm] = useState({ name: '', fineness: '', unit: '' });
   const submit = async (e: FormEvent) => {
@@ -101,7 +101,7 @@ function AddEntry({ list }: { list: ReferenceList }) {
     </form>
   );
 }
-function EntryRow({
+export function EntryRow({
   list,
   entry,
   index,
