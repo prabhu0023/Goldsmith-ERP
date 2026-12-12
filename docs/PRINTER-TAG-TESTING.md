@@ -97,7 +97,7 @@ The tail is the tie that attaches the tag to the piece. It runs off the left edg
 - `side`: `left` or `right`. With `left`, the panels start `lengthMm` from the label's left edge.
 - `centreFromBottomMm`: the distance from the bottom edge of the bottom panel to the middle of the strip.
 
-Whenever `enabled` is `true`, the page width includes the tail, printed or blank, so nothing is clipped. If the driver paper size is only the 31 mm panel, set `enabled: false` or make the driver paper 57 mm wide.
+Whenever `enabled` is `true`, the page width includes the tail, printed or blank, so nothing is clipped. If the driver paper size is only the 30 mm panel, set `enabled: false` or make the driver paper 57 mm wide.
 
 ## 6. DPI and bar width
 
@@ -160,7 +160,7 @@ Checklist, with a real scanner:
 Logo:
 
 - Drop the logo file in `packages/web/public/` and set `logo.imagePath` to its URL, for example `'/logo.png'`. Never import it from `src/assets/images`.
-- While `imagePath` is `null`, the label prints the text `JD` in bold. The same text shows if the image fails to load.
+- While `imagePath` is `null`, the label prints no logo, because the label stock already carries it. Nothing is printed either if the image fails to load.
 - The app loads the image once before the print dialog opens, but the browser may still not have it ready, so test-print after changing it.
 
 Abbreviations (the owner's old-tag list), set in `stoneFields`:
@@ -193,7 +193,7 @@ Open points to settle:
 - The item code text is 2.8 mm type, smaller than the measured 3.35 mm, so `TAG-MMYY-NNNN` fits beside the logo
 - Whether Kundan weight is deducted from the gross like other stone weights (it is today)
 - The panel sizes, the zero neck, the tail (27 x 2 mm, centred), the barcode box, the text rows, the stone columns and the logo are from a photo (about +-1 mm); confirm with a caliper. The top margin of the rows, the logo's margins and the stone font are working values
-- Whether the tail is part of the printed sticker or blank, and whether the driver paper is 58 mm wide
+- Whether the tail is part of the printed sticker or blank, and whether the driver paper is 30 x 40 mm (57 mm wide with the tail)
 - Stone cells print up to `999.999` g; heavier is cut at the panel edge
 - The stone font is small (1.7 mm, about 4.8 pt, so `WS/AD: 999.999` fits its 13.2 mm column); check legibility on a test print
 - The label stock
