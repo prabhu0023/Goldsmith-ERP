@@ -9,7 +9,7 @@ How to set up and test tag printing on a Windows PC with a TVS label printer. Th
 - The label shows the name, purity, HUID, gross, net and stone weights, the stone count and size when entered, a barcode and the tag number. It has no price.
 - Printing changes no stock status. It calls no action on the server. Reprinting is always allowed.
 - The app can only say "Sent to the print dialog". It cannot tell whether a label came out, so it never says so. Check the tag in your hand.
-- The tag size in `tag-config.ts` (50 mm x 25 mm, 203 DPI) is a placeholder. It is not the confirmed customer tag size.
+- The tag size in `tag-config.ts` (56 mm x 25 mm, 203 DPI) is a placeholder. The real tag size is still unconfirmed. Confirm the label size, printer and DPI before relying on a print.
 
 Where the buttons are:
 
@@ -48,7 +48,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
 2. Run `npm run test -w @goldsmith/web`.
 3. Print one tag and measure it with a ruler: label width, label height, barcode height and margins.
 
-Real tag numbers look like `TAG-MMYY-NNNN` (13 characters). With the placeholder values the barcode and its quiet zones need about 49.6 mm, and the label has 46 mm printable, so the right quiet zone is partly clipped. Choose the real width and DPI before trusting a scan.
+Real tag numbers look like `TAG-MMYY-NNNN` (13 characters). With the placeholder values (56 mm label, 52 mm printable, 2-dot bars at 203 DPI) the barcode and its quiet zones need about 49.6 mm, so a real tag fits with its full quiet zones. A narrower label, a higher `moduleDots` or a longer tag number can break this. A test in `TagPrintSheet.test.tsx` fails when a 13-character tag no longer fits, so run the web tests after editing `tag-config.ts`. The real tag size is still unconfirmed.
 
 ## 5. Pre-cut and continuous rolls
 

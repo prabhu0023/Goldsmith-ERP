@@ -22,7 +22,7 @@ describe('tagPrintCss', () => {
     const css = tagPrintCss();
     for (const part of [
       '@page',
-      'size: 50mm 25mm',
+      'size: 56mm 25mm',
       'margin: 0',
       '@media print',
       'overflow: hidden',
@@ -34,7 +34,7 @@ describe('tagPrintCss', () => {
     expect(css.indexOf('.tag-print-root { display: none; }')).toBeLessThan(css.indexOf('@media print'));
   });
   it('adds the gap to the page height', () => {
-    expect(tagPrintCss({ ...TAG_CONFIG, gapMm: 3 })).toContain('size: 50mm 28mm');
+    expect(tagPrintCss({ ...TAG_CONFIG, gapMm: 3 })).toContain('size: 56mm 28mm');
     expect(tagPrintCss({ ...TAG_CONFIG, widthMm: 40, heightMm: 30 })).toContain('size: 40mm 30mm');
   });
   it('never scales or zooms', () => {
@@ -58,8 +58,8 @@ describe('TagPrintPages', () => {
 });
 
 describe('barcode width', () => {
-  // 11 characters is the longest tag number that fits the placeholder 50 mm label.
-  it.each(['TAG-9101', 'TAG-1234567'])('fits the printable width for %s', (tagNo) => {
+  // Real tag numbers are TAG-MMYY-NNNN (13 characters). The check also guards later edits of tag-config.ts.
+  it.each(['TAG-9101', 'TAG-0526-0001', 'TAG-1299-9999'])('fits the printable width with quiet zones for %s', (tagNo) => {
     const modules = code128Bars(tagNo).modules + 2 * TAG_CONFIG.barcode.quietModules;
     expect(modules * moduleMm(TAG_CONFIG)).toBeLessThanOrEqual(printableWidthMm(TAG_CONFIG));
   });

@@ -28,7 +28,7 @@ export interface TagConfig {
 }
 
 export const TAG_CONFIG: TagConfig = {
-  widthMm: 50,
+  widthMm: 56,
   heightMm: 25,
   gapMm: 0,
   marginMm: { top: 1.5, right: 2, bottom: 1.5, left: 2 },
