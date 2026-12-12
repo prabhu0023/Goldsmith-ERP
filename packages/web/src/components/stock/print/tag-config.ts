@@ -76,11 +76,15 @@ export interface TagConfig {
    */
   rotation: 0 | 90 | 270;
   /**
-   * The paper the driver is set to, when it is wider than the label (a wide roll or liner). widthMm
-   * null: the page is exactly as wide as the label. align: which edge of the paper the whole tag sits
-   * against. The tag keeps its size; only its place on the page changes.
+   * The paper the driver is set to, and where the whole tag sits on it. The tag keeps its size; only
+   * its place on the page changes.
+   * - widthMm 'driver': the app does not set a page size. The page is whatever paper the printer driver
+   *   is set to (for a 2-up roll, both labels side by side), and the tag sits against the `align` edge,
+   *   `edgeMm` in from it. The tag lands on the right-hand label without the app knowing the roll width.
+   * - widthMm a number: the page is that wide (never narrower than the tag), the tag against `align`.
+   * - widthMm null: the page is exactly the tag.
    */
-  paper: { widthMm: number | null; align: 'left' | 'right' };
+  paper: { widthMm: number | null | 'driver'; align: 'left' | 'right'; edgeMm: number };
   fontMm: { weights: number; code: number; stones: number };
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
@@ -160,9 +164,10 @@ export const TAG_CONFIG: TagConfig = {
   // Upright: the page is the tag as drawn, 30 wide x 40 tall, like the owner's tag photo. 90 or 270
   // turn the tag a quarter turn onto a 40 x 30 page, for a printer that feeds it sideways.
   rotation: 0,
-  // The whole tag sits against the right edge of the paper. widthMm is the driver paper width: NOT KNOWN
-  // yet. Set it to the roll width (for example 50); while it is null the page is the label's 30 mm.
-  paper: { widthMm: null, align: 'right' },
+  // The owner's roll is 2-up (a left and a right label side by side) and the tag must print only on the
+  // right one. The page is the driver's paper (the whole roll width) and the tag sits against its right
+  // edge. edgeMm: the liner showing right of the right label: NOT MEASURED, 0 until it is.
+  paper: { widthMm: 'driver', align: 'right', edgeMm: 0 },
   // Everything below is MEASURED-FROM-PHOTO of the owner's printed tag (A831712) against the ruler, about
   // 7.5 px per mm, +-0.5 mm: confirm on a real print.
   // Type: GW/NW cap height about 1.9 mm, so a 2.6 mm em (about 7.4 pt). Stone cells about 2.1 mm em.
@@ -229,9 +234,12 @@ export const isTurned = (c: TagConfig): boolean => c.rotation !== 0;
 /** How wide the label lies on the page: its width, or with a quarter turn its height plus the gap. */
 const footprintWidthMm = (c: TagConfig): number => (isTurned(c) ? labelHeightMm(c) + c.gapMm : labelWidthMm(c));
 /** The page width the driver is given: the paper width when set and wider than the label, else the label's. */
-export const pageWidthMm = (c: TagConfig): number => Math.max(footprintWidthMm(c), c.paper.widthMm ?? 0);
+export const pageWidthMm = (c: TagConfig): number => Math.max(footprintWidthMm(c), typeof c.paper.widthMm === 'number' ? c.paper.widthMm : 0);
+/** Whether the page is the printer driver's paper, with no size set by the app. */
+export const usesDriverPaper = (c: TagConfig): boolean => c.paper.widthMm === 'driver';
 /** How far the tag starts from the page's left edge: 0 against the left, the spare width against the right. */
-export const labelOffsetMm = (c: TagConfig): number => (c.paper.align === 'right' ? pageWidthMm(c) - footprintWidthMm(c) : 0);
+export const labelOffsetMm = (c: TagConfig): number =>
+  c.paper.align === 'right' ? pageWidthMm(c) - footprintWidthMm(c) - c.paper.edgeMm : c.paper.edgeMm;
 /** The page height the driver is given: the label plus the gap below it, or with a quarter turn the label width. */
 export const pageHeightMm = (c: TagConfig): number => (isTurned(c) ? labelWidthMm(c) : labelHeightMm(c) + c.gapMm);
 /**

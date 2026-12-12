@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { TagLabel, type TagLabelData } from './TagLabel';
-import { labelOffsetMm, labelTransform, pageHeightMm, pageWidthMm, TAG_CONFIG, type TagConfig } from './tag-config';
+import { labelOffsetMm, labelTransform, pageHeightMm, pageWidthMm, TAG_CONFIG, type TagConfig, usesDriverPaper } from './tag-config';
 
 /**
  * The print stylesheet: the page is exactly one label (turned when `rotation` says so), every other
@@ -9,10 +9,12 @@ import { labelOffsetMm, labelTransform, pageHeightMm, pageWidthMm, TAG_CONFIG, t
  * scales or zooms the label.
  */
 export function tagPrintCss(config: TagConfig = TAG_CONFIG): string {
-  const w = `${pageWidthMm(config)}mm`;
+  const driver = usesDriverPaper(config);
+  // On the driver's paper the width is the paper's; the height is the tag's, and each tag ends its page.
+  const w = driver ? '100%' : `${pageWidthMm(config)}mm`;
   const h = `${pageHeightMm(config)}mm`;
   return [
-    `@page { size: ${w} ${h}; margin: 0; }`,
+    driver ? '@page { margin: 0; }' : `@page { size: ${w} ${h}; margin: 0; }`,
     '.tag-print-root { display: none; }',
     '@media print {',
     `  html, body { margin: 0; padding: 0; background: #fff; width: ${w}; }`,
@@ -23,11 +25,16 @@ export function tagPrintCss(config: TagConfig = TAG_CONFIG): string {
     '}',
   ].join('\n');
 }
-
 /** One page per label, in order, with the stylesheet that prints them. */
 export function TagPrintPages({ labels, config = TAG_CONFIG }: { labels: readonly TagLabelData[]; config?: TagConfig }) {
   const turn = labelTransform(config);
-  const offset = labelOffsetMm(config);
+  const { align, edgeMm } = config.paper;
+  // On the driver's paper the app does not know the width, so the tag is pushed to its edge by the browser.
+  const place = usesDriverPaper(config)
+    ? align === 'right'
+      ? { marginLeft: 'auto', marginRight: `${edgeMm}mm` }
+      : { marginLeft: `${edgeMm}mm` }
+    : { marginLeft: `${Number(labelOffsetMm(config).toFixed(4))}mm` };
   return (
     <div className="tag-print-root" aria-hidden="true">
       <style>{tagPrintCss(config)}</style>
@@ -37,7 +44,7 @@ export function TagPrintPages({ labels, config = TAG_CONFIG }: { labels: readonl
         <div className="tag-print-page" key={`${label.tagNo}-${i}`}>
           <div
             className="tag-print-place"
-            style={{ width: 'max-content', marginLeft: `${Number(offset.toFixed(4))}mm`, ...(turn ? { transformOrigin: '0 0', transform: turn } : {}) }}
+            style={{ width: 'max-content', ...place, ...(turn ? { transformOrigin: '0 0', transform: turn } : {}) }}
           >
             <TagLabel data={label} config={config} />
           </div>

@@ -31,11 +31,13 @@ const label = (tagNo: string): TagLabelData => ({ tagNo, grossG: '10.0000', netG
 const { topPanel, bottomPanel, fontMm, logo, barcode, weightLabels, topText, tail } = TAG_CONFIG;
 /** Floating point slack for sums of millimetres. */
 const EPS = 1e-6;
+/** The config with the page set to the tag's own size, for the page-size tests. */
+const SIZED = { ...TAG_CONFIG, paper: { widthMm: null, align: 'right' as const, edgeMm: 0 } };
 // Tag numbers of the current format, as the label is printed with. The longest counter is 4 digits.
 const SAMPLE_TAGS = ['TAG-0526-0001', 'TAG-1226-9418', 'TAG-1299-9999'];
 describe('tagPrintCss', () => {
   it('sets the page to one label with no margin and hides everything else when printing', () => {
-    const css = tagPrintCss();
+    const css = tagPrintCss(SIZED);
     for (const part of [
       '@page',
       `size: ${pageWidthMm(TAG_CONFIG)}mm ${pageHeightMm(TAG_CONFIG)}mm`,
@@ -50,19 +52,19 @@ describe('tagPrintCss', () => {
     expect(css.indexOf('.tag-print-root { display: none; }')).toBeLessThan(css.indexOf('@media print'));
   });
   it('adds the gap along the label height: page height upright, page width when turned', () => {
-    const upright = { ...TAG_CONFIG, rotation: 0 as const, gapMm: 3 };
+    const upright = { ...SIZED, rotation: 0 as const, gapMm: 3 };
     expect(tagPrintCss(upright)).toContain(`size: ${labelWidthMm(TAG_CONFIG)}mm ${labelHeightMm(TAG_CONFIG) + 3}mm`);
     expect(pageHeightMm(upright)).toBe(labelHeightMm(TAG_CONFIG) + 3);
-    const turned = { ...TAG_CONFIG, rotation: 90 as const, gapMm: 3 };
+    const turned = { ...SIZED, rotation: 90 as const, gapMm: 3 };
     expect(tagPrintCss(turned)).toContain(`size: ${labelHeightMm(TAG_CONFIG) + 3}mm ${labelWidthMm(TAG_CONFIG)}mm`);
   });
   it("prints upright by default, 30 wide x 40 tall like the owner's tag, with nothing turned", () => {
     expect(TAG_CONFIG.rotation).toBe(0);
-    expect(tagPrintCss()).toContain('size: 30mm 40mm');
+    expect(tagPrintCss(SIZED)).toContain('size: 30mm 40mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).not.toContain('rotate(');
   });
   it('can turn the page a quarter turn: 40 wide x 30 tall, with the label rotated onto it', () => {
-    const turned = { ...TAG_CONFIG, rotation: 90 as const };
+    const turned = { ...SIZED, rotation: 90 as const };
     expect(tagPrintCss(turned)).toContain('size: 40mm 30mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={turned} />)).toContain('transform:translateX(40mm) rotate(90deg)');
     const back = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...TAG_CONFIG, rotation: 270 }} />);
@@ -70,37 +72,53 @@ describe('tagPrintCss', () => {
   });
   it('puts the whole tag against the right edge of wider paper, at its own size', () => {
     expect(TAG_CONFIG.paper.align).toBe('right');
-    const wide = { ...TAG_CONFIG, rotation: 0 as const, paper: { widthMm: 50, align: 'right' as const } };
+    const wide = { ...SIZED, rotation: 0 as const, paper: { widthMm: 50, align: 'right' as const, edgeMm: 0 } };
     expect(tagPrintCss(wide)).toContain('size: 50mm 40mm');
     const html = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={wide} />);
     expect(html).toContain('margin-left:20mm');
     expect(html).toContain('width:30mm;height:40mm');
-    const left = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...wide, paper: { widthMm: 50, align: 'left' } }} />);
+    const left = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...wide, paper: { widthMm: 50, align: 'left', edgeMm: 0 } }} />);
     expect(left).toContain('margin-left:0mm');
     // Paper narrower than the label, or not set, is the label's width: nothing is cut.
-    expect(tagPrintCss({ ...TAG_CONFIG, rotation: 0, paper: { widthMm: 20, align: 'right' } })).toContain('size: 30mm 40mm');
-    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('margin-left:0mm');
+    expect(tagPrintCss({ ...SIZED, rotation: 0, paper: { widthMm: 20, align: 'right', edgeMm: 0 } })).toContain('size: 30mm 40mm');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={SIZED} />)).toContain('margin-left:0mm');
     // Turned, the tag is 40 mm across the page: on 50 mm paper it starts 10 mm in.
-    const turnedWide = { ...TAG_CONFIG, rotation: 270 as const, paper: { widthMm: 50, align: 'right' as const } };
+    const turnedWide = { ...SIZED, rotation: 270 as const, paper: { widthMm: 50, align: 'right' as const, edgeMm: 0 } };
     expect(tagPrintCss(turnedWide)).toContain('size: 50mm 30mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={turnedWide} />)).toContain('margin-left:10mm');
   });
+  it('prints on the driver paper by default, with the tag against its right edge: the right-hand label of a 2-up roll', () => {
+    expect(TAG_CONFIG.paper).toEqual({ widthMm: 'driver', align: 'right', edgeMm: 0 });
+    const css = tagPrintCss();
+    expect(css).toContain('@page { margin: 0; }');
+    expect(css).not.toContain('size:');
+    expect(css).toContain(`.tag-print-page { width: 100%; height: ${labelHeightMm(TAG_CONFIG)}mm;`);
+    const html = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />);
+    expect(html).toContain('class="tag-print-place" style="width:max-content;margin-left:auto;margin-right:0mm"');
+    expect(html).toContain(`width:${labelWidthMm(TAG_CONFIG)}mm;height:${labelHeightMm(TAG_CONFIG)}mm`);
+  });
+  it('keeps the tag the configured distance in from the right edge, or puts it on the left label', () => {
+    const inset = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...TAG_CONFIG, paper: { widthMm: 'driver', align: 'right', edgeMm: 1.5 } }} />);
+    expect(inset).toContain('margin-left:auto;margin-right:1.5mm');
+    const left = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...TAG_CONFIG, paper: { widthMm: 'driver', align: 'left', edgeMm: 0 } }} />);
+    expect(left).toContain('style="width:max-content;margin-left:0mm"');
+  });
   it('leaves no page margin, so the browser has no room for a date, time or address header', () => {
-    expect(tagPrintCss()).toContain('@page { size: 30mm 40mm; margin: 0; }');
+    expect(tagPrintCss(SIZED)).toContain('@page { size: 30mm 40mm; margin: 0; }');
   });
   it('makes the page wide enough for the tail, whether it is printed or reserved blank', () => {
     const { tail } = TAG_CONFIG;
-    const on = { ...TAG_CONFIG, tail: { ...tail, enabled: true } };
+    const on = { ...SIZED, tail: { ...tail, enabled: true } };
     const wide = labelWidthMm(on);
     expect(wide).toBe(Math.max(topPanel.widthMm, bottomPanel.widthMm) + tail.lengthMm);
     for (const printed of [true, false]) {
       expect(tagPrintCss({ ...on, rotation: 0, tail: { ...on.tail, printed } })).toContain(`size: ${wide}mm `);
     }
-    const none = { ...TAG_CONFIG, rotation: 0 as const, tail: { ...tail, enabled: false } };
+    const none = { ...SIZED, rotation: 0 as const, tail: { ...tail, enabled: false } };
     expect(tagPrintCss(none)).toContain(`size: ${Math.max(topPanel.widthMm, bottomPanel.widthMm)}mm `);
   });
   it('never scales or zooms', () => {
-    for (const css of [tagPrintCss(), tagPrintCss({ ...TAG_CONFIG, gapMm: 3 })]) {
+    for (const css of [tagPrintCss(SIZED), tagPrintCss({ ...SIZED, gapMm: 3 })]) {
       expect(css).not.toContain('scale(');
       expect(css).not.toContain('zoom');
     }
@@ -126,7 +144,7 @@ describe('fit: panels and tail', () => {
   });
   it('is the 30 x 40 mm label of the owner, with no width reserved for the tail', () => {
     expect([labelWidthMm(TAG_CONFIG), labelHeightMm(TAG_CONFIG)]).toEqual([30, 40]);
-    expect(tagPrintCss({ ...TAG_CONFIG, rotation: 0 })).toContain('size: 30mm 40mm');
+    expect(tagPrintCss({ ...SIZED, rotation: 0 })).toContain('size: 30mm 40mm');
   });
   it('adds the tail length to the width, and no height, when the tail is on', () => {
     const on = { ...TAG_CONFIG, tail: { ...tail, enabled: true } };

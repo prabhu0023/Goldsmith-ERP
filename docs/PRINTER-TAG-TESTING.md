@@ -30,7 +30,7 @@ Where the buttons are:
 
 1. Install the TVS printer driver supplied for the model.
 2. Open Printers and scanners, choose the printer, then Printing preferences.
-3. Create a user-defined paper size equal to the label: width x height, where the label is 30 mm wide (57 mm if the tail is turned on) and 40 mm tall. With `rotation` 90 or 270, the paper size is turned: 40 mm wide x 30 mm tall. With `paper.widthMm` set, the width is the paper width. For a continuous roll use the label plus the gap, which is width x (height + gapMm).
+3. Create a user-defined paper size for the whole 2-up roll: the full roll width x one label's height (40 mm). The app prints on the right-hand label of it (section 3). If `paper.widthMm` is set to `null`, the paper size is instead the tag itself: 30 mm wide (57 mm if the tail is turned on) x 40 mm tall. With `rotation` 90 or 270, the paper size is turned: 40 mm wide x 30 mm tall. With `paper.widthMm` set, the width is the paper width. For a continuous roll use the label plus the gap, which is width x (height + gapMm).
 4. Set the media type to match the roll: label with gaps, continuous, or black mark.
 5. Set darkness and speed. Start in the middle and adjust after a test print.
 6. After loading a roll, run the printer's media calibration or auto-sense.
@@ -53,7 +53,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
 
 **Date, time, title or address printed on the tag.** Those are Chrome's headers and footers, not part of the label. The label's stylesheet sets every page margin to 0, which leaves Chrome no room for them. If they still print: set Margins to None and untick Headers and footers under More settings. Chrome remembers both for the next print.
 
-**Direction and place on the paper.** The page is the tag as drawn, upright: 30 mm wide x 40 mm tall (`rotation: 0` in `tag-config.ts`), the same way up as the owner's printed tag. Set the driver paper size to 30 x 40 mm, portrait. Only if the printer feeds the label sideways, `rotation: 90` or `270` sends a 40 x 30 mm page with the tag turned onto it. When the driver paper is wider than the page, set `paper.widthMm` to that width: the whole tag then sits against its right edge (`paper.align: 'right'`, or `'left'`). While `paper.widthMm` is `null`, the page is exactly 40 mm wide.
+**Direction and place on the paper.** The roll is 2-up: a left and a right label side by side. The tag prints only on the right-hand label. The app sets no page size (`paper.widthMm: 'driver'`): the page is whatever paper the printer driver is set to, and the whole tag (30 x 40 mm, upright, `rotation: 0`) is placed against the right edge of it (`paper.align: 'right'`). Set the driver paper size to the whole roll width (both labels and the liner between them) x one label's height. If the tag sits a little in from the right label's edge, set `paper.edgeMm` to the width of liner showing right of the right label. `paper.align: 'left'` puts it on the left label instead. A number for `paper.widthMm` sets the page to that width; `null` sets it to the tag's own size.
 
 **Tag printed in the middle of the paper, with a date and time.** Both mean Chrome is not using the app's page size. It has put the 40 x 30 mm page on a different paper size, centred it, and used its own margins, where it prints the date, time, title and address. Fix it in the print dialog: Paper size the same as the driver paper (40 x 30 mm), Margins None, Scale Default, and under More settings untick Headers and footers. The app cannot switch Chrome's headers off itself; it can only leave no margin for them, which it does.
 
@@ -65,7 +65,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `tail`: `enabled` (false), `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10). See section 5a.
    - `gapMm`: the spacing between labels on a continuous roll.
    - `rotation`: 0 (today: upright 30 x 40 mm page), 90 or 270 (tag turned onto a 40 x 30 mm page). How the label is turned on the page (section 3).
-   - `paper`: `widthMm` (the driver paper width, `null` today) and `align` (`right` today). Where the whole tag sits on wider paper (section 3).
+   - `paper`: `widthMm` (`'driver'` today: the driver's paper), `align` (`right` today) and `edgeMm` (0 today). Where the whole tag sits on the roll (section 3).
    - `fontMm`: `weights` (2.6, a 1.9 mm cap height as on the old tag), `code` (2.2) and `stones` (2.1).
    - `weightLabels` (`GW` and `NW`) and `separator` (`:`, so it prints `GW:.000` with no space, as the old tag does).
    - `topText`: `leftMm` (1), `firstRowTopMm` (5.8) and `rowPitchMm` (3.6) of the three top rows.
@@ -205,7 +205,7 @@ Open points to settle:
 - Whether the tail is part of the printed sticker or blank, and whether the driver paper is 30 x 40 mm (57 mm wide with the tail)
 - Stone cells print up to `999.999` g; heavier is cut at the panel edge
 - `WS/AD:999.999` only just fits the right column at the 2.1 mm stone font; the old tag wraps WS/AD onto two lines
-- The driver paper (roll) width for `paper.widthMm`; until it is set the tag cannot move right
+- The liner showing right of the right-hand label (`paper.edgeMm`, 0 until measured)
 - The label stock
 - The logo file
 - `.000` or `0.000` for zero
