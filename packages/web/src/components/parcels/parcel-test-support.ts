@@ -29,9 +29,16 @@ export const SUB_TYPES = [
   { id: 'SUB-002', categoryId: KIND.choker, name: 'Exclusive', status: 'active', sortOrder: 2, version: 1 },
   { id: 'SUB-003', categoryId: KIND.choker, name: 'Heavy', status: 'retired', sortOrder: 3, version: 1 },
   { id: 'SUB-004', categoryId: KIND.kada, name: 'Pair set', status: 'active', sortOrder: 1, version: 1 },
+  { id: 'SUB-005', categoryId: KIND.choker, name: 'Kundan', status: 'active', sortOrder: 4, version: 1 },
 ];
 export const PURITIES = [entry('PUR-002', '22K', 1, { label: '22K', fineness: 916 })];
-export const STYLES = [entry('STY-001', 'Nakshi', 1)];
+export const STYLES = [entry('STY-001', 'Nakshi', 1), entry('STY-002', 'Kundan', 2)];
+/** The stone slip types: two plain ones and the Kundan-only Real ruby, all weighed in grams. */
+export const INCLUSION_TYPES = [
+  entry('INC-001', 'Stones', 1, { unit: 'g', kundanOnly: false }),
+  entry('INC-002', 'Pearls', 2, { unit: 'g', kundanOnly: false }),
+  entry('INC-011', 'Real ruby', 3, { unit: 'g', kundanOnly: true }),
+];
 const scale = (id: string, name: string, readabilityUnits: number, capacityUnits: number) => ({
   id,
   name,
@@ -121,11 +128,16 @@ type Answer = ReturnType<typeof ok>;
  * A cache with the scales, the reference lists, the karigar picker and (when given) the parcel
  * already read. `more` answers further operations.
  */
-export async function parcelCache({ parcel, more = {} }: { parcel?: ParcelDetail; more?: Record<string, (input: unknown) => Answer> } = {}) {
+export async function parcelCache({
+  parcel,
+  more = {},
+  withSlip = false,
+}: { parcel?: ParcelDetail; more?: Record<string, (input: unknown) => Answer>; withSlip?: boolean } = {}) {
   const fake = fakeApi();
   const clock = fakeTimers();
   const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
   const lists: Record<string, unknown[]> = { categories: CATEGORIES, purities: PURITIES, styles: STYLES };
+  if (withSlip) lists.inclusionTypes = INCLUSION_TYPES;
   fake.on('listScales', () => ok({ ok: true, items: SCALES, nextCursor: null, pageSize: 200 }));
   fake.on('listSubTypes', () => ok({ ok: true, entries: SUB_TYPES }));
   fake.on('readMyLastScale', () => ok({ ok: true, scaleId: null }));
@@ -139,6 +151,7 @@ export async function parcelCache({ parcel, more = {} }: { parcel?: ParcelDetail
   queries.subscribe(myLastScaleQuery, () => {});
   queries.subscribe(subTypeQuery(), () => {});
   for (const list of ['categories', 'purities', 'styles'] as const) queries.subscribe(referenceQuery(list), () => {});
+  if (withSlip) queries.subscribe(referenceQuery('inclusionTypes'), () => {});
   queries.subscribe(defineQuery({ op: 'listKarigarPicker', input: {} }), () => {});
   if (parcel) queries.subscribe(parcelQuery(parcel.id), () => {});
   await flush();

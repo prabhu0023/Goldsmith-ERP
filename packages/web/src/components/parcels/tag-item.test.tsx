@@ -14,6 +14,12 @@ async function render(parcel = parcel044(), props: Partial<Parameters<typeof Tag
   const { queries } = await parcelCache({ parcel });
   return renderAs('Rajesh Verma', 'staff', <TagForm parcel={parcel} reservedTagNo="TAG-9108" others={[]} onSaved={noop} {...props} />, { queries });
 }
+async function renderSlip(editing: ReturnType<typeof piece>) {
+  const parcel = parcel044();
+  const { queries } = await parcelCache({ parcel, withSlip: true });
+  return renderAs('Rajesh Verma', 'staff', <TagForm parcel={parcel} reservedTagNo={null} others={[]} onSaved={noop} editing={editing} />, { queries });
+}
+const KUNDAN_ONLY = ['Real ruby', 'Wax weight', 'Setting pcs'];
 const DEEPAK = { userId: 'u-deepak', name: 'Deepak Rao' };
 describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
   it('S6 AC1: item 8 of 12 opens with the reserved number, empty weights and what is still to tag', async () => {
@@ -53,6 +59,19 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
     expect(await render(parcel044(), { editing: light, reservedTagNo: null })).toMatch(/<option value="SUB-001" selected="">Light<\/option>/);
     const heavy = piece(2, KIND.choker, 'Kundan Choker', { subTypeId: 'SUB-003', subType: 'Heavy' });
     expect(await render(parcel044(), { editing: heavy, reservedTagNo: null })).toMatch(/<option value="SUB-003" selected="">Heavy \(retired\)<\/option>/);
+  });
+  it('the Kundan-only lines show for a Kundan sub-type or a Kundan style, and for no other piece', async () => {
+    const bySubType = await renderSlip(piece(2, KIND.choker, 'Kundan Choker', { subTypeId: 'SUB-005', subType: 'Kundan' }));
+    const byStyle = await renderSlip(piece(2, KIND.choker, 'Kundan Choker', { styleId: 'STY-002' }));
+    for (const html of [bySubType, byStyle]) for (const text of KUNDAN_ONLY) expect(html).toContain(text);
+    const plain = await renderSlip(piece(2, KIND.choker, 'Kundan Choker', { subTypeId: 'SUB-001', subType: 'Light', styleId: 'STY-001' }));
+    expect(plain).toContain('>Pearls<');
+    for (const text of KUNDAN_ONLY) expect(plain).not.toContain(text);
+  });
+  it('a re-tag of a Kundan piece opens the Setting pcs box at the saved count, and empty when none was saved', async () => {
+    const kundan = { subTypeId: 'SUB-005', subType: 'Kundan' };
+    expect(inputValue(await renderSlip(piece(2, KIND.choker, 'Kundan Choker', { ...kundan, stoneCount: 5 })), 'Setting pcs')).toBe('5');
+    expect(inputValue(await renderSlip(piece(2, KIND.choker, 'Kundan Choker', kundan)), 'Setting pcs')).toBe('');
   });
   it('the sub-type is kept for the same kind and cleared when the kind changes', () => {
     expect(subTypeAfterKindChange(KIND.choker, KIND.choker, 'SUB-001')).toBe('SUB-001');

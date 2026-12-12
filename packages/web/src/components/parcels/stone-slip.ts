@@ -1,8 +1,9 @@
 /**
  * The stone slip on a tag: one weight box per stone type in the owner's order, the Kundan-only
  * lines (real emerald, uncut, real ruby, setting pieces, wax) shown only for a Kundan piece. The
- * boxes and the wax add up to the stone weight, which is what gets taken off the gross. Pure, so
- * the form and its tests share one rule.
+ * boxes and the wax add up to the stone weight, which is what gets taken off the gross. The setting
+ * pieces are a count kept in stone_count, not part of the stone weight. Pure, so the form and its
+ * tests share one rule.
  */
 import { gramsToUnits, unitsToGrams } from '@goldsmith/shared';
 import type { ReferenceEntry } from '../reference/ReferencePicker';
@@ -14,6 +15,20 @@ export interface SlipType {
 }
 /** The style name that opens the Kundan-only lines. */
 export const isKundanStyle = (name: string | null | undefined): boolean => (name ?? '').trim().toLowerCase() === 'kundan';
+/** A Kundan piece: the style or the sub-type is named Kundan. */
+export const isKundanPiece = (styleName: string | null | undefined, subTypeName: string | null | undefined): boolean =>
+  isKundanStyle(styleName) || isKundanStyle(subTypeName);
+/**
+ * The setting pieces count to send. Not Kundan: the saved count is kept. Kundan: blank clears it,
+ * a whole number 0..100000 is sent, anything else is refused.
+ */
+export function settingPcsToSend(kundan: boolean, text: string, saved: number | null): { ok: true; value: number | null } | { ok: false; message: string } {
+  if (!kundan) return { ok: true, value: saved };
+  const t = text.trim();
+  if (t === '') return { ok: true, value: null };
+  if (!/^\d+$/.test(t) || Number(t) > 100000) return { ok: false, message: 'Setting pcs must be a whole number.' };
+  return { ok: true, value: Number(t) };
+}
 /** Active gram-weighed stone types, in sort order; kept when `keep` names them (a re-tag of a retired type). */
 export function slipTypes(entries: readonly ReferenceEntry[], keep: readonly string[] = []): SlipType[] {
   return entries

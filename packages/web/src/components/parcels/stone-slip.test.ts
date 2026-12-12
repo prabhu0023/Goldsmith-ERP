@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReferenceEntry } from '../reference/ReferencePicker';
-import { isKundanStyle, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
+import { isKundanPiece, isKundanStyle, settingPcsToSend, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
 
 const entry = (id: string, name: string, over: Partial<ReferenceEntry> = {}) =>
   ({ id, name, status: 'active', sortOrder: 1, version: 1, unit: 'g', kundanOnly: false, ...over }) as ReferenceEntry;
@@ -16,6 +16,24 @@ describe('stone slip', () => {
     expect(isKundanStyle(' Kundan ')).toBe(true);
     expect(isKundanStyle('Polki')).toBe(false);
     expect(isKundanStyle(undefined)).toBe(false);
+  });
+  it('is a Kundan piece when the style or the sub-type is Kundan', () => {
+    expect(isKundanPiece('Kundan', 'Light')).toBe(true);
+    expect(isKundanPiece('Nakshi', ' kundan ')).toBe(true);
+    expect(isKundanPiece('Kundan', 'Kundan')).toBe(true);
+    expect(isKundanPiece('Nakshi', 'Light')).toBe(false);
+    expect(isKundanPiece(null, undefined)).toBe(false);
+  });
+  it('sends the setting pieces as a count, kept when the piece is not Kundan', () => {
+    expect(settingPcsToSend(false, '12', 5)).toEqual({ ok: true, value: 5 });
+    expect(settingPcsToSend(false, '', null)).toEqual({ ok: true, value: null });
+    expect(settingPcsToSend(true, '  ', 5)).toEqual({ ok: true, value: null });
+    expect(settingPcsToSend(true, '12', null)).toEqual({ ok: true, value: 12 });
+    expect(settingPcsToSend(true, '0', null)).toEqual({ ok: true, value: 0 });
+    expect(settingPcsToSend(true, '100000', null)).toEqual({ ok: true, value: 100000 });
+    for (const bad of ['1.5', '-1', 'x', '100001']) {
+      expect(settingPcsToSend(true, bad, null)).toEqual({ ok: false, message: 'Setting pcs must be a whole number.' });
+    }
   });
   it('sums only filled, shown lines', () => {
     const v = { 'INC-1': '4.1000', 'INC-2': '2.0000', 'INC-3': '1.0000' };

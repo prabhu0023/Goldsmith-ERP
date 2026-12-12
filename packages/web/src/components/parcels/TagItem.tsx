@@ -17,7 +17,7 @@ import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { PrintTagButton } from '../stock/print/PrintTagButton';
-import { CategoryPicker, PurityPicker, referenceQuery, StylePicker, SubTypePicker } from '../reference/ReferencePicker';
+import { CategoryPicker, PurityPicker, referenceQuery, StylePicker, SubTypePicker, subTypeQuery } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, Textarea, cn } from '../ui';
 import {
   grossToSend,
@@ -34,7 +34,7 @@ import {
   updateTag,
 } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
-import { isKundanStyle, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
+import { isKundanPiece, settingPcsToSend, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
 import { useScaleChoice } from './scale-queries';
 import { useRefetchWhenBack } from './use-parcel-live';
 /** A photo added on the form: the uploaded file id and the name it was picked under. */
@@ -206,7 +206,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const [slip, setSlip] = useState<Record<string, string>>(() => Object.fromEntries((editing?.stones ?? []).map((s) => [s.typeId, s.weightG])));
   const [wax, setWax] = useState(editing?.waxG ?? '');
   const styles = useQuery(referenceQuery('styles')).data?.entries ?? [];
-  const kundan = isKundanStyle(styles.find((e) => e.id === styleId)?.name);
+  const styleName = styles.find((e) => e.id === styleId)?.name;
+  const subTypeName = useQuery(subTypeQuery()).data?.entries.find((e) => e.id === subTypeId)?.name;
+  const kundan = isKundanPiece(styleName, subTypeName);
+  // Setting pieces are a count (stone_count), never part of the stone weight.
+  const [settingPcs, setSettingPcs] = useState(editing?.stoneCount == null ? '' : String(editing.stoneCount));
   const types = slipTypes(useQuery(referenceQuery('inclusionTypes')).data?.entries ?? [], (editing?.stones ?? []).map((s) => s.typeId));
   const useSlip = types.length > 0;
   const slipSum = useSlip ? slipTotal(types, slip, kundan, wax) : null;
@@ -234,6 +238,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const submit = async (stop: boolean) => {
     setFormError(null);
     if (!kindId) return setFormError('Pick the kind of item from the list.');
+    const pcs = settingPcsToSend(kundan, settingPcs, editing?.stoneCount ?? null);
+    if (!pcs.ok) return setFormError(pcs.message);
     const picked = kinds.find((k) => k.kindId === kindId);
     const input = {
       parcelId: parcel.id,
@@ -247,8 +253,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
       ...(styleId ? { styleId } : {}),
       ...(collection.trim() ? { collection: collection.trim() } : {}),
       ...(size.trim() ? { size: size.trim() } : {}),
-      // The stone count is no longer asked for; a re-tag keeps the figure saved before.
-      ...(editing?.stoneCount != null ? { stoneCount: editing.stoneCount } : {}),
+      // Setting pieces are asked for on a Kundan piece only; any other re-tag keeps the figure saved before.
+      ...(pcs.value != null ? { stoneCount: pcs.value } : {}),
       grossG: grossToSend(gross),
       stoneG: stoneShown.trim(),
       ...(useSlip ? { inclusions: slipRows(types, slip, kundan) } : {}),
@@ -473,6 +479,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                         <WeightField key={t.id} label={t.name} value={slip[t.id] ?? ''} onChange={(v) => setSlip((cur) => ({ ...cur, [t.id]: v }))} />
                       ))}
                       {kundan && <WeightField label="Wax weight" value={wax} onChange={setWax} />}
+                      {kundan && (
+                        <Field label="Setting pcs">
+                          <Input inputMode="numeric" value={settingPcs} onChange={(e) => setSettingPcs(e.target.value)} />
+                        </Field>
+                      )}
                     </div>
                   </div>
                 )}
