@@ -5,16 +5,17 @@ import type { PieceFacts } from '../stock-queries';
 import { code128Bars, code128CBars } from './code128';
 import {
   bottomPanelTopMm,
+  extraSlots,
   labelHeightMm,
   labelWidthMm,
   panelsLeftMm,
   panelsWidthMm,
-  stoneLineBoxMm,
-  stoneLineOrder,
+  rightColumnLeftMm,
+  stoneCellBoxMm,
   TAG_CONFIG,
   type TagConfig,
   tailTopMm,
-  topLineBoxMm,
+  topRowTopMm,
 } from './tag-config';
 import { TagLabel, type TagLabelData, toTagLabel } from './TagLabel';
 const data = (over: Partial<TagLabelData> = {}): TagLabelData => ({
@@ -72,26 +73,13 @@ describe('TagLabel', () => {
     const { leftMm, topMm, widthMm, heightMm } = TAG_CONFIG.barcode;
     expect(render(data())).toContain(`class="tag-barcode" style="position:absolute;left:${leftMm}mm;top:${topMm}mm;width:${widthMm}mm;height:${heightMm}mm;overflow:hidden"`);
   });
-  const boxCss = (b: { leftMm: number; topMm: number; widthMm: number; heightMm: number }) =>
-    `position:absolute;left:${Number(b.leftMm.toFixed(4))}mm;top:${Number(b.topMm.toFixed(4))}mm;width:${Number(b.widthMm.toFixed(4))}mm;height:${Number(b.heightMm.toFixed(4))}mm`;
-  it('prints the three top lines vertically, side by side at the pitch, under the barcode', () => {
+  it('places the three text rows at the row pitch, from the left the config gives', () => {
     const html = render(data({ tagNo: 'TAG-0526-0001' }));
-    for (const [i, text] of [[0, 'GW: 48.650'], [1, 'NW: 41.590'], [2, 'TAG-0526-0001']] as const) {
-      expect(html).toContain(`${boxCss(topLineBoxMm(TAG_CONFIG, i))};white-space:nowrap;writing-mode:vertical-rl`);
+    const { leftMm, rowPitchMm } = TAG_CONFIG.topText;
+    for (const [row, text] of [[0, 'GW: 48.650'], [1, 'NW: 41.590'], [2, 'TAG-0526-0001']] as const) {
+      expect(html).toContain(`position:absolute;left:${leftMm}mm;top:${Number(topRowTopMm(TAG_CONFIG, row).toFixed(4))}mm;height:${rowPitchMm}mm`);
       expect(html).toContain(`>${text}<`);
     }
-  });
-  it('reads top to bottom by default, and bottom to top when the config says up', () => {
-    expect(TAG_CONFIG.textDirection).toBe('down');
-    expect(render(data())).not.toContain('rotate(180deg)');
-    const up = render(data(), { ...TAG_CONFIG, textDirection: 'up' });
-    expect(up.match(/writing-mode:vertical-rl;transform:rotate\(180deg\)/g)?.length).toBe(3 + 8);
-  });
-  it('does not turn the barcode', () => {
-    const html = render(data());
-    const at = html.indexOf('class="tag-barcode"');
-    expect(html.slice(at, html.indexOf('>', at))).not.toContain('writing-mode');
-    expect(html.slice(at, html.indexOf('>', at))).not.toContain('rotate');
   });
   it('shows gross and net weight with three decimals', () => {
     const html = render(data());
@@ -104,12 +92,13 @@ describe('TagLabel', () => {
     expect(html).toContain('>G.Wt: 48.650<');
     expect(html).toContain('>N.Wt: 41.590<');
   });
-  it('prints each stone cell as its own vertical line, at its place in the order', () => {
+  it('places the stone cells in two columns at the row pitch, the right one at the config percent', () => {
     const html = render(data());
-    stoneLineOrder(TAG_CONFIG).slice(0, 8).forEach((field, i) => {
-      expect(html).toContain(`${boxCss(stoneLineBoxMm(TAG_CONFIG, i))};white-space:nowrap;writing-mode:vertical-rl`);
-      expect(html).toContain(`>${field.abbr}: `);
-    });
+    const { leftMm, topMm } = stoneCellBoxMm(TAG_CONFIG, 'left', 1);
+    expect(html).toContain(`left:${leftMm}mm;top:${Number(topMm.toFixed(4))}mm;width:${Number((rightColumnLeftMm(TAG_CONFIG) - leftMm).toFixed(4))}mm;height:${TAG_CONFIG.stones.rowPitchMm}mm`);
+    expect(html).toContain(`left:${Number(rightColumnLeftMm(TAG_CONFIG).toFixed(4))}mm;top:${TAG_CONFIG.stones.firstRowTopMm}mm`);
+    const moved = render(data(), { ...TAG_CONFIG, stones: { ...TAG_CONFIG.stones, rightColumnPct: 60 } });
+    expect(moved).toContain(`left:${Number(((TAG_CONFIG.bottomPanel.widthMm * 60) / 100).toFixed(4))}mm;top:${TAG_CONFIG.stones.firstRowTopMm}mm`);
   });
   it('puts SW KW PW BW EW down the left and RW WS/AD CW down the right, in rows', () => {
     const html = render(data({ stones: [] }));
@@ -151,8 +140,8 @@ describe('TagLabel', () => {
       }),
     );
     for (const abbr of ['LS', 'LSB', 'SS', 'Un wt']) expect(html).toContain(`>${abbr}: 999.999<`);
-    const order = stoneLineOrder(TAG_CONFIG).map((f) => f.abbr);
-    for (const abbr of ['LS', 'LSB', 'SS', 'Un wt']) expect(html).toContain(boxCss(stoneLineBoxMm(TAG_CONFIG, order.indexOf(abbr))));
+    const tops = new Set(extraSlots(TAG_CONFIG).map((slot) => `${slot.column}${slot.row}`));
+    expect(tops.size).toBe(4);
   });
   it('prints KW from the Kundan weight line, and Un wt from the uncut line only when it is not zero', () => {
     const html = render(

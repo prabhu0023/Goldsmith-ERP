@@ -84,22 +84,13 @@ export interface TagConfig {
   fontMm: { weights: number; code: number; stones: number };
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
+  /** The top panel's three text rows (gross, net, item code), placed from the panel's left and top. */
+  topText: { leftMm: number; firstRowTopMm: number; rowPitchMm: number };
   /**
-   * Which way the wording reads. Every text line is vertical: 'down' reads top to bottom (turned
-   * clockwise), 'up' reads bottom to top (turned anticlockwise). The barcode and logo are not turned.
+   * The bottom panel's two columns. The left column starts `leftMm` from the panel's left edge, the
+   * right column at `rightColumnPct` of the panel width. Rows start `firstRowTopMm` from the panel's top.
    */
-  textDirection: 'down' | 'up';
-  /**
-   * The top panel's three vertical lines (gross, net, item code), side by side under the barcode. The
-   * first starts `firstLeftMm` from the panel's left edge, each next one `pitchMm` further right. Each
-   * line runs from `topMm` (from the panel's top) for `lengthMm`.
-   */
-  topText: { firstLeftMm: number; pitchMm: number; topMm: number; lengthMm: number };
-  /**
-   * The bottom panel's vertical lines, one stone cell each, side by side in `stoneFields` order: the left
-   * fields, the right fields, then the extras. Same meaning as `topText`.
-   */
-  stones: { firstLeftMm: number; pitchMm: number; topMm: number; lengthMm: number };
+  stones: { leftMm: number; rightColumnPct: number; firstRowTopMm: number; rowPitchMm: number };
   /** Decimals printed on every weight. The stored four are rounded half up to this. */
   weightDecimals: number;
   /** What a zero weight prints. The owner's old tag prints '.000'; set '0.000' to change. */
@@ -164,27 +155,28 @@ export const TAG_CONFIG: TagConfig = {
     centreFromBottomMm: 10, // vertically centred on the 20 mm bottom panel (photo: about 10.5 mm)
   },
   gapMm: 0,
-  // The page is horizontal (40 wide x 30 tall) and the tag is turned onto it clockwise: the owner
-  // confirmed this places the tag right. 270 turns it the other way, 0 sends an upright 30 x 40 page.
-  rotation: 90,
+  // The page is horizontal (40 wide x 30 tall) and the whole tag, barcode and wording, is turned onto
+  // it anticlockwise, so the wording reads bottom to top: the owner's choice after the 90 (clockwise,
+  // top to bottom) print. 0 sends an upright 30 x 40 page.
+  rotation: 270,
   // The whole tag sits against the right edge of the paper. widthMm is the driver paper width: NOT KNOWN
   // yet. Set it to the roll width (for example 50); while it is null the page is the label's 30 mm.
   paper: { widthMm: null, align: 'right' },
-  // VERTICAL WORDING (the owner's choice): every text line is turned to read vertically; the barcode and
-  // logo stay as they are. A line can be only as long as the panel is tall, so the type is smaller than
-  // the measured 2.4 mm cap height (3.35 mm em) of the old horizontal tag. All WORKING VALUES:
-  // weights 1.75 mm (about 5 pt): "GW: 100000.000" is 13.2 mm, inside the 13.6 mm line under the barcode.
-  // code 1.8 mm: "TAG-0526-0001" is 12.9 mm. stones 1.7 mm (about 4.8 pt): "WS/AD: 999.999" is 13.2 mm.
-  fontMm: { weights: 1.75, code: 1.8, stones: 1.7 },
+  // weights: MEASURED-FROM-PHOTO cap height about 2.4 mm. Arial capitals are 0.716 em tall, so the em is
+  // 2.4 / 0.716 = 3.35 mm (about 9.5 pt).
+  // code: WORKING VALUE, smaller than the measured 3.35 mm. "TAG-0526-0001" at 3.35 mm is 24 mm wide and
+  // would run into the logo; at 2.8 mm (about 7.9 pt) it is 20 mm and fits beside it.
+  // stones: WORKING VALUE (the photo gives only the row pitch). 1.7 mm (about 4.8 pt) is what lets
+  // "WS/AD: 999.999" fit the 13.6 mm right column. Check legibility on a test print.
+  fontMm: { weights: 3.35, code: 2.8, stones: 1.7 },
   weightLabels: { gross: 'GW', net: 'NW' },
-  textDirection: 'down',
-  // Three lines at the measured 3.6 mm pitch, from the barcode's left edge. They run from just under the
-  // barcode (5.8 mm) to 0.6 mm above the panel's bottom edge, and end left of the logo.
-  topText: { firstLeftMm: 2.5, pitchMm: 3.6, topMm: 5.8, lengthMm: 13.6 },
-  // Twelve lines (8 always, 4 extras when not zero) at 2.2 mm pitch from the measured 2 mm left padding:
-  // the last ends at 2 + 12 x 2.2 = 28.4 mm of the 30 mm panel. Each runs the panel's height less 0.6 mm
-  // top and bottom.
-  stones: { firstLeftMm: 2, pitchMm: 2.2, topMm: 0.6, lengthMm: 18.8 },
+  // MEASURED-FROM-PHOTO: three rows (GW, NW, item code) at a line pitch of about 3.6 mm, below the
+  // barcode, starting at the barcode's left edge. firstRowTopMm is a WORKING VALUE (just under the barcode).
+  topText: { leftMm: 2.5, firstRowTopMm: 5.8, rowPitchMm: 3.6 },
+  // MEASURED-FROM-PHOTO: row pitch about 3.2 mm, left padding about 2 mm, right column at about 56% of the
+  // panel width (132 of 236 px in the photo, so the right column is the other 104 px). firstRowTopMm is a
+  // WORKING VALUE: five rows plus the extras row end at 0.6 + 6 x 3.2 = 19.8 mm of the 20 mm panel.
+  stones: { leftMm: 2, rightColumnPct: 56, firstRowTopMm: 0.6, rowPitchMm: 3.2 },
   weightDecimals: 3,
   zeroText: '.000',
   // Barcode box. Position MEASURED-FROM-PHOTO (2.5 mm from the top and left), height 3 mm measured.
@@ -255,13 +247,8 @@ export function labelTransform(c: TagConfig): string | null {
 export const bottomPanelTopMm = (c: TagConfig): number => c.topPanel.heightMm + c.neckMm;
 /** The top of the tail strip, from the top of the label. */
 export const tailTopMm = (c: TagConfig): number => bottomPanelTopMm(c) + c.bottomPanel.heightMm - c.tail.centreFromBottomMm - c.tail.widthMm / 2;
-/** The box of top-panel line `i` (0 gross, 1 net, 2 item code): a narrow upright strip. */
-export const topLineBoxMm = (c: TagConfig, i: number): BoxMm => ({
-  leftMm: c.topText.firstLeftMm + i * c.topText.pitchMm,
-  topMm: c.topText.topMm,
-  widthMm: c.topText.pitchMm,
-  heightMm: c.topText.lengthMm,
-});
+/** The top of top-panel text row `row` (0 gross, 1 net, 2 item code), from the top of the panel. */
+export const topRowTopMm = (c: TagConfig, row: number): number => c.topText.firstRowTopMm + row * c.topText.rowPitchMm;
 /** The logo's box on the top panel. */
 export const logoBoxMm = (c: TagConfig): BoxMm => ({
   leftMm: c.topPanel.widthMm - c.logo.rightMm - c.logo.widthMm,
@@ -269,22 +256,38 @@ export const logoBoxMm = (c: TagConfig): BoxMm => ({
   widthMm: c.logo.widthMm,
   heightMm: c.logo.heightMm,
 });
-/** The stone fields in the order their lines print, left to right: the left fields, the right fields, then the extras. */
-export const stoneLineOrder = (c: TagConfig): readonly StoneField[] => [
-  ...c.stoneFields.filter((f) => f.column === 'left'),
-  ...c.stoneFields.filter((f) => f.column === 'right'),
-  ...c.stoneFields.filter((f) => f.column === 'extra'),
-];
-/**
- * The box of bottom-panel line `i` (in `stoneLineOrder`). Every field has its own place, so an extra
- * that is zero leaves its strip blank and nothing else moves.
- */
-export const stoneLineBoxMm = (c: TagConfig, i: number): BoxMm => ({
-  leftMm: c.stones.firstLeftMm + i * c.stones.pitchMm,
-  topMm: c.stones.topMm,
-  widthMm: c.stones.pitchMm,
-  heightMm: c.stones.lengthMm,
+/** Where the bottom panel's right column starts, from the panel's left edge. */
+export const rightColumnLeftMm = (c: TagConfig): number => (c.bottomPanel.widthMm * c.stones.rightColumnPct) / 100;
+/** The room of each bottom-panel column: the left column up to the right one, the right column to the panel edge. */
+export const columnWidthMm = (c: TagConfig, column: 'left' | 'right'): number =>
+  column === 'left' ? rightColumnLeftMm(c) - c.stones.leftMm : c.bottomPanel.widthMm - rightColumnLeftMm(c);
+/** One bottom-panel cell's box: the column's left edge, the row's top, the column's width and the row pitch. */
+export const stoneCellBoxMm = (c: TagConfig, column: 'left' | 'right', row: number): BoxMm => ({
+  leftMm: column === 'left' ? c.stones.leftMm : rightColumnLeftMm(c),
+  topMm: c.stones.firstRowTopMm + row * c.stones.rowPitchMm,
+  widthMm: columnWidthMm(c, column),
+  heightMm: c.stones.rowPitchMm,
 });
+/** The rows of the longer fixed column. */
+const stoneRows = (c: TagConfig): number =>
+  Math.max(c.stoneFields.filter((f) => f.column === 'left').length, c.stoneFields.filter((f) => f.column === 'right').length);
+/**
+ * Where the extra cells (printed only when not zero) go, in order: first the free rows of the shorter
+ * column, then one more row below both columns, left then right. Two columns of fixed rows leave no
+ * room for wrapping, so an extra has a fixed place and a test checks the config has a place for every one.
+ */
+export function extraSlots(c: TagConfig): { column: 'left' | 'right'; row: number }[] {
+  const count = (column: 'left' | 'right') => c.stoneFields.filter((f) => f.column === column).length;
+  const rows = stoneRows(c);
+  const slots: { column: 'left' | 'right'; row: number }[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (const column of ['left', 'right'] as const) if (row >= count(column)) slots.push({ column, row });
+  }
+  slots.push({ column: 'left', row: rows }, { column: 'right', row: rows });
+  return slots;
+}
+/** The bottom of the lowest row the bottom panel uses, from the panel's top: the fixed rows plus the extras row. */
+export const stoneContentBottomMm = (c: TagConfig): number => c.stones.firstRowTopMm + (stoneRows(c) + 1) * c.stones.rowPitchMm;
 /** The Arial advance of a character in em; any character not listed is counted at the widest, so a test errs high. */
 const ARIAL_EM: Record<string, number> = {
   ' ': 0.278, '.': 0.278, ':': 0.278, '/': 0.278, '-': 0.333,

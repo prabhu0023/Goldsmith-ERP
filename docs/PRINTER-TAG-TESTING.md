@@ -7,9 +7,8 @@ How to set up and test tag printing on a Windows PC with a TVS label printer. Th
 - It calls the browser's `window.print()`. The person picks the printer in the print dialog.
 - There is no connector, no USB access, no TSPL or other printer language, no silent printing and no printer discovery.
 - The label is a two-panel die-cut label. The label is 30 mm wide and 40 mm tall (the owner's stated size): two panels of 30 x 20 mm stacked directly (no neck; the line between them is a fold). Everything on a panel sits at a fixed position in millimetres from the panel's top left corner, so nothing wraps or moves when a value is longer or shorter.
-  - All wording is printed vertically (`textDirection: 'down'` reads top to bottom; `'up'` reads bottom to top). The barcode and the logo spot are not turned.
-  - Top panel: the barcode (box 2.5 mm from the top and left, 3 mm tall), then three vertical lines side by side, 3.6 mm apart, under it: `GW:` (gross weight), `NW:` (net weight) and the item code (the full tag number, `TAG-MMYY-NNNN`). At the bottom right is space for the logo, which is pre-printed on the label stock, so the app prints no logo text unless `logo.imagePath` is set.
-  - Bottom panel: one vertical line per stone weight, `ABBR: weight`, 2.2 mm apart from 2 mm in: SW, KW, PW, BW, EW, RW, WS/AD, CW, then LS, LSB, SS and Un wt when not zero. Each field has its own place, so a blank extra leaves its place empty and nothing moves.
+  - Top panel: the barcode (box 2.5 mm from the top and left, 3 mm tall), then three text rows at a 3.6 mm line pitch: `GW:` (gross weight), `NW:` (net weight) and the item code (the full tag number, `TAG-MMYY-NNNN`), and, at the bottom right, space for the logo. The logo is pre-printed on the label stock, so the app prints no logo text (no `JD`) unless `logo.imagePath` is set.
+  - Bottom panel: stone weights as `ABBR: weight`, rows 3.2 mm apart, 2 mm from the left edge. Left column: SW, KW, PW, BW, EW. Right column, starting at 56 percent of the panel width: RW, WS/AD, CW. Extra cells (LS, LSB, SS, Un wt) print only when not zero, in the free right-column rows and one more row below.
   - It has no price.
   - A thin tail strip (about 27 mm long and 2 mm wide, vertically centred on the bottom panel) runs off the left edge of the bottom panel. It is outside the 30 x 40 mm label, so the page does not reserve width for it (`tail.enabled` is `false`). It is the tie that attaches the tag to the piece (section 5a).
 - Name, purity, HUID, size and stone count are no longer printed, because the old tag has none of them. Wax and setting pcs are not printed either (the old tag has no slot).
@@ -53,7 +52,7 @@ If a label prints blank or shrunken, check Scale and Margins first.
 
 **Date, time, title or address printed on the tag.** Those are Chrome's headers and footers, not part of the label. The label's stylesheet sets every page margin to 0, which leaves Chrome no room for them. If they still print: set Margins to None and untick Headers and footers under More settings. Chrome remembers both for the next print.
 
-**Direction and place on the paper.** The page is horizontal, 40 mm wide x 30 mm tall, and the tag (30 x 40 mm) is turned onto it clockwise (`rotation: 90` in `tag-config.ts`). Set the driver paper size to 40 x 30 mm. `rotation: 270` turns it the other way; `rotation: 0` sends an upright 30 x 40 mm page. When the driver paper is wider than the page, set `paper.widthMm` to that width: the whole tag then sits against its right edge (`paper.align: 'right'`, or `'left'`). While `paper.widthMm` is `null`, the page is exactly 40 mm wide.
+**Direction and place on the paper.** The page is horizontal, 40 mm wide x 30 mm tall, and the tag (30 x 40 mm) is turned onto it anticlockwise, so its wording reads vertically from bottom to top (`rotation: 270` in `tag-config.ts`). Set the driver paper size to 40 x 30 mm. `rotation: 90` turns it clockwise instead (top to bottom); `rotation: 0` sends an upright 30 x 40 mm page. When the driver paper is wider than the page, set `paper.widthMm` to that width: the whole tag then sits against its right edge (`paper.align: 'right'`, or `'left'`). While `paper.widthMm` is `null`, the page is exactly 40 mm wide.
 
 **Tag printed in the middle of the paper, with a date and time.** Both mean Chrome is not using the app's page size. It has put the 40 x 30 mm page on a different paper size, centred it, and used its own margins, where it prints the date, time, title and address. Fix it in the print dialog: Paper size the same as the driver paper (40 x 30 mm), Margins None, Scale Default, and under More settings untick Headers and footers. The app cannot switch Chrome's headers off itself; it can only leave no margin for them, which it does.
 
@@ -64,12 +63,12 @@ If a label prints blank or shrunken, check Scale and Margins first.
    - `neckMm`: the unprinted gap between the panels (0: the line between them is a fold).
    - `tail`: `enabled` (false), `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10). See section 5a.
    - `gapMm`: the spacing between labels on a continuous roll.
-   - `rotation`: 90 (today: horizontal page, tag turned clockwise), 270 or 0 (upright page). How the label is turned on the page (section 3).
+   - `rotation`: 270 (today: horizontal page, tag turned anticlockwise), 90 (clockwise) or 0 (upright page). How the label is turned on the page (section 3).
    - `paper`: `widthMm` (the driver paper width, `null` today) and `align` (`right` today). Where the whole tag sits on wider paper (section 3).
-   - `fontMm`: `weights` (1.75), `code` (1.8) and `stones` (1.7). Small, because a vertical line can only be as long as the panel is tall.
-   - `weightLabels` (`GW` and `NW`) and `textDirection` (`down` or `up`, which way the vertical wording reads).
-   - `topText`: `firstLeftMm` (2.5), `pitchMm` (3.6), `topMm` (5.8) and `lengthMm` (13.6) of the three vertical top lines.
-   - `stones`: `firstLeftMm` (2), `pitchMm` (2.2), `topMm` (0.6) and `lengthMm` (18.8) of the vertical stone lines.
+   - `fontMm`: `weights` (3.35, a 2.4 mm cap height), `code` (2.8) and `stones` (1.7).
+   - `weightLabels` (`GW` and `NW`).
+   - `topText`: `leftMm` (2.5), `firstRowTopMm` (5.8) and `rowPitchMm` (3.6) of the three top rows.
+   - `stones`: `leftMm` (2), `rightColumnPct` (56), `firstRowTopMm` (0.6) and `rowPitchMm` (3.2) of the bottom panel.
    - `weightDecimals` (3) and `zeroText` (`'.000'`; set `'0.000'` to change the zero style).
    - `barcode`: the box (`leftMm`, `topMm`, `widthMm`, `heightMm`) and `dpi` (203), `moduleDots` (2) and `quietModules` (10). The box width includes the quiet zones.
    - `itemCodeOf`: the text printed on the item-code row (the full tag number).
@@ -83,8 +82,8 @@ If a label prints blank or shrunken, check Scale and Margins first.
 Fit tests in `TagPrintSheet.test.tsx` fail when something no longer fits, so run the web tests after editing `tag-config.ts`:
 - Panels and tail: the panels are stacked with the neck the config gives, the tail lies beside the bottom panel and is centred as configured.
 - Barcode: the box lies inside the top panel above the text rows; bars are at least 2 dots (0.25 mm) wide with 10 quiet modules; every current-format tag (`TAG-0526-0001`, `TAG-1226-9418`, `TAG-1299-9999`) encodes as 8 digits in Code 128 C and fits the box with its quiet zones; the longest code that fits is asserted (section 7). One test documents why the long `TAG-MMYY-NNNN` text is not encoded, and one that a tag with no digits-only form does not fit.
-- Top panel: the three vertical lines lie under the barcode inside the panel, the widest `GW:` and `NW:` lines (`100000.000`) and every current-format item code fit their line length, and the logo lies inside the panel clear of the lines.
-- Bottom panel: every field, extras included, has its own vertical line inside the panel, and the widest cell (`999.999`) fits the line length.
+- Top panel: the widest `GW:` and `NW:` lines (`100000.000`) stay inside the panel, the rows lie under the barcode inside the panel, the logo lies inside the panel and below the net row, and the item code ends before the logo.
+- Bottom panel: the widest cell (`999.999`) fits its column and the panel, every extra cell has its own place and fits it, and the rows, with the extras row, fit the panel height.
 
 These tests estimate text width from Arial advance widths, not a browser, so a real print is still the proof. A stone weight of 1000 g or more does not fit its cell and is cut at the panel edge.
 
@@ -158,7 +157,7 @@ Checklist, with a real scanner:
 - [ ] Confirm no price appears on any label.
 - [ ] Fold: the label folds on the line between the panels, and no text or bar crosses it.
 - [ ] Tail: the tail strip is where the config puts it (side, length, thickness, height) and nothing is cut off the page.
-- [ ] Measure, against the config: the barcode box, the three vertical top lines (3.6 mm apart), the logo and the vertical stone lines (2.2 mm apart). The wording reads vertically and the barcode is not turned.
+- [ ] Measure, against the config: the barcode box, the three top rows (3.6 mm pitch), the logo, the stone rows (3.2 mm pitch) and the right column (56 percent of the panel width).
 - [ ] Legibility: the item code (2.8 mm type) and the stone cells (1.7 mm, about 4.8 pt) read clearly on the sticker.
 - [ ] Die-cut alignment: each panel sits inside its die-cut shape with even margins, across a run of 20 labels.
 - [ ] Zero style: zero weights read `.000` as on the old tag, or `0.000` if the owner changes it.
@@ -199,12 +198,12 @@ Weights print with 3 decimals, rounded half up from the 4 stored. Zero prints `.
 Open points to settle:
 - The barcode: tags in the current format encode as 8 digits in Code 128 C and fit. A tag with no digits-only form (older `TAG-NNNN`, hand-typed) encodes in full in Code 128 B and does not fit the box (section 7). A counter past 9999 (9 digits) does not fit either
 - The barcode box is 25 mm wide (measured bars were 18 mm) and leaves 0.2 mm to spare for 8 digits: check on a real print
-- The vertical wording is small (1.75 to 1.8 mm type, about 5 pt) so `GW: 100000.000` and `TAG-MMYY-NNNN` fit the 13.6 mm line under the barcode; check legibility on a test print
+- The item code text is 2.8 mm type, smaller than the measured 3.35 mm, so `TAG-MMYY-NNNN` fits beside the logo
 - Whether Kundan weight is deducted from the gross like other stone weights (it is today)
 - The panel sizes, the zero neck, the tail (27 x 2 mm, centred), the barcode box, the text rows, the stone columns and the logo are from a photo (about +-1 mm); confirm with a caliper. The top margin of the rows, the logo's margins and the stone font are working values
 - Whether the tail is part of the printed sticker or blank, and whether the driver paper is 30 x 40 mm (57 mm wide with the tail)
 - Stone cells print up to `999.999` g; heavier is cut at the panel edge
-- The stone font is small (1.7 mm, about 4.8 pt) so twelve vertical lines fit across the 30 mm panel; check legibility on a test print
+- The stone font is small (1.7 mm, about 4.8 pt, so `WS/AD: 999.999` fits its 13.2 mm column); check legibility on a test print
 - The driver paper (roll) width for `paper.widthMm`; until it is set the tag cannot move right
 - The label stock
 - The logo file
