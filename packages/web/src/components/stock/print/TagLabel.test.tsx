@@ -76,7 +76,7 @@ describe('TagLabel', () => {
   it('places the three text rows at the row pitch, from the left the config gives', () => {
     const html = render(data({ tagNo: 'TAG-0526-0001' }));
     const { leftMm, rowPitchMm } = TAG_CONFIG.topText;
-    for (const [row, text] of [[0, 'GW: 48.650'], [1, 'NW: 41.590'], [2, 'TAG-0526-0001']] as const) {
+    for (const [row, text] of [[0, 'GW:48.650'], [1, 'NW:41.590'], [2, 'TAG-0526-0001']] as const) {
       expect(html).toContain(`position:absolute;left:${leftMm}mm;top:${Number(topRowTopMm(TAG_CONFIG, row).toFixed(4))}mm;height:${rowPitchMm}mm`);
       expect(html).toContain(`>${text}<`);
     }
@@ -84,13 +84,13 @@ describe('TagLabel', () => {
   it('shows gross and net weight with three decimals', () => {
     const html = render(data());
     const { gross, net } = TAG_CONFIG.weightLabels;
-    expect(html).toContain(`>${gross}: 48.650<`);
-    expect(html).toContain(`>${net}: 41.590<`);
+    expect(html).toContain(`>${gross}:48.650<`);
+    expect(html).toContain(`>${net}:41.590<`);
   });
   it('prints the weight abbreviations the config gives', () => {
     const html = render(data(), { ...TAG_CONFIG, weightLabels: { gross: 'G.Wt', net: 'N.Wt' } });
-    expect(html).toContain('>G.Wt: 48.650<');
-    expect(html).toContain('>N.Wt: 41.590<');
+    expect(html).toContain('>G.Wt:48.650<');
+    expect(html).toContain('>N.Wt:41.590<');
   });
   it('places the stone cells in two columns at the row pitch, the right one at the config percent', () => {
     const html = render(data());
@@ -102,15 +102,15 @@ describe('TagLabel', () => {
   });
   it('puts SW KW PW BW EW down the left and RW WS/AD CW down the right, in rows', () => {
     const html = render(data({ stones: [] }));
-    const order = ['SW', 'KW', 'PW', 'BW', 'EW'].map((abbr) => html.indexOf(`>${abbr}: .000<`));
+    const order = ['SW', 'KW', 'PW', 'BW', 'EW'].map((abbr) => html.indexOf(`>${abbr}:.000<`));
     expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true);
-    expect(html.indexOf('>RW: .000<')).toBeGreaterThan(order[4]);
-    expect(html.indexOf('>WS/AD: .000<')).toBeLessThan(html.indexOf('>CW: .000<'));
+    expect(html.indexOf('>RW:.000<')).toBeGreaterThan(order[4]);
+    expect(html.indexOf('>WS/AD:.000<')).toBeLessThan(html.indexOf('>CW:.000<'));
   });
   it('shows the eight fixed stone cells, zero as .000', () => {
     const html = render(data({ stones: [] }));
-    for (const abbr of ['SW', 'KW', 'PW', 'BW', 'EW', 'RW', 'WS/AD', 'CW']) expect(html).toContain(`>${abbr}: .000<`);
-    expect(render(data())).toContain('>SW: 7.060<');
+    for (const abbr of ['SW', 'KW', 'PW', 'BW', 'EW', 'RW', 'WS/AD', 'CW']) expect(html).toContain(`>${abbr}:.000<`);
+    expect(render(data())).toContain('>SW:7.060<');
   });
   it('shows the extra cells only when they are not zero', () => {
     const plain = render(data());
@@ -124,8 +124,8 @@ describe('TagLabel', () => {
         ],
       }),
     );
-    expect(html).toContain('>LS: 1.200<');
-    expect(html).toContain('>SS: 0.500<');
+    expect(html).toContain('>LS:1.200<');
+    expect(html).toContain('>SS:0.500<');
     expect(html).not.toContain('LSB:');
   });
   it('prints all four extra cells at their own places when every one is not zero', () => {
@@ -139,7 +139,7 @@ describe('TagLabel', () => {
         ],
       }),
     );
-    for (const abbr of ['LS', 'LSB', 'SS', 'Un wt']) expect(html).toContain(`>${abbr}: 999.999<`);
+    for (const abbr of ['LS', 'LSB', 'SS', 'Un wt']) expect(html).toContain(`>${abbr}:999.999<`);
     const tops = new Set(extraSlots(TAG_CONFIG).map((slot) => `${slot.column}${slot.row}`));
     expect(tops.size).toBe(4);
   });
@@ -152,11 +152,11 @@ describe('TagLabel', () => {
         ],
       }),
     );
-    expect(html).toContain('>KW: 2.500<');
-    expect(html).toContain('>Un wt: 0.750<');
+    expect(html).toContain('>KW:2.500<');
+    expect(html).toContain('>Un wt:0.750<');
     expect(render(data({ stones: [{ type: 'Uncut', weightG: '0.0000' }] }))).not.toContain('Un wt:');
     // Uncut is no longer KW.
-    expect(render(data({ stones: [{ type: 'Uncut', weightG: '0.7500' }] }))).toContain('>KW: .000<');
+    expect(render(data({ stones: [{ type: 'Uncut', weightG: '0.7500' }] }))).toContain('>KW:.000<');
   });
   it('never prints a stone type that is not in the config', () => {
     const html = render(data({ stones: [{ type: 'Kemp', weightG: '3.3330' }] }));

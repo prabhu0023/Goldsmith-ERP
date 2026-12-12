@@ -56,13 +56,10 @@ describe('tagPrintCss', () => {
     const turned = { ...TAG_CONFIG, rotation: 90 as const, gapMm: 3 };
     expect(tagPrintCss(turned)).toContain(`size: ${labelHeightMm(TAG_CONFIG) + 3}mm ${labelWidthMm(TAG_CONFIG)}mm`);
   });
-  it('prints on a horizontal page by default, 40 wide x 30 tall, with the tag turned to read vertically', () => {
-    expect(TAG_CONFIG.rotation).toBe(270);
-    expect(tagPrintCss()).toContain('size: 40mm 30mm');
-    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('transform:translateY(30mm) rotate(-90deg)');
-    const upright = { ...TAG_CONFIG, rotation: 0 as const };
-    expect(tagPrintCss(upright)).toContain('size: 30mm 40mm');
-    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={upright} />)).not.toContain('rotate(');
+  it("prints upright by default, 30 wide x 40 tall like the owner's tag, with nothing turned", () => {
+    expect(TAG_CONFIG.rotation).toBe(0);
+    expect(tagPrintCss()).toContain('size: 30mm 40mm');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).not.toContain('rotate(');
   });
   it('can turn the page a quarter turn: 40 wide x 30 tall, with the label rotated onto it', () => {
     const turned = { ...TAG_CONFIG, rotation: 90 as const };
@@ -89,7 +86,7 @@ describe('tagPrintCss', () => {
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={turnedWide} />)).toContain('margin-left:10mm');
   });
   it('leaves no page margin, so the browser has no room for a date, time or address header', () => {
-    expect(tagPrintCss()).toContain('@page { size: 40mm 30mm; margin: 0; }');
+    expect(tagPrintCss()).toContain('@page { size: 30mm 40mm; margin: 0; }');
   });
   it('makes the page wide enough for the tail, whether it is printed or reserved blank', () => {
     const { tail } = TAG_CONFIG;
@@ -206,8 +203,8 @@ describe('fit: barcode', () => {
 });
 describe('fit: top panel', () => {
   const rowBottom = (row: number) => topRowTopMm(TAG_CONFIG, row) + topText.rowPitchMm;
-  it('sets the measured type: cap height about 2.4 mm in a line pitch of about 3.6 mm', () => {
-    expect(fontMm.weights * 0.716).toBeCloseTo(2.4, 1);
+  it("sets the type measured on the owner's tag: cap height about 1.9 mm in a line pitch of about 3.6 mm", () => {
+    expect(fontMm.weights * 0.716).toBeCloseTo(1.9, 1);
     expect(topText.rowPitchMm).toBe(3.6);
     expect(topText.rowPitchMm).toBeGreaterThan(fontMm.weights * 0.716);
   });
@@ -216,7 +213,7 @@ describe('fit: top panel', () => {
     expect(rowBottom(2)).toBeLessThanOrEqual(topPanel.heightMm);
   });
   it('fits the widest gross and net lines inside the panel', () => {
-    for (const line of [`${weightLabels.gross}: ${WORST_CASE_TEXT.weight}`, `${weightLabels.net}: ${WORST_CASE_TEXT.weight}`]) {
+    for (const line of [`${weightLabels.gross}${TAG_CONFIG.separator}${WORST_CASE_TEXT.weight}`, `${weightLabels.net}${TAG_CONFIG.separator}${WORST_CASE_TEXT.weight}`]) {
       expect(topText.leftMm + estimateTextWidthMm(line, fontMm.weights), line).toBeLessThanOrEqual(topPanel.widthMm);
     }
   });
@@ -245,12 +242,12 @@ describe('fit: bottom panel', () => {
   const worst = WORST_CASE_TEXT.stone;
   const fixed = TAG_CONFIG.stoneFields.filter((f) => f.column !== 'extra');
   const extras = TAG_CONFIG.stoneFields.filter((f) => f.column === 'extra');
-  it('puts the right column at 56 percent of the panel and the rows 3.2 mm apart', () => {
-    expect(TAG_CONFIG.stones.rightColumnPct).toBe(56);
-    expect(TAG_CONFIG.stones.rowPitchMm).toBe(3.2);
-    expect(TAG_CONFIG.stones.leftMm).toBe(2);
-    expect(stoneCellBoxMm(TAG_CONFIG, 'right', 0).leftMm).toBeCloseTo(0.56 * bottomPanel.widthMm, 6);
-    expect(stoneCellBoxMm(TAG_CONFIG, 'left', 1).topMm - stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm).toBeCloseTo(3.2, 6);
+  it("puts the right column at 47 percent of the panel and the rows 3.1 mm apart, as on the owner's tag", () => {
+    expect(TAG_CONFIG.stones.rightColumnPct).toBe(47);
+    expect(TAG_CONFIG.stones.rowPitchMm).toBe(3.1);
+    expect(TAG_CONFIG.stones.leftMm).toBe(1);
+    expect(stoneCellBoxMm(TAG_CONFIG, 'right', 0).leftMm).toBeCloseTo(0.47 * bottomPanel.widthMm, 6);
+    expect(stoneCellBoxMm(TAG_CONFIG, 'left', 1).topMm - stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm).toBeCloseTo(3.1, 6);
   });
   it('lists SW KW PW BW EW on the left and RW WS/AD CW on the right', () => {
     expect(fixed.filter((f) => f.column === 'left').map((f) => f.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW']);
@@ -260,7 +257,7 @@ describe('fit: bottom panel', () => {
     for (const f of fixed) {
       const column = f.column as 'left' | 'right';
       const box = stoneCellBoxMm(TAG_CONFIG, column, 0);
-      const width = estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones);
+      const width = estimateTextWidthMm(`${f.abbr}${TAG_CONFIG.separator}${worst}`, fontMm.stones);
       expect(width, f.abbr).toBeLessThanOrEqual(columnWidthMm(TAG_CONFIG, column));
       expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
     }
@@ -277,7 +274,7 @@ describe('fit: bottom panel', () => {
     extras.forEach((f, i) => {
       const slot = slots[i];
       const box = stoneCellBoxMm(TAG_CONFIG, slot.column, slot.row);
-      const width = estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones);
+      const width = estimateTextWidthMm(`${f.abbr}${TAG_CONFIG.separator}${worst}`, fontMm.stones);
       expect(width, f.abbr).toBeLessThanOrEqual(box.widthMm);
       expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
       expect(box.topMm + box.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm);

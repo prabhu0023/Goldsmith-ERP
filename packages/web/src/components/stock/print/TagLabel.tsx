@@ -133,7 +133,7 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
     <div
       key={cell.abbr}
       style={{ ...placed(stoneCellBoxMm(config, column, row)), ...nowrap, fontSize: mm(fontMm.stones), lineHeight: mm(stones.rowPitchMm) }}
-    >{`${cell.abbr}: ${cell.text}`}</div>
+    >{`${cell.abbr}${config.separator}${cell.text}`}</div>
   );
   const slots = extraSlots(config);
   return (
@@ -153,8 +153,8 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
       <Tail config={config} />
       <div className="tag-top" style={panelStyle(config.topPanel.widthMm, config.topPanel.heightMm, panelsLeftMm(config), 0)}>
         <Barcode data={data} config={config} />
-        {topRow(0, fontMm.weights, `${config.weightLabels.gross}: ${weight(data.grossG)}`)}
-        {topRow(1, fontMm.weights, `${config.weightLabels.net}: ${weight(data.netG)}`)}
+        {topRow(0, fontMm.weights, `${config.weightLabels.gross}${config.separator}${weight(data.grossG)}`)}
+        {topRow(1, fontMm.weights, `${config.weightLabels.net}${config.separator}${weight(data.netG)}`)}
         {topRow(2, fontMm.code, code)}
         <Logo config={config} />
       </div>

@@ -84,6 +84,8 @@ export interface TagConfig {
   fontMm: { weights: number; code: number; stones: number };
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
+  /** What goes between an abbreviation and its weight. The owner's tag prints 'GW:.000', with no space. */
+  separator: string;
   /** The top panel's three text rows (gross, net, item code), placed from the panel's left and top. */
   topText: { leftMm: number; firstRowTopMm: number; rowPitchMm: number };
   /**
@@ -155,45 +157,43 @@ export const TAG_CONFIG: TagConfig = {
     centreFromBottomMm: 10, // vertically centred on the 20 mm bottom panel (photo: about 10.5 mm)
   },
   gapMm: 0,
-  // The page is horizontal (40 wide x 30 tall) and the whole tag, barcode and wording, is turned onto
-  // it anticlockwise, so the wording reads bottom to top: the owner's choice after the 90 (clockwise,
-  // top to bottom) print. 0 sends an upright 30 x 40 page.
-  rotation: 270,
+  // Upright: the page is the tag as drawn, 30 wide x 40 tall, like the owner's tag photo. 90 or 270
+  // turn the tag a quarter turn onto a 40 x 30 page, for a printer that feeds it sideways.
+  rotation: 0,
   // The whole tag sits against the right edge of the paper. widthMm is the driver paper width: NOT KNOWN
   // yet. Set it to the roll width (for example 50); while it is null the page is the label's 30 mm.
   paper: { widthMm: null, align: 'right' },
-  // weights: MEASURED-FROM-PHOTO cap height about 2.4 mm. Arial capitals are 0.716 em tall, so the em is
-  // 2.4 / 0.716 = 3.35 mm (about 9.5 pt).
-  // code: WORKING VALUE, smaller than the measured 3.35 mm. "TAG-0526-0001" at 3.35 mm is 24 mm wide and
-  // would run into the logo; at 2.8 mm (about 7.9 pt) it is 20 mm and fits beside it.
-  // stones: WORKING VALUE (the photo gives only the row pitch). 1.7 mm (about 4.8 pt) is what lets
-  // "WS/AD: 999.999" fit the 13.6 mm right column. Check legibility on a test print.
-  fontMm: { weights: 3.35, code: 2.8, stones: 1.7 },
+  // Everything below is MEASURED-FROM-PHOTO of the owner's printed tag (A831712) against the ruler, about
+  // 7.5 px per mm, +-0.5 mm: confirm on a real print.
+  // Type: GW/NW cap height about 1.9 mm, so a 2.6 mm em (about 7.4 pt). Stone cells about 2.1 mm em.
+  // code: 2.2 mm, smaller than the old tag's, because TAG-0526-0001 (13 characters) is nearly twice as long
+  // as A831712 and must end before the pre-printed logo (17.7 mm from the left).
+  fontMm: { weights: 2.6, code: 2.2, stones: 2.1 },
   weightLabels: { gross: 'GW', net: 'NW' },
-  // MEASURED-FROM-PHOTO: three rows (GW, NW, item code) at a line pitch of about 3.6 mm, below the
-  // barcode, starting at the barcode's left edge. firstRowTopMm is a WORKING VALUE (just under the barcode).
-  topText: { leftMm: 2.5, firstRowTopMm: 5.8, rowPitchMm: 3.6 },
-  // MEASURED-FROM-PHOTO: row pitch about 3.2 mm, left padding about 2 mm, right column at about 56% of the
-  // panel width (132 of 236 px in the photo, so the right column is the other 104 px). firstRowTopMm is a
-  // WORKING VALUE: five rows plus the extras row end at 0.6 + 6 x 3.2 = 19.8 mm of the 20 mm panel.
-  stones: { leftMm: 2, rightColumnPct: 56, firstRowTopMm: 0.6, rowPitchMm: 3.2 },
+  separator: ':',
+  // Three rows (GW, NW, item code) about 3.7 mm apart, 1 mm from the left edge, the first just under the barcode.
+  topText: { leftMm: 1, firstRowTopMm: 5.8, rowPitchMm: 3.6 },
+  // Stone rows about 3.1 mm apart, 1 mm from the left edge, the right column (RW, WS/AD, CW) at 47% of
+  // the panel width. Five rows plus the extras row end at 1.25 + 6 x 3.1 = 19.85 mm of the 20 mm panel.
+  stones: { leftMm: 1, rightColumnPct: 47, firstRowTopMm: 1.25, rowPitchMm: 3.1 },
   weightDecimals: 3,
   zeroText: '.000',
-  // Barcode box. Position MEASURED-FROM-PHOTO (2.5 mm from the top and left), height 3 mm measured.
+  // Barcode box. The bars start about 2.5 mm from the top and left, MEASURED-FROM-PHOTO, 3 mm tall. The box
+  // starts at the panel's left edge so its 2.5 mm quiet zone puts the bars there.
   // The measured bars were about 18 mm wide, but an 8-digit Code 128 C code is 79 modules: 19.8 mm of bars
   // plus 2 x 2.5 mm of quiet zone is 24.8 mm at 0.25 mm per module. The box is therefore widened to 25 mm
-  // (WORKING VALUE) and still ends 27.5 mm from the panel's left edge, inside the 30 mm panel.
+  // (WORKING VALUE) and ends 25 mm from the panel's left edge, inside the 30 mm panel.
   // DPI 203 is confirmed by the owner; a 2-dot module is 0.25 mm.
-  barcode: { leftMm: 2.5, topMm: 2.5, widthMm: 25, heightMm: 3, dpi: 203, moduleDots: MIN_MODULE_DOTS, quietModules: 10 },
+  barcode: { leftMm: 0, topMm: 2.3, widthMm: 25, heightMm: 3, dpi: 203, moduleDots: MIN_MODULE_DOTS, quietModules: 10 },
   itemCodeOf: (d) => d.tagNo,
   barcodeOf: (d) => {
     const digits = tagDigitsOnly(d.tagNo);
     return digits === null ? { value: d.tagNo, subset: 'B' } : { value: digits, subset: 'C' };
   },
-  // Logo size MEASURED-FROM-PHOTO (about 4.5 x 6 mm, bottom right of the top panel); its distance from
-  // the right and bottom edges is a WORKING VALUE. The bottom margin puts the logo's top at the end of
-  // the net-weight row.
-  logo: { imagePath: null, text: 'JD', widthMm: 4.5, heightMm: 6, fontMm: 3, rightMm: 1.5, bottomMm: 1 },
+  // The JD logo is PRE-PRINTED on the label stock: the app prints nothing there (imagePath null). Its place,
+  // MEASURED-FROM-PHOTO, is about 17.7 mm from the left and 13.5 mm from the top, about 4.5 x 6 mm; the
+  // fit tests keep the item code clear of it.
+  logo: { imagePath: null, text: 'JD', widthMm: 4.5, heightMm: 6, fontMm: 3, rightMm: 7.8, bottomMm: 0.5 },
   // KW is KUNDAN weight (the owner confirmed). Un wt is the uncut weight, a Kundan-only cell that
   // prints only when it is not zero. The other abbreviations are the owner's old-tag list: S.Wt,
   // P.Wt, B.Wt, E.Wt, R.Wt, W.S/A.D, C.Wt, L.S.Wt, L.B.Wt, special stones.
