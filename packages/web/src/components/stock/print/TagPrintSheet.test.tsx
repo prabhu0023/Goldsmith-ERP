@@ -221,9 +221,9 @@ describe('fit: barcode', () => {
 });
 describe('fit: top panel', () => {
   const rowBottom = (row: number) => topRowTopMm(TAG_CONFIG, row) + topText.rowPitchMm;
-  it("sets the type measured on the owner's tag: cap height about 1.9 mm in a line pitch of about 3.6 mm", () => {
-    expect(fontMm.weights * 0.716).toBeCloseTo(1.9, 1);
-    expect(topText.rowPitchMm).toBe(3.6);
+  it("sets the type one point smaller than the owner's tag (2.6 mm em) and the rows 3.2 mm apart", () => {
+    expect(2.6 - fontMm.weights).toBeCloseTo(0.35, 2);
+    expect(topText.rowPitchMm).toBe(3.2);
     expect(topText.rowPitchMm).toBeGreaterThan(fontMm.weights * 0.716);
   });
   it('keeps the three rows under the barcode and inside the panel', () => {
@@ -250,22 +250,22 @@ describe('fit: top panel', () => {
       expect(topText.leftMm + estimateTextWidthMm(text, fontMm.code), tag).toBeLessThanOrEqual(box.leftMm - 0.5);
     }
   });
-  it('would run into the logo at the full measured type size: the reason the code font is smaller', () => {
+  it("would run into the logo at the old tag's 2.6 mm type: the reason the code font is smaller", () => {
     const text = TAG_CONFIG.itemCodeOf({ tagNo: SAMPLE_TAGS[0] });
     expect(fontMm.code).toBeLessThan(fontMm.weights);
-    expect(topText.leftMm + estimateTextWidthMm(text, fontMm.weights)).toBeGreaterThan(logoBoxMm(TAG_CONFIG).leftMm);
+    expect(topText.leftMm + estimateTextWidthMm(text, 2.6)).toBeGreaterThan(logoBoxMm(TAG_CONFIG).leftMm);
   });
 });
 describe('fit: bottom panel', () => {
   const worst = WORST_CASE_TEXT.stone;
   const fixed = TAG_CONFIG.stoneFields.filter((f) => f.column !== 'extra');
   const extras = TAG_CONFIG.stoneFields.filter((f) => f.column === 'extra');
-  it("puts the right column at 47 percent of the panel and the rows 3.1 mm apart, as on the owner's tag", () => {
+  it("puts the right column at 47 percent of the panel, as on the owner's tag, and the rows 2.8 mm apart", () => {
     expect(TAG_CONFIG.stones.rightColumnPct).toBe(47);
-    expect(TAG_CONFIG.stones.rowPitchMm).toBe(3.1);
+    expect(TAG_CONFIG.stones.rowPitchMm).toBe(2.8);
     expect(TAG_CONFIG.stones.leftMm).toBe(1);
     expect(stoneCellBoxMm(TAG_CONFIG, 'right', 0).leftMm).toBeCloseTo(0.47 * bottomPanel.widthMm, 6);
-    expect(stoneCellBoxMm(TAG_CONFIG, 'left', 1).topMm - stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm).toBeCloseTo(3.1, 6);
+    expect(stoneCellBoxMm(TAG_CONFIG, 'left', 1).topMm - stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm).toBeCloseTo(2.8, 6);
   });
   it('lists SW KW PW BW EW on the left and RW WS/AD CW on the right', () => {
     expect(fixed.filter((f) => f.column === 'left').map((f) => f.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW']);
@@ -297,6 +297,10 @@ describe('fit: bottom panel', () => {
       expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
       expect(box.topMm + box.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm);
     });
+  });
+  it('ends the EW row, the last fixed one, 35 mm from the top of the tag', () => {
+    const ew = stoneCellBoxMm(TAG_CONFIG, 'left', 4);
+    expect(topPanel.heightMm + TAG_CONFIG.neckMm + ew.topMm + ew.heightMm).toBeCloseTo(35, 6);
   });
   it('keeps every row, with the extras row, inside the panel height', () => {
     expect(stoneContentBottomMm(TAG_CONFIG)).toBeLessThanOrEqual(bottomPanel.heightMm);

@@ -170,17 +170,20 @@ export const TAG_CONFIG: TagConfig = {
   paper: { widthMm: 'driver', align: 'right', edgeMm: 0 },
   // Everything below is MEASURED-FROM-PHOTO of the owner's printed tag (A831712) against the ruler, about
   // 7.5 px per mm, +-0.5 mm: confirm on a real print.
-  // Type: GW/NW cap height about 1.9 mm, so a 2.6 mm em (about 7.4 pt). Stone cells about 2.1 mm em.
-  // code: 2.2 mm, smaller than the old tag's, because TAG-0526-0001 (13 characters) is nearly twice as long
+  // Type: one point (0.35 mm) smaller than the old tag's (GW/NW 2.6 mm em, stones 2.1 mm), the owner's
+  // choice after EW ran onto a second page: GW/NW 2.25 mm (about 6.4 pt), stones 1.75 mm (about 5 pt).
+  // code: 1.85 mm, smaller than the old tag's, because TAG-0526-0001 (13 characters) is nearly twice as long
   // as A831712 and must end before the pre-printed logo (17.7 mm from the left).
-  fontMm: { weights: 2.6, code: 2.2, stones: 2.1 },
+  fontMm: { weights: 2.25, code: 1.85, stones: 1.75 },
   weightLabels: { gross: 'GW', net: 'NW' },
   separator: ':',
-  // Three rows (GW, NW, item code) about 3.7 mm apart, 1 mm from the left edge, the first just under the barcode.
-  topText: { leftMm: 1, firstRowTopMm: 5.8, rowPitchMm: 3.6 },
-  // Stone rows about 3.1 mm apart, 1 mm from the left edge, the right column (RW, WS/AD, CW) at 47% of
-  // the panel width. Five rows plus the extras row end at 1.25 + 6 x 3.1 = 19.85 mm of the 20 mm panel.
-  stones: { leftMm: 1, rightColumnPct: 47, firstRowTopMm: 1.25, rowPitchMm: 3.1 },
+  // Three rows (GW, NW, item code), 1 mm from the left edge, the first just under the barcode. The rows are
+  // 3.2 mm apart (the old tag: about 3.7) to follow the smaller type.
+  topText: { leftMm: 1, firstRowTopMm: 5.8, rowPitchMm: 3.2 },
+  // Stone rows 2.8 mm apart (the old tag: about 3.1) to follow the smaller type, 1 mm from the left edge, the
+  // right column (RW, WS/AD, CW) at 47% of the panel width. EW, the fifth row, ends 1 + 5 x 2.8 = 15 mm into
+  // the bottom panel, 35 mm from the tag's top; with the extras row the panel's content ends at 17.8 mm.
+  stones: { leftMm: 1, rightColumnPct: 47, firstRowTopMm: 1, rowPitchMm: 2.8 },
   weightDecimals: 3,
   zeroText: '.000',
   // Barcode box. The bars start about 2.5 mm from the top and left, MEASURED-FROM-PHOTO, 3 mm tall. The box
