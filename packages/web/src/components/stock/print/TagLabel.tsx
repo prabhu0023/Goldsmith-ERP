@@ -4,20 +4,20 @@ import { code128Bars, code128CBars } from './code128';
 import {
   type BoxMm,
   bottomPanelTopMm,
-  extraSlots,
   labelHeightMm,
   labelWidthMm,
   logoBoxMm,
   moduleMm,
   panelsLeftMm,
   panelsWidthMm,
-  stoneCellBoxMm,
+  stoneLineBoxMm,
+  stoneLineOrder,
   TAG_CONFIG,
   type TagConfig,
   tailTopMm,
-  topRowTopMm,
+  topLineBoxMm,
 } from './tag-config';
-import { formatTagWeight, type StoneCell, stoneWeights } from './tag-format';
+import { formatTagWeight, stoneWeights } from './tag-format';
 /**
  * What one printed tag shows. Weights are the server's four-decimal gram strings, never floats.
  * The label has no price or value field: it is never given one.
@@ -124,18 +124,24 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
   const code = config.itemCodeOf(data);
   const weight = (g: string) => formatTagWeight(g, config.weightDecimals, config.zeroText);
   const cells = stoneWeights(data.stones, config.stoneFields, config.weightDecimals, config.zeroText);
-  const topRow = (row: number, size: number, text: string) => (
-    <div style={{ ...placed({ leftMm: topText.leftMm, topMm: topRowTopMm(config, row), heightMm: topText.rowPitchMm }), ...nowrap, fontSize: mm(size), lineHeight: mm(topText.rowPitchMm) }}>
+  const byAbbr = new Map([...cells.left, ...cells.right, ...cells.extra].map((cell) => [cell.abbr, cell.text]));
+  // A vertical line: the text runs down its strip ('down'), or turned half round to run up it ('up').
+  const line = (key: string, box: BoxMm, size: number, pitch: number, text: string) => (
+    <div
+      key={key}
+      className="tag-line"
+      style={{
+        ...placed(box),
+        ...nowrap,
+        writingMode: 'vertical-rl',
+        ...(config.textDirection === 'up' ? { transform: 'rotate(180deg)' } : {}),
+        fontSize: mm(size),
+        lineHeight: mm(pitch),
+      }}
+    >
       {text}
     </div>
   );
-  const stoneCell = (cell: StoneCell, column: 'left' | 'right', row: number) => (
-    <div
-      key={cell.abbr}
-      style={{ ...placed(stoneCellBoxMm(config, column, row)), ...nowrap, fontSize: mm(fontMm.stones), lineHeight: mm(stones.rowPitchMm) }}
-    >{`${cell.abbr}: ${cell.text}`}</div>
-  );
-  const slots = extraSlots(config);
   return (
     <div
       className="tag-label"
@@ -153,15 +159,16 @@ export function TagLabel({ data, config = TAG_CONFIG }: { data: TagLabelData; co
       <Tail config={config} />
       <div className="tag-top" style={panelStyle(config.topPanel.widthMm, config.topPanel.heightMm, panelsLeftMm(config), 0)}>
         <Barcode data={data} config={config} />
-        {topRow(0, fontMm.weights, `${config.weightLabels.gross}: ${weight(data.grossG)}`)}
-        {topRow(1, fontMm.weights, `${config.weightLabels.net}: ${weight(data.netG)}`)}
-        {topRow(2, fontMm.code, code)}
+        {line('gross', topLineBoxMm(config, 0), fontMm.weights, topText.pitchMm, `${config.weightLabels.gross}: ${weight(data.grossG)}`)}
+        {line('net', topLineBoxMm(config, 1), fontMm.weights, topText.pitchMm, `${config.weightLabels.net}: ${weight(data.netG)}`)}
+        {line('code', topLineBoxMm(config, 2), fontMm.code, topText.pitchMm, code)}
         <Logo config={config} />
       </div>
       <div className="tag-bottom" style={panelStyle(config.bottomPanel.widthMm, config.bottomPanel.heightMm, panelsLeftMm(config), bottomPanelTopMm(config))}>
-        {cells.left.map((cell, row) => stoneCell(cell, 'left', row))}
-        {cells.right.map((cell, row) => stoneCell(cell, 'right', row))}
-        {cells.extra.slice(0, slots.length).map((cell, i) => stoneCell(cell, slots[i].column, slots[i].row))}
+        {stoneLineOrder(config).map((field, i) => {
+          const text = byAbbr.get(field.abbr);
+          return text === undefined ? null : line(field.abbr, stoneLineBoxMm(config, i), fontMm.stones, stones.pitchMm, `${field.abbr}: ${text}`);
+        })}
       </div>
     </div>
   );

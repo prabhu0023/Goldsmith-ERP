@@ -8,9 +8,7 @@ import {
   bottomPanelTopMm,
   code128CModules,
   code128Modules,
-  columnWidthMm,
   estimateTextWidthMm,
-  extraSlots,
   labelHeightMm,
   labelWidthMm,
   logoBoxMm,
@@ -20,11 +18,11 @@ import {
   pageHeightMm,
   pageWidthMm,
   panelsLeftMm,
-  stoneCellBoxMm,
-  stoneContentBottomMm,
+  stoneLineBoxMm,
+  stoneLineOrder,
   TAG_CONFIG,
   tailTopMm,
-  topRowTopMm,
+  topLineBoxMm,
   WORST_CASE_TEXT,
 } from './tag-config';
 const label = (tagNo: string): TagLabelData => ({ tagNo, grossG: '10.0000', netG: '9.0000', stones: [] });
@@ -57,9 +55,9 @@ describe('tagPrintCss', () => {
     expect(tagPrintCss(turned)).toContain(`size: ${labelHeightMm(TAG_CONFIG) + 3}mm ${labelWidthMm(TAG_CONFIG)}mm`);
   });
   it('prints on a horizontal page by default, 40 wide x 30 tall, with the tag turned to read vertically', () => {
-    expect(TAG_CONFIG.rotation).toBe(270);
+    expect(TAG_CONFIG.rotation).toBe(90);
     expect(tagPrintCss()).toContain('size: 40mm 30mm');
-    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('transform:translateY(30mm) rotate(-90deg)');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('transform:translateX(40mm) rotate(90deg)');
     const upright = { ...TAG_CONFIG, rotation: 0 as const };
     expect(tagPrintCss(upright)).toContain('size: 30mm 40mm');
     expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={upright} />)).not.toContain('rotate(');
@@ -155,7 +153,7 @@ describe('fit: barcode', () => {
   });
   it('lies inside the top panel and above the text rows', () => {
     expect(box.leftMm + box.widthMm).toBeLessThanOrEqual(topPanel.widthMm);
-    expect(box.topMm + box.heightMm).toBeLessThanOrEqual(topText.firstRowTopMm + EPS);
+    expect(box.topMm + box.heightMm).toBeLessThanOrEqual(topText.topMm + EPS);
   });
   it('counts modules the way the encoders do', () => {
     for (const code of ['A831712', 'TAG-9101', 'TAG-0526-0001']) expect(code128Modules(code.length)).toBe(code128Bars(code).modules);
@@ -205,86 +203,59 @@ describe('fit: barcode', () => {
   });
 });
 describe('fit: top panel', () => {
-  const rowBottom = (row: number) => topRowTopMm(TAG_CONFIG, row) + topText.rowPitchMm;
-  it('sets the measured type: cap height about 2.4 mm in a line pitch of about 3.6 mm', () => {
-    expect(fontMm.weights * 0.716).toBeCloseTo(2.4, 1);
-    expect(topText.rowPitchMm).toBe(3.6);
-    expect(topText.rowPitchMm).toBeGreaterThan(fontMm.weights * 0.716);
+  const boxes = [0, 1, 2].map((i) => topLineBoxMm(TAG_CONFIG, i));
+  it('turns every line to read vertically, the measured 3.6 mm apart', () => {
+    expect(['down', 'up']).toContain(TAG_CONFIG.textDirection);
+    expect(topText.pitchMm).toBe(3.6);
+    expect(boxes[1].leftMm - boxes[0].leftMm).toBeCloseTo(3.6, 6);
   });
-  it('keeps the three rows under the barcode and inside the panel', () => {
-    expect(topRowTopMm(TAG_CONFIG, 0)).toBeGreaterThanOrEqual(barcode.topMm + barcode.heightMm);
-    expect(rowBottom(2)).toBeLessThanOrEqual(topPanel.heightMm);
+  it('keeps the three lines under the barcode and inside the panel', () => {
+    for (const b of boxes) {
+      expect(b.topMm).toBeGreaterThanOrEqual(barcode.topMm + barcode.heightMm);
+      expect(b.topMm + b.heightMm).toBeLessThanOrEqual(topPanel.heightMm + EPS);
+      expect(b.leftMm).toBeGreaterThanOrEqual(0);
+      expect(b.leftMm + b.widthMm).toBeLessThanOrEqual(topPanel.widthMm);
+    }
   });
-  it('fits the widest gross and net lines inside the panel', () => {
+  it('fits the widest gross and net lines along their strip', () => {
     for (const line of [`${weightLabels.gross}: ${WORST_CASE_TEXT.weight}`, `${weightLabels.net}: ${WORST_CASE_TEXT.weight}`]) {
-      expect(topText.leftMm + estimateTextWidthMm(line, fontMm.weights), line).toBeLessThanOrEqual(topPanel.widthMm);
+      expect(estimateTextWidthMm(line, fontMm.weights), line).toBeLessThanOrEqual(topText.lengthMm);
     }
   });
-  it('keeps the logo inside the panel, below the net row, at its size', () => {
-    const box = logoBoxMm(TAG_CONFIG);
-    expect(box.leftMm).toBeGreaterThanOrEqual(0);
-    expect(box.leftMm + box.widthMm).toBeLessThanOrEqual(topPanel.widthMm + EPS);
-    expect(box.topMm + box.heightMm).toBeLessThanOrEqual(topPanel.heightMm + EPS);
-    expect(box.topMm).toBeGreaterThanOrEqual(rowBottom(1) - EPS);
-    expect([logo.widthMm, logo.heightMm]).toEqual([4.5, 6]);
-  });
-  it('fits the item code beside the logo for every current-format tag', () => {
-    const box = logoBoxMm(TAG_CONFIG);
+  it('fits the item code along its strip for every current-format tag', () => {
     for (const tag of SAMPLE_TAGS) {
-      const text = TAG_CONFIG.itemCodeOf({ tagNo: tag });
-      expect(topText.leftMm + estimateTextWidthMm(text, fontMm.code), tag).toBeLessThanOrEqual(box.leftMm - 0.5);
+      expect(estimateTextWidthMm(TAG_CONFIG.itemCodeOf({ tagNo: tag }), fontMm.code), tag).toBeLessThanOrEqual(topText.lengthMm);
     }
   });
-  it('would run into the logo at the full measured type size: the reason the code font is smaller', () => {
-    const text = TAG_CONFIG.itemCodeOf({ tagNo: SAMPLE_TAGS[0] });
-    expect(fontMm.code).toBeLessThan(fontMm.weights);
-    expect(topText.leftMm + estimateTextWidthMm(text, fontMm.weights)).toBeGreaterThan(logoBoxMm(TAG_CONFIG).leftMm);
+  it('keeps each line strip as wide as its type, so neighbouring lines do not touch', () => {
+    expect(topText.pitchMm).toBeGreaterThanOrEqual(Math.max(fontMm.weights, fontMm.code));
+  });
+  it('keeps the logo inside the panel, clear of the lines, at its size', () => {
+    const box = logoBoxMm(TAG_CONFIG);
+    expect(box.leftMm).toBeGreaterThanOrEqual(boxes[2].leftMm + boxes[2].widthMm);
+    expect(box.leftMm + box.widthMm).toBeLessThanOrEqual(topPanel.widthMm + EPS);
+    expect(box.topMm).toBeGreaterThanOrEqual(barcode.topMm + barcode.heightMm);
+    expect(box.topMm + box.heightMm).toBeLessThanOrEqual(topPanel.heightMm + EPS);
+    expect([logo.widthMm, logo.heightMm]).toEqual([4.5, 6]);
   });
 });
 describe('fit: bottom panel', () => {
   const worst = WORST_CASE_TEXT.stone;
-  const fixed = TAG_CONFIG.stoneFields.filter((f) => f.column !== 'extra');
-  const extras = TAG_CONFIG.stoneFields.filter((f) => f.column === 'extra');
-  it('puts the right column at 56 percent of the panel and the rows 3.2 mm apart', () => {
-    expect(TAG_CONFIG.stones.rightColumnPct).toBe(56);
-    expect(TAG_CONFIG.stones.rowPitchMm).toBe(3.2);
-    expect(TAG_CONFIG.stones.leftMm).toBe(2);
-    expect(stoneCellBoxMm(TAG_CONFIG, 'right', 0).leftMm).toBeCloseTo(0.56 * bottomPanel.widthMm, 6);
-    expect(stoneCellBoxMm(TAG_CONFIG, 'left', 1).topMm - stoneCellBoxMm(TAG_CONFIG, 'left', 0).topMm).toBeCloseTo(3.2, 6);
+  const order = stoneLineOrder(TAG_CONFIG);
+  it('prints SW KW PW BW EW, then RW WS/AD CW, then the extras, left to right', () => {
+    expect(order.map((f) => f.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW', 'RW', 'WS/AD', 'CW', 'LS', 'LSB', 'SS', 'Un wt']);
   });
-  it('lists SW KW PW BW EW on the left and RW WS/AD CW on the right', () => {
-    expect(fixed.filter((f) => f.column === 'left').map((f) => f.abbr)).toEqual(['SW', 'KW', 'PW', 'BW', 'EW']);
-    expect(fixed.filter((f) => f.column === 'right').map((f) => f.abbr)).toEqual(['RW', 'WS/AD', 'CW']);
-  });
-  it('fits the widest cell inside its column, and so inside the panel, at 999.999', () => {
-    for (const f of fixed) {
-      const column = f.column as 'left' | 'right';
-      const box = stoneCellBoxMm(TAG_CONFIG, column, 0);
-      const width = estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones);
-      expect(width, f.abbr).toBeLessThanOrEqual(columnWidthMm(TAG_CONFIG, column));
-      expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
-    }
-  });
-  it('has a fixed place for every extra cell, so none is dropped when all are non-zero', () => {
-    const slots = extraSlots(TAG_CONFIG);
-    expect(slots.length).toBeGreaterThanOrEqual(extras.length);
-    expect(new Set(slots.map((s) => `${s.column}${s.row}`)).size).toBe(slots.length);
-    const taken = new Set(['left', 'right'].flatMap((column) => fixed.filter((f) => f.column === column).map((_, row) => `${column}${row}`)));
-    for (const slot of slots) expect(taken.has(`${slot.column}${slot.row}`), `${slot.column} ${slot.row} is taken by a fixed cell`).toBe(false);
-  });
-  it('fits each extra cell inside its slot and the panel at worst-case weight', () => {
-    const slots = extraSlots(TAG_CONFIG);
-    extras.forEach((f, i) => {
-      const slot = slots[i];
-      const box = stoneCellBoxMm(TAG_CONFIG, slot.column, slot.row);
-      const width = estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones);
-      expect(width, f.abbr).toBeLessThanOrEqual(box.widthMm);
-      expect(box.leftMm + width, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm);
-      expect(box.topMm + box.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm);
+  it('gives every field, extras included, its own strip inside the panel', () => {
+    order.forEach((f, i) => {
+      const b = stoneLineBoxMm(TAG_CONFIG, i);
+      expect(b.leftMm, f.abbr).toBeGreaterThanOrEqual(0);
+      expect(b.leftMm + b.widthMm, f.abbr).toBeLessThanOrEqual(bottomPanel.widthMm + EPS);
+      expect(b.topMm, f.abbr).toBeGreaterThanOrEqual(0);
+      expect(b.topMm + b.heightMm, f.abbr).toBeLessThanOrEqual(bottomPanel.heightMm + EPS);
     });
+    expect(TAG_CONFIG.stones.pitchMm).toBeGreaterThanOrEqual(fontMm.stones);
   });
-  it('keeps every row, with the extras row, inside the panel height', () => {
-    expect(stoneContentBottomMm(TAG_CONFIG)).toBeLessThanOrEqual(bottomPanel.heightMm);
-    expect(extras.map((f) => f.abbr)).toEqual(['LS', 'LSB', 'SS', 'Un wt']);
+  it('fits every cell along its strip at worst-case weight 999.999', () => {
+    for (const f of order) expect(estimateTextWidthMm(`${f.abbr}: ${worst}`, fontMm.stones), f.abbr).toBeLessThanOrEqual(TAG_CONFIG.stones.lengthMm);
   });
 });
