@@ -54,10 +54,11 @@ describe('tagPrintCss', () => {
   });
   it('makes the page wide enough for the tail, whether it is printed or reserved blank', () => {
     const { tail } = TAG_CONFIG;
-    const wide = labelWidthMm(TAG_CONFIG);
+    const on = { ...TAG_CONFIG, tail: { ...tail, enabled: true } };
+    const wide = labelWidthMm(on);
     expect(wide).toBe(Math.max(topPanel.widthMm, bottomPanel.widthMm) + tail.lengthMm);
     for (const printed of [true, false]) {
-      expect(tagPrintCss({ ...TAG_CONFIG, tail: { ...tail, enabled: true, printed } })).toContain(`size: ${wide}mm `);
+      expect(tagPrintCss({ ...on, tail: { ...on.tail, printed } })).toContain(`size: ${wide}mm `);
     }
     const none = { ...TAG_CONFIG, tail: { ...tail, enabled: false } };
     expect(tagPrintCss(none)).toContain(`size: ${Math.max(topPanel.widthMm, bottomPanel.widthMm)}mm `);
@@ -87,16 +88,21 @@ describe('fit: panels and tail', () => {
     expect(labelHeightMm(TAG_CONFIG)).toBe(topPanel.heightMm + TAG_CONFIG.neckMm + bottomPanel.heightMm);
     expect(bottomPanelTopMm(TAG_CONFIG)).toBe(topPanel.heightMm);
   });
-  it('is the panels plus the tail wide, and the tail adds no height', () => {
-    const noTail = { ...TAG_CONFIG, tail: { ...tail, enabled: false } };
-    expect(labelWidthMm(TAG_CONFIG) - labelWidthMm(noTail)).toBe(tail.lengthMm);
-    expect(labelHeightMm(TAG_CONFIG)).toBe(labelHeightMm(noTail));
+  it('is the 30 x 40 mm label of the owner, with no width reserved for the tail', () => {
+    expect([labelWidthMm(TAG_CONFIG), labelHeightMm(TAG_CONFIG)]).toEqual([30, 40]);
+    expect(tagPrintCss()).toContain('size: 30mm 40mm');
+  });
+  it('adds the tail length to the width, and no height, when the tail is on', () => {
+    const on = { ...TAG_CONFIG, tail: { ...tail, enabled: true } };
+    expect(labelWidthMm(on) - labelWidthMm(TAG_CONFIG)).toBe(tail.lengthMm);
+    expect(labelHeightMm(on)).toBe(labelHeightMm(TAG_CONFIG));
   });
   it('keeps the tail beside the bottom panel, inside the label, and centred where the config says', () => {
+    const on = { ...TAG_CONFIG, tail: { ...tail, enabled: true } };
     expect(tailTopMm(TAG_CONFIG)).toBeGreaterThanOrEqual(bottomPanelTopMm(TAG_CONFIG));
     expect(tailTopMm(TAG_CONFIG) + tail.widthMm).toBeLessThanOrEqual(bottomPanelTopMm(TAG_CONFIG) + bottomPanel.heightMm + EPS);
     expect(labelHeightMm(TAG_CONFIG) - (tailTopMm(TAG_CONFIG) + tail.widthMm / 2)).toBeCloseTo(tail.centreFromBottomMm, 6);
-    if (tail.side === 'left') expect(panelsLeftMm(TAG_CONFIG)).toBe(tail.lengthMm);
+    if (tail.side === 'left') expect(panelsLeftMm(on)).toBe(tail.lengthMm);
   });
 });
 describe('fit: barcode', () => {

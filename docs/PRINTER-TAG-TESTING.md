@@ -6,11 +6,11 @@ How to set up and test tag printing on a Windows PC with a TVS label printer. Th
 
 - It calls the browser's `window.print()`. The person picks the printer in the print dialog.
 - There is no connector, no USB access, no TSPL or other printer language, no silent printing and no printer discovery.
-- The label is a two-panel die-cut label. The top panel is about 30 x 20 mm and the bottom panel about 31 x 21 mm, stacked directly (no neck; the line between them is a fold), about 41 mm tall in all. Everything on a panel sits at a fixed position in millimetres from the panel's top left corner, so nothing wraps or moves when a value is longer or shorter.
-  - Top panel: the barcode (box 2.5 mm from the top and left, 3 mm tall), then three text rows at a 3.6 mm line pitch: `GW:` (gross weight), `NW:` (net weight) and the item code (the full tag number, `TAG-MMYY-NNNN`), and the logo (about 4.5 x 6 mm) at the bottom right.
+- The label is a two-panel die-cut label. The label is 30 mm wide and 40 mm tall (the owner's stated size): two panels of 30 x 20 mm stacked directly (no neck; the line between them is a fold). Everything on a panel sits at a fixed position in millimetres from the panel's top left corner, so nothing wraps or moves when a value is longer or shorter.
+  - Top panel: the barcode (box 2.5 mm from the top and left, 3 mm tall), then three text rows at a 3.6 mm line pitch: `GW:` (gross weight), `NW:` (net weight) and the item code (the full tag number, `TAG-MMYY-NNNN`), and, at the bottom right, space for the logo. The logo is pre-printed on the label stock, so the app prints no logo text (no `JD`) unless `logo.imagePath` is set.
   - Bottom panel: stone weights as `ABBR: weight`, rows 3.2 mm apart, 2 mm from the left edge. Left column: SW, KW, PW, BW, EW. Right column, starting at 56 percent of the panel width: RW, WS/AD, CW. Extra cells (LS, LSB, SS, Un wt) print only when not zero, in the free right-column rows and one more row below.
   - It has no price.
-  - A thin tail strip (about 27 mm long and 2 mm wide, vertically centred on the bottom panel, 10.5 mm from its bottom edge) runs off the left edge of the bottom panel. It is the tie that attaches the tag to the piece (section 5a).
+  - A thin tail strip (about 27 mm long and 2 mm wide, vertically centred on the bottom panel) runs off the left edge of the bottom panel. It is outside the 30 x 40 mm label, so the page does not reserve width for it (`tail.enabled` is `false`). It is the tie that attaches the tag to the piece (section 5a).
 - Name, purity, HUID, size and stone count are no longer printed, because the old tag has none of them. Wax and setting pcs are not printed either (the old tag has no slot).
 - Weights print with 3 decimals, rounded half up from the 4 stored. A zero weight prints `.000`, the owner's old-tag style.
 - Chrome on Windows is the supported target. Other browsers (Firefox, Safari, Edge on other systems) are untested.
@@ -29,7 +29,7 @@ Where the buttons are:
 
 1. Install the TVS printer driver supplied for the model.
 2. Open Printers and scanners, choose the printer, then Printing preferences.
-3. Create a user-defined paper size equal to the label: width x height, where width is the wider panel plus the tail (31 + 27 = 58 mm today) and height is top panel + neck + bottom panel (20 + 0 + 21 = 41 mm today). For a continuous roll use the label plus the gap, which is width x (height + gapMm).
+3. Create a user-defined paper size equal to the label: width x height, where width is the wider panel plus the tail (30 mm today, tail off; 57 mm if the tail is turned on) and height is top panel + neck + bottom panel (20 + 0 + 20 = 40 mm today). For a continuous roll use the label plus the gap, which is width x (height + gapMm).
 4. Set the media type to match the roll: label with gaps, continuous, or black mark.
 5. Set darkness and speed. Start in the middle and adjust after a test print.
 6. After loading a roll, run the printer's media calibration or auto-sense.
@@ -53,14 +53,14 @@ If a label prints blank or shrunken, check Scale and Margins first.
 ## 4. Changing tag-config.ts after the tag size is confirmed
 
 1. Edit only `packages/web/src/components/stock/print/tag-config.ts`. The fields are:
-   - `topPanel` and `bottomPanel`: each has `widthMm` and `heightMm` (30 x 20 and 31 x 21).
+   - `topPanel` and `bottomPanel`: each has `widthMm` and `heightMm` (30 x 20 each).
    - `neckMm`: the unprinted gap between the panels (0: the line between them is a fold).
-   - `tail`: `enabled`, `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10.5). See section 5a.
+   - `tail`: `enabled` (false), `printed`, `side` (`left` or `right`), `lengthMm` (27), `widthMm` (2) and `centreFromBottomMm` (10). See section 5a.
    - `gapMm`: the spacing between labels on a continuous roll.
-   - `fontMm`: `weights` (3.35, a 2.4 mm cap height), `code` (2.8) and `stones` (1.8).
+   - `fontMm`: `weights` (3.35, a 2.4 mm cap height), `code` (2.8) and `stones` (1.7).
    - `weightLabels` (`GW` and `NW`).
    - `topText`: `leftMm` (2.5), `firstRowTopMm` (5.8) and `rowPitchMm` (3.6) of the three top rows.
-   - `stones`: `leftMm` (2), `rightColumnPct` (56), `firstRowTopMm` (1.5) and `rowPitchMm` (3.2) of the bottom panel.
+   - `stones`: `leftMm` (2), `rightColumnPct` (56), `firstRowTopMm` (0.6) and `rowPitchMm` (3.2) of the bottom panel.
    - `weightDecimals` (3) and `zeroText` (`'.000'`; set `'0.000'` to change the zero style).
    - `barcode`: the box (`leftMm`, `topMm`, `widthMm`, `heightMm`) and `dpi` (203), `moduleDots` (2) and `quietModules` (10). The box width includes the quiet zones.
    - `itemCodeOf`: the text printed on the item-code row (the full tag number).
@@ -90,14 +90,14 @@ These tests estimate text width from Arial advance widths, not a browser, so a r
 
 ## 5a. The tail strip
 
-The tail is the tie that attaches the tag to the piece. It runs off the left edge of the bottom panel, outside both panels (about 27 mm long and 2 mm wide, centred on the 21 mm bottom panel, so its middle is 10.5 mm from the panel's bottom edge). All numbers are in `tail` in `tag-config.ts`.
+The tail is the tie that attaches the tag to the piece. It runs off the left edge of the bottom panel, outside both panels (about 27 mm long and 2 mm wide, centred on the 20 mm bottom panel, so its middle is 10 mm from the panel's bottom edge). All numbers are in `tail` in `tag-config.ts`.
 
-- `enabled`: `false` means there is no tail and the page is only as wide as the panels.
+- `enabled`: `false` (today) means the page is only as wide as the panels, 30 mm. `true` adds the tail length to the page width.
 - `printed`: `true` draws a thin outline of the strip as part of the sticker. `false` reserves the space and leaves it blank (the default).
 - `side`: `left` or `right`. With `left`, the panels start `lengthMm` from the label's left edge.
 - `centreFromBottomMm`: the distance from the bottom edge of the bottom panel to the middle of the strip.
 
-Whenever `enabled` is `true`, the page width includes the tail, printed or blank, so nothing is clipped. If the driver paper size is only the 31 mm panel, set `enabled: false` or make the driver paper 58 mm wide.
+Whenever `enabled` is `true`, the page width includes the tail, printed or blank, so nothing is clipped. If the driver paper size is only the 31 mm panel, set `enabled: false` or make the driver paper 57 mm wide.
 
 ## 6. DPI and bar width
 
@@ -150,7 +150,7 @@ Checklist, with a real scanner:
 - [ ] Fold: the label folds on the line between the panels, and no text or bar crosses it.
 - [ ] Tail: the tail strip is where the config puts it (side, length, thickness, height) and nothing is cut off the page.
 - [ ] Measure, against the config: the barcode box, the three top rows (3.6 mm pitch), the logo, the stone rows (3.2 mm pitch) and the right column (56 percent of the panel width).
-- [ ] Legibility: the item code (2.8 mm type) and the stone cells (1.8 mm, about 5 pt) read clearly on the sticker.
+- [ ] Legibility: the item code (2.8 mm type) and the stone cells (1.7 mm, about 4.8 pt) read clearly on the sticker.
 - [ ] Die-cut alignment: each panel sits inside its die-cut shape with even margins, across a run of 20 labels.
 - [ ] Zero style: zero weights read `.000` as on the old tag, or `0.000` if the owner changes it.
 - [ ] Record the printer model, DPI, label size, roll type, driver version and Chrome version.
@@ -195,7 +195,7 @@ Open points to settle:
 - The panel sizes, the zero neck, the tail (27 x 2 mm, centred), the barcode box, the text rows, the stone columns and the logo are from a photo (about +-1 mm); confirm with a caliper. The top margin of the rows, the logo's margins and the stone font are working values
 - Whether the tail is part of the printed sticker or blank, and whether the driver paper is 58 mm wide
 - Stone cells print up to `999.999` g; heavier is cut at the panel edge
-- The stone font is small (1.8 mm, about 5 pt, so `WS/AD: 999.999` fits its 13.6 mm column); check legibility on a test print
+- The stone font is small (1.7 mm, about 4.8 pt, so `WS/AD: 999.999` fits its 13.2 mm column); check legibility on a test print
 - The label stock
 - The logo file
 - `.000` or `0.000` for zero

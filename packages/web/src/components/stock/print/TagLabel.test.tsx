@@ -174,29 +174,34 @@ describe('TagLabel', () => {
     expect(bottomPanelTopMm(neck)).toBe(topPanel.heightMm + 4);
     expect(render(data(), neck)).toContain(`top:${topPanel.heightMm + 4}mm;width:${bottomPanel.widthMm}mm`);
   });
-  it('reserves the tail beside the bottom panel and starts the panels after it', () => {
-    const { tail, topPanel } = TAG_CONFIG;
+  it('is 30 mm wide and 40 mm tall, with no space reserved for the tail', () => {
+    expect(TAG_CONFIG.tail.enabled).toBe(false);
+    expect([labelWidthMm(TAG_CONFIG), labelHeightMm(TAG_CONFIG)]).toEqual([30, 40]);
     const html = render(data());
-    expect(html).toContain(`class="tag-tail" style="position:absolute;left:0mm;top:${tailTopMm(TAG_CONFIG)}mm;width:${tail.lengthMm}mm;height:${tail.widthMm}mm`);
-    expect(html).toContain(`class="tag-top" style="position:absolute;left:${panelsLeftMm(TAG_CONFIG)}mm;top:0mm;width:${topPanel.widthMm}mm;height:${topPanel.heightMm}mm`);
-    expect(panelsLeftMm(TAG_CONFIG)).toBe(tail.lengthMm);
+    expect(html).toContain('width:30mm;height:40mm');
+    expect(html).not.toContain('tag-tail');
+  });
+  it('reserves the tail beside the bottom panel and starts the panels after it, when it is on', () => {
+    const on = { ...TAG_CONFIG, tail: { ...TAG_CONFIG.tail, enabled: true } };
+    const { tail } = on;
+    const html = render(data(), on);
+    expect(html).toContain(`class="tag-tail" style="position:absolute;left:0mm;top:${tailTopMm(on)}mm;width:${tail.lengthMm}mm;height:${tail.widthMm}mm`);
+    expect(html).toContain(`class="tag-top" style="position:absolute;left:${tail.lengthMm}mm;top:0mm;width:${on.topPanel.widthMm}mm;height:${on.topPanel.heightMm}mm`);
+    expect(panelsLeftMm(on)).toBe(tail.lengthMm);
   });
   it('draws the tail outline only when it is printed', () => {
-    const tail = TAG_CONFIG.tail;
+    const tail = { ...TAG_CONFIG.tail, enabled: true };
     expect(render(data(), { ...TAG_CONFIG, tail: { ...tail, printed: false } })).toContain('border:none');
     expect(render(data(), { ...TAG_CONFIG, tail: { ...tail, printed: true } })).toContain('border:0.2mm solid #000');
   });
-  it('puts the tail after the panels when it is on the right, and leaves it out when off', () => {
-    const tail = TAG_CONFIG.tail;
-    const right = render(data(), { ...TAG_CONFIG, tail: { ...tail, side: 'right' } });
+  it('puts the tail after the panels when it is on the right', () => {
+    const right = render(data(), { ...TAG_CONFIG, tail: { ...TAG_CONFIG.tail, enabled: true, side: 'right' } });
     expect(right).toContain(`class="tag-tail" style="position:absolute;left:${panelsWidthMm(TAG_CONFIG)}mm`);
     expect(right).toContain('class="tag-top" style="position:absolute;left:0mm');
-    const off = render(data(), { ...TAG_CONFIG, tail: { ...tail, enabled: false } });
-    expect(off).not.toContain('tag-tail');
-    expect(off).toContain(`width:${panelsWidthMm(TAG_CONFIG)}mm;height:${labelHeightMm(TAG_CONFIG)}mm`);
   });
-  it('shows the logo text when there is no image and the image when there is a path', () => {
-    expect(render(data())).toContain('>JD<');
+  it('prints no logo text when there is no image (the stock carries the logo), and the image when there is a path', () => {
+    expect(render(data())).not.toContain('JD');
+    expect(render(data())).not.toContain('tag-logo');
     const html = render(data(), { ...TAG_CONFIG, logo: { ...TAG_CONFIG.logo, imagePath: '/logo.png' } });
     expect(html).toContain('<img');
     expect(html).toContain('src="/logo.png"');

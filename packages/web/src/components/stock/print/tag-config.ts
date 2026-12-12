@@ -123,39 +123,39 @@ export const MIN_MODULE_DOTS = 2;
 /**
  * The longest weight text each fit test assumes. A weight longer than this can be clipped by its
  * panel, so it is a limit of the label, not just of the test. Gross and net are 100000.000. A stone
- * cell is 999.999: the right column (13.6 mm) holds "WS/AD: 999.999" at the stone font, with 0.2 mm to spare.
+ * cell is 999.999: the right column (13.2 mm) holds "WS/AD: 999.999" at the stone font, with 0.2 mm to spare.
  */
 export const WORST_CASE_TEXT = { weight: '100000.000', stone: '999.999' } as const;
 export const TAG_CONFIG: TagConfig = {
-  // MEASURED-FROM-PHOTO (+-1 mm, confirm on a real sticker): top panel about 30 x 20 mm, bottom panel
-  // about 31 x 21 mm, stacked directly, so about 41 mm in all.
+  // The label is 30 mm wide and 40 mm tall (the owner's stated size): two panels of 30 x 20 mm stacked
+  // directly. The photo measured about 30 x 20 and 31 x 21 mm (+-1 mm); the sticker size wins.
   topPanel: { widthMm: 30, heightMm: 20 },
-  bottomPanel: { widthMm: 31, heightMm: 21 },
+  bottomPanel: { widthMm: 30, heightMm: 20 },
   neckMm: 0, // measured from photo: no neck, the line between the panels is a fold
   tail: {
-    enabled: true,
-    printed: false, // reserved blank until the owner says the tail is part of the printed sticker
+    enabled: false, // the tail lies outside the 30 x 40 mm label, so the page does not reserve width for it
+    printed: false,
     side: 'left', // measured from photo
     lengthMm: 27, // measured from photo
     widthMm: 2, // measured from photo
-    centreFromBottomMm: 10.5, // measured from photo: vertically centred on the 21 mm bottom panel
+    centreFromBottomMm: 10, // vertically centred on the 20 mm bottom panel (photo: about 10.5 mm)
   },
   gapMm: 0,
   // weights: MEASURED-FROM-PHOTO cap height about 2.4 mm. Arial capitals are 0.716 em tall, so the em is
   // 2.4 / 0.716 = 3.35 mm (about 9.5 pt).
   // code: WORKING VALUE, smaller than the measured 3.35 mm. "TAG-0526-0001" at 3.35 mm is 24 mm wide and
   // would run into the logo; at 2.8 mm (about 7.9 pt) it is 20 mm and fits beside it.
-  // stones: WORKING VALUE (the photo gives only the row pitch). 1.8 mm (about 5 pt) is what lets
+  // stones: WORKING VALUE (the photo gives only the row pitch). 1.7 mm (about 4.8 pt) is what lets
   // "WS/AD: 999.999" fit the 13.6 mm right column. Check legibility on a test print.
-  fontMm: { weights: 3.35, code: 2.8, stones: 1.8 },
+  fontMm: { weights: 3.35, code: 2.8, stones: 1.7 },
   weightLabels: { gross: 'GW', net: 'NW' },
   // MEASURED-FROM-PHOTO: three rows (GW, NW, item code) at a line pitch of about 3.6 mm, below the
   // barcode, starting at the barcode's left edge. firstRowTopMm is a WORKING VALUE (just under the barcode).
   topText: { leftMm: 2.5, firstRowTopMm: 5.8, rowPitchMm: 3.6 },
   // MEASURED-FROM-PHOTO: row pitch about 3.2 mm, left padding about 2 mm, right column at about 56% of the
   // panel width (132 of 236 px in the photo, so the right column is the other 104 px). firstRowTopMm is a
-  // WORKING VALUE: five rows plus the extras row end at 1.5 + 6 x 3.2 = 20.7 mm of the 21 mm panel.
-  stones: { leftMm: 2, rightColumnPct: 56, firstRowTopMm: 1.5, rowPitchMm: 3.2 },
+  // WORKING VALUE: five rows plus the extras row end at 0.6 + 6 x 3.2 = 19.8 mm of the 20 mm panel.
+  stones: { leftMm: 2, rightColumnPct: 56, firstRowTopMm: 0.6, rowPitchMm: 3.2 },
   weightDecimals: 3,
   zeroText: '.000',
   // Barcode box. Position MEASURED-FROM-PHOTO (2.5 mm from the top and left), height 3 mm measured.

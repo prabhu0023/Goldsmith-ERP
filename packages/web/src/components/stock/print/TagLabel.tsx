@@ -73,9 +73,9 @@ function Barcode({ data, config }: { data: TagLabelData; config: TagConfig }) {
     </div>
   );
 }
-/** The shop logo: the image when one is configured and loads, else its text in bold, centred in its box. */
+/** The shop logo: the image when one is configured and loads, else nothing (the stock carries the logo). */
 function Logo({ config }: { config: TagConfig }) {
-  const { imagePath, text, fontMm } = config.logo;
+  const { imagePath, text } = config.logo;
   const [broken, setBroken] = useState(false);
   const box = logoBoxMm(config);
   if (imagePath && !broken) {
@@ -88,14 +88,8 @@ function Logo({ config }: { config: TagConfig }) {
       />
     );
   }
-  return (
-    <div
-      className="tag-logo"
-      style={{ ...placed(box), ...nowrap, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: mm(fontMm), fontWeight: 700 }}
-    >
-      {text}
-    </div>
-  );
+  // The logo is pre-printed on the label stock: with no image configured, nothing is printed.
+  return null;
 }
 /**
  * The tail strip beside the bottom panel. It is always laid out (the space is reserved); only its
