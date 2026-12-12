@@ -1,13 +1,13 @@
 import { createPortal } from 'react-dom';
 import { TagLabel, type TagLabelData } from './TagLabel';
-import { pageHeightMm, TAG_CONFIG, type TagConfig } from './tag-config';
+import { labelWidthMm, pageHeightMm, TAG_CONFIG, type TagConfig } from './tag-config';
 
 /**
  * The print stylesheet: the page is exactly one label, every other part of the app is hidden, and
  * each label ends its page. Sizes are millimetres only; nothing scales or zooms the label.
  */
 export function tagPrintCss(config: TagConfig = TAG_CONFIG): string {
-  const w = `${config.widthMm}mm`;
+  const w = `${labelWidthMm(config)}mm`;
   const h = `${pageHeightMm(config)}mm`;
   return [
     `@page { size: ${w} ${h}; margin: 0; }`,

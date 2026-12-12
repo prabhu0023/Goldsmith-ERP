@@ -4,6 +4,7 @@ import { useQueryClient } from '../../../query/QueryProvider';
 import { pieceQuery } from '../stock-queries';
 import { type TagLabelData, toTagLabel } from './TagLabel';
 import { TagPrintSheet } from './TagPrintSheet';
+import { TAG_CONFIG } from './tag-config';
 
 /** The most copies of one tag in a single print job. */
 export const MAX_COPIES = 99;
@@ -135,6 +136,10 @@ export function useTagPrint(): TagPrint {
     setPhase('dialog');
   }, []);
 
+  // Load the logo once so it is cached before the print dialog opens.
+  useEffect(() => {
+    if (TAG_CONFIG.logo.imagePath && typeof Image !== 'undefined') new Image().src = TAG_CONFIG.logo.imagePath;
+  }, []);
   useEffect(() => {
     if (!job || lastPrinted.current === job.id) return;
     lastPrinted.current = job.id;

@@ -6,14 +6,9 @@ import { buildTagJob, loadTagLabels, MAX_COPIES, PRINT_FALLBACK_MS, PRINT_WORDS,
 
 const label = (tagNo: string): TagLabelData => ({
   tagNo,
-  name: 'Choker',
-  purity: '22K',
-  huid: null,
   grossG: '10.0000',
-  stoneG: '1.0000',
   netG: '9.0000',
-  stoneCount: null,
-  size: null,
+  stones: [],
 });
 
 describe('buildTagJob', () => {
@@ -116,6 +111,7 @@ const pieceAnswer = (tagNo: string, over: Record<string, unknown> = {}) =>
       stoneG: '7.0600',
       pureGoldG: '41.5900',
       stoneCount: 5,
+      stones: [],
       size: null,
       version: 1,
       ...over,

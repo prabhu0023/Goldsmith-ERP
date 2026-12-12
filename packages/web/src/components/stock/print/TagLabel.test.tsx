@@ -3,23 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { findCurrency } from '../../../test-support/currency';
 import type { PieceFacts } from '../stock-queries';
 import { code128Bars } from './code128';
-import { TAG_CONFIG } from './tag-config';
+import { labelHeightMm, TAG_CONFIG, type TagConfig } from './tag-config';
 import { TagLabel, type TagLabelData, toTagLabel } from './TagLabel';
-
 const data = (over: Partial<TagLabelData> = {}): TagLabelData => ({
   tagNo: 'TAG-9101',
-  name: 'Antique Kundan Choker',
-  purity: '22K',
-  huid: '9X82K1',
   grossG: '48.6500',
-  stoneG: '7.0600',
   netG: '41.5900',
-  stoneCount: 5,
-  size: '16 in adjustable dori',
+  stones: [{ type: 'Stones', weightG: '7.0600' }],
   ...over,
 });
-const render = (d: TagLabelData, config?: Parameters<typeof TagLabel>[0]['config']) => renderToStaticMarkup(<TagLabel data={d} config={config} />);
-
+const render = (d: TagLabelData, config?: TagConfig) => renderToStaticMarkup(<TagLabel data={d} config={config} />);
 const facts = (over: Record<string, unknown> = {}) =>
   ({
     tagNo: 'TAG-8841',
@@ -33,14 +26,13 @@ const facts = (over: Record<string, unknown> = {}) =>
     stoneG: '7.0600',
     pureGoldG: '41.5900',
     stoneCount: 5,
-    stones: [],
+    stones: [{ typeId: 'INC-001', type: 'Stones', label: 'Stones', weightG: '7.0600' }],
     waxG: null,
     size: '16 in adjustable dori',
     status: 'in_stock',
     version: 3,
     ...over,
   }) as unknown as PieceFacts;
-
 describe('TagLabel', () => {
   it('shows the tag number as text and as the barcode label', () => {
     const html = render(data());
@@ -52,58 +44,83 @@ describe('TagLabel', () => {
     expect(html).toContain('shape-rendering="crispEdges"');
     expect(html.match(/<rect /g)).toHaveLength(code128Bars('TAG-9101').bars.length);
   });
-  it('shows name, purity, HUID and the three weights', () => {
+  it('shows gross and net weight with three decimals', () => {
     const html = render(data());
-    for (const part of ['Antique Kundan Choker', '22K', 'HUID 9X82K1', 'Gross 48.6500 g', 'Net 41.5900 g', 'Stone 7.0600 g']) {
-      expect(html).toContain(part);
-    }
+    expect(html).toContain('>GW: 48.650<');
+    expect(html).toContain('>NW: 41.590<');
   });
-  it('shows the stone count and size when set and leaves them out when null', () => {
-    expect(render(data())).toContain('5 stones');
-    expect(render(data())).toContain('16 in adjustable dori');
-    const bare = render(data({ stoneCount: null, size: null }));
-    expect(bare).not.toContain('stones');
-    expect(bare).not.toContain('adjustable');
-    expect(render(data({ stoneCount: 1, size: null }))).toContain('1 stone');
+  it('shows the eight fixed stone cells, zero as .000', () => {
+    const html = render(data({ stones: [] }));
+    for (const abbr of ['SW', 'KW', 'PW', 'BW', 'EW', 'RW', 'WS/AD', 'CW']) expect(html).toContain(`>${abbr}: .000<`);
+    expect(render(data())).toContain('>SW: 7.060<');
   });
-  it('leaves the HUID out when there is none', () => {
-    for (const huid of [null, '']) {
-      const html = render(data({ huid }));
-      expect(html).not.toContain('HUID');
-      expect(html).not.toContain('not entered');
-    }
+  it('shows the extra cells only when they are not zero', () => {
+    const plain = render(data());
+    for (const abbr of ['LS:', 'LSB:', 'SS:']) expect(plain).not.toContain(abbr);
+    const html = render(
+      data({
+        stones: [
+          { type: 'Lab stones', weightG: '1.2000' },
+          { type: 'Lab beads', weightG: '0.0000' },
+          { type: 'Special green / red', weightG: '0.5000' },
+        ],
+      }),
+    );
+    expect(html).toContain('>LS: 1.200<');
+    expect(html).toContain('>SS: 0.500<');
+    expect(html).not.toContain('LSB:');
+  });
+  it('never prints a stone type that is not in the config', () => {
+    const html = render(data({ stones: [{ type: 'Kemp', weightG: '3.3330' }] }));
+    expect(html).not.toContain('Kemp');
+    expect(html).not.toContain('3.333');
+  });
+  it('does not print name, purity or HUID', () => {
+    const html = render(data());
+    for (const part of ['Antique', 'HUID', '22K', '9X82K1']) expect(html).not.toContain(part);
+  });
+  it('leaves the neck empty', () => {
+    expect(render(data())).toMatch(/<div class="tag-neck" style="height:6mm"><\/div>/);
+  });
+  it('shows the logo text when there is no image and the image when there is a path', () => {
+    expect(render(data())).toContain('>JD<');
+    const html = render(data(), { ...TAG_CONFIG, logo: { ...TAG_CONFIG.logo, imagePath: '/logo.png' } });
+    expect(html).toContain('<img');
+    expect(html).toContain('src="/logo.png"');
+    expect(html).toContain('alt="JD"');
+  });
+  it('encodes and prints the item code the config chooses', () => {
+    const html = render(data(), { ...TAG_CONFIG, itemCodeOf: () => 'A447444' });
+    expect(html).toContain('aria-label="Barcode A447444"');
+    expect(html).toContain('>A447444<');
+    expect(html).not.toContain('TAG-9101');
   });
   it('shows no price and no currency', () => {
     const html = render(data());
     expect(findCurrency(html)).toBeNull();
+    // The label has no 'price' or 'value' word.
     for (const word of ['\u20B9', 'Rs', 'INR', 'price', 'value']) expect(html).not.toContain(word);
   });
   it('is the size of the config in millimetres', () => {
     const html = render(data());
-    expect(html).toContain(`width:${TAG_CONFIG.widthMm}mm`);
-    expect(html).toContain(`height:${TAG_CONFIG.heightMm}mm`);
-    const small = render(data(), { ...TAG_CONFIG, widthMm: 40, heightMm: 30 });
-    expect(small).toContain('width:40mm');
-    expect(small).toContain('height:30mm');
+    expect(html).toContain(`width:${TAG_CONFIG.topPanel.widthMm}mm`);
+    expect(html).toContain(`height:${labelHeightMm(TAG_CONFIG)}mm`);
+    const small = render(data(), {
+      ...TAG_CONFIG,
+      topPanel: { ...TAG_CONFIG.topPanel, widthMm: 40, heightMm: 12 },
+      bottomPanel: { ...TAG_CONFIG.bottomPanel, widthMm: 40, heightMm: 14 },
+      neckMm: 4,
+    });
+    expect(small).toContain('width:40mm;height:30mm');
   });
 });
-
 describe('toTagLabel', () => {
-  it('maps a piece and takes net from pureGoldG', () => {
+  it('maps a piece, takes net from pureGoldG and keeps the stone rows', () => {
     expect(toTagLabel(facts())).toEqual({
       tagNo: 'TAG-8841',
-      name: 'Antique Kundan Choker',
-      purity: '22K',
-      huid: '9X82K1',
       grossG: '48.6500',
-      stoneG: '7.0600',
       netG: '41.5900',
-      stoneCount: 5,
-      size: '16 in adjustable dori',
+      stones: [{ type: 'Stones', weightG: '7.0600' }],
     });
-  });
-  it('turns missing text into null', () => {
-    const label = toTagLabel(facts({ purity: null, huid: '  ', stoneCount: null, size: null }));
-    expect(label).toMatchObject({ purity: null, huid: null, stoneCount: null, size: null });
   });
 });
