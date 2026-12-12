@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { TagLabel, type TagLabelData } from './TagLabel';
-import { labelTransform, pageHeightMm, pageWidthMm, TAG_CONFIG, type TagConfig } from './tag-config';
+import { labelOffsetMm, labelTransform, pageHeightMm, pageWidthMm, TAG_CONFIG, type TagConfig } from './tag-config';
 
 /**
  * The print stylesheet: the page is exactly one label (turned when `rotation` says so), every other
@@ -27,6 +27,7 @@ export function tagPrintCss(config: TagConfig = TAG_CONFIG): string {
 /** One page per label, in order, with the stylesheet that prints them. */
 export function TagPrintPages({ labels, config = TAG_CONFIG }: { labels: readonly TagLabelData[]; config?: TagConfig }) {
   const turn = labelTransform(config);
+  const offset = labelOffsetMm(config);
   return (
     <div className="tag-print-root" aria-hidden="true">
       <style>{tagPrintCss(config)}</style>
@@ -34,13 +35,12 @@ export function TagPrintPages({ labels, config = TAG_CONFIG }: { labels: readonl
         // The same tag can print several times in a row, so the position is part of the key.
         // biome-ignore lint/suspicious/noArrayIndexKey: copies of one tag are identical and never reorder
         <div className="tag-print-page" key={`${label.tagNo}-${i}`}>
-          {turn ? (
-            <div className="tag-print-turn" style={{ width: 'max-content', transformOrigin: '0 0', transform: turn }}>
-              <TagLabel data={label} config={config} />
-            </div>
-          ) : (
+          <div
+            className="tag-print-place"
+            style={{ width: 'max-content', marginLeft: `${Number(offset.toFixed(4))}mm`, ...(turn ? { transformOrigin: '0 0', transform: turn } : {}) }}
+          >
             <TagLabel data={label} config={config} />
-          )}
+          </div>
         </div>
       ))}
     </div>

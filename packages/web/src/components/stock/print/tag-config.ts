@@ -75,6 +75,12 @@ export interface TagConfig {
    * bottom. If it comes out upside down, switch between 90 and 270.
    */
   rotation: 0 | 90 | 270;
+  /**
+   * The paper the driver is set to, when it is wider than the label (a wide roll or liner). widthMm
+   * null: the page is exactly as wide as the label. align: which edge of the paper the whole tag sits
+   * against. The tag keeps its size; only its place on the page changes.
+   */
+  paper: { widthMm: number | null; align: 'left' | 'right' };
   fontMm: { weights: number; code: number; stones: number };
   /** The abbreviations printed before the top panel's gross and net weights. */
   weightLabels: { gross: string; net: string };
@@ -149,8 +155,11 @@ export const TAG_CONFIG: TagConfig = {
     centreFromBottomMm: 10, // vertically centred on the 20 mm bottom panel (photo: about 10.5 mm)
   },
   gapMm: 0,
-  // The owner's TVS printer printed the 0-degree page sideways (left to right). 90 turns it to top to bottom.
-  rotation: 90,
+  // Upright (vertical): the owner asked for the tag printed vertically, 30 wide x 40 tall.
+  rotation: 0,
+  // The whole tag sits against the right edge of the paper. widthMm is the driver paper width: NOT KNOWN
+  // yet. Set it to the roll width (for example 50); while it is null the page is the label's 30 mm.
+  paper: { widthMm: null, align: 'right' },
   // weights: MEASURED-FROM-PHOTO cap height about 2.4 mm. Arial capitals are 0.716 em tall, so the em is
   // 2.4 / 0.716 = 3.35 mm (about 9.5 pt).
   // code: WORKING VALUE, smaller than the measured 3.35 mm. "TAG-0526-0001" at 3.35 mm is 24 mm wide and
@@ -215,8 +224,12 @@ export const labelWidthMm = (c: TagConfig): number => panelsWidthMm(c) + tailRes
 export const labelHeightMm = (c: TagConfig): number => c.topPanel.heightMm + c.neckMm + c.bottomPanel.heightMm;
 /** Whether the label is drawn a quarter turn onto its page. */
 export const isTurned = (c: TagConfig): boolean => c.rotation !== 0;
-/** The page width the driver is given: the label width, or with a quarter turn its height plus the gap. */
-export const pageWidthMm = (c: TagConfig): number => (isTurned(c) ? labelHeightMm(c) + c.gapMm : labelWidthMm(c));
+/** How wide the label lies on the page: its width, or with a quarter turn its height plus the gap. */
+const footprintWidthMm = (c: TagConfig): number => (isTurned(c) ? labelHeightMm(c) + c.gapMm : labelWidthMm(c));
+/** The page width the driver is given: the paper width when set and wider than the label, else the label's. */
+export const pageWidthMm = (c: TagConfig): number => Math.max(footprintWidthMm(c), c.paper.widthMm ?? 0);
+/** How far the tag starts from the page's left edge: 0 against the left, the spare width against the right. */
+export const labelOffsetMm = (c: TagConfig): number => (c.paper.align === 'right' ? pageWidthMm(c) - footprintWidthMm(c) : 0);
 /** The page height the driver is given: the label plus the gap below it, or with a quarter turn the label width. */
 export const pageHeightMm = (c: TagConfig): number => (isTurned(c) ? labelWidthMm(c) : labelHeightMm(c) + c.gapMm);
 /**

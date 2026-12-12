@@ -56,19 +56,33 @@ describe('tagPrintCss', () => {
     const turned = { ...TAG_CONFIG, rotation: 90 as const, gapMm: 3 };
     expect(tagPrintCss(turned)).toContain(`size: ${labelHeightMm(TAG_CONFIG) + 3}mm ${labelWidthMm(TAG_CONFIG)}mm`);
   });
-  it('turns the page a quarter turn: 40 wide x 30 tall, with the label rotated onto it', () => {
-    expect(TAG_CONFIG.rotation).toBe(90);
-    expect(tagPrintCss()).toContain('size: 40mm 30mm');
-    const html = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />);
-    expect(html).toContain('transform:translateX(40mm) rotate(90deg)');
+  it('prints upright (vertical) by default, 30 wide x 40 tall, with no rotation', () => {
+    expect(TAG_CONFIG.rotation).toBe(0);
+    expect(tagPrintCss()).toContain('size: 30mm 40mm');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).not.toContain('rotate(');
+  });
+  it('can turn the page a quarter turn: 40 wide x 30 tall, with the label rotated onto it', () => {
+    const turned = { ...TAG_CONFIG, rotation: 90 as const };
+    expect(tagPrintCss(turned)).toContain('size: 40mm 30mm');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={turned} />)).toContain('transform:translateX(40mm) rotate(90deg)');
     const back = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...TAG_CONFIG, rotation: 270 }} />);
     expect(back).toContain('transform:translateY(30mm) rotate(-90deg)');
-    const upright = { ...TAG_CONFIG, rotation: 0 as const };
-    expect(tagPrintCss(upright)).toContain('size: 30mm 40mm');
-    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={upright} />)).not.toContain('rotate(');
+  });
+  it('puts the whole tag against the right edge of wider paper, at its own size', () => {
+    expect(TAG_CONFIG.paper.align).toBe('right');
+    const wide = { ...TAG_CONFIG, paper: { widthMm: 50, align: 'right' as const } };
+    expect(tagPrintCss(wide)).toContain('size: 50mm 40mm');
+    const html = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={wide} />);
+    expect(html).toContain('margin-left:20mm');
+    expect(html).toContain('width:30mm;height:40mm');
+    const left = renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} config={{ ...wide, paper: { widthMm: 50, align: 'left' } }} />);
+    expect(left).toContain('margin-left:0mm');
+    // Paper narrower than the label, or not set, is the label's width: nothing is cut.
+    expect(tagPrintCss({ ...TAG_CONFIG, paper: { widthMm: 20, align: 'right' } })).toContain('size: 30mm 40mm');
+    expect(renderToStaticMarkup(<TagPrintPages labels={[label('TAG-1001')]} />)).toContain('margin-left:0mm');
   });
   it('leaves no page margin, so the browser has no room for a date, time or address header', () => {
-    expect(tagPrintCss()).toContain('@page { size: 40mm 30mm; margin: 0; }');
+    expect(tagPrintCss()).toContain('@page { size: 30mm 40mm; margin: 0; }');
   });
   it('makes the page wide enough for the tail, whether it is printed or reserved blank', () => {
     const { tail } = TAG_CONFIG;
