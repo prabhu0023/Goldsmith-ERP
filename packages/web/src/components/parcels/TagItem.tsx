@@ -445,8 +445,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     <CategoryPicker label="Kind of item" value={kindId} onChange={pickKind} limitTo={limitTo} />
                     {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
                   </div>
-                  <Field label="New tag number" hint="Suggested. Change it if the tag on the piece differs.">
-                    <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} className="font-mono" />
+                  <Field label="New tag number" hint={editing ? 'The tag on this piece.' : 'Given by the system. Write this on the tag.'}>
+                    <Input value={tagNo} readOnly aria-readonly="true" tabIndex={-1} className="cursor-default bg-paper font-mono" />
                   </Field>
                   <div className="empty:hidden">
                     <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
