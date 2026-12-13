@@ -31,3 +31,18 @@ export function convertSubtitle(lead: Pick<RoutingLead, 'customerName' | 'needed
 export const lineTitle = (line: RoutingLine): string => `${line.name ?? 'Item'}${line.style ? ` · ${line.style}` : ''} · ×${line.qty ?? 1}`;
 /** The "make it" screen of one line: the order copy form takes the lead code and the zero-based line (EP-30-S5). */
 export const makeItParams = (leadId: string, lineNo: number): Record<string, string> => ({ leadId, lineNo: String(lineNo) });
+export type StockRoute = Extract<NonNullable<RoutingLine['route']>, { kind: 'stock' }>;
+export type LinkedPiece = StockRoute['piece'];
+/** Every piece linked to a stock line, in link order. */
+export const linkedPieces = (route: StockRoute): LinkedPiece[] => route.pieces;
+/** What the lead is: `stock` (stock lines only), `make` (make lines only), `mixed` (a legacy lead with both) or null with no route. */
+export const fulfilmentOf = (lead: Pick<RoutingLead, 'fulfilment'>): RoutingLead['fulfilment'] => lead.fulfilment;
+/** The linked pieces still in stock and not yet sold for the lead: what "Sell these pieces" takes to stock-out. */
+export function sellableTags(lead: Pick<RoutingLead, 'lines'>): string[] {
+  return lead.lines.flatMap((l) => (l.route?.kind === 'stock' ? linkedPieces(l.route).filter((p) => p.status === 'in_stock' && !p.soldOn).map((p) => p.tagNo) : []));
+}
+/** Whether any piece of the lead was sold for it: such a lead cannot be marked lost. */
+export const hasSale = (lead: Pick<RoutingLead, 'lines'>): boolean =>
+  lead.lines.some((l) => l.route?.kind === 'stock' && linkedPieces(l.route).some((p) => Boolean(p.soldOn)));
+/** The stock-out screen for a lead: the lead code and its sellable tags, comma separated (EP-30). */
+export const sellParams = (lead: Pick<RoutingLead, 'leadId' | 'lines'>): Record<string, string> => ({ leadId: lead.leadId, tags: sellableTags(lead).join(',') });

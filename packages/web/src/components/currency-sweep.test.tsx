@@ -35,7 +35,7 @@ const SAMPLE_PARAMS: Partial<Record<ClientRouteId, Record<string, string>>> = {
   'lead-review': { leadId: 'LD-2026-301' },
   'lead-convert': { leadId: 'LD-2026-301', sent: 'MO-2026-118' },
   'order-copy': { designId: 'DS-001', lineNo: '1' },
-  'stock-out': { pieceId: 'TAG-8841' },
+  'stock-out': { pieceId: 'TAG-8841', leadId: 'LD-2026-208', tags: 'TAG-8841' },
   'edit-propose': { pieceId: 'TAG-8841' },
   'edit-apply': { editId: 'ED-2026-001' },
   'scrap-decision': { requestId: 'SR-102' },

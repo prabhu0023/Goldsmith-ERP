@@ -149,7 +149,13 @@ A line is addressed by the lead code and `lineNo`, the zero-based `lead_items.po
 | Line already routed | "That line has already been routed." |
 | Lead lost (proposed) | "This lead is closed." |
 | Piece not in stock | "TAG-8841 is not in stock." |
-| Line quantity above 1 | "A link covers one piece. This line asks for 2, so make it." |
+| Line already holds its quantity | "This line asks for 2. 2 pieces are already linked." |
+| The same tag twice on one lead | "TAG-8841 is already linked to this lead." |
+| Make a stock lead / link a make lead | "This lead is already being sold from stock. Start a new lead to make it." / "This lead is already being made. Start a new lead to sell it from stock." |
+| Unlink a piece sold for the lead | "TAG-8841 has been sold, so it cannot be unlinked." |
+| Unlink on a line of several pieces with no tag | "This line has several pieces. Say which one to unlink." |
+| A linked tag sold on another lead | "TAG-8841 was sold on another lead. Unlink it and link a new tag." |
+| Mark lost after a sale | "A lead with a sale cannot be marked lost." |
 | Unlink, line not routed | "That line is not linked to stock." |
 | Unlink, make line (proposed) | "Only a line linked to stock can be unlinked." |
 | After a link (proposed) | "Not reserved. Anyone can still sell TAG-8841." |
@@ -162,10 +168,18 @@ Epic section 17 is not decided. The interim behaviour the stories give is built 
 | --- | --- |
 | Is the customer told when a made piece is ready (D8)? | Nothing is sent to the customer; no notification rule, no WhatsApp call. |
 | Does a line whose piece was sold stay routed? | It keeps its route and counts toward converted (`settledLeadState` counts any line with a route). |
-| Can a quantity 2 line be split? | No: a link on a line above 1 is refused; make it. |
-| Can one line link several pieces? | No: one `route_piece_id` per line. |
+| Can a quantity 2 line be split? | Decided (sell from stock): a lead is sold from stock or made, not both. A line takes up to its quantity in pieces and can be sold in part. |
+| Can one line link several pieces? | Decided: yes, up to its quantity, in `lead_item_pieces`; `route_piece_id` stays as the first piece. |
 | A4: a piece with an open edit proposal? | No check: matching and linking read `status = 'in_stock'` only, so it can be listed and linked. |
+### Sell a lead from stock
+Owner decisions are in `.agents/tasks/lead-sell-from-stock/report.md` §9. A lead is fulfilled from stock or made, not both: a stock lead (stock lines, no make line) refuses a make send, a make lead refuses a link, and a legacy lead that already mixes both keeps the old rules. There is no `leads.fulfilment` column; `readLeadRouting` derives `fulfilment` (`stock`, `make`, `mixed` or null) and `soldLineCount` from the lines.
+- A line links several pieces, up to its quantity (null counts as 1), in `lead_item_pieces` (migration `20261212T1326_lead_sell_from_stock.sql`). Unlink takes an optional `tagNo`; a piece sold for the lead cannot be unlinked, and the route is cleared with the last piece.
+- A stock lead is `being_worked` once linked and `converted` when every line has sold pieces at or above its quantity (`settledStockLeadState`). Linking alone never converts it.
+- The sale is the EP-26 `stockOut` with `leadId` (and an optional `customerId`); see [stock-out.md](stock-out.md#a-sale-for-a-lead). A lead with a sale cannot be marked lost. No hold, no reversal, no amount, no message to the customer.
+- Web: the convert screen lists each linked piece with its own Unlink, offers another match and a free stock search (`listPieces`, `can_sell`) until the line is full, hides "Make it" on a stock lead and the link controls on a make lead with the server sentence, and the foot reads "N of M lines sold" with "Sell these pieces", which opens `stock-out` with the lead and its unsold linked tags.
 ### Audit kinds
+`lead_sold_from_stock` (written by `stockOut` for a lead sale: entity the lead code, reference the stock-out code, after `{ state, stockOutId, tags }`, no name or phone) joins the "Leads" group.
+
 `line_linked_stock`, `line_unlinked` and `line_routed_make` (the "Leads" group of the security log). Each entry has entity `lead` and the lead code as entity id, the reference is the tag (the job code for a make route), `detail` is `{"lineNo":n}`, and before and after hold `{ state, pieceId }` (or `jobId`) with ids as codes, never a name or phone. The make send also keeps `order_copy_job_created` (the story's `order_copy_sent`), whose `after.leadId` is now the lead code. A refused call writes no entry. `routeLeadItemToStock` in `TRANSITION_AUDIT_KINDS` points at `line_linked_stock`; the older kind `lead_item_routed_to_stock` stays in the list.
 ### Live behaviour
 No new topic. A change of lead state emits `lead.alert` (staff and owner, never a karigar) once, and nothing when the state stays the same. A link or unlink emits no piece event. The convert screen refetches `readLeadRouting` and `listLeadLineMatches` on `piece.billed`, `piece.scrapped`, `problem.raised`, `problem.cleared`, `parcel.released`, `lead.alert` and `karigar_job.status_changed` (routing only), and on `edit.applied` (matches only); see [live.md](live.md).

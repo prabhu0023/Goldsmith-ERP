@@ -15,7 +15,7 @@ One register of every open question found in the repository, answered and unansw
 
 | Area | Answered | Unanswered | Total |
 | --- | ---: | ---: | ---: |
-| [Cross-cutting decisions and gaps (D, A, Q and G series)](#x) | 33 | 28 | 61 |
+| [Cross-cutting decisions and gaps (D, A, Q and G series)](#x) | 34 | 27 | 61 |
 | [Product scope and UX documents (SCOPE-ANALYSIS, UX-REDESIGN-SPEC, UX-DESIGN)](#s) | 8 | 6 | 14 |
 | [EP-01 Repository environments and ci](#ep01) | 2 | 3 | 5 |
 | [EP-02 Database and data model](#ep02) | 4 | 0 | 4 |
@@ -62,7 +62,7 @@ One register of every open question found in the repository, answered and unansw
 | [EP-43 Staff gamification](#ep43) | 0 | 7 | 7 |
 | [EP-44 Localisation](#ep44) | 0 | 6 | 6 |
 | [EP-45 Shop setup wizard](#ep45) | 0 | 5 | 5 |
-| **Total** | **80** | **175** | **255** |
+| **Total** | **81** | **174** | **255** |
 
 ## Unanswered index
 
@@ -85,7 +85,6 @@ One register of every open question found in the repository, answered and unansw
 | [OQ-X-37](#oq-x-37) | G7: when a lead's phone matches a customer but the name differs, which wins and who confirms the match? | X |
 | [OQ-X-38](#oq-x-38) | G9: should a public catalogue link exist (signed out), how long does it last, and what may it show (photos, prices)? | X |
 | [OQ-X-40](#oq-x-40) | G11: which list of prototype assertions is authoritative (88 in PRODUCTION-SCOPE, 72 in review.md)? | X |
-| [OQ-X-43](#oq-x-43) | G13: should a stock-out record the customer, so that customer history, spend and "bought in last 6 months" have a live source? | X |
 | [OQ-X-45](#oq-x-45) | G15: is a per-tray stop and partial release in scope, and how are trays linked to pieces? | X |
 | [OQ-X-47](#oq-x-47) | G17: is broadcast scheduling in scope, and are delivered, opened and replied counts tracked per recipient (and stored in EP-12 or EP-34)? | X |
 | [OQ-X-49](#oq-x-49) | G19: which customer groups exist, and are they a fixed list or a reference list (VIP Bridal, High net worth, Regular, Wholesale versus Festive… | X |
@@ -899,7 +898,7 @@ One register of every open question found in the repository, answered and unansw
 #### OQ-X-43
 
 - **Question:** G13: should a stock-out record the customer, so that customer history, spend and "bought in last 6 months" have a live source?
-- **Status:** Unanswered
+- **Status:** Answered
 - **Sources:**
   - docs/epics/EP-17-customer-master.md §17; docs/stories/EP-17-stories.md "Open questions affecting these stories" (EP-17-S9)
   - docs/epics/EP-26-stock-out.md §17; docs/stories/EP-26-stories.md "Open questions affecting these stories" (EP-17)
@@ -912,7 +911,10 @@ One register of every open question found in the repository, answered and unansw
   - docs/stories/EP-34-stories.md, inline note in EP-34-S2
   - docs/stories/EP-42-stories.md, inline note in EP-42-S13
   - docs/epics/README.md "Gaps found" table
-  - docs/followups.md FU-036
+  - docs/followups.md FU-036 (closed)
+- **Answer:** Yes. A stock-out may name a customer; a sale for a lead must (the lead's or one picked at the sale). It stores `stock_outs.customer_id` and writes one `customer_history` row per piece. Spend stays out while pricing is off.
+- **Decided by / when:** Owner, lead-sell-from-stock review (recommendation 4 accepted)
+- **Decided in:** .agents/tasks/lead-sell-from-stock/report.md §9; docs/setup/stock-out.md "A sale for a lead"
 - **Note:** Nothing writes `customer_history` after the seed. EP-26 should decide the link (sale, lead or stock-out). EP-26-S1 holds only a nullable customer socket.
 
 #### OQ-X-44

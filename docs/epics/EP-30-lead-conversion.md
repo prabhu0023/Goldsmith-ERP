@@ -74,9 +74,10 @@ this so a customer's wish turns into tracked work.
 
 ## 8. Business rules
 
-- BR-30-1. Routing is per item, so a lead can split both ways. [mockup 18 "PER ITEM, SO A LEAD CAN SPLIT BOTH WAYS"]
-- BR-30-2. The lead is only converted once every item has been routed one way or the other. [mockup 18; src/domain/leads.ts isFullyRouted]
-- BR-30-3. No holds in v1: linking a line to a piece does not reserve it; if the shop can sell the piece, it stays sellable to anyone. [owner decision, gap G6 resolved]
+- BR-30-1. The way a lead is met is per lead: it is sold from stock or made, not both. A line may take several pieces, up to its quantity. Legacy leads that already split both ways keep the per-item rule. [owner decision, lead-sell-from-stock report §9; replaces mockup 18 "PER ITEM, SO A LEAD CAN SPLIT BOTH WAYS"]
+- BR-30-2. A made lead is only converted once every item has been routed; a stock lead once every line has sold its quantity through a stock-out for the lead (linking alone does not convert it). [mockup 18; src/domain/leads.ts isFullyRouted; owner decision, lead-sell-from-stock report §9]
+- BR-30-3. No holds in v1: linking a line to a piece does not reserve it; if the shop can sell the piece, it stays sellable to anyone. This stays for a stock lead. [owner decision, gap G6 resolved; confirmed in lead-sell-from-stock report §9]
+- BR-30-8. A sale for a lead cannot be reversed, and a lead with a sale cannot be marked lost. [owner decision, lead-sell-from-stock report §9]
 - BR-30-4. A lead must be glanced before conversion. [src/store/transitions.ts routeLeadItemToStock]
 - BR-30-5. A "make" line becomes an order copy and a karigar job, with the lead attached so the customer can be told when it is ready. [mockup 18; mockup 19]
 - BR-30-6. Two staff selling the same piece must not both succeed; that rule lives in EP-22 and EP-26 and also covers linked pieces. [PRODUCTION-SCOPE §5 Concurrency]

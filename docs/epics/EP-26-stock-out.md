@@ -94,6 +94,7 @@ exactly which gold left the floor, who sold it, and to stop two staff members se
 - BR-26-8. Only an in_stock piece can go out. [src/store/transitions.ts stockOut]
 - BR-26-9. Weights are integers in units of 0.0001 g. [PRODUCTION-SCOPE §5 Precision]
 - BR-26-10. Money is deferred, with nullable value sockets. [SCOPE-ANALYSIS App. G]
+- BR-26-11. A sale may be made for a lead (EP-30): every piece must be linked to that lead, the sale needs a customer (the lead's or one picked), and it records the lead and the customer and writes the customer's history (G13). It is not reversible. [owner decision, lead-sell-from-stock report §9]
 
 ## 9. Data
 

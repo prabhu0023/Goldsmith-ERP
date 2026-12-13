@@ -29,8 +29,8 @@ const stockOutItem = z.object({
   pieceCount: z.number().int(),
   pureGoldG: z.string(),
   /** The lead code and customer code of a sale made for a lead or a customer, else null. */
-  leadId: z.string().nullable().optional(),
-  customerId: z.string().nullable().optional(),
+  leadId: z.string().nullable(),
+  customerId: z.string().nullable(),
 });
 const stockOutRecord = z.object({
   id: z.string(),
@@ -41,8 +41,8 @@ const stockOutRecord = z.object({
   invoiceNo: z.string(),
   pieceCount: z.number().int(),
   pureGoldG: z.string(),
-  leadId: z.string().nullable().optional(),
-  customerId: z.string().nullable().optional(),
+  leadId: z.string().nullable(),
+  customerId: z.string().nullable(),
   pieces: z.array(
     z.object({
       tagNo: z.string(),

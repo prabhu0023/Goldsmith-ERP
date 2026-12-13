@@ -327,6 +327,28 @@ Role note: stories where the server stores, checks, locks, counts or audits on i
 
 ---
 
+## EP-26-S14: System can record a sale for a lead and its customer
+- **Story ID:** EP-26-S14
+- **Status:** Partial: e2e flow 10 (`packages/web/e2e/10-lead-to-conversion.e2e.ts`) and the browser pass were not run in the build session (Playwright is not installed in that checkout)
+- **Title:** System can record a sale for a lead and its customer
+- **As a:** System
+- **I want:** `stockOut` to take an optional `leadId` and `customerId`, check the pieces against the lead, and store the lead and the customer with the sale
+- **So that:** a lead sold from stock is converted by the sale and a customer's history has a live source (G13, FU-036)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given a `leadId`, when the sale is recorded, then the lead row is locked before the pieces, a lead that needs a glance or is lost is refused, and a tag not linked to the lead is refused with "TAG-8841 is not linked to this lead." with nothing written.
+  2. Given no `customerId` and a lead with no customer, then the sale is refused with "Pick the customer for this sale.".
+  3. Given a customer (the lead's, or `customerId` with or without a lead), then `stock_outs.customer_id` is stored and one `customer_history` row is added per piece, after the rows the customer has.
+  4. Given a linked piece already sold on another stock-out, then the sale is refused with "TAG-8841 was sold on another lead. Unlink it and link a new tag." and nothing is written.
+  5. `listStockOuts` and `readStockOut` return the lead and customer codes; the screen shows them on the record.
+- **Rules enforced on the server:** One transaction with the EP-26 row locks, "already taken", the seller count and the audit entry. The input stays strict, so an amount is refused. No reversal.
+- **Live events emitted / consumed:** `piece.billed` per piece; `lead.alert` when the lead state changes.
+- **Audit entry written:** Yes, `stock_out` plus `lead_sold_from_stock` for a lead sale.
+- **Data changes:** `stock_outs.lead_id` (migration `20261212T1326_lead_sell_from_stock.sql`); writes `stock_outs.customer_id` and `customer_history`.
+- **UI reference:** Route `stock-out`: "For a lead", the customer search and "Add a customer".
+- **Non-functional checks:** No money field; currency sweep stays green.
+- **Depends on:** EP-26-S1, EP-26-S3, EP-30-S10
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
 ## Open questions affecting these stories
 
 Copied from the epic's section 17. Not answered here.

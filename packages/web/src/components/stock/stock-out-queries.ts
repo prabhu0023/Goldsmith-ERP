@@ -21,11 +21,31 @@ export const stockOutTodayQuery = defineQuery({ op: 'readStockOutToday', input: 
 /** One sale record; `id` null reads nothing. */
 export const stockOutQuery = (id: string | null) =>
   defineQuery({ op: 'readStockOut', input: { stockOutId: id ?? '' }, enabled: id !== null });
-/** Taking the pieces out refreshes every read the sale changes (EP-26-S7, S11, S13). */
+/** The lead a sale is for (EP-30): its title, customer name and customer code; empty reads nothing. */
+export const saleLeadQuery = (leadId: string) => defineQuery({ op: 'readLead', input: { leadId }, enabled: leadId !== '' });
+/** Customers whose name or phone matches what was typed; empty reads nothing. */
+export const CUSTOMER_PAGE_SIZE = 20;
+export const customerSearchQuery = (search: string) =>
+  defineQuery({ op: 'listCustomers', input: { search, pageSize: CUSTOMER_PAGE_SIZE }, enabled: search.trim() !== '' });
+/** Taking the pieces out refreshes every read the sale changes (EP-26-S7, S11, S13); a sale for a lead also its routing and the lead lists. */
 export const stockOutAction = defineAction({
   op: 'stockOut',
-  affects: () => [{ op: 'listStockOuts' }, { op: 'readStockOutToday' }, { op: 'readStockTotals' }, { op: 'listPieces' }, { op: 'readRailBadges' }],
+  affects: (input) => [
+    { op: 'listStockOuts' },
+    { op: 'readStockOutToday' },
+    { op: 'readStockTotals' },
+    { op: 'listPieces' },
+    { op: 'readRailBadges' },
+    ...(input.leadId ? [{ op: 'readLeadRouting' as const }, { op: 'listLeadLineMatches' as const }, { op: 'readLead' as const }, { op: 'listLeads' as const }] : []),
+    ...(input.leadId || input.customerId ? [{ op: 'listCustomers' as const }] : []),
+  ],
 });
+/** The tags a lead sale opens with: the `tags` route param, comma separated. */
+export const tagsParam = (tags: string | undefined): string[] =>
+  (tags ?? '')
+    .split(',')
+    .map((t) => normalizeTag(t))
+    .filter((t) => t !== '');
 export type SellerOption = OperationResult<'listSellers'>['items'][number];
 export type StockOutCard = OperationResult<'listStockOuts'>['items'][number];
 export type StockOutRecord = OperationResult<'readStockOut'>['stockOut'];
