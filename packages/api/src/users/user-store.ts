@@ -25,6 +25,8 @@ export interface UserRow {
   /** The karigar record's code ("KG-04"), or null. */
   karigar_code: string | null;
   has_password: boolean;
+  /** Whether the staff member does the QC check (never true for another role). */
+  can_qc: boolean;
   version: number;
 }
 
@@ -50,7 +52,7 @@ export async function lockShopForUsers(tx: Tx, shop: ShopContext): Promise<void>
 export async function loadUserForUpdate(tx: Tx, shop: ShopContext, userId: string): Promise<UserRow> {
   const { rows } = await tx.client.query<UserRow>(
     `select u.id, u.name, u.phone, u.phone_e164, u.email, u.role, u.status, u.karigar_id,
-            k.code as karigar_code, u.password_hash is not null as has_password, u.version
+            k.code as karigar_code, u.password_hash is not null as has_password, u.can_qc, u.version
        from users u
        left join karigars k on k.shop_id = u.shop_id and k.id = u.karigar_id
       where u.shop_id = $1 and u.id = $2

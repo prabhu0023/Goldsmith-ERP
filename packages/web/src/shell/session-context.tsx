@@ -7,6 +7,8 @@ import { createServerClock } from './server-time';
 export interface Session {
   user: CurrentSession['user'];
   role: RoleId;
+  /** Whether this person may do the QC check: the owner, and staff the owner switched QC on for. */
+  canQc: boolean;
   shopName: string;
   landingRoute: RouteId;
   permissions: readonly string[];
@@ -26,6 +28,7 @@ export function buildSession(session: CurrentSession, signOut: SignOut, nowFn?: 
   return {
     user: session.user,
     role: session.user.role,
+    canQc: session.user.canQc,
     shopName: session.shopName,
     landingRoute: session.landingRoute,
     permissions: session.permissions,

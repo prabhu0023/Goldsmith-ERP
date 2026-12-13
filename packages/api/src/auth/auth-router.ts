@@ -28,6 +28,7 @@ import { ApiError, type ErrorLog, RateLimitedError, UnauthenticatedError } from 
 import type { RateLimiter } from '../pipeline/hooks.js';
 import { clientAddressOf, isBackgroundRefresh } from '../pipeline/operation-router.js';
 import { runInTransaction } from '../pipeline/operation-transaction.js';
+import { mayDoQc } from '../users/qc-access.js';
 import type { Clock } from '../pipeline/server-clock.js';
 import type { Session, SessionResolver } from '../pipeline/session-resolver.js';
 import { parseInput } from '../pipeline/validate-input.js';
@@ -86,9 +87,9 @@ function deviceLabelOf(req: Request, typed: string | undefined): string {
   return agent || 'unknown device';
 }
 
-const sessionResultFor = (user: Pick<Session, 'userId' | 'name' | 'role'>, shopName: string, at: Date) => ({
+const sessionResultFor = (user: Pick<Session, 'userId' | 'name' | 'role'>, canQc: boolean, shopName: string, at: Date) => ({
   ok: true as const,
-  user: { userId: user.userId, name: user.name, role: user.role },
+  user: { userId: user.userId, name: user.name, role: user.role, canQc },
   landingRoute: LANDING_ROUTES[user.role],
   permissions: [...permissionsFor(user.role)],
   shopName,
@@ -141,7 +142,9 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         throw new DomainError(`${AUTH_MESSAGES.lockedPrefix}${kolkataTime(outcome.lockedUntil)}.`);
       }
       setSessionCookie(res, outcome.token, { secure: auth.secureCookies });
-      res.json(sessionResultFor(outcome.user, await shopNameOf(pool, shopId), at));
+      res.json(
+        sessionResultFor(outcome.user, await mayDoQc(pool, shopId, outcome.user.userId), await shopNameOf(pool, shopId), at),
+      );
     },
 
     async readCurrentSession({ req, res, pool, session, at }) {
@@ -153,7 +156,9 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         log,
       );
       if (!live) throw new UnauthenticatedError();
-      res.json(sessionResultFor(current, await shopNameOf(pool, current.shopId), at));
+      res.json(
+        sessionResultFor(current, await mayDoQc(pool, current.shopId, current.userId), await shopNameOf(pool, current.shopId), at),
+      );
     },
 
     async signOut({ res, pool, session, at }) {

@@ -63,6 +63,7 @@ const MANIFEST: Record<string, Row> = {
   deactivateUser: row('users/deactivate-reactivate.test.ts', MATRIX_VALIDATION, 'users/deactivate-reactivate.test.ts'),
   reactivateUser: row('users/deactivate-reactivate.test.ts', MATRIX_VALIDATION, 'users/deactivate-reactivate.test.ts'),
   unlockUser: row('users/directory.test.ts', MATRIX_VALIDATION, 'users/directory.test.ts'),
+  setUserQc: row('users/user-qc.test.ts', MATRIX_VALIDATION, 'users/user-qc.test.ts'),
   linkKarigar: row('users/link-karigar.test.ts', MATRIX_VALIDATION, 'users/link-karigar.test.ts'),
   listUsers: row('users/directory.test.ts', 'users/directory.test.ts', 'users/directory.test.ts'),
   // Access review (EP-39-S12)

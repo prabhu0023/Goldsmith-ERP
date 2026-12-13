@@ -52,6 +52,8 @@ import { withDemoCategories } from './demo-categories.js';
 import { loadPrototypeState } from './prototype-loader.js';
 
 export const SHOP_NAME = 'Jai Gulab Dev Jewellers';
+/** The staff with the QC check switched on: Rajesh Verma (ST-01). Deepak Rao (ST-02) is a normal staff member. */
+export const QC_STAFF_CODES: readonly string[] = ['ST-01'];
 
 /** Every table the seed fills, in the order it fills them (the count table follows it). */
 export const SEEDED_TABLES = [
@@ -357,6 +359,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         email: `${(st.login || st.id).toLowerCase()}@example.com`,
         role: st.role,
         code: st.id,
+        can_qc: QC_STAFF_CODES.includes(st.id),
       });
     }
     // Sale counts live on seller_sales_counts, not on users (their bump_version trigger would fail an owner's open edit).

@@ -9,6 +9,7 @@ const row = (over: Partial<UserRow>): UserRow => ({
   role: 'staff',
   status: 'active',
   karigarId: null,
+  canQc: false,
   lockedUntil: null,
   lockedUntilLocal: null,
   version: 1,

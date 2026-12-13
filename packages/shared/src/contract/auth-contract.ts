@@ -24,6 +24,8 @@ export const sessionResult = z.object({
     userId: z.string(),
     name: z.string(),
     role: z.enum(['owner', 'staff', 'karigar']),
+    /** Whether this person may do the QC check: the owner, and staff with QC switched on. */
+    canQc: z.boolean(),
   }),
   landingRoute: z.enum(['today', 'decisions', 'k-jobs']),
   /** The role's permission list (EP-05-S12 AC5); the web hides what the role may not do. */

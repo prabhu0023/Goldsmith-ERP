@@ -4,12 +4,14 @@
  * any later save of the piece clears both the check and the send-back (FR-21-11). The live
  * delivery to Deepak (S9 AC2) is in live-tagging.test.ts.
  */
+import { PARCEL_MESSAGES } from '@goldsmith/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
 import { type Harness, SERVER_NOW, startHarness } from '../support/api-harness.js';
 import {
   addCheck,
   addDraftPiece,
+  addStaff,
   auditOf,
   KINDS,
   newParcelShop,
@@ -150,5 +152,19 @@ describeDb('EP-21-S9 send a tag back for re-tag', () => {
     expect(await h.call('sendTagBack', { parcelId: P43, tagNo: 'TAG-0001', version: 1 }, { session: s.staff })).toMatchObject(
       refused('TAG-0001 is not in this parcel.'),
     );
+  });
+  it('QC permission: a staff member without QC is refused a send-back, and the check and the piece stay as they were; the owner and QC-on staff may send back', async () => {
+    const s = await newParcelShop(h);
+    const parcelId = await checkedRing(s);
+    const normal = await addStaff(h, s);
+    const body = async () => ({ parcelId: P43, tagNo: 'TAG-9110', version: await pieceVersion(h, s, 'TAG-9110') });
+    expect(await h.call('sendTagBack', await body(), { session: normal.session })).toEqual(refused(PARCEL_MESSAGES.qcNotAllowed));
+    expect(await ringRow(parcelId)).toMatchObject({ retag_requested_by: null, checked: true });
+    expect(await auditOf(h, s, 'TAG-9110')).toEqual([]);
+    expect(await h.call('sendTagBack', await body(), { session: s.owner })).toEqual({ status: 200, body: { ok: true } });
+    expect(await ringRow(parcelId)).toMatchObject({ retag_requested_by_name: 'Sanjay Seth', checked: false });
+    const qc = await addStaff(h, s, 'Meena Iyer', true);
+    expect(await h.call('sendTagBack', await body(), { session: qc.session })).toEqual({ status: 200, body: { ok: true } });
+    expect(await ringRow(parcelId)).toMatchObject({ retag_requested_by: qc.id });
   });
 });

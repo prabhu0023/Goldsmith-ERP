@@ -8,6 +8,7 @@ import {
   lastDigitLine,
   MATCH_MESSAGES,
   mgText,
+  PARCEL_MESSAGES,
   releaseButtonLabel,
   settlesNote,
   taggedLine,
@@ -264,6 +265,7 @@ function Answer({ chip, title, now, children }: { chip: ReactNode; title: string
 /** Which pieces are checked, and the way into `parcel-qc` (closes FU-EP21-07). */
 function QcPanel({ parcel, open }: { parcel: ParcelDetail; open: boolean }) {
   const { go } = useNavigation();
+  const { canQc } = useSession();
   const pieces = parcel.pieces;
   const checked = pieces.filter((p) => p.checked).length;
   const all = pieces.length > 0 && checked === pieces.length;
@@ -277,11 +279,12 @@ function QcPanel({ parcel, open }: { parcel: ParcelDetail; open: boolean }) {
           </p>
           <p className="text-sm text-ink-3">Scale, hallmark and deductions, one piece at a time.</p>
         </div>
-        {open && !all && (
+        {open && !all && canQc && (
           <Button variant="primary" onClick={() => go('parcel-qc', { parcelId: parcel.id })}>
             {checked === 0 ? 'Start checking' : 'Keep checking'}
           </Button>
         )}
+        {open && !all && !canQc && <p className="max-w-sm text-sm text-ink-3">{PARCEL_MESSAGES.qcNeedsQcStaff}</p>}
       </div>
       <ul className="grid gap-1 sm:grid-cols-2">
         {pieces.map((p) => (

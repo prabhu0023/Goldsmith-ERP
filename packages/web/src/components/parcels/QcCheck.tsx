@@ -25,6 +25,12 @@ export function reweighLine(piece: Pick<ParcelPiece, 'grossG'>, typed: string): 
   const again = typedUnits(typed);
   return tag === null || again === null ? null : reweighText(tag, again);
 }
+/** "This piece is checked by Rajesh Verma 2 h ago." (who and when are left out when the check did not keep them). */
+export function checkedNote(piece: Pick<ParcelPiece, 'check'>, now: number): string {
+  const by = piece.check?.byName ? ` by ${piece.check.byName}` : '';
+  const at = piece.check?.at ? ` ${ago(Date.parse(piece.check.at), now)}` : '';
+  return `This piece is checked${by}${at}.`;
+}
 /** "Checked — on to piece 5", or "Checked" on the last piece. */
 export const checkedLabel = (index: number, total: number): string => (index + 1 < total ? `Checked — on to piece ${index + 2}` : 'Checked');
 /** The piece to open: the one asked for, else the first not yet checked, else the first. */
@@ -66,13 +72,14 @@ export function QcCheck() {
 }
 export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: number }) {
   const { go } = useNavigation();
-  const { serverNow } = useSession();
+  const { serverNow, canQc } = useSession();
   const pieces = parcel.pieces;
   const piece = pieces[index];
   const done = piece.checked;
   const frozen = checksFrozen(parcel);
   const [reweigh, setReweigh] = useState('');
-  const [hallmark, setHallmark] = useState(done);
+  const [hallmark, setHallmark] = useState(done && piece.check?.noHallmark !== true);
+  const [noHallmark, setNoHallmark] = useState(done && piece.check?.noHallmark === true);
   const [deductions, setDeductions] = useState(done);
   const [sending, setSending] = useState(false);
   const [reason, setReason] = useState('');
@@ -84,14 +91,16 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
   const agrees = line === PARCEL_MESSAGES.reweighMatches;
   // A sent-back piece is checked only after its re-tag (user decision on review finding 3).
   const sentBack = piece.retag !== null;
-  const ready = agrees && hallmark && deductions && !sentBack;
+  // Some pieces carry no hallmark: either answer settles the step; the server stores which one it was.
+  const hallmarkSettled = hallmark || noHallmark;
+  const ready = agrees && hallmarkSettled && deductions && !sentBack;
   const grossU = typedUnits(piece.grossG) ?? 0;
   const stoneU = typedUnits(piece.stoneG) ?? 0;
   const share = grossU > 0 ? ((stoneU * 100) / grossU).toFixed(1) : '0.0';
   const tagger = (piece.taggedByName ?? '').split(' ')[0] || 'the tagger';
   const at = (i: number) => go('parcel-qc', { parcelId: parcel.id, pieceId: pieces[i].tagNo });
   const finish = async () => {
-    const r = await tick.run({ parcelId: parcel.id, tagNo: piece.tagNo, reweighG: reweigh.trim(), scaleAgrees: agrees, hallmark, deductions });
+    const r = await tick.run({ parcelId: parcel.id, tagNo: piece.tagNo, reweighG: reweigh.trim(), scaleAgrees: agrees, hallmark: hallmarkSettled, noHallmark, deductions });
     if (!r.ok) return;
     const next = pieces.findIndex((p, i) => i !== index && !p.checked);
     if (next >= 0) at(next);
@@ -143,7 +152,7 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
               </p>
             )}
           </div>
-          <fieldset disabled={frozen !== null} className="space-y-4">
+          <fieldset disabled={frozen !== null || !canQc} className="space-y-4">
             <SectionLabel>Three things to confirm</SectionLabel>
             <Card>
               <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-ink">
@@ -154,21 +163,25 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
                   <p className="mb-1 text-sm font-semibold text-ink-2">Tag says</p>
                   <p className="font-mono text-xl font-medium text-ink tabular">{piece.grossG} g</p>
                 </div>
-                <WeightField label="You re-weigh" value={done ? piece.grossG : reweigh} onChange={setReweigh} />
+                <WeightField label="You re-weigh" value={done ? (piece.check?.reweighG ?? piece.grossG) : reweigh} onChange={setReweigh} />
               </div>
               {line && <p className={cn('mt-2 text-sm font-semibold', agrees ? 'text-live' : 'text-stop')}>{line}</p>}
             </Card>
             <Card>
               <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-ink">
-                <Step n={2} ok={hallmark} /> Is the hallmark on the piece?
+                <Step n={2} ok={hallmarkSettled} /> Is the hallmark on the piece?
               </p>
               <p className="text-sm text-ink-2">
                 HUID on the tag <span className="font-mono font-semibold text-ink">{piece.huid || 'none entered'}</span>
                 {purity && <> · purity {entryLabel(purity)}</>}
               </p>
               <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px] text-ink">
-                <input type="checkbox" className="h-5 w-5" checked={hallmark} disabled={done} onChange={(e) => setHallmark(e.target.checked)} />
+                <input type="checkbox" className="h-5 w-5" checked={hallmark} disabled={done} onChange={(e) => { setHallmark(e.target.checked); if (e.target.checked) setNoHallmark(false); }} />
                 I read the hallmark on the piece and it matches
+              </label>
+              <label className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+                <input type="checkbox" className="h-5 w-5" checked={noHallmark} disabled={done} onChange={(e) => { setNoHallmark(e.target.checked); if (e.target.checked) setHallmark(false); }} />
+                There is no hallmark on this piece
               </label>
             </Card>
             <Card>
@@ -189,13 +202,15 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
             <ActionError refusal={tick.refusal ?? back.refusal} maybeNotSaved={tick.maybeNotSaved || back.maybeNotSaved} />
             <div className="flex flex-wrap gap-3">
               {done ? (
-                <Notice tone="live">This piece is checked.</Notice>
+                <Notice tone="live">{checkedNote(piece, serverNow())}</Notice>
+              ) : !canQc ? (
+                <Notice tone="wait">{PARCEL_MESSAGES.qcNeedsQcStaff}</Notice>
               ) : (
                 <ActionButton variant="primary" size="lg" busy={tick.busy} disabled={!ready} onClick={() => void finish()}>
                   {checkedLabel(index, pieces.length)}
                 </ActionButton>
               )}
-              {!sending && (
+              {canQc && !sending && (
                 <Button size="lg" onClick={() => setSending(true)}>
                   Send this tag back to {tagger}
                 </Button>
@@ -217,8 +232,7 @@ export function CheckPiece({ parcel, index }: { parcel: ParcelDetail; index: num
               </Card>
             )}
             <p className="text-sm text-ink-3">
-              Checking a piece does not put it on the floor. Once all {pieces.length} are checked, the parcel goes to the match step, and if the weights add up you release it there.{' '}
-              {PARCEL_MESSAGES.noSeparateQc} You run the checks.
+              Checking a piece does not put it on the floor. Once all {pieces.length} are checked, the parcel goes to the match step, and if the weights add up you release it there.
             </p>
           </fieldset>
         </div>

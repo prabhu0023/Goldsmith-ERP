@@ -1,4 +1,4 @@
-import { MATCH_MESSAGES } from '@goldsmith/shared';
+import { MATCH_MESSAGES, PARCEL_MESSAGES } from '@goldsmith/shared';
 import { describe, expect, it } from 'vitest';
 import { createActionController } from '../../query/action-controller';
 import { EVENT_QUERIES } from '../../query/event-query-map';
@@ -17,7 +17,7 @@ async function render(v = verdict044(), p = parcel(), role: 'staff' | 'owner' = 
   queries.subscribe(verdictQuery(p.id), () => {});
   await flush();
   const name = role === 'owner' ? 'Sanjay Seth' : 'Rajesh Verma';
-  return { html: renderAs(name, role, <MatchView parcel={p} verdict={v} />, { queries }), queries, fake, clock };
+  return { html: renderAs(name, role, <MatchView parcel={p} verdict={v} />, { queries, canQc: true }), queries, fake, clock };
 }
 const releaseButton = /<button(?![^>]*disabled="")[^>]*>Release 12 pieces into stock</;
 const LISTED_12 = [
@@ -107,6 +107,14 @@ describe('match and release (EP-23-S3 to S6)', () => {
     expect(html).toContain('Check every piece first. 1 still to check.');
     expect(html).toContain('11 of 12 pieces checked');
     expect(html).toContain('Keep checking');
+  });
+  it('QC permission: staff without QC see no Keep checking button, only why', async () => {
+    const p = parcel(12, { pieces: [...TWELVE.slice(0, 11), piece(12, KIND.haram, 'Temple Haram')] });
+    const { queries } = await parcelCache({ parcel: p, more: {} });
+    const html = renderAs('Deepak Rao', 'staff', <MatchView parcel={p} verdict={verdict044({ checked: 11 })} />, { queries });
+    expect(html).toContain('11 of 12 pieces checked');
+    expect(html).not.toContain('Keep checking');
+    expect(html).toContain(PARCEL_MESSAGES.qcNeedsQcStaff);
   });
   it('S5 AC3: a last-digit verdict names the gap and the ceiling and offers the release', async () => {
     const { html } = await render(verdict044({ verdict: 'last_digit', gapUnits: { gross: -4, stone: 0, net: -4 } }));

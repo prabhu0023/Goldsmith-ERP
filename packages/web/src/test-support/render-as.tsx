@@ -17,10 +17,10 @@ import { NavigationProvider } from '../shell/navigation';
 import { SessionProvider } from '../shell/session-context';
 export const SHOP_NAME = 'Jai Gulab Dev, Main showroom';
 /** The answer of `readCurrentSession` for a person. */
-export function sessionFor(name: string, role: RoleId, over: Partial<CurrentSession> = {}): CurrentSession {
+export function sessionFor(name: string, role: RoleId, over: Partial<CurrentSession> = {}, canQc = role === 'owner'): CurrentSession {
   return {
     ok: true,
-    user: { userId: `u-${role}`, name, role },
+    user: { userId: `u-${role}`, name, role, canQc },
     landingRoute: landingRoute[role] as CurrentSession['landingRoute'],
     permissions: [...permissionsFor(role)],
     shopName: SHOP_NAME,
@@ -37,10 +37,12 @@ export interface RenderAsOptions {
   queries?: QueryClient;
   connection?: ConnectionStore;
   nowFn?: () => number;
+  /** Whether the person has QC switched on; default: the owner does, staff and karigars do not. */
+  canQc?: boolean;
 }
 /** The providers of the signed-in shell around `node`. */
 export function asSignedIn(name: string, role: RoleId, node: ReactNode, opts: RenderAsOptions = {}): ReactElement {
-  const session = sessionFor(name, role, opts.permissions ? { permissions: [...opts.permissions] } : {});
+  const session = sessionFor(name, role, opts.permissions ? { permissions: [...opts.permissions] } : {}, opts.canQc ?? role === 'owner');
   const clock = fakeTimers();
   const queries = opts.queries ?? createQueryClient({ api: fakeApi().api, now: clock.now, timers: clock.timers });
   let tree = (

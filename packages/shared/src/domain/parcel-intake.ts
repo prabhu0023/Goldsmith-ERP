@@ -35,7 +35,8 @@ export const PARCEL_MESSAGES = {
   sentBackRetagFirst: 'This piece was sent back. Re-tag it before checking.',
   reweighMatches: 'Matches',
   checkEveryPiece: 'Check every piece before releasing the parcel.',
-  noSeparateQc: 'There is no separate QC manager.',
+  qcNotAllowed: 'Only the owner and staff set up for QC can check pieces. Ask the owner to switch QC on for you.',
+  qcNeedsQcStaff: 'You can tag pieces. Checking is done by the owner and the staff the owner has set up for QC.',
   // Freeze (S13).
   stopped: 'This parcel is stopped. Only the owner can start it again.',
   released: 'This parcel has been released.',

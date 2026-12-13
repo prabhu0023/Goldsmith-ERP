@@ -89,7 +89,7 @@ const jobShop = async (h: Ctx, karigarCode: string): Promise<string> => {
   await addKarigar(h.pool, shop, karigarCode);
   await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
   await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
-  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff', canQc: true }));
 };
 const sentJob = async (h: Ctx, session: string, karigarCode: string): Promise<string> => {
   const res = await h.call('createOrderCopyAndJob', jobSend(karigarCode), { session });
@@ -107,7 +107,7 @@ const parcelShop = async (h: Ctx, name: string): Promise<string> => {
   await insertScoped(h.pool, shop, 'scales', { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6_000_000, status: 'active' });
   await addEntry(h.pool, shop, 'categories', { code: 'CAT-001', name: 'Temple Haram' });
   await insertScoped(h.pool, shop, 'parcels', { code: 'BATCH-2026-044', karigar_id: karigarId, arrived_at: new Date() });
-  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+  return newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff', canQc: true }));
 };
 const arrival = {
   parcelId: 'BATCH-2026-044',
@@ -143,7 +143,7 @@ const gateShop = async (h: Ctx, name: string, grossG: string) => {
   await insertScoped(h.pool, shop, 'scales', { code: 'SC-BENCH', name: 'Bench balance', readability_units: 1, capacity_units: 6_000_000, status: 'active' });
   await addEntry(h.pool, shop, 'categories', { code: 'CAT-001', name: 'Temple Haram' });
   await insertScoped(h.pool, shop, 'parcels', { code: 'BATCH-2026-044', karigar_id: karigarId, arrived_at: new Date() });
-  const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+  const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff', canQc: true }));
   const owner = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Sanjay Seth', role: 'owner' }));
   const one = { ...arrival, weighings: [{ scaleId: 'SC-BENCH', grossG: '84.5000', stoneG: '6.1000' }], manifest: [{ kindId: 'CAT-001', count: 1 }] };
   expect((await h.call('recordParcelArrival', one, { session: staff })).status).toBe(200);
@@ -236,6 +236,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { id, version } = await userWith(h, { name: 'Suresh Pillai' });
     await addKarigar(h.pool, h.shop, 'KG-61');
     return () => h.asOwner('updateUserRole', { userId: id, version, role: 'karigar', karigarId: 'KG-61' });
+  },
+  async setUserQc(h) {
+    const { id, version } = await userWith(h, { name: 'Kiran Joshi' });
+    return () => h.asOwner('setUserQc', { userId: id, version, canQc: true });
   },
   async deactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Deepa Menon' });
@@ -675,7 +679,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addKarigar(h.pool, shop, 'KG-99');
     await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
     await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
-    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff', canQc: true }));
     const owner = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Sanjay Seth', role: 'owner' }));
     const id = await sentJob(h, staff, 'KG-99');
     const raised = await h.call('raiseProblem', { targetKind: 'job', targetId: id, text: 'Two kemp stones are loose.' }, { session: staff });
@@ -688,7 +692,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const karigarId = await addKarigar(h.pool, shop, 'KG-98');
     await addPurity(h.pool, shop, { code: 'PUR-901', label: '22K', fineness: 916 });
     await addLedgerEntry(h.pool, shop, { kind: 'opening', deltaUnits: 1_000_000 });
-    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' }));
+    const staff = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff', canQc: true }));
     const karigar = await newSession(h.pool, shop, await newUser(h.pool, shop, { name: 'Lakshmi Devi', role: 'karigar', karigarId }));
     const id = await sentJob(h, staff, 'KG-98');
     return () => h.call('updateJobNote', { jobId: id, version: 1, benchNote: 'Kemp stones set deep as asked' }, { session: karigar });

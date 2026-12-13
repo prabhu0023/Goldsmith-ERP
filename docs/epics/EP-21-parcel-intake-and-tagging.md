@@ -31,7 +31,7 @@ and quality checks; it does not decide the match.
 - Tag one item: tag number, HUID, name, kind, purity, size, collection, style, stone count, photos, gross, stone and net, the scale used.
 - Rules on tagging: parcel weighed first, tag unique, stones not above gross, the parcel's total item count not exceeded; any active kind may be tagged (EP-21-S16).
 - Re-tagging clears that piece's quality check.
-- Quality checks (staff stage, no QC role): scale agrees, hallmark, deductions.
+- Quality checks (owner and QC-enabled staff, not a role): scale agrees, hallmark, deductions.
 - "Send this tag back to Deepak" for re-tag.
 - Several staff tagging one parcel live; presence on an item (D9 aside).
 - Photo upload via EP-09.
@@ -89,7 +89,7 @@ and quality checks; it does not decide the match.
 - BR-21-3. The same scale is recorded per weighing. [SCOPE-ANALYSIS App. E]
 - BR-21-4. The manifest takes an arbitrary mixed list. [SCOPE-ANALYSIS App. C, App. D]
 - BR-21-5. Draft is short-lived: from typing a tag to passing the checks. [SCOPE-ANALYSIS App. B Q3]
-- BR-21-6. Checking is a staff stage; there is no QC role. [SCOPE-ANALYSIS §6 Q1 and App. A; mockup 07]
+- BR-21-6. Checking is done by the owner and by staff the owner switched QC on for (`users.can_qc`, a per-staff setting, not a role). Other staff can tag but not check. [SCOPE-ANALYSIS §6 Q1 and App. A; mockup 07]
 - BR-21-7. Three checks: scale agrees, hallmark, deductions. [mockup 07]
 - BR-21-8. Every piece must be checked before release. [src/store/transitions.ts releaseParcel]
 - BR-21-9. A tag number is unique. [src/store/transitions.ts saveTag]

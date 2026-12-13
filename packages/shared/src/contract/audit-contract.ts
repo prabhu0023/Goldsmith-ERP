@@ -99,6 +99,7 @@ export const OPERATION_AUDIT_KINDS = {
   resendActivation: ['activation_link_sent'],
   updateUserProfile: ['user_edited'],
   updateUserRole: ['role_changed', 'sessions_ended'],
+  setUserQc: ['user_edited'],
   deactivateUser: ['user_deactivated', 'sessions_ended'],
   reactivateUser: ['user_reactivated'],
   unlockUser: ['account_unlocked'],

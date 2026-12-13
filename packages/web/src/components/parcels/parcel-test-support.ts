@@ -74,6 +74,7 @@ export function piece(itemNo: number, kindId: string, kind: string, over: Partia
     taggedByName: 'Deepak Rao',
     taggedAt: '2026-10-01T10:00:00.000Z',
     checked: false,
+    check: null,
     retag: null,
     photoFileIds: [],
     stones: [],
@@ -81,6 +82,19 @@ export function piece(itemNo: number, kindId: string, kind: string, over: Partia
     note: null,
     version: 1,
     ...over,
+    ...(over.checked && !over.check
+      ? {
+          check: {
+            byName: 'Rajesh Verma',
+            at: '2026-10-01T11:00:00.000Z',
+            reweighG: over.grossG ?? '84.5000',
+            scaleAgrees: true,
+            hallmark: true,
+            noHallmark: false,
+            deductions: true,
+          },
+        }
+      : {}),
   };
 }
 /** Seven pieces: three Temple Haram, two Kundan Choker, two Polki Kada · pair. */

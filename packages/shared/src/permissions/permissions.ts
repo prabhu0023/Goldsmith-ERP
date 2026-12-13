@@ -312,6 +312,7 @@ export const OPERATION_RULES = {
   resendActivation: usersRule,
   updateUserProfile: usersRule,
   updateUserRole: usersRule,
+  setUserQc: usersRule,
   deactivateUser: usersRule,
   reactivateUser: usersRule,
   unlockUser: usersRule,

@@ -155,21 +155,23 @@ export interface NewUserOptions {
   passwordHash?: string | null;
   /** A karigar user's karigar record; one is created when not given. */
   karigarId?: string;
+  /** A staff member with the QC check switched on. */
+  canQc?: boolean;
 }
 
 /** Insert a user in `shop`; returns its id. */
 export async function newUser(
   pool: pg.Pool,
   shop: TestShop,
-  { name, role = 'staff', phone, email, status = 'active', passwordHash = null, karigarId }: NewUserOptions,
+  { name, role = 'staff', phone, email, status = 'active', passwordHash = null, karigarId, canQc = false }: NewUserOptions,
 ): Promise<string> {
   const number = phone ?? `9${String(randomInt(0, 1_000_000_000)).padStart(9, '0')}`;
   const karigar =
     role === 'karigar' ? (karigarId ?? (await addKarigar(pool, shop, `KG-U-${randomInt(0, 1_000_000_000)}`))) : null;
   const { rows } = await pool.query<{ id: string }>(
-    `insert into users (shop_id, name, phone, email, role, status, password_hash, karigar_id)
-     values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-    [shop.shopId, name, number, email ?? `${number.replace(/[^0-9]/g, '')}@example.test`, role, status, passwordHash, karigar],
+    `insert into users (shop_id, name, phone, email, role, status, password_hash, karigar_id, can_qc)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+    [shop.shopId, name, number, email ?? `${number.replace(/[^0-9]/g, '')}@example.test`, role, status, passwordHash, karigar, canQc],
   );
   return rows[0].id;
 }

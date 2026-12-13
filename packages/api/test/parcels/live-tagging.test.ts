@@ -20,6 +20,8 @@ describeDb('EP-21-S11 two staff tag one parcel live', () => {
   beforeAll(async () => {
     h = await startLiveHarness();
     rajesh = await openBrowser(h, 'Rajesh Verma');
+    // Rajesh is the checker here, so the owner has QC on for him; Deepak only tags.
+    await h.pool.query('update users set can_qc = true where id = $1', [rajesh.userId]);
     deepak = await openBrowser(h, 'Deepak Rao');
     sanjay = await openBrowser(h, 'Sanjay Seth', 'owner');
     parcelId = await seedWeighedParcel(h, rajesh.token);
