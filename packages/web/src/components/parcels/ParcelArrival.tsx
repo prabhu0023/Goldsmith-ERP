@@ -227,7 +227,7 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
         <div className="space-y-5">
           {!parcel && (
             <Card>
-              <SectionLabel className="mb-3">Who sent it</SectionLabel>
+              <SectionLabel className="mb-3">1 · Who sent it</SectionLabel>
               <div className="grid gap-4 sm:grid-cols-2">
                 <KarigarPicker label="Which karigar?" value={karigarId} onChange={setKarigarId} />
                 <Field label="Order reference (if there is one)">
@@ -237,7 +237,8 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
             </Card>
           )}
           <Card>
-            <SectionLabel className="mb-3">Weigh the whole parcel · all three figures</SectionLabel>
+            <SectionLabel className="mb-1">{parcel ? '1' : '2'} · Weigh the whole parcel</SectionLabel>
+            <p className="mb-4 text-sm text-ink-3">Put it on the scale as it came, then type what the scale shows.</p>
             <div className="space-y-5">
               {rows.map((r, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a tray is its position; removing one renumbers the rest
@@ -290,19 +291,26 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
                 . Each tray is its own weighing on its own scale, and they add up.
               </p>
             )}
-            <div className="mt-5">
-              <Field label="Weight of the tags, weighed on their own, in mg (optional)" hint="Cut the tags off and weigh them apart. This is added to the pieces when the parcel is matched.">
-                <Input inputMode="decimal" autoComplete="off" placeholder="0" value={tagValue} onChange={(e) => setTagValue(e.target.value)} className="font-mono tabular" />
-              </Field>
-            </div>
-            <div className="mt-5 rounded-xl bg-gold-soft p-4">
-              <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">So the pure gold in this parcel is</p>
-              <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
-              {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-line p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.1em] text-ink-3">Tags · weighed apart (optional)</p>
+                <p className="mb-3 mt-1 text-sm text-ink-3">Cut the paper tags off and weigh them on their own. Added to the pieces when the parcel is matched.</p>
+                <Field label="Weight of the tags">
+                  <div className="flex items-center gap-2">
+                    <Input inputMode="decimal" autoComplete="off" placeholder="0" value={tagValue} onChange={(e) => setTagValue(e.target.value)} className="font-mono text-lg tabular" />
+                    <span className="text-sm text-ink-3">mg</span>
+                  </div>
+                </Field>
+              </div>
+              <div className="rounded-xl bg-gold-soft p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">So the pure gold in this parcel is</p>
+                <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
+                {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
+              </div>
             </div>
           </Card>
           <Card>
-            <SectionLabel className="mb-1">Say what is inside · mixed is fine</SectionLabel>
+            <SectionLabel className="mb-1">{parcel ? '2' : '3'} · Say what is inside · mixed is fine</SectionLabel>
             <p className="mb-3 text-sm text-ink-3">List the items. Counts add up as you go. You never set a total.</p>
             <div className="space-y-3">
               {kinds.map((k, i) => (
@@ -326,11 +334,25 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
             <p className="mt-4 text-[15px] font-semibold text-ink">{itemsToTagLine(total)}</p>
           </Card>
         </div>
-        <div className="space-y-5">
+        <div className="space-y-5 lg:sticky lg:top-4 lg:self-start">
           <Card>
             <SectionLabel className="mb-2">Open the parcel for tagging</SectionLabel>
-            <p className="text-sm text-ink-2">
-              The three weights above are what the {total || 'N'} tags will have to add up to, exactly, on this scale. Nothing can be released until every item is tagged and the sums match.
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Pure gold</dt>
+                <dd className="font-mono font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Items to tag</dt>
+                <dd className="font-mono font-semibold text-ink tabular">{total}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Tag weight</dt>
+                <dd className="font-mono font-semibold text-ink tabular">{tagValue.trim() ? `${tagValue.trim()} mg` : 'not entered'}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-sm text-ink-2">
+              The {total || 'N'} tags plus the tag weight must add up to the parcel weight on this scale. A gap never stops tagging; the owner is told after.
             </p>
             <div className="mt-4 space-y-2">
               <ActionError
