@@ -123,7 +123,7 @@ Role note: stories where the server stores, checks, generates or audits on its o
   2. Given Sanjay Seth added the category "Vanki" while Rajesh's screen was open, when Rajesh next opens the category picker, then "Vanki" is offered (epic acceptance criterion 1).
   3. Given a record holds the retired style "Antique", when Rajesh opens it for editing, then the picker shows "Antique" as the current value marked as retired, and does not offer it for any other record.
   4. Given the list is still loading, when Rajesh opens a picker, then it shows the EP-08-S3 loading state; given the read fails, then it shows the EP-08-S4 error with "Try again".
-  5. Given the category picker on `parcel-tag` for BATCH-2026-044, when it is opened, then it offers only the kinds on that parcel's manifest with how many are still to tag, for example "Temple Haram · Chettinad · 1 of these still to tag" (BR-15-4).
+  5. Given the category picker on `parcel-tag` for BATCH-2026-044, when it is opened, then it offers the kinds on that parcel's manifest first, under "On this parcel", with how many are still to tag, for example "Temple Haram · Chettinad · 1 of these still to tag", and every other active category after them under "Other kinds" (BR-15-4 is relaxed by EP-21-S16: the manifest no longer limits the kind).
 - **Rules enforced on the server:** List Reference returns active entries in sort order; the client never adds entries. Whatever the picker sends is checked again by EP-15-S4. The forms themselves are built in EP-16, EP-19, EP-21 and EP-28, which use this picker.
 - **Live events emitted / consumed:** None. Pickers reload on next open (epic section 11).
 - **Audit entry written:** No. Picking an option reads data only.

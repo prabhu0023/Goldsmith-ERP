@@ -46,6 +46,20 @@ async function render(v = mismatch044(), role: 'owner' | 'staff' = 'owner') {
 const enabled = (label: string) => new RegExp(`<button(?![^>]*disabled="")[^>]*>${label}<`);
 const disabled = (label: string) => new RegExp(`<button(?=[^>]*disabled="")[^>]*>${label}<`);
 describe('owner clears a mismatch (EP-23-S9, S10, S11, S13)', () => {
+  it('kind difference: the owner\'s screen shows listed against tagged kinds when they differ, and no line when they are the same', async () => {
+    const { html } = await render();
+    expect(html).toContain('Listed: Temple Haram 4, Kundan Choker 4, Polki Kada · pair 2, Meenakari Pendant 2 · Tagged: Temple Haram 12');
+    const same = [
+      ...Array.from({ length: 4 }, (_, i) => piece(i + 1, KIND.haram, 'Temple Haram')),
+      ...Array.from({ length: 4 }, (_, i) => piece(i + 5, KIND.choker, 'Kundan Choker')),
+      ...Array.from({ length: 2 }, (_, i) => piece(i + 9, KIND.kada, 'Polki Kada · pair')),
+      ...Array.from({ length: 2 }, (_, i) => piece(i + 11, KIND.pendant, 'Meenakari Pendant')),
+    ];
+    const v = mismatch044();
+    const { queries } = await parcelCache({ parcel: p044 });
+    const equal = renderAs('Sanjay Seth', 'owner', <ClearView parcel={parcel044({ pieces: same, stage: 3, status: 'stopped' })} verdict={v} gapsPanel={null} />, { queries });
+    expect(equal).not.toContain('Listed:');
+  });
   it('S9 AC1: "Send it back" sends the parcel at its version and refetches the verdict and the parcel', async () => {
     const { html, queries, fake } = await render();
     expect(html).toContain('BATCH-2026-044 will not add up');

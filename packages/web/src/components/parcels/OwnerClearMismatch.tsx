@@ -17,6 +17,7 @@ import {
   timesCeiling,
   verdictQuery,
 } from './match-queries';
+import { KindDifference } from './KindDifference';
 import { type ParcelDetail, parcelQuery } from './parcel-queries';
 import { TagWeightBreakdown } from './TagWeightCard';
 import { useParcelChannel, useRefetchWhenBack } from './use-parcel-live';
@@ -147,6 +148,7 @@ export function ClearView({ parcel, verdict: v, gapsPanel }: { parcel: ParcelDet
                 </table>
               </div>
               <TagWeightBreakdown verdict={v} />
+              <KindDifference parcel={parcel} />
               <p className="mt-3 text-[15px] text-ink-2">
                 {gap.stone === 0 ? 'The stones match. All the gap is in the gold.' : 'The stones do not match either.'} The scales could only explain{' '}
                 {halfStepsMgText(v.ceiling.halfSteps)}. {times > 1 ? `This is ${times} times that. ` : ''}Real gold, not rounding.

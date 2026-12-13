@@ -1,4 +1,4 @@
-import { gramsToUnits, netUnits, type OperationResult, unitsToGrams } from '@goldsmith/shared';
+import { gramsToUnits, kindDifferenceLine, netUnits, type OperationResult, unitsToGrams } from '@goldsmith/shared';
 import { defineAction } from '../../query/action-controller';
 import { defineQuery } from '../../query/query-client';
 import type { QueryRef } from '../../query/query-keys';
@@ -83,3 +83,9 @@ export const typedUnits = (text: string): number | null => {
 };
 /** A gross as the form sends it: an empty field goes as 0, so the server answers with the story's sentence. */
 export const grossToSend = (text: string): string => text.trim() || '0';
+/** "Listed: Semi Nakas 2 · Tagged: Semi Nakas 1, Nakas 1" when the kinds tagged differ from the list, else null. */
+export const kindDifference = (parcel: Pick<ParcelDetail, 'manifest' | 'pieces'>): string | null =>
+  kindDifferenceLine(
+    parcel.manifest.map((m) => ({ kindId: m.kindId, kind: m.kind, count: m.count })),
+    parcel.pieces.map((p) => ({ kindId: p.kindId, kind: p.kind ?? p.name, count: 1 })),
+  );

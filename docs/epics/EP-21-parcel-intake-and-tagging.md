@@ -29,7 +29,7 @@ and quality checks; it does not decide the match.
 - Manifest: a free mixed list of kinds and counts; "That is 12 items" derived.
 - Parcel with no job: pick the karigar and a PO reference.
 - Tag one item: tag number, HUID, name, kind, purity, size, collection, style, stone count, photos, gross, stone and net, the scale used.
-- Rules on tagging: parcel weighed first, tag unique, stones not above gross, kind on the manifest, count not exceeded.
+- Rules on tagging: parcel weighed first, tag unique, stones not above gross, the parcel's total item count not exceeded; any active kind may be tagged (EP-21-S16).
 - Re-tagging clears that piece's quality check.
 - Quality checks (staff stage, no QC role): scale agrees, hallmark, deductions.
 - "Send this tag back to Deepak" for re-tag.
@@ -52,7 +52,7 @@ and quality checks; it does not decide the match.
 
 - `src/types/jewellery.ts` `Parcel {weighings, manifest, stage 1|2|3, status, resolution, recheckPieceId, qcDone, verdict, gapNetG, ...}`, `ParcelWeighing {label, scaleId, grossG, stoneG}`, `ManifestRow {kind, count}`, `Piece`.
 - `src/store/transitions.ts` `recordParcelArrival`: "Weigh the parcel first.", "Pick the scale this was weighed on.", "Enter what the parcel weighs on the scale.", "Stones cannot weigh more than the whole parcel.", "List what is inside the parcel.", "Say which karigar it came from."
-- `saveTag`: "Weigh the parcel before tagging.", "`<id>` is already used on another piece.", "Stones cannot weigh more than the piece.", "`<kind>` is not on this parcel's list.", "All `<count>` `<kind>` on the list are already tagged."; a re-tag clears QC; `syncParcel` and `stampStop` update status and verdict.
+- `saveTag`: "Weigh the parcel before tagging.", "`<id>` is already used on another piece.", "Stones cannot weigh more than the piece.", "All `<count>` items on this parcel's list are already tagged." (the kind is no longer refused, EP-21-S16); a re-tag clears QC; `syncParcel` and `stampStop` update status and verdict.
 - `qcTick(parcelId, pieceId)`.
 - Screens: `src/components/parcels/{ParcelsList,ParcelArrival,TagItem,QcCheck,ScaleAndWeights}.tsx` and `util.ts` (`nextTagNumber`, `parcelTarget`).
 - Mockup numbers: 485.5000 g gross, 38.2000 g stones, 447.3000 g pure, 12 items; item 8 of 12.
@@ -69,7 +69,7 @@ and quality checks; it does not decide the match.
 - FR-21-5. Staff can receive a parcel that has no job by choosing the karigar and a PO reference.
 - FR-21-6. The server refuses to tag before the parcel is weighed.
 - FR-21-7. The server refuses a tag number used on another piece.
-- FR-21-8. The server refuses a tag whose kind is not on the manifest or whose kind count is already full.
+- FR-21-8. The server refuses a new tag when the manifest's total item count is already tagged. A kind off the list, or past its own count, is accepted and shown at the match (EP-21-S16, EP-23-S16).
 - FR-21-9. Every weight field starts empty; the server never fills a weight.
 - FR-21-10. A tag records the scale it was weighed on.
 - FR-21-11. Saving a tag again clears that piece's quality check.
@@ -154,7 +154,7 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 1. Given a handed-over parcel, when staff record 485.5000 g gross and 38.2000 g stones on the Bench balance and list 12 items, then the parcel moves to the tag stage.
 2. Given TAG-8841 exists, when staff save another piece as TAG-8841, then the server refuses.
 3. Given two staff on one parcel, when one saves item 8, then the other sees it taken within about a second.
-4. Given a kind counted 4 on the manifest, when staff save a fifth, then the server refuses.
+4. Given a kind counted 4 on the manifest, when staff save a fifth, then the server accepts it while the manifest's total has room, and refuses a tag past the total (changed by the user, EP-21-S16).
 5. Given a tagged piece, when staff re-tag it, then its checks are cleared.
 6. Given a stopped parcel, when staff open the tag form, then it is frozen.
 
@@ -193,3 +193,4 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 13. EP-21-S13: System can freeze tagging when a parcel stops
 14. EP-21-S14: System can audit arrival, tags and checks
 15. EP-21-S15: Staff can weigh a parcel's tags on their own
+16. EP-21-S16: Staff can tag a piece as any active kind

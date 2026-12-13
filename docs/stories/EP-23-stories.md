@@ -378,6 +378,27 @@ Role note: stories where the server computes, stops, settles or serialises on it
 - **Depends on:** EP-21-S15, EP-23-S2, EP-23-S7, EP-23-S9, EP-23-S10, EP-23-S11
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 ---
+## EP-23-S16: Staff and owner can see when the tagged kinds differ from the list
+- **Story ID:** EP-23-S16
+- **Status:** Done
+- **Title:** Staff and owner can see when the tagged kinds differ from the list
+- **As a:** Staff or Owner
+- **I want:** one line on the match screen and the owner's clearance screen that compares the kinds the parcel listed with the kinds tagged
+- **So that:** a piece tagged as another kind is seen at the match, without stopping the parcel (user decision with EP-21-S16)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given a parcel listed Semi Nakas 2 and tagged Semi Nakas 1 and Nakas 1, when the match screen or `parcel-clear` opens, then it shows "Listed: Semi Nakas 2 · Tagged: Semi Nakas 1, Nakas 1" (listed kinds first, then the others in tagging order).
+  2. Given the tagged kinds are the listed kinds, in any order, when either screen opens, then no such line is shown.
+  3. Given tagging is not finished, when the match screen opens, then no such line is shown (an unfinished parcel always differs).
+  4. Given a kind difference and weights that add up, when the parcel is evaluated, then the verdict is `exact` or `last_digit` as the weights say, the parcel is not stopped and no `parcel.stopped` event is emitted; the release is unchanged.
+- **Rules enforced on the server:** None new. The gate reads weights only; the kind is never part of it. The line is worked out on the screen from `readParcel` (manifest rows and pieces), by `kindDifferenceLine` in `packages/shared/src/domain/parcel-intake.ts`.
+- **Live events emitted / consumed:** None.
+- **Audit entry written:** No.
+- **Data changes:** None.
+- **UI reference:** `parcel-match` and `parcel-clear`: one line under the pieces list and under the weights table. No mockup.
+- **Non-functional checks:** Kinds are told apart by category code; a kind listed on two rows is added up.
+- **Depends on:** EP-21-S16, EP-23-S3, EP-23-S9
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
 
 ## Open questions affecting these stories
 

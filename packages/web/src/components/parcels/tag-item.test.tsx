@@ -37,12 +37,24 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
     expect(html).toContain('Save tag · go to item 9');
     expect(html).toContain('Save and stop here');
   });
-  it('S6 AC1: the kind picker offers only the manifest kinds with room, with how many are left', async () => {
+  it('S6 AC1: the kind picker offers the parcel kinds first with how many are left, then every other active kind', async () => {
     const html = await render();
+    expect(html).toContain('<optgroup label="On this parcel">');
+    expect(html).toContain('<optgroup label="Other kinds">');
     expect(html).toContain('Temple Haram · 1 of these still to tag');
     expect(html).toContain('Meenakari Pendant · 2 of these still to tag');
-    expect(html).not.toContain('Polki Kada · pair · 0 of these');
-    expect(html).not.toContain('Vanki');
+    // A kind whose listed count is all tagged is still offered, with 0 left.
+    expect(html).toContain('Polki Kada · pair · 0 of these still to tag');
+    // A kind the parcel does not list is offered under "Other kinds".
+    expect(html.indexOf('Vanki')).toBeGreaterThan(html.indexOf('<optgroup label="Other kinds">'));
+    expect(html.indexOf('Temple Haram · 1 of these')).toBeLessThan(html.indexOf('<optgroup label="Other kinds">'));
+    expect(html).toContain("Kinds on this parcel&#x27;s list come first. Any other kind can be picked.");
+  });
+  it('a re-tag of a piece of another kind opens with that kind picked and the hint that the owner sees it at the match', async () => {
+    const vanki = piece(3, 'CAT-009', 'Vanki');
+    const html = await render(parcel044(), { editing: vanki, reservedTagNo: null });
+    expect(html).toMatch(/<option value="CAT-009" selected="">Vanki<\/option>/);
+    expect(html).toContain("Not on this parcel&#x27;s list. The owner sees it at the match.");
   });
   it('the sub-type picker offers only the active sub-types of the chosen kind, and nothing for a kind without any', async () => {
     const choker = await render(parcel044(), { editing: piece(2, KIND.choker, 'Kundan Choker'), reservedTagNo: null });
@@ -160,19 +172,30 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
     expect(source).not.toContain('data/images');
     expect(source).not.toContain('assets/images');
   });
-  it('S11 AC2: a picked kind filled by another save shows the sentence before saving', () => {
+  it('S11 AC2: a picked kind filled by another save shows a hint, not a refusal; a kind off the list shows its own hint', () => {
     const four = [...SEVEN, piece(8, KIND.haram, 'Temple Haram · Chettinad')];
     const parcel = parcel044({ pieces: four });
     parcel.manifest[0] = { ...parcel.manifest[0], kind: 'Temple Haram · Chettinad' };
-    expect(kindNotice(kindsLeft(parcel), KIND.haram)).toBe('All 4 Temple Haram · Chettinad on the list are already tagged. Pick another kind.');
+    expect(kindNotice(kindsLeft(parcel), KIND.haram)).toBe(
+      'All 4 Temple Haram · Chettinad on the list are already tagged. The owner sees the extra one at the match.',
+    );
     expect(kindNotice(kindsLeft(parcel), KIND.pendant)).toBeNull();
+    expect(kindNotice(kindsLeft(parcel), 'CAT-009')).toBe("Not on this parcel's list. The owner sees it at the match.");
+    expect(kindNotice(kindsLeft(parcel), '')).toBeNull();
   });
-  it('S11 AC2: a save sent anyway shows the server refusal', async () => {
+  it('S11 AC2: a save of a kind off the list goes through with the category name', async () => {
     const { queries, fake } = await parcelCache({ parcel: parcel044() });
-    fake.on('saveTag', () => fail('rule_refused', 'All 4 Temple Haram on the list are already tagged.'));
+    fake.on('saveTag', () => ok({ ok: true, id: 'TAG-9108' }));
+    const save = createActionController({ def: saveTag, api: fake.api, queries, newKey: () => 'k1' });
+    expect((await save.run({ parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', kindId: 'CAT-009', name: 'Vanki', grossG: '84.5000', stoneG: '6.1000', scaleId: 'SC-BENCH' })).ok).toBe(true);
+    expect(fake.callsOf('saveTag')[0].input).toMatchObject({ kindId: 'CAT-009', name: 'Vanki' });
+  });
+  it('S11 AC2: a refusal at the list total shows the server sentence', async () => {
+    const { queries, fake } = await parcelCache({ parcel: parcel044() });
+    fake.on('saveTag', () => fail('rule_refused', "All 12 items on this parcel's list are already tagged."));
     const save = createActionController({ def: saveTag, api: fake.api, queries, newKey: () => 'k1' });
     await save.run({ parcelId: 'BATCH-2026-044', tagNo: 'TAG-9108', kindId: KIND.haram, name: 'Temple Haram', grossG: '84.5000', stoneG: '6.1000', scaleId: 'SC-BENCH' });
-    expect(save.getSnapshot().refusal?.message).toBe('All 4 Temple Haram on the list are already tagged.');
+    expect(save.getSnapshot().refusal?.message).toBe("All 12 items on this parcel's list are already tagged.");
   });
   it('S11 AC3: when another save takes the reserved number, a new one is reserved', async () => {
     const taken = parcel044({ pieces: [...SEVEN, piece(8, KIND.haram, 'Temple Haram')] });

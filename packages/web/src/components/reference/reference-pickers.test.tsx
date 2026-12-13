@@ -75,24 +75,36 @@ describe('reference pickers (EP-15-S5)', () => {
     const refused = await cache('purities', () => fail('forbidden', 'A karigar can only work on their own jobs.'));
     expect(render(<PurityPicker label="Purity" value="" onChange={() => {}} />, refused.queries)).not.toContain('Try again');
   });
-  it('AC5: on a tag, the category picker offers only the manifest kinds with how many are still to tag', async () => {
-    const kinds = [entry('CAT-001', 'Temple Haram · Chettinad', 1), entry('CAT-002', 'Kundan Choker', 2), entry('CAT-003', 'Polki Kada', 3)];
+  it('AC5: on a tag, the category picker offers the parcel\'s kinds first with how many are still to tag, then every other active kind', async () => {
+    const kinds = [entry('CAT-001', 'Temple Haram · Chettinad', 1), entry('CAT-002', 'Kundan Choker', 2), entry('CAT-003', 'Polki Kada', 3), entry('CAT-004', 'Old Mala', 4, { status: 'retired' })];
     const { queries } = await cache('categories', () => ok({ ok: true, entries: kinds }));
     const html = render(
-      <CategoryPicker label="Kind of item" value="" onChange={() => {}} limitTo={[{ id: 'CAT-001', remaining: 1 }, { id: 'CAT-003', remaining: 2 }]} />,
+      <CategoryPicker
+        label="Kind of item"
+        value=""
+        onChange={() => {}}
+        listed={[{ id: 'CAT-001', remaining: 1 }, { id: 'CAT-003', remaining: 2 }]}
+        listedLabel="On this parcel"
+        otherLabel="Other kinds"
+      />,
       queries,
     );
     expect(options(html)).toEqual([
       ['', 'Pick a category'],
       ['CAT-001', 'Temple Haram · Chettinad · 1 of these still to tag'],
       ['CAT-003', 'Polki Kada · 2 of these still to tag'],
+      ['CAT-002', 'Kundan Choker'],
     ]);
+    expect(html).toContain('<optgroup label="On this parcel">');
+    expect(html).toContain('<optgroup label="Other kinds">');
+    // The retired CAT-004 is not on the list, so it is not offered.
+    expect(html).not.toContain('Old Mala');
   });
   it('on a tag, a kind the owner retired after the parcel was listed is still offered from the manifest, marked as retired', async () => {
     const kinds = [entry('CAT-001', 'Temple Haram', 1, { status: 'retired' }), entry('CAT-002', 'Nakas', 2), entry('CAT-003', 'Kasu Mala', 3, { status: 'retired' })];
     const { queries } = await cache('categories', () => ok({ ok: true, entries: kinds }));
     const html = render(
-      <CategoryPicker label="Kind of item" value="CAT-001" onChange={() => {}} limitTo={[{ id: 'CAT-001', remaining: 2 }, { id: 'CAT-002', remaining: 1 }]} />,
+      <CategoryPicker label="Kind of item" value="CAT-001" onChange={() => {}} listed={[{ id: 'CAT-001', remaining: 2 }, { id: 'CAT-002', remaining: 1 }]} />,
       queries,
     );
     // CAT-003 is retired and not on the manifest: not offered. The held CAT-001 shows once.

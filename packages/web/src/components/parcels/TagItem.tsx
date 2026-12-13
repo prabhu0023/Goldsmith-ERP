@@ -4,6 +4,7 @@ import {
   alsoOnItemLabel,
   capacityWarning,
   checkHuidFormat,
+  KIND_NOT_ON_LIST_HINT,
   kindFilledNotice,
   type LivePresenceOther,
   notInParcelMessage,
@@ -121,10 +122,16 @@ export async function uploadInOrder(
   }
   return { added, error: null };
 }
-/** The notice for a picked kind that another person's save filled (S11 AC2), else null. */
+/**
+ * The hint for a picked kind that is not on the parcel's list, or whose listed count is already
+ * tagged (S11 AC2), else null. It is only a hint: any active kind can be saved, and the owner sees
+ * the difference at the match.
+ */
 export function kindNotice(kinds: readonly KindLeft[], kindId: string): string | null {
+  if (kindId === '') return null;
   const picked = kinds.find((k) => k.kindId === kindId);
-  return picked && picked.left <= 0 ? kindFilledNotice(picked.count, picked.kind) : null;
+  if (!picked) return KIND_NOT_ON_LIST_HINT;
+  return picked.left <= 0 ? kindFilledNotice(picked.count, picked.kind) : null;
 }
 /** Who else is on this item ("Deepak Rao is also on item 8") and everyone else tagging the parcel (S12). */
 export function presenceLines(others: readonly LivePresenceOther[], pieceId: string | null, itemNo: number) {
@@ -269,6 +276,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   // The stone slip: one box per stone type, keyed by the type's code. A re-tag starts from what was saved.
   const [slip, setSlip] = useState<Record<string, string>>(() => Object.fromEntries((editing?.stones ?? []).map((s) => [s.typeId, s.weightG])));
   const [wax, setWax] = useState(editing?.waxG ?? '');
+  const categories = useQuery(referenceQuery('categories')).data?.entries ?? [];
   const styles = useQuery(referenceQuery('styles')).data?.entries ?? [];
   const styleName = styles.find((e) => e.id === styleId)?.name;
   const subTypeName = useQuery(subTypeQuery()).data?.entries.find((e) => e.id === subTypeId)?.name;
@@ -285,7 +293,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const action = editing ? update : save;
   const gold = pureGold([{ gross, stone: stoneShown }]);
   const filled = kindNotice(kinds, kindId);
-  const limitTo = kinds.filter((k) => k.left > 0 || k.kindId === kindId).map((k) => ({ id: k.kindId, remaining: Math.max(0, k.left) }));
+  const listed = kinds.map((k) => ({ id: k.kindId, remaining: Math.max(0, k.left) }));
   const pieceId = editing ? editing.tagNo : reservedTagNo;
   const presence = presenceLines(others, pieceId, itemNo);
   const trays = parcel.weighings.length > 1 ? parcel.weighings : [];
@@ -313,8 +321,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
       tagNo: tagNo.trim(),
       kindId,
       ...(subTypeId ? { subTypeId } : {}),
-      // The tag takes the kind's name; a re-tag of the same kind keeps the name it was saved with.
-      name: (editing && editing.kindId === kindId ? editing.name : '') || picked?.kind || '',
+      // The tag takes the kind's name (the list's own wording when the parcel lists it); a re-tag of the same kind keeps the name it was saved with.
+      name: (editing && editing.kindId === kindId ? editing.name : '') || picked?.kind || categories.find((c) => c.id === kindId)?.name || '',
       ...(huid.trim() ? { huid: huid.trim().toUpperCase() } : {}),
       ...(purityId ? { purityId } : {}),
       ...(styleId ? { styleId } : {}),
@@ -442,8 +450,19 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                 <SectionLabel className="mb-3">What it is</SectionLabel>
                 <div className="grid items-start gap-4 sm:grid-cols-2">
                   <div>
-                    <CategoryPicker label="Kind of item" value={kindId} onChange={pickKind} limitTo={limitTo} />
-                    {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
+                    <CategoryPicker
+                      label="Kind of item"
+                      value={kindId}
+                      onChange={pickKind}
+                      listed={listed}
+                      listedLabel="On this parcel"
+                      otherLabel="Other kinds"
+                    />
+                    {filled ? (
+                      <p className="mt-1 text-[13px] font-semibold text-wait">{filled}</p>
+                    ) : (
+                      <p className="mt-1 text-[13px] text-ink-3">Kinds on this parcel's list come first. Any other kind can be picked.</p>
+                    )}
                   </div>
                   <Field label="New tag number" hint={editing ? 'The tag on this piece.' : 'Given by the system. Write this on the tag.'}>
                     <Input value={tagNo} readOnly aria-readonly="true" tabIndex={-1} className="cursor-default bg-paper font-mono" />

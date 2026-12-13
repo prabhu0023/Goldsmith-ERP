@@ -193,3 +193,4 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 13. EP-23-S13: Owner can see the karigar's last six gaps (G4)
 14. EP-23-S14: Staff can see a tray stop while the rest release (G15)
 15. EP-23-S15: System counts the tag weight in the exact match
+16. EP-23-S16: Staff and owner can see when the tagged kinds differ from the list

@@ -20,7 +20,28 @@ async function render(v = verdict044(), p = parcel(), role: 'staff' | 'owner' = 
   return { html: renderAs(name, role, <MatchView parcel={p} verdict={v} />, { queries }), queries, fake, clock };
 }
 const releaseButton = /<button(?![^>]*disabled="")[^>]*>Release 12 pieces into stock</;
+const LISTED_12 = [
+  ...Array.from({ length: 4 }, (_, i) => piece(i + 1, KIND.haram, 'Temple Haram', { checked: true })),
+  ...Array.from({ length: 4 }, (_, i) => piece(i + 5, KIND.choker, 'Kundan Choker', { checked: true })),
+  ...Array.from({ length: 2 }, (_, i) => piece(i + 9, KIND.kada, 'Polki Kada · pair', { checked: true })),
+  ...Array.from({ length: 2 }, (_, i) => piece(i + 11, KIND.pendant, 'Meenakari Pendant', { checked: true })),
+];
 describe('match and release (EP-23-S3 to S6)', () => {
+  it('kind difference: a line of listed against tagged kinds shows when they differ, and never changes the verdict or the release', async () => {
+    const swapped = LISTED_12.map((p, i) => (i === 11 ? piece(12, 'CAT-009', 'Vanki', { checked: true }) : p));
+    const { html } = await render(verdict044(), parcel044({ pieces: swapped, stage: 3 }));
+    expect(html).toContain(
+      'Listed: Temple Haram 4, Kundan Choker 4, Polki Kada · pair 2, Meenakari Pendant 2 · Tagged: Temple Haram 4, Kundan Choker 4, Polki Kada · pair 2, Meenakari Pendant 1, Vanki 1',
+    );
+    expect(html).toContain(MATCH_MESSAGES.everythingMatches);
+    expect(html).toMatch(releaseButton);
+    expect(html).not.toContain(MATCH_MESSAGES.stoppedNotice);
+  });
+  it('kind difference: no line when the tagged kinds are the listed kinds', async () => {
+    const { html } = await render(verdict044(), parcel044({ pieces: LISTED_12, stage: 3 }));
+    expect(html).not.toContain('Listed:');
+    expect(html).not.toContain('kind-difference');
+  });
   it('S3 AC1: a tag saved by Deepak refetches the verdict; the screen then reads 12 of 12 tagged, every gap 0, exactly 0 mg', async () => {
     const before = verdict044({ verdict: 'incomplete', tagged: 11, checked: 11, gap: null, gapUnits: null, worstG: null, worstMg: null });
     let answer = before;

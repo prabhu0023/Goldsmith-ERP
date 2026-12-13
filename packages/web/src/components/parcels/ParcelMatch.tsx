@@ -20,6 +20,7 @@ import { ProblemBanner } from '../problems/ProblemBanner';
 import { StopTheLine } from '../problems/StopTheLine';
 import { ActionButton, ActionError, Button, Card, MatchGauge, Notice, QueryBoundary, SectionLabel, StatusChip, StepFrame, cn } from '../ui';
 import { halfStepsAsGrams, type ParcelVerdict, releaseParcel, signedMg, timesCeiling, unitsAsGrams, verdictQuery } from './match-queries';
+import { KindDifference } from './KindDifference';
 import { type ParcelDetail, parcelQuery } from './parcel-queries';
 import { TagWeightBreakdown } from './TagWeightCard';
 import { useParcelChannel, useRefetchWhenBack } from './use-parcel-live';
@@ -109,6 +110,7 @@ export function MatchView({ parcel, verdict: v }: { parcel: ParcelDetail; verdic
               ))}
             </ul>
           )}
+          <KindDifference parcel={parcel} />
           {missing > 0 && !stopped && !released && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Notice tone="wait">
