@@ -119,6 +119,7 @@ export function parcel044(over: Partial<ParcelDetail> = {}): ParcelDetail {
     pieces,
     progress: { tagged: pieces.length, expected: 12, checked: pieces.filter((p) => p.checked).length },
     netSoFarG: '548.8000',
+    tagWeight: null,
     version: 3,
     ...over,
   };

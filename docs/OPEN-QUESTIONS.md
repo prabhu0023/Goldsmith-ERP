@@ -37,7 +37,7 @@ One register of every open question found in the repository, answered and unansw
 | [EP-18 Metal pool ledger](#ep18) | 0 | 3 | 3 |
 | [EP-19 Order copy and karigar jobs](#ep19) | 1 | 1 | 2 |
 | [EP-20 Karigar portal pwa](#ep20) | 2 | 0 | 2 |
-| [EP-21 Parcel intake and tagging](#ep21) | 2 | 0 | 2 |
+| [EP-21 Parcel intake and tagging](#ep21) | 2 | 1 | 3 |
 | [EP-22 Stock and piece lifecycle](#ep22) | 0 | 1 | 1 |
 | [EP-23 Exact match gate and owner clearance](#ep23) | 1 | 1 | 2 |
 | [EP-24 Stop the line](#ep24) | 1 | 4 | 5 |
@@ -62,7 +62,7 @@ One register of every open question found in the repository, answered and unansw
 | [EP-43 Staff gamification](#ep43) | 0 | 7 | 7 |
 | [EP-44 Localisation](#ep44) | 0 | 6 | 6 |
 | [EP-45 Shop setup wizard](#ep45) | 0 | 5 | 5 |
-| **Total** | **81** | **174** | **255** |
+| **Total** | **81** | **175** | **256** |
 
 ## Unanswered index
 
@@ -2202,6 +2202,13 @@ One register of every open question found in the repository, answered and unansw
 - **Decided in:** `.agents/tasks/ep21-parcel-tagging/plan.md`
 - **Note:** The plan records FU-EP21-02: confirm the number or make it an owner setting. Treated as answered because the user replied "recommendation".
 
+#### OQ-EP21-03
+- **Question:** What does "manage the stack value and match it" mean in the final summing up of a parcel with tags: is it the tag weight added into the sum, the stone value, or something else (the user said it is not the stock value)?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/stories/EP-21-stories.md, EP-21-S15; docs/stories/EP-23-stories.md, EP-23-S15
+  - .agents/tasks/parcel-tag-weight/plan.md "Stack value"
+- **Note:** Built as the tag weight added into the final sum: pieces plus tag weight against the parcel weight, in gross and pure gold, with the stone line unchanged (FU-EP21-12). If "stack" meant "stone value", nothing more is needed: stones are already matched by the same gate. The user also left question 5 of the planning round unclear; the interim answer is that the person who weighs the parcel enters the tag weight.
 ## EP22
 
 ### EP-22 Stock and piece lifecycle

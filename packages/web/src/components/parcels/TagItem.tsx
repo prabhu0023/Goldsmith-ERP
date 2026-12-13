@@ -34,6 +34,7 @@ import {
   updateTag,
 } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { TagWeightCard } from './TagWeightCard';
 import { isKundanPiece, settingPcsToSend, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
 import { useScaleChoice } from './scale-queries';
 import { useRefetchWhenBack } from './use-parcel-live';
@@ -295,6 +296,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
             </div>
             {presence.onParcel.length > 0 && <p className="mt-3 text-sm text-ink-2">Also tagging: {presence.onParcel.join(', ')}</p>}
           </Card>
+          <TagWeightCard parcel={parcel} />
           <Card>
             <SectionLabel className="mb-2">Still to tag</SectionLabel>
             {stillToTag(parcel).length === 0 ? (

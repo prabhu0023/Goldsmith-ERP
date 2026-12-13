@@ -92,6 +92,30 @@ describe('match and release (EP-23-S3 to S6)', () => {
     expect(html).toContain('Off by the last digit only · 0.4 mg, inside the 0.65 mg the scales could cause');
     expect(html).toMatch(releaseButton);
   });
+  it('EP-23-S15: an entered tag weight shows "Pieces + tag weight = tags total"; a mismatch of 50 units keeps the stopped notice and the owner button', async () => {
+    const tagged = {
+      pieces: { grossG: '485.4950', stoneG: '38.2000', netG: '447.2950' },
+      tagWeight: { weightG: '0.0050', text: '5 mg', entered: true },
+      tags: { grossG: '485.5000', stoneG: '38.2000', netG: '447.3000' },
+    };
+    const exact = await render(verdict044(tagged));
+    expect(exact.html).toContain('Pieces 485.4950 g + tag weight 5 mg = 485.5000 g');
+    expect(exact.html).not.toContain('Tag weight not entered');
+    expect(exact.html).toContain(MATCH_MESSAGES.everythingMatches);
+    const stopped = await render(
+      mismatch044({ ...tagged, tags: { grossG: '485.5050', stoneG: '38.2000', netG: '447.3050' }, gapUnits: { gross: 50, stone: 0, net: 50 }, worstMg: '5 mg' }),
+      parcel(),
+      'owner',
+    );
+    expect(stopped.html).toContain('Pieces 485.4950 g + tag weight 5 mg = 485.5050 g');
+    expect(stopped.html).toContain(MATCH_MESSAGES.stoppedNotice);
+    expect(stopped.html).toContain("Open the owner&#x27;s screen");
+  });
+  it('EP-23-S15: with no tag weight an open parcel says so quietly and the release is not held back', async () => {
+    const { html } = await render();
+    expect(html).toContain('Tag weight not entered. Counted as 0.');
+    expect(html).toMatch(releaseButton);
+  });
   it('S6 AC5: a refusal shows the server sentence as sent', async () => {
     const { queries, fake } = await render();
     fake.on('releaseParcel', () => fail('rule_refused', MATCH_MESSAGES.weightsDisagree));

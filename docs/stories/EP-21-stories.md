@@ -356,6 +356,30 @@ Role note: stories where the server checks, locks, pushes or records on its own 
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 
 ---
+## EP-21-S15: Staff can weigh a parcel's tags on their own
+- **Story ID:** EP-21-S15
+- **Status:** Done
+- **Title:** Staff can weigh a parcel's tags on their own
+- **As a:** Staff
+- **I want:** to cut the paper tags off a parcel, weigh them on their own after the parcel weighing, and enter that weight (in mg by default, or g, ct or kg) on the parcel
+- **So that:** the few milligrams the tags add are counted in the final match instead of showing up as missing gold (user request, parcel-level tagging first)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given BATCH-2026-044 is weighed and open, when Rajesh Verma enters 5 with the unit mg on the "Weigh the tags" card, then the parcel holds a tag weight of 0.0050 g (50 units), shown as "Tag weight 5 mg · weighed by Rajesh Verma".
+  2. Given the unit list offers mg, g, ct and kg with mg first, when he picks g and enters 0.005, then the same 50 units are stored; a figure finer than 0.0001 g (for example 0.05 mg) is refused with a sentence and nothing is stored.
+  3. Given any number of items are already tagged, when he enters the tag weight, then it is accepted; no tagging, check or release control is disabled because a tag weight is missing or present.
+  4. Given a tag weight is already saved, when he presses "Change" and enters another figure, then the new figure replaces it and the audit entry holds both.
+  5. Given the parcel is stopped or released, when anyone opens the card, then the saved value is shown read-only and the server refuses a change with the existing "stopped" or "released" sentence.
+  6. Given the parcel has no weighing, when a tag weight is sent, then the server answers "Weigh the parcel first."; an empty value answers "Enter the weight of the tags."
+  7. Given a Karigar, when he sends a tag weight, then the server refuses with `forbidden`.
+- **Rules enforced on the server:** Operation Record parcel tag weight (`recordParcelTagWeight`, `shopFloor`: the person who weighs the parcel enters it). Input `{ parcelId, version, tagWeight: { value, unit }, scaleId? }`; the value is parsed digit by digit and converted exactly (1 mg = 10 units, 1 ct = 2000 units), refused when finer than 0.0001 g; zero is allowed. The version is checked. A weighing scale, when given, must be an active scale and counts as one more weighing in the ceiling of EP-23-S1. No tag weight is the same as 0. The server calls the verdict check afterwards, so a tag weight entered after tagging can stop the parcel (EP-23-S15).
+- **Live events emitted / consumed:** None new. A stop caused by it emits the existing `parcel.stopped`. Other browsers see the tag weight on their next read.
+- **Audit entry written:** Yes: actor, time, entity (parcel code), action `parcel_tag_weight_recorded`, before (tag weight units or none), after (units, value and unit as entered, scale id, stage).
+- **Data changes:** Migration `20261213T0900_parcel_tag_weight.sql` adds `tag_weight_units`, `tag_weight_scale_id`, `tag_weighed_by`, `tag_weighed_by_name` and `tag_weighed_at` to `parcels` (null means not entered) and the audit kind. A send-back and hand-over reset clears them.
+- **UI reference:** No mockup. The "Weigh the tags" card on `parcel-arrival` (weighed parcel) and in the `parcel-tag` sidebar: unit select (mg first), value, scale, "Save the tag weight", then the saved line and "Change".
+- **Non-functional checks:** Precision: integer units of 0.0001 g. Never blocks: the card is optional and no other control reads it.
+- **Depends on:** EP-21-S2, EP-21-S6, EP-23-S2, EP-06-S1
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
 
 ## Open questions affecting these stories
 

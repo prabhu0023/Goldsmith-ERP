@@ -149,4 +149,15 @@ describe('owner clears a mismatch (EP-23-S9, S10, S11, S13)', () => {
     expect(html).toContain('BATCH-2026-044 is not waiting for you');
     expect(html).toContain('Open the match screen');
   });
+  it('EP-23-S15: the owner sees the same pieces + tag weight breakdown that explains the gap', async () => {
+    const v = mismatch044({
+      pieces: { grossG: '485.4950', stoneG: '38.2000', netG: '447.2950' },
+      tagWeight: { weightG: '0.0050', text: '5 mg', entered: true },
+      tags: { grossG: '485.5000', stoneG: '38.2000', netG: '447.3000' },
+    });
+    const { html } = await render(v);
+    expect(html).toContain('Pieces 485.4950 g + tag weight 5 mg = 485.5000 g');
+    expect(html).toMatch(enabled('Send it back'));
+    expect((await render()).html).not.toContain('Tag weight not entered');
+  });
 });

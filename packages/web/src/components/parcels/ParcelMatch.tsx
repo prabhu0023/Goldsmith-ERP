@@ -21,6 +21,7 @@ import { StopTheLine } from '../problems/StopTheLine';
 import { ActionButton, ActionError, Button, Card, MatchGauge, Notice, QueryBoundary, SectionLabel, StatusChip, StepFrame, cn } from '../ui';
 import { halfStepsAsGrams, type ParcelVerdict, releaseParcel, signedMg, timesCeiling, unitsAsGrams, verdictQuery } from './match-queries';
 import { type ParcelDetail, parcelQuery } from './parcel-queries';
+import { TagWeightBreakdown } from './TagWeightCard';
 import { useParcelChannel, useRefetchWhenBack } from './use-parcel-live';
 /** Step 3 (EP-23-S3 to S6): the parcel said against the tags say, the gauge and the release. */
 export function ParcelMatch() {
@@ -153,6 +154,7 @@ export function MatchView({ parcel, verdict: v }: { parcel: ParcelDetail; verdic
               </tbody>
             </table>
           </div>
+          <TagWeightBreakdown verdict={v} />
           {v.gapUnits !== null && (
             <div className="mt-5 max-w-2xl">
               <SectionLabel className="mb-3">The gap on pure gold, either way</SectionLabel>

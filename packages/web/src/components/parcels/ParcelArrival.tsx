@@ -9,6 +9,7 @@ import { CategoryPicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, QueryBoundary, SectionLabel, StepFrame } from '../ui';
 import { addParcelWeighings, grossToSend, type ParcelDetail, parcelQuery, pureGold, recordParcelArrival, removeParcelWeighing } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { TagWeightCard } from './TagWeightCard';
 import { pinDefaultScale, useScaleChoice } from './scale-queries';
 export interface WeighingRow {
   scaleId: string;
@@ -136,6 +137,7 @@ export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
             </ul>
           </Card>
           {parcel.pieces.length === 0 && parcel.status === 'open' && <AddTray parcel={parcel} />}
+          <TagWeightCard parcel={parcel} />
         </div>
         <Card>
           <Button variant="primary" onClick={() => go(next, { parcelId: parcel.id })}>

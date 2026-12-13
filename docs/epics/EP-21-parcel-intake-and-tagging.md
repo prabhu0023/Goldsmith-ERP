@@ -192,3 +192,4 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 12. EP-21-S12: Staff can see who else has an item open
 13. EP-21-S13: System can freeze tagging when a parcel stops
 14. EP-21-S14: System can audit arrival, tags and checks
+15. EP-21-S15: Staff can weigh a parcel's tags on their own

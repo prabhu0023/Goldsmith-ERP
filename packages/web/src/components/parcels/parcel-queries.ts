@@ -17,6 +17,7 @@ const PARCEL_READS: readonly QueryRef[] = [{ op: 'readParcel' }, { op: 'readParc
 export const recordParcelArrival = defineAction({ op: 'recordParcelArrival', affects: () => PARCEL_READS });
 export const addParcelWeighings = defineAction({ op: 'addParcelWeighings', affects: () => PARCEL_READS });
 export const removeParcelWeighing = defineAction({ op: 'removeParcelWeighing', affects: () => PARCEL_READS });
+export const recordParcelTagWeight = defineAction({ op: 'recordParcelTagWeight', affects: () => PARCEL_READS });
 export const saveTag = defineAction({ op: 'saveTag', affects: () => PARCEL_READS });
 export const updateTag = defineAction({ op: 'updateTag', affects: () => PARCEL_READS });
 export const qcTick = defineAction({ op: 'qcTick', affects: () => PARCEL_READS });
