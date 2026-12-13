@@ -1,12 +1,12 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { alreadyWeighedNotice, capacityWarning, PARCEL_MESSAGES } from '@goldsmith/shared';
+import { alreadyWeighedNotice, capacityWarning, PARCEL_MESSAGES, TAG_WEIGHT_DEFAULT_UNIT, TAG_WEIGHT_UNIT_LABELS, TAG_WEIGHT_UNITS, type TagWeightUnit } from '@goldsmith/shared';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { KarigarPicker } from '../people/KarigarPicker';
 import { CategoryPicker } from '../reference/ReferencePicker';
-import { ActionButton, ActionError, Button, Card, Field, Input, QueryBoundary, SectionLabel, StepFrame } from '../ui';
+import { ActionButton, ActionError, Button, Card, Field, Input, QueryBoundary, SectionLabel, Select, StepFrame } from '../ui';
 import { addParcelWeighings, grossToSend, type ParcelDetail, parcelQuery, pureGold, recordParcelArrival, removeParcelWeighing } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
 import { TagWeightCard } from './TagWeightCard';
@@ -43,12 +43,14 @@ export function arrivalInput(
   kinds: readonly KindRow[],
   who: { karigarId: string; poRef: string },
   resolveScale: (id: string) => string | undefined,
+  tagWeight?: { value: string; unit: TagWeightUnit },
 ) {
   const weighings = rows.map((r) => ({ scaleId: resolveScale(r.scaleId) ?? '', grossG: grossToSend(r.gross), stoneG: r.stone.trim() }));
   const manifest = kinds.filter((k) => k.kindId !== '' && Number(k.count) > 0).map((k) => ({ kindId: k.kindId, count: Number(k.count) }));
-  if (parcel) return { parcelId: parcel.id, version: parcel.version, weighings, manifest };
+  const tags = tagWeight && tagWeight.value.trim() !== '' ? { tagWeight: { value: tagWeight.value.trim(), unit: tagWeight.unit } } : {};
+  if (parcel) return { parcelId: parcel.id, version: parcel.version, weighings, manifest, ...tags };
   const poRef = who.poRef.trim();
-  return { karigarId: who.karigarId, ...(poRef ? { poRef } : {}), weighings, manifest };
+  return { karigarId: who.karigarId, ...(poRef ? { poRef } : {}), weighings, manifest, ...tags };
 }
 /**
  * Step 1 (EP-21-S2, S3, S4): weigh the whole parcel, or each tray, then say what is inside. With a
@@ -199,6 +201,8 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
   const [rows, setRows] = useState<WeighingRow[]>([{ scaleId: defaultId ?? '', gross: '', stone: '' }]);
   useEffect(() => setRows((rs) => pinDefaultScale(rs, defaultId)), [defaultId]);
   const [kinds, setKinds] = useState<KindRow[]>([{ kindId: '', count: '' }]);
+  const [tagValue, setTagValue] = useState('');
+  const [tagUnit, setTagUnit] = useState<TagWeightUnit>(TAG_WEIGHT_DEFAULT_UNIT);
   const [formError, setFormError] = useState<string | null>(null);
   const arrive = useAction(recordParcelArrival);
   const setRow = (i: number, patch: Partial<WeighingRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -213,7 +217,7 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
     setFormError(null);
     const refusal = kindRowsRefusal(kinds);
     if (refusal) return setFormError(refusal);
-    const r = await arrive.run(arrivalInput(parcel, rows, kinds, { karigarId, poRef }, choice.resolve));
+    const r = await arrive.run(arrivalInput(parcel, rows, kinds, { karigarId, poRef }, choice.resolve, { value: tagValue, unit: tagUnit }));
     if (r.ok) go('parcel-tag', { parcelId: r.data.id });
   };
   const title = parcel ? `A parcel has arrived from ${parcel.karigar.name}` : 'A parcel has arrived';
@@ -287,6 +291,20 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
                 . Each tray is its own weighing on its own scale, and they add up.
               </p>
             )}
+            <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_9rem]">
+              <Field label="Weight of the tags, weighed on their own (optional)" hint="Cut the tags off and weigh them apart. This is added to the pieces when the parcel is matched.">
+                <Input inputMode="decimal" autoComplete="off" placeholder="0" value={tagValue} onChange={(e) => setTagValue(e.target.value)} className="font-mono tabular" />
+              </Field>
+              <Field label="Unit">
+                <Select value={tagUnit} onChange={(e) => setTagUnit(e.target.value as TagWeightUnit)}>
+                  {TAG_WEIGHT_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {TAG_WEIGHT_UNIT_LABELS[u]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
             <div className="mt-5 rounded-xl bg-gold-soft p-4">
               <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">So the pure gold in this parcel is</p>
               <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>

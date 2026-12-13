@@ -37,6 +37,9 @@ describe('parcel arrival (EP-21-S2, S3, S4)', () => {
         { kindId: KIND.pendant, count: 2 },
       ],
     });
+    const withTags = arrivalInput(unweighed, [{ scaleId: 'SC-BENCH', gross: '485.5000', stone: '38.2000' }], TWELVE, { karigarId: '', poRef: '' }, resolve, { value: ' 5 ', unit: 'mg' });
+    expect(withTags).toMatchObject({ tagWeight: { value: '5', unit: 'mg' } });
+    expect(arrivalInput(unweighed, [{ scaleId: 'SC-BENCH', gross: '485.5000', stone: '38.2000' }], TWELVE, { karigarId: '', poRef: '' }, resolve, { value: '', unit: 'mg' })).not.toHaveProperty('tagWeight');
     expect(`Start tagging · 0 of ${itemsToTag(TWELVE)}`).toBe('Start tagging · 0 of 12');
     fake.on('recordParcelArrival', () => ok({ ok: true, id: 'BATCH-2026-044' }));
     fake.on('listParcels', () => ok({ ok: true, items: [], nextCursor: null, pageSize: 50 }));

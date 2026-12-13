@@ -184,6 +184,8 @@ export const parcelOperations = {
       poRef: z.string().trim().max(40).optional(),
       weighings: weighingsInput,
       manifest: manifestInput,
+      /** The tags weighed on their own, entered with the parcel (EP-21-S15). Optional; same figure as recordParcelTagWeight. */
+      tagWeight: z.object({ value: z.string().trim().max(32), unit: z.enum(TAG_WEIGHT_UNITS) }).optional(),
     }),
     result: createdResult,
     errors: ERROR_CODES,

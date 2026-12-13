@@ -185,4 +185,18 @@ describeDb('EP-21-S15 the parcel tag weight', () => {
     expect(v).toMatchObject({ verdict: 'exact', tagWeight: { entered: false, weightG: '0.0000' } });
     expect(v.tags).toEqual(v.pieces);
   });
+  it('arrival: a tag weight typed with the arrival is stored (5 mg = 50 units), blank stores none, a bad figure refuses the whole arrival', async () => {
+    const s = await newParcelShop(h);
+    await addHandedParcel(h, s);
+    const bad = await recordArrival(h, s, PARCEL, { tagWeight: { value: 'abc', unit: 'mg' } });
+    expect(bad.status).not.toBe(200);
+    expect(await storedTag(s)).toMatchObject({ tag_weight_units: null });
+    expect(await recordArrival(h, s, PARCEL, { tagWeight: { value: '5', unit: 'mg' } })).toMatchObject({ status: 200, body: { ok: true } });
+    expect((await storedTag(s)).tag_weight_units).toBe(50);
+    expect(await readParcel(s)).toMatchObject({ tagWeight: { weightG: '0.0050', text: '5 mg', byName: 'Rajesh Verma' } });
+    const blank = await newParcelShop(h);
+    await addHandedParcel(h, blank);
+    expect(await recordArrival(h, blank, PARCEL, { tagWeight: { value: '  ', unit: 'mg' } })).toMatchObject({ status: 200 });
+    expect((await storedTag(blank)).tag_weight_units).toBeNull();
+  });
 });
