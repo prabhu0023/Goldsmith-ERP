@@ -20,6 +20,11 @@ export const LEAD_ROUTE_MESSAGES = {
       : 'This lead is already being made. Start a new lead to sell it from stock.',
   soldCannotUnlink: (tagNo: string): string => `${tagNo} has been sold, so it cannot be unlinked.`,
   needCustomer: 'Pick the customer for this sale.',
+  /** The same piece twice in one lead, on the same line or another. */
+  alreadyLinkedToLead: (tagNo: string): string => `${tagNo} is already linked to this lead.`,
+  /** A tag linked to this lead was sold through a stock-out that is not this lead's. Names no other lead or customer. */
+  soldElsewhere: (tagNo: string): string => `${tagNo} was sold on another lead. Unlink it and link a new tag.`,
+  severalPieces: 'This line has several pieces. Say which one to unlink.',
   notLinkedToLead: (tagNo: string): string => `${tagNo} is not linked to this lead.`,
   hasSale: 'A lead with a sale cannot be marked lost.',
   notLinked: 'That line is not linked to stock.',

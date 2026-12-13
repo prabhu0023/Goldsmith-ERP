@@ -27,10 +27,11 @@ describeDb('live events of lead routing (EP-30)', () => {
     await link(1, 'TAG-9512');
     expect(await states()).toEqual(['being_worked']);
     await link(2, 'TAG-9513');
-    expect(await states()).toEqual(['being_worked', 'converted']);
+    // A stock lead converts on its sale, not on its links (EP-30 sell from stock).
+    expect(await states()).toEqual(['being_worked']);
     await h.asStaff('unlinkLeadLine', { leadId: 'LD-2026-951', lineNo: 2 });
     await h.asStaff('unlinkLeadLine', { leadId: 'LD-2026-951', lineNo: 1 });
-    expect(await states()).toEqual(['being_worked', 'converted', 'being_worked']);
+    expect(await states()).toEqual(['being_worked']);
     expect(await pieceEventCount(h)).toBe(events);
   });
   it('S2: the event carries the new lead version, only state, source and SLA phase, and goes to staff and owner, not a karigar', async () => {
@@ -41,7 +42,7 @@ describeDb('live events of lead routing (EP-30)', () => {
     expect(alerts).toEqual([
       {
         topic: 'lead.alert',
-        payload: { state: 'converted', source: 'whatsapp', slaPhase: 'met' },
+        payload: { state: 'being_worked', source: 'whatsapp', slaPhase: 'met' },
         entity_type: 'lead',
         entity_id: 'LD-2026-952',
         entity_version: (await leadRow(h, 'LD-2026-952'))?.version,

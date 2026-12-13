@@ -18,7 +18,7 @@ describeDb('link races (EP-30)', () => {
   });
   const link = (as: 'staff' | 'deepak', leadId: string, lineNo: number, tagNo: string) =>
     (as === 'staff' ? h.asStaff : h.asDeepak)('linkLeadLineToStock', { leadId, lineNo, tagNo });
-  it('S4: two staff link different pieces to one line at once: one wins, the other is "That line has already been routed."', async () => {
+  it('S4: two staff link different pieces to one line at once: one wins, the other is told the line has all its pieces', async () => {
     for (let run = 0; run < raceRuns(); run++) {
       // Run 0 is the recorded case; later runs use a fresh lead and pieces.
       const lead = `LD-2026-9${run}1`;
@@ -28,27 +28,24 @@ describeDb('link races (EP-30)', () => {
       await addKindPiece(h, first);
       await addKindPiece(h, second);
       const { losers } = expectExactlyOne(await releaseTogether([() => link('staff', lead, 0, first), () => link('deepak', lead, 0, second)]));
-      expect(losers).toEqual([refusedWith('That line has already been routed.')]);
+      expect(losers).toEqual([refusedWith('This line asks for 1. 1 pieces are already linked.')]);
       expect(await lineAudit(h, lead)).toHaveLength(1);
       expect(await leadAlerts(h, lead)).toHaveLength(1);
-      expect((await leadRow(h, lead))?.state).toBe('converted');
+      expect((await leadRow(h, lead))?.state).toBe('being_worked');
       expect(await lineState(h, lead, 0)).toMatchObject({ route_kind: 'stock' });
     }
   });
-  it('S2: two staff route the last two lines at once: both commit in turn and the lead is converted once', async () => {
+  it('S2: two staff route the last two lines at once: both commit in turn and the lead stays being_worked (a link does not convert a stock lead)', async () => {
     await addLineLead(h, 'LD-2026-902', [{ name: 'Ring' }, { name: 'Bangle' }, { name: 'Choker' }], 'being_worked', h.userId);
     await routeLineToPiece(h, 'LD-2026-902', 0, await addKindPiece(h, 'TAG-9020', 'Ring'));
     await addKindPiece(h, 'TAG-9021', 'Bangle');
     await addKindPiece(h, 'TAG-9022', 'Choker');
     const results = await releaseTogether([() => link('staff', 'LD-2026-902', 1, 'TAG-9021'), () => link('deepak', 'LD-2026-902', 2, 'TAG-9022')]);
     expect(results.map((r) => r.status)).toEqual([200, 200]);
-    expect((await leadRow(h, 'LD-2026-902'))?.state).toBe('converted');
-    const alerts = await leadAlerts(h, 'LD-2026-902');
-    expect(alerts.map((a) => (a.payload as { state: string }).state)).toEqual(['converted']);
+    expect((await leadRow(h, 'LD-2026-902'))?.state).toBe('being_worked');
     expect(await lineAudit(h, 'LD-2026-902')).toHaveLength(2);
-    // Whichever committed second saw the other's line and made the lead converted.
-    const states = results.map((r) => (r.body.lead as { state: string; routedCount: number }).state).sort();
-    expect(states).toEqual(['being_worked', 'converted']);
+    const counts = results.map((r) => (r.body.lead as { routedCount: number }).routedCount).sort();
+    expect(counts).toEqual([2, 3]);
   });
   it('S8: a link racing a stock-out of the same piece never blocks the sale; the line then reads sold', async () => {
     await addLineLead(h, 'LD-2026-903', [{ name: 'Kundan Choker' }]);
@@ -63,7 +60,7 @@ describeDb('link races (EP-30)', () => {
     if (linked.status === 200) {
       const line = ((await h.asStaff('readLeadRouting', { leadId: 'LD-2026-903' })).body.lead as { lines: Array<{ route: { piece: { gone: string } } }> }).lines[0];
       expect(line.route.piece.gone).toBe('sold');
-      expect((await leadRow(h, 'LD-2026-903'))?.state).toBe('converted');
+      expect((await leadRow(h, 'LD-2026-903'))?.state).toBe('being_worked');
     } else {
       expect(linked).toEqual(refusedWith('TAG-9031 is not in stock.'));
       expect(await lineState(h, 'LD-2026-903', 0)).toMatchObject({ route_kind: null });

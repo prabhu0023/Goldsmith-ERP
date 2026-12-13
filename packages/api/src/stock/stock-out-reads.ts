@@ -19,6 +19,8 @@ interface ListRow {
   actor_name: string;
   piece_count: number;
   pure_units: string;
+  lead_code: string | null;
+  customer_code: string | null;
   page_sort: string;
 }
 interface RecordRow {
@@ -31,6 +33,8 @@ interface RecordRow {
   seller_name: string;
   actor_user_id: string;
   actor_name: string;
+  lead_code: string | null;
+  customer_code: string | null;
 }
 interface PieceRow {
   tag_no: string;
@@ -54,14 +58,16 @@ export const listStockOuts: Handler<typeof contract.listStockOuts> = async (tx, 
       `select s.id, s.code, s.at, s.billing_ref, s.invoice_no, su.name as seller_name, au.name as actor_name,
               count(p.id)::int as piece_count,
               coalesce(sum(p.gross_units - p.stone_units), 0)::text as pure_units,
-              s.at::text as page_sort
+              l.code as lead_code, c.code as customer_code, s.at::text as page_sort
          from stock_outs s
          join users su on su.shop_id = s.shop_id and su.id = s.seller_user_id
          join users au on au.shop_id = s.shop_id and au.id = s.actor_user_id
+         left join leads l on l.shop_id = s.shop_id and l.id = s.lead_id
+         left join customers c on c.shop_id = s.shop_id and c.id = s.customer_id
          left join stock_out_pieces sp on sp.shop_id = s.shop_id and sp.stock_out_id = s.id
          left join pieces p on p.shop_id = sp.shop_id and p.id = sp.piece_id
         where s.shop_id = $1${after}
-        group by s.id, su.name, au.name
+        group by s.id, su.name, au.name, l.code, c.code
         order by s.at desc, s.id desc
         limit $${params.length}`,
       params,
@@ -89,6 +95,8 @@ export const listStockOuts: Handler<typeof contract.listStockOuts> = async (tx, 
       invoiceNo: r.invoice_no,
       pieceCount: r.piece_count,
       pureGoldG: unitsToGrams(Number(r.pure_units)),
+      leadId: r.lead_code,
+      customerId: r.customer_code,
     })),
     nextCursor: rows.length > pageSize && last ? encodeCursor([last.page_sort, last.id]) : null,
     pageSize,
@@ -98,8 +106,10 @@ export const readStockOut: Handler<typeof contract.readStockOut> = async (tx, ct
   const shopId = ctx.shop.shopId;
   const { rows } = await tx.client.query<RecordRow>(
     `select s.id, s.code, s.at, s.billing_ref, s.invoice_no, s.seller_user_id, su.name as seller_name,
-            s.actor_user_id, au.name as actor_name
+            s.actor_user_id, au.name as actor_name, l.code as lead_code, c.code as customer_code
        from stock_outs s
+       left join leads l on l.shop_id = s.shop_id and l.id = s.lead_id
+       left join customers c on c.shop_id = s.shop_id and c.id = s.customer_id
        join users su on su.shop_id = s.shop_id and su.id = s.seller_user_id
        join users au on au.shop_id = s.shop_id and au.id = s.actor_user_id
       where s.shop_id = $1 and s.code = $2`,
@@ -127,6 +137,8 @@ export const readStockOut: Handler<typeof contract.readStockOut> = async (tx, ct
       invoiceNo: row.invoice_no,
       pieceCount: pieces.rows.length,
       pureGoldG: unitsToGrams(pureUnits),
+      leadId: row.lead_code,
+      customerId: row.customer_code,
       pieces: pieces.rows.map((p) => ({
         tagNo: p.tag_no,
         name: p.name,

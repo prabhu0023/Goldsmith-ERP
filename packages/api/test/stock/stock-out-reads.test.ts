@@ -87,6 +87,8 @@ describeDb('Stock-out reads (EP-26-S4, S11, S13)', () => {
           invoiceNo: SALE.invoiceNo,
           pieceCount: 2,
           pureGoldG: '99.0800',
+          leadId: null,
+          customerId: null,
           pieces: [
             { tagNo: 'TAG-7202', name: 'Piece TAG-7202', purity: '22K', huid: 'HU7202', pureGoldG: '57.4900' },
             { tagNo: 'TAG-7201', name: 'Piece TAG-7201', purity: '22K', huid: 'HU7201', pureGoldG: '41.5900' },
@@ -94,7 +96,7 @@ describeDb('Stock-out reads (EP-26-S4, S11, S13)', () => {
         },
       },
     });
-    expect(keys(res.body).filter((k) => /amount|price|value|inr|customer/i.test(k))).toEqual([]);
+    expect(keys(res.body).filter((k) => /amount|price|value|inr/i.test(k))).toEqual([]);
     expect((await h.call('readStockOut', { stockOutId: id }, { session: h.owner })).status).toBe(200);
     await setNow(SERVER_NOW);
   });
@@ -168,9 +170,11 @@ describeDb('Stock-out reads (EP-26-S4, S11, S13)', () => {
       invoiceNo: SALE.invoiceNo,
       pieceCount: 2,
       pureGoldG: '83.1800',
+      leadId: null,
+      customerId: null,
     });
     expect(all.find((r) => r.id === sold[1])).toMatchObject({ sellerName: 'Deepak Rao', actorName: 'Rajesh Verma', pieceCount: 2 });
-    expect(keys(all).filter((k) => /amount|price|value|inr|customer/i.test(k))).toEqual([]);
+    expect(keys(all).filter((k) => /amount|price|value|inr/i.test(k))).toEqual([]);
     for (const pageSize of [1, 2, 3]) {
       const walked: string[] = [];
       let cursor: string | undefined;

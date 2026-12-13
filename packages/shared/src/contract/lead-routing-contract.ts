@@ -25,6 +25,10 @@ const linkedPiece = z.object({
   gone: z.enum(['sold', 'scrapped']).nullable(),
   /** The stock-out code that sold this piece for the lead, else null. */
   soldOn: z.string().nullable().optional(),
+  /** True when the piece is sold but not through a stock-out made for this lead; it does not count toward the lead's conversion. */
+  soldElsewhere: z.boolean().optional(),
+  /** The sentence to show for a piece sold elsewhere ("Unlink it and link a new tag."), else null. */
+  notice: z.string().nullable().optional(),
 });
 /** One step of a line's journey (shared/src/domain/lead-journey.ts). */
 const journeyStep = z.object({

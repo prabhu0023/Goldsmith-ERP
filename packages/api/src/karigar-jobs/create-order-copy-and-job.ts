@@ -29,7 +29,7 @@ import { attach } from '../files/attachments.js';
 import { readableFile } from '../files/file-access.js';
 import type { FileLog } from '../files/store-file.js';
 import { assertKarigarActive } from '../karigars/active-check.js';
-import { type LeadRow, loadLead } from '../leads/lead-store.js';
+import { type LeadRow, leadRouteFacts, loadLead } from '../leads/lead-store.js';
 import { auditLineRoute, settleLeadState } from '../leads/settle-lead-state.js';
 import { NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
@@ -68,6 +68,9 @@ export function createCreateOrderCopyAndJob(log: FileLog): Handler<typeof contra
       ).rows[0];
       if (!line) throw new NotFoundError('Lead line', `${lead.code} #${input.lineNo}`);
       if (line.route_kind !== null) throw new DomainError(LEAD_ROUTE_MESSAGES.alreadyRouted);
+      // A lead is sold from stock or made, not both: refuse a lead that already has stock lines and no make line.
+      const facts = await leadRouteFacts(tx.client, ctx.shop, lead.id);
+      if (facts.stockLines > 0 && facts.makeLines === 0) throw new DomainError(LEAD_ROUTE_MESSAGES.otherKind('stock'));
       leadLine = { lead, lineId: line.id, lineVersion: line.version, lineNo: input.lineNo };
     }
     // 2, 3. The pool, then the karigar.

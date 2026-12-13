@@ -3,11 +3,14 @@
  * A stock line names its linked piece with weights as four-decimal gram strings (from integer
  * units) and `gone`, derived here at read time from the piece's status (sold or scrapped; a
  * stopped piece is not gone). A make line names its job and karigar. No money field exists. An
- * unknown or other shop's lead is not_found; the read takes no lock.
+ * unknown or other shop's lead is not_found; the read takes no lock. A stock line lists all its
+ * pieces in link order (`pieces`, each with the stock-out that sold it for this lead, else null);
+ * `piece` is the first. The lead carries `fulfilment` and `soldLineCount`.
  */
 import {
   type contract,
   type JourneyStep,
+  LEAD_ROUTE_MESSAGES,
   type OperationResult,
   pieceGone,
   shopDate,
@@ -18,7 +21,7 @@ import {
 } from '@goldsmith/shared';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import type { Handler } from '../pipeline/registry.js';
-import { loadLead } from './lead-store.js';
+import { leadRouteFacts, loadLead } from './lead-store.js';
 type LineRoute = OperationResult<'readLeadRouting'>['lead']['lines'][number]['route'];
 interface LineRow {
   position: number;
@@ -50,6 +53,16 @@ interface LineRow {
   piece_sold_at: Date | null;
 }
 
+interface LinkedRow {
+  line_no: number;
+  tag_no: string;
+  name: string | null;
+  kind: string | null;
+  gross_units: string;
+  stone_units: string;
+  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'billed' | 'scrapped';
+  sold_on: string | null;
+}
 /** The work order's own facts that the step list needs: audit times, its parcel and its pieces. */
 interface JobExtras {
   acceptedAt: Date | null;
@@ -127,6 +140,38 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
       order by i.position`,
     [ctx.shop.shopId, lead.id],
   );
+  const linked = await tx.client.query<LinkedRow>(
+    `select i.position as line_no, p.tag_no, p.name, p.kind, p.gross_units::text as gross_units, p.stone_units::text as stone_units,
+            p.status, so.code as sold_on
+       from lead_items i
+       join lead_item_pieces lp on lp.shop_id = i.shop_id and lp.lead_item_id = i.id
+       join pieces p on p.shop_id = lp.shop_id and p.id = lp.piece_id
+       left join stock_out_pieces sp on sp.shop_id = p.shop_id and sp.piece_id = p.id
+       left join stock_outs so on so.shop_id = sp.shop_id and so.id = sp.stock_out_id and so.lead_id = i.lead_id
+      where i.shop_id = $1 and i.lead_id = $2
+      order by i.position, lp.position`,
+    [ctx.shop.shopId, lead.id],
+  );
+  const soldOn = (row: LinkedRow) => row.sold_on;
+  const piecesOf = (lineNo: number) =>
+    linked.rows
+      .filter((r) => r.line_no === lineNo)
+      .map((r) => {
+        const gross = Number(r.gross_units);
+        return {
+          tagNo: r.tag_no,
+          name: r.name ?? '',
+          kind: r.kind,
+          grossG: unitsToGrams(gross),
+          pureGoldG: unitsToGrams(gross - Number(r.stone_units)),
+          status: r.status,
+          gone: pieceGone(r.status),
+          soldOn: soldOn(r),
+          soldElsewhere: r.status === 'billed' && r.sold_on === null,
+          notice: r.status === 'billed' && r.sold_on === null ? LEAD_ROUTE_MESSAGES.soldElsewhere(r.tag_no) : null,
+        };
+      });
+  const facts = await leadRouteFacts(tx.client, ctx.shop, lead.id);
   const extras = await jobExtras(
     tx,
     ctx.shop.shopId,
@@ -141,6 +186,7 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
         kind: 'stock',
         routedAt,
         routedByName: row.routed_by_name,
+        pieces: piecesOf(row.position),
         piece: {
           tagNo: row.tag_no,
           name: row.piece_name ?? '',
@@ -191,6 +237,8 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
       version: lead.version,
       lineCount: lines.length,
       routedCount: lines.filter((line) => line.route !== null).length,
+      fulfilment: facts.stockLines > 0 ? (facts.makeLines > 0 ? 'mixed' : 'stock') : facts.makeLines > 0 ? 'make' : null,
+      soldLineCount: facts.soldLines,
       lines,
     },
   };

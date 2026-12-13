@@ -14,7 +14,7 @@
  * its SLA" carries the new state to other inboxes. The prototype's hold release is not ported:
  * v1 has no holds, so no piece row is read or written.
  */
-import { assertCanMarkLost, type contract, DomainError, LEAD_MESSAGES, leadAlertPayload, type LeadSource, type LeadState } from '@goldsmith/shared';
+import { assertCanMarkLost, type contract, DomainError, LEAD_MESSAGES, LEAD_ROUTE_MESSAGES, leadAlertPayload, type LeadSource, type LeadState } from '@goldsmith/shared';
 import { auditNoChange } from '../audit/audited-operation.js';
 import { auditChange } from '../audit/audit-writer.js';
 import { updateVersioned } from '../db/versioned.js';
@@ -48,6 +48,9 @@ export async function closeLeadAsLost(
     auditNoChange(tx.client);
     return { ok: true };
   }
+  // A sale is final (no reversal): a lead with a stock-out stays.
+  const sale = await tx.client.query('select 1 from stock_outs where shop_id = $1 and lead_id = $2 limit 1', [ctx.shop.shopId, lead.id]);
+  if (sale.rows.length > 0) throw new DomainError(LEAD_ROUTE_MESSAGES.hasSale);
   const updated = await updateVersioned<{ version: number }>(tx.client, ctx.shop, {
     table: 'leads',
     id: lead.id,

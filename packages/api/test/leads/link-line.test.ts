@@ -21,6 +21,7 @@ import {
   pieceEventCount,
   pieceSnapshot,
   refusedWith,
+  routeLineToJob,
 } from './lead-routing-helpers.js';
 import { KARIGAR_REFUSED, type LeadsHarness, leadAlerts, leadAudit, leadRow, startLeadsHarness } from './lead-test-helpers.js';
 describeDb('linking a lead line to stock (EP-30-S4)', () => {
@@ -61,14 +62,14 @@ describeDb('linking a lead line to stock (EP-30-S4)', () => {
     expect(await pieceSnapshot(h, 'TAG-8841')).toEqual(piece);
     expect(await timerStatus(leadId)).toBe('cancelled');
   });
-  it('S2 AC2: linking the last line converts the lead, and a lowercase tag finds its piece', async () => {
+  it('S2 AC2: linking every line leaves a stock lead being_worked (it converts on its sale), and a lowercase tag finds its piece', async () => {
     await addLineLead(h, 'LD-2026-701', [{ name: 'Kundan Choker' }, { name: 'Antique Choker' }], 'being_worked', h.userId);
     await addKindPiece(h, 'TAG-7011');
     await addKindPiece(h, 'TAG-7012');
     expect((await link('LD-2026-701', 0, 'TAG-7011')).body).toMatchObject({ lead: { state: 'being_worked', routedCount: 1, lineCount: 2 } });
     const res = await link('LD-2026-701', 1, 'tag-7012');
-    expect(res.body).toMatchObject({ ok: true, lead: { state: 'converted', routedCount: 2, lineCount: 2 } });
-    expect((await leadRow(h, 'LD-2026-701'))?.state).toBe('converted');
+    expect(res.body).toMatchObject({ ok: true, lead: { state: 'being_worked', routedCount: 2, lineCount: 2 } });
+    expect((await leadRow(h, 'LD-2026-701'))?.state).toBe('being_worked');
   });
   it('S4 AC2: a needs_glance lead is refused with the EP-29 sentence and nothing changes', async () => {
     await sharma('LD-2026-702', 'needs_glance');
@@ -85,7 +86,7 @@ describeDb('linking a lead line to stock (EP-30-S4)', () => {
     await addKindPiece(h, 'TAG-7031');
     await addKindPiece(h, 'TAG-7032');
     expect((await link('LD-2026-703', 1, 'TAG-7031')).status).toBe(200);
-    expect(await link('LD-2026-703', 1, 'TAG-7032', 'deepak')).toEqual(refusedWith('That line has already been routed.'));
+    expect(await link('LD-2026-703', 1, 'TAG-7032', 'deepak')).toEqual(refusedWith('This line asks for 1. 1 pieces are already linked.'));
     const stored = await h.pool.query(
       `select p.tag_no from lead_items i join pieces p on p.id = i.route_piece_id join leads l on l.id = i.lead_id
         where l.shop_id = $1 and l.code = 'LD-2026-703' and i.position = 1`,
@@ -111,11 +112,19 @@ describeDb('linking a lead line to stock (EP-30-S4)', () => {
     expect(await lineAudit(h, 'LD-2026-704')).toEqual([]);
     expect(await leadAlerts(h, 'LD-2026-704')).toEqual([]);
   });
-  it('S4 AC5: a line of 2 is refused with the one-piece sentence, and a successful link is "not reserved"', async () => {
+  it('S4 AC5: a line of 2 takes two pieces and refuses a third; a successful link is "not reserved"', async () => {
     await sharma('LD-2026-705');
-    await addKindPiece(h, 'TAG-7051', 'Temple Haram');
-    expect(await link('LD-2026-705', 0, 'TAG-7051')).toEqual(refusedWith('A link covers one piece. This line asks for 2, so make it.'));
-    expect(await lineState(h, 'LD-2026-705', 0)).toMatchObject({ route_kind: null });
+    for (const tag of ['TAG-7051', 'TAG-7052', 'TAG-7053']) await addKindPiece(h, tag, 'Temple Haram');
+    expect((await link('LD-2026-705', 0, 'TAG-7051')).status).toBe(200);
+    expect((await link('LD-2026-705', 0, 'TAG-7052')).body).toMatchObject({ lead: { state: 'being_worked', routedCount: 1, lineCount: 2 } });
+    expect(await link('LD-2026-705', 0, 'TAG-7053')).toEqual(refusedWith('This line asks for 2. 2 pieces are already linked.'));
+    const stored = await h.pool.query(
+      `select p.tag_no from lead_item_pieces lp join pieces p on p.id = lp.piece_id join lead_items i on i.id = lp.lead_item_id
+         join leads l on l.id = i.lead_id where l.shop_id = $1 and l.code = 'LD-2026-705' order by lp.position`,
+      [h.shop.shopId],
+    );
+    expect(stored.rows).toEqual([{ tag_no: 'TAG-7051' }, { tag_no: 'TAG-7052' }]);
+    expect(await lineState(h, 'LD-2026-705', 0)).toMatchObject({ route_kind: 'stock' });
     expect(LEAD_ROUTE_MESSAGES.notReserved('TAG-7051')).toBe('Not reserved. Anyone can still sell TAG-7051.');
   });
   it('S4: a lost lead is "This lead is closed."; an unknown lead, line or tag is not_found; the same piece may serve two leads', async () => {
@@ -221,5 +230,16 @@ describeDb('linking a lead line to stock (EP-30-S4)', () => {
     const settled = await runInTransaction(h.pool, (tx) => settleLeadState(tx, ctx, lead), () => {});
     expect(settled).toMatchObject({ state: 'being_worked', routedCount: 0, lineCount: 0 });
     expect(await leadAlerts(h, 'LD-2026-715')).toEqual([]);
+  });
+  it('a tag already linked to the lead is refused on the same line or another, and a make lead refuses a link', async () => {
+    await addLineLead(h, 'LD-2026-716', [{ name: 'Bangle', qty: 2 }, { name: 'Ring' }]);
+    await addKindPiece(h, 'TAG-7161', 'Bangle');
+    expect((await link('LD-2026-716', 0, 'TAG-7161')).status).toBe(200);
+    expect(await link('LD-2026-716', 0, 'tag-7161')).toEqual(refusedWith('TAG-7161 is already linked to this lead.'));
+    expect(await link('LD-2026-716', 1, 'TAG-7161')).toEqual(refusedWith('TAG-7161 is already linked to this lead.'));
+    await addLineLead(h, 'LD-2026-717', [{ name: 'Ring' }, { name: 'Bangle' }], 'being_worked', h.userId);
+    await routeLineToJob(h, 'LD-2026-717', 0, 'MO-2026-717');
+    await addKindPiece(h, 'TAG-7171', 'Bangle');
+    expect(await link('LD-2026-717', 1, 'TAG-7171')).toEqual(refusedWith('This lead is already being made. Start a new lead to sell it from stock.'));
   });
 });

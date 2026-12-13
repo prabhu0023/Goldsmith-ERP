@@ -31,6 +31,9 @@ describe('lead routing sentences', () => {
     expect(LEAD_ROUTE_MESSAGES.soldCannotUnlink('TAG-8841')).toBe('TAG-8841 has been sold, so it cannot be unlinked.');
     expect(LEAD_ROUTE_MESSAGES.needCustomer).toBe('Pick the customer for this sale.');
     expect(LEAD_ROUTE_MESSAGES.notLinkedToLead('TAG-8841')).toBe('TAG-8841 is not linked to this lead.');
+    expect(LEAD_ROUTE_MESSAGES.alreadyLinkedToLead('TAG-8841')).toBe('TAG-8841 is already linked to this lead.');
+    expect(LEAD_ROUTE_MESSAGES.soldElsewhere('TAG-8841')).toBe('TAG-8841 was sold on another lead. Unlink it and link a new tag.');
+    expect(LEAD_ROUTE_MESSAGES.severalPieces).toBe('This line has several pieces. Say which one to unlink.');
     expect(LEAD_ROUTE_MESSAGES.hasSale).toBe('A lead with a sale cannot be marked lost.');
     expect(LEAD_ROUTE_MESSAGES.notLinked).toBe('That line is not linked to stock.');
     expect(LEAD_ROUTE_MESSAGES.onlyLinkedCanUnlink).toBe('Only a line linked to stock can be unlinked.');

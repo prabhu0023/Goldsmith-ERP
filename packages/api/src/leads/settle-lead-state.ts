@@ -1,20 +1,21 @@
 /**
  * The lead state function (EP-30-S2): every route change (a link, an unlink, a make send) calls it
  * inside its own transaction, under the lead row lock the caller holds, with the lead as it read
- * it. It counts the lines and the routed lines, asks the shared `settledLeadState` for the state,
+ * it. It counts the lines, the routed lines and the lines sold for the lead, asks the shared
+ * `settledLeadState` (`settledStockLeadState` for a stock lead) for the state,
  * and when the state changes writes the lead through `updateVersioned` (so a lead that moved since
  * it was read raises StaleWriteError and the caller's transaction, line write included, rolls back),
  * cancels the SLA timer on the move out of `opened`, and emits `lead.alert`. It writes and emits
  * nothing when the state is unchanged. The caller writes the audit entry with `auditLineRoute`.
  */
-import { type AuditAction, type LeadState, leadAlertPayload, settledLeadState } from '@goldsmith/shared';
+import { type AuditAction, isStockLead, type LeadState, leadAlertPayload, settledLeadState, settledStockLeadState } from '@goldsmith/shared';
 import { appendAudit } from '../audit/audit-writer.js';
 import { StaleWriteError, updateVersioned } from '../db/versioned.js';
 import { leadSlaTimerAfterTransition } from '../jobs/handlers/lead-sla.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
 import type { OperationCtx } from '../pipeline/registry.js';
-import type { LeadRow } from './lead-store.js';
+import { type LeadRow, leadRouteFacts } from './lead-store.js';
 export interface SettledLead {
   state: LeadState;
   version: number;
@@ -24,13 +25,11 @@ export interface SettledLead {
   previous: LeadState;
 }
 export async function settleLeadState(tx: Tx, ctx: OperationCtx, lead: LeadRow): Promise<SettledLead> {
-  const counts = (
-    await tx.client.query<{ lines: number; routed: number }>(
-      'select count(*)::int as lines, count(route_kind)::int as routed from lead_items where shop_id = $1 and lead_id = $2',
-      [ctx.shop.shopId, lead.id],
-    )
-  ).rows[0];
-  const state = settledLeadState(lead.state, counts.routed, counts.lines);
+  const facts = await leadRouteFacts(tx.client, ctx.shop, lead.id);
+  const counts = { lines: facts.lines, routed: facts.routed };
+  // A stock lead (stock lines, no make line) converts on sales; any other lead keeps the routed-lines rule.
+  const stockLead = isStockLead([...(facts.stockLines > 0 ? ['stock' as const] : []), ...(facts.makeLines > 0 ? ['make' as const] : [])]);
+  const state = stockLead ? settledStockLeadState(lead.state, facts.soldLines, facts.lines) : settledLeadState(lead.state, counts.routed, counts.lines);
   const base = { routedCount: counts.routed, lineCount: counts.lines, previous: lead.state };
   if (state === lead.state) {
     // Unchanged state: no write, but a lead that moved since it was read still refuses the route.
