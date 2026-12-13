@@ -26,7 +26,7 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
     const html = await render();
     expect(html).toContain('Tag item 8 of 12');
     expect(inputValue(html, 'New tag number')).toBe('TAG-9108');
-    expect(html).toMatch(/<input[^>]*readonly=""[^>]*value="TAG-9108"|<input[^>]*value="TAG-9108"[^>]*readonly=""/);
+    expect(html).toMatch(/<input[^>]*readOnly=""[^>]*value="TAG-9108"/);
     expect(inputValue(html, 'On the scale now')).toBe('');
     expect(inputValue(html, 'Stones, kemp, lac on this piece')).toBe('');
     expect(html).toContain('This parcel');
