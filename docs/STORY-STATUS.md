@@ -31,11 +31,11 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-23](stories/EP-23-stories.md) | 14 | 11 | 2 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
-| [EP-26](stories/EP-26-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
+| [EP-26](stories/EP-26-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
 | [EP-27](stories/EP-27-stories.md) | 11 | 7 | 4 | 0 | 0 | 0 |
 | [EP-28](stories/EP-28-stories.md) | 14 | 12 | 1 | 0 | 1 | 0 |
 | [EP-29](stories/EP-29-stories.md) | 14 | 11 | 1 | 0 | 2 | 0 |
-| [EP-30](stories/EP-30-stories.md) | 9 | 7 | 2 | 0 | 0 | 0 |
+| [EP-30](stories/EP-30-stories.md) | 11 | 7 | 4 | 0 | 0 | 0 |
 | [EP-31](stories/EP-31-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-32](stories/EP-32-stories.md) | 13 | 10 | 3 | 0 | 0 | 0 |
 | [EP-33](stories/EP-33-stories.md) | 13 | 12 | 1 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 586 | 387 | 98 | 54 | 8 | 39 |
+| Total | 589 | 387 | 101 | 54 | 8 | 39 |
 
 ## Partial stories
 
@@ -106,6 +106,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-23-S1 System can compute the scale ceiling from the registry on the server: AC5 (a weighing whose scale readability was edited) waits for the EP-14-S6 rule; scales cannot be edited yet (FU-EP23-08).
 - EP-23-S4 Staff can release an exact match into stock: AC4 (the stock screen updates live) has its server half (`updatePieceState` emits `parcel.released`, the web refetches `listPieces`) but no two-browser check yet (FU-EP23-02).
 - EP-26-S10 System can freeze a billed piece's weights against every role: AC1, AC2 and AC4 and the problem half of AC3 are built and tested; the scrap-request half of AC3 is refused and tested by EP-27 (docs/setup/scrap.md), the owner and staff test is left, FU-EP26-05
+- EP-26-S14 System can record a sale for a lead and its customer: e2e flow 10 (`packages/web/e2e/10-lead-to-conversion.e2e.ts`) and the browser pass were not run in the build session (Playwright is not installed in that checkout)
 - EP-27-S4 System can park a requested piece with the owner: AC1 asks for `prevStatus` `in_stock`; the database check allows it only on a stopped piece, so it stays empty and the earlier state is the transition's `from_status` (FU-EP27-01). The rest is built. Tests: docs/setup/scrap.md, acceptance map.
 - EP-27-S5 Owner can see pending scrap requests with days in stock and pure gold: the detail, the pending list and the owner's reads are built; the card on `decisions` waits for EP-32 (FU-EP27-04). Tests: docs/setup/scrap.md, acceptance map.
 - EP-27-S9 Owner can start a scrap from the "Melt and remake" action on the ageing alert: the aged list, the pick list and one request per piece are built; the "Melt and remake" button and the ageing alert are EP-32, so AC5 waits for it (FU-EP27-04, FU-057). Tests: docs/setup/scrap.md, acceptance map.
@@ -114,6 +115,8 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 - EP-29-S1 System can store inbound messages with channel, sender and attachments: no ParseRun table or confidence score; no AI parser (user decision 2026-12-02).
 - EP-30-S4 Staff can link a line to an in-stock piece without reserving it: the link takes no Idempotency-Key (a repeat is refused as already routed, plan decision, FU-EP30-02)
 - EP-30-S5 Staff can send a line to make through an order copy: the return to `lead-convert` with `sent` after a send runs on a click and no test covers it (the notice and line texts and the refetch are tested)
+- EP-30-S10 Staff can link several pieces from stock to one line: e2e flow 10 (`packages/web/e2e/10-lead-to-conversion.e2e.ts`) and the browser pass were not run in the build session (Playwright is not installed in that checkout)
+- EP-30-S11 Staff can sell a lead from stock: e2e flow 10 (`packages/web/e2e/10-lead-to-conversion.e2e.ts`) and the browser pass were not run in the build session (Playwright is not installed in that checkout)
 - EP-32-S10 Owner can see karigars worst first (G4): days late shows whole days from the interim scorecard; the mockup's average and the rating wait for G4 (FU-EP32-03)
 - EP-32-S11 Owner can see gold sitting too long and act on it (G5): "Melt and remake" opens the EP-27-S9 pick list
 - EP-32-S12 Owner can see the badge and cards update live: no live event for a scrap request, a decline or a job passing its agreed date (FU-EP32-04)

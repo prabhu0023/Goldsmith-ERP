@@ -94,7 +94,7 @@ Role note: stories where the server stores, derives, refreshes or audits on its 
   2. Given LD-2026-208 is still `needs_glance`, when Deepak Rao tries to link a piece, then the server refuses with "Check and keep this lead before converting it." and nothing changes (epic acceptance criterion 5).
   3. Given Rajesh has already linked the choker line, when Deepak links another piece to the same line from a screen loaded earlier, then the server refuses with "That line has already been routed." and the first link stays (epic acceptance criterion 6).
   4. Given the chosen piece was billed after the screen loaded, when Rajesh presses the link button, then the server refuses with "TAG-8841 is not in stock." and the line stays unrouted.
-  5. Given the line has quantity 2, when a link is attempted, then the server refuses with "A link covers one piece. This line asks for 2, so make it." (adapted from the prototype) until the open question on splitting quantity is decided; and after a successful link the line shows "Not reserved. Anyone can still sell TAG-8841." (proposed wording).
+  5. Given the line has quantity 2, when a link is attempted, then the link is accepted and the line takes up to 2 pieces (replaced by EP-30-S10 once the owner decided a line can hold several pieces; the earlier refusal "A link covers one piece. This line asks for 2, so make it." is gone); and after a successful link the line shows "Not reserved. Anyone can still sell TAG-8841." (proposed wording).
 - **Rules enforced on the server:** Route line to stock is Staff and Owner only (EP-05-S2). It refuses a `needs_glance` lead with the shared guard from EP-29-S9, a `lost` lead with "This lead is closed." (proposed), a routed line with "That line has already been routed.", and a piece not `in_stock` with "{id} is not in stock.". The piece row is read, not locked or written; there is no "already held" refusal and no `heldForLeadId`. The line update, the lead state from EP-30-S2 and the audit entry run in one transaction under the lead row lock (EP-03-S6). The line must belong to the lead in the request. Deduplicated by idempotency key (EP-03-S8).
 - **Live events emitted / consumed:** Emitted after commit through EP-30-S2 when the lead state changes: "Lead arrived / passed its SLA" carrying `being_worked`. No piece event, because the piece does not change. Consumed: "Piece billed by one staff member" to disable the link button for a piece that has just been sold.
 - **Audit entry written:** Yes, through EP-30-S9: actor, time, entity (lead id and line id), action `line_linked_stock`, after (piece id), lead state before and after.
@@ -231,6 +231,50 @@ Role note: stories where the server stores, derives, refreshes or audits on its 
 
 ---
 
+## EP-30-S10: Staff can link several pieces from stock to one line
+- **Story ID:** EP-30-S10
+- **Status:** Partial: e2e flow 10 (`packages/web/e2e/10-lead-to-conversion.e2e.ts`) and the browser pass were not run in the build session (Playwright is not installed in that checkout)
+- **Title:** Staff can link several pieces from stock to one line
+- **As a:** Staff
+- **I want:** to link up to a line's quantity of pieces, from the matches or from a free search of the pieces that can be sold, and unlink any one of them
+- **So that:** a pair of bangles tagged separately, or two harams, can be met from stock (owner decision, lead-sell-from-stock report §9 items 2 and 3)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given a line of quantity 2 with nothing linked, when Rajesh links TAG-9104 and then TAG-9105, then both are stored in `lead_item_pieces` in that order, `route_piece_id` is TAG-9104, the line reads "2 of 2 pieces linked" and the lead is `being_worked`, not `converted`.
+  2. Given the line already holds 2 pieces, when a third link is tried, then the server refuses with "This line asks for 2. 2 pieces are already linked.".
+  3. Given a tag already linked to any line of the lead, when it is linked again, then the server refuses with "TAG-9104 is already linked to this lead.".
+  4. Given a line of two pieces, when Rajesh unlinks TAG-9104, then only that piece goes and `route_piece_id` moves to TAG-9105; with no tag the server refuses with "This line has several pieces. Say which one to unlink."; a piece sold for the lead is refused with "TAG-9104 has been sold, so it cannot be unlinked.".
+  5. Given a lead with a stock line and no make line, when "Make it" is sent for another line, then the server refuses with "This lead is already being sold from stock. Start a new lead to make it."; given a lead with a make line and no stock line, a link is refused with "This lead is already being made. Start a new lead to sell it from stock."; a legacy lead that already mixes both keeps the old rules. The convert screen hides the refused control and shows the same sentence.
+- **Rules enforced on the server:** Staff and Owner only. Under the lead row lock, in one transaction with the lead state and the audit entry. No hold: the pieces stay sellable to anyone (BR-30-3).
+- **Live events emitted / consumed:** `lead.alert` when the state changes (EP-30-S2). Consumed: `piece.billed` refetches `readLeadRouting`.
+- **Audit entry written:** Yes, `line_linked_stock` and `line_unlinked` per piece (EP-30-S9).
+- **Data changes:** New table `lead_item_pieces` (migration `20261212T1326_lead_sell_from_stock.sql`), backfilled from `route_piece_id`. `unlinkLeadLine` takes an optional `tagNo`; `readLeadRouting` returns `pieces`, `fulfilment` and `soldLineCount`.
+- **UI reference:** Route `lead-convert`: each linked piece with its own Unlink, "Add another piece" and "Find a piece in stock".
+- **Non-functional checks:** Concurrency: two links on one line are serialised by the lead row lock. No money field.
+- **Depends on:** EP-30-S4, EP-30-S7, EP-22
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
+## EP-30-S11: Staff can sell a lead from stock
+- **Story ID:** EP-30-S11
+- **Status:** Partial: e2e flow 10 (`packages/web/e2e/10-lead-to-conversion.e2e.ts`) and the browser pass were not run in the build session (Playwright is not installed in that checkout)
+- **Title:** Staff can sell a lead from stock
+- **As a:** Staff
+- **I want:** to press "Sell these pieces" on a stock lead, enter the reference and the invoice number, and confirm
+- **So that:** a lead met from the showcase is recorded as sold and converted, with the customer's history written (report §9 items 1, 4, 7 to 11)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given a stock lead with two linked pieces in stock, when Rajesh presses "Sell these pieces", then `stock-out` opens with the lead, its customer and both tags listed.
+  2. Given he enters REF-E2E-0010 and INV-E2E-0010 and takes them out, then the stock-out stores the lead and the customer, both pieces are billed and leave stock on every screen, the lead is `converted` and the foot reads "1 of 1 line sold" with "Every item has been sold from stock, so this lead is converted.".
+  3. Given a line sold in part, then the lead stays `being_worked` and the foot counts only the lines that sold their quantity.
+  4. Given the lead has a sale, when Mark lost is tried, then the server refuses with "A lead with a sale cannot be marked lost." and the screen shows that sentence instead of the button; "Make it" stays refused.
+  5. No hold, no reversal, no amount or GST, and no message to the customer.
+- **Rules enforced on the server:** Through `stockOut` with `leadId` (EP-26-S14). Staff and Owner only.
+- **Live events emitted / consumed:** `piece.billed` per piece (EP-26) and `lead.alert` when the state changes.
+- **Audit entry written:** Yes, `stock_out` and `lead_sold_from_stock` (lead code, stock-out code and tags; no name or phone).
+- **Data changes:** None beyond EP-26-S14.
+- **UI reference:** Routes `lead-convert` (foot) and `stock-out` (`leadId`, `tags` params).
+- **Non-functional checks:** Currency stays out of the UI (`currency-sweep.test.tsx`).
+- **Depends on:** EP-30-S10, EP-26-S14
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
 ## Open questions affecting these stories
 
 Copied from the epic's section 17. Not answered here.
