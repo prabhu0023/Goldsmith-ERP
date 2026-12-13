@@ -17,8 +17,8 @@ import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { PrintTagButton } from '../stock/print/PrintTagButton';
-import { CategoryPicker, PurityPicker, referenceQuery, StylePicker, SubTypePicker, subTypeQuery } from '../reference/ReferencePicker';
-import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, Textarea, cn } from '../ui';
+import { CategoryPicker, PurityPicker, referenceQuery, SubTypePicker, subTypeQuery } from '../reference/ReferencePicker';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, cn } from '../ui';
 import {
   grossToSend,
   type KindLeft,
@@ -35,6 +35,7 @@ import {
 } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
 import { TagWeightCard } from './TagWeightCard';
+import { linksById, photoLinksQuery } from '../stock/stock-queries';
 import { isKundanPiece, settingPcsToSend, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
 import { useScaleChoice } from './scale-queries';
 import { useRefetchWhenBack } from './use-parcel-live';
@@ -42,6 +43,67 @@ import { useRefetchWhenBack } from './use-parcel-live';
 export interface TagPhoto {
   id: string;
   name: string;
+  /** A local preview of a photo picked on this form (object URL); saved photos load theirs from the server. */
+  previewUrl?: string;
+}
+/**
+ * The tag's photos as square thumbnails, each with a remove button, and an Add tile at the end. A
+ * photo picked on this form shows its local preview; a saved one (a re-tag) loads its thumbnail.
+ */
+export function TagPhotoGrid({
+  photos,
+  uploading,
+  onRemove,
+  onPick,
+}: {
+  photos: readonly TagPhoto[];
+  uploading: boolean;
+  onRemove: (id: string) => void;
+  onPick: (files: FileList | null) => void;
+}) {
+  const saved = photos.filter((p) => !p.previewUrl).map((p) => p.id);
+  const urls = linksById(useQuery(photoLinksQuery(saved, 'thumbnail')).data);
+  return (
+    <ul className="flex flex-wrap gap-3">
+      {photos.map((p, i) => {
+        const src = p.previewUrl ?? urls.get(p.id);
+        return (
+          <li key={p.id} className="relative h-24 w-24 overflow-hidden rounded-lg border border-line bg-paper">
+            {src ? (
+              <img src={src} alt={`View ${i + 1}`} className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-xs text-ink-3">Photo {i + 1}</span>
+            )}
+            <button
+              type="button"
+              aria-label={`Remove photo ${i + 1}`}
+              onClick={() => onRemove(p.id)}
+              className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-surface/90 text-ink shadow"
+            >
+              <X size={14} />
+            </button>
+          </li>
+        );
+      })}
+      <li>
+        <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line-2 bg-surface text-xs font-semibold text-ink-2">
+          <ImagePlus size={18} />
+          {uploading ? 'Uploading…' : photos.length === 0 ? 'Add photo' : 'Add more'}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="sr-only"
+            disabled={uploading}
+            onChange={(e) => {
+              onPick(e.target.files);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </li>
+    </ul>
+  );
 }
 /**
  * Uploads the picked files one by one, in the order picked (S7 AC1). The first refusal stops the
@@ -186,10 +248,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const [huid, setHuid] = useState(editing?.huid ?? '');
   const [huidError, setHuidError] = useState<string | null>(null);
   const [purityId, setPurityId] = useState(editing?.purityId ?? '');
-  const [styleId, setStyleId] = useState(editing?.styleId ?? '');
-  const [collection, setCollection] = useState(editing?.collection ?? '');
+  // Style, collection and description are no longer asked on the tag form; a re-tag keeps what was saved.
+  const styleId = editing?.styleId ?? '';
+  const collection = editing?.collection ?? '';
   const [size, setSize] = useState(editing?.size ?? '');
-  const [note, setNote] = useState(editing?.note ?? '');
+  const note = editing?.note ?? '';
   const [trayNo, setTrayNo] = useState(editing?.trayNo ? String(editing.trayNo) : '');
   const [photos, setPhotos] = useState<TagPhoto[]>(editing?.photoFileIds.map((id) => ({ id, name: id })) ?? []);
   const [uploading, setUploading] = useState(false);
@@ -231,8 +294,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
     if (!list || list.length === 0) return;
     setUploadError(null);
     setUploading(true);
-    const out = await uploadInOrder(Array.from(list, (file) => ({ file, name: file.name })));
-    setPhotos((ps) => [...ps, ...out.added]);
+    const files = Array.from(list, (file) => ({ file, name: file.name }));
+    const out = await uploadInOrder(files);
+    // Uploads go in order and stop at the first refusal, so added[i] is files[i].
+    const withPreview = out.added.map((p, i) => ({ ...p, previewUrl: URL.createObjectURL(files[i].file) }));
+    setPhotos((ps) => [...ps, ...withPreview]);
     setUploadError(out.error);
     setUploading(false);
   };
@@ -374,17 +440,18 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
             <fieldset disabled={frozen !== null} className="space-y-5">
               <Card>
                 <SectionLabel className="mb-3">What it is</SectionLabel>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <div>
                     <CategoryPicker label="Kind of item" value={kindId} onChange={pickKind} limitTo={limitTo} />
                     {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
-                    <div className="mt-3 empty:hidden">
-                      <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
-                    </div>
                   </div>
                   <Field label="New tag number" hint="Suggested. Change it if the tag on the piece differs.">
                     <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} className="font-mono" />
                   </Field>
+                  <div className="empty:hidden">
+                    <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
+                  </div>
+                  <PurityPicker label="Purity" value={purityId} onChange={setPurityId} />
                   <Field label="Hallmark HUID" error={huidError ?? undefined}>
                     <Input
                       value={huid}
@@ -396,11 +463,6 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                       placeholder="From the hallmark"
                       className="font-mono"
                     />
-                  </Field>
-                  <PurityPicker label="Purity" value={purityId} onChange={setPurityId} />
-                  <StylePicker label="Style" value={styleId} onChange={setStyleId} />
-                  <Field label="Collection">
-                    <Input value={collection} maxLength={80} onChange={(e) => setCollection(e.target.value)} />
                   </Field>
                   <Field label="Size">
                     <Input value={size} maxLength={40} onChange={(e) => setSize(e.target.value)} placeholder="28 inches" />
@@ -418,39 +480,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     </Field>
                   )}
                 </div>
-                <Field label="Description" hint="Shown on the piece in Stock." className="mt-4">
-                  <Textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Chettinad finish, red and green stones, adjustable dori" />
-                </Field>
-                <p className="mb-2 mt-4 text-sm font-semibold text-ink-2">Photos · {photos.length} added</p>
-                {photos.length > 0 && (
-                  <ul className="mb-2 space-y-1 text-sm text-ink-2">
-                    {photos.map((p, i) => (
-                      <li key={p.id} className="flex items-center gap-2">
-                        <span>
-                          {i + 1}. {p.name}
-                        </span>
-                        <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))} className="text-ink-3">
-                          <X size={14} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-semibold text-ink">
-                  <ImagePlus size={16} />
-                  {uploading ? 'Uploading…' : photos.length === 0 ? 'Photo' : 'Add more angles'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    className="sr-only"
-                    disabled={uploading}
-                    onChange={(e) => {
-                      void addPhotos(e.target.files);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
+                <p className="mb-2 mt-5 text-sm font-semibold text-ink-2">Photos · {photos.length} added</p>
+                <TagPhotoGrid photos={photos} uploading={uploading} onRemove={(id) => setPhotos(photos.filter((x) => x.id !== id))} onPick={(files) => void addPhotos(files)} />
                 {uploadError && <p className="mt-2 text-[13px] font-semibold text-stop">{uploadError}</p>}
               </Card>
               <Card>

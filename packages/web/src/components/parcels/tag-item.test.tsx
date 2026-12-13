@@ -8,7 +8,7 @@ import { fail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { kindsLeft, pureGold, reserveTag, reservedTagTaken, saveTag } from './parcel-queries';
 import { inputValue, KIND, parcel044, parcelCache, piece, SEVEN } from './parcel-test-support';
-import { frozenReason, kindNotice, presenceLines, subTypeAfterKindChange, TagForm, uploadInOrder } from './TagItem';
+import { frozenReason, kindNotice, presenceLines, subTypeAfterKindChange, TagForm, TagPhotoGrid, uploadInOrder } from './TagItem';
 const noop = () => {};
 async function render(parcel = parcel044(), props: Partial<Parameters<typeof TagForm>[0]> = {}) {
   const { queries } = await parcelCache({ parcel });
@@ -132,9 +132,20 @@ describe('tag one item (EP-21-S6, S7, S11, S12, S13)', () => {
       ],
       error: null,
     });
-    expect(await render()).toMatch(/>Photo<input type="file"/);
+    expect(await render()).toMatch(/>Add photo<input type="file"/);
+    const { queries } = await parcelCache();
+    const grid = renderAs(
+      'Rajesh Verma',
+      'staff',
+      <TagPhotoGrid photos={[{ id: 'FILE-1', name: 'front.jpg', previewUrl: 'blob:front' }]} uploading={false} onRemove={noop} onPick={noop} />,
+      { queries },
+    );
+    expect(grid).toContain('src="blob:front"');
+    expect(grid).toContain('aria-label="Remove photo 1"');
+    const form = await render();
+    for (const gone of ['>Style<', '>Collection<', '>Description<']) expect(form).not.toContain(gone);
     const withPhotos = piece(7, KIND.kada, 'Polki Kada · pair', { photoFileIds: ['FILE-2026-00001'] });
-    expect(await render(parcel044(), { editing: withPhotos, reservedTagNo: null })).toContain('Add more angles');
+    expect(await render(parcel044(), { editing: withPhotos, reservedTagNo: null })).toContain('Add more<input');
   });
   it('S7 AC2: a refused upload gives the server sentence and keeps the photos before it', async () => {
     const sentence = 'The file is larger than 10 MB, the largest allowed.';
