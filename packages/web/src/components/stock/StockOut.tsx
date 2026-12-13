@@ -1,4 +1,4 @@
-import { fmtAuditTime } from '@goldsmith/shared';
+import { fmtAuditTime, LEAD_ROUTE_MESSAGES } from '@goldsmith/shared';
 import { Lock, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useQueryClient } from '../../query/QueryProvider';
@@ -10,12 +10,14 @@ import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHead
 import { ValueSlot } from '../ui/ValueSlot';
 import {
   checkTag,
+  customerSearchQuery,
   doneLine,
   footerLine,
   normalizeTag,
   notInStockLine,
   pieceWord,
   recentStockOutsQuery,
+  saleLeadQuery,
   type SellerOption,
   sellerLabel,
   sellersQuery,
@@ -24,6 +26,7 @@ import {
   stockOutAction,
   stockOutQuery,
   sumPureGold,
+  tagsParam,
   usePieceReads,
   type StockOutCard,
   type StockOutRecord,
@@ -34,13 +37,19 @@ import { pieceQuery, type PieceFacts } from './stock-queries';
  * reference from the billing book. No prices. The list is a draft held here: nothing is stored or
  * reserved until "Take them out of stock", and the server checks every piece again then. Each tag
  * on the list is read from the server, so a "Piece billed" event for it refetches the row and a
- * piece sold at another counter leaves the list with a line saying who sold it.
+ * piece sold at another counter leaves the list with a line saying who sold it. Opened from a lead
+ * (`leadId` and `tags` route params, EP-30) it lists the lead's linked pieces, names the lead and
+ * its customer, and sends both with the sale; a sale for a lead needs a customer.
  */
-export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
+export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonly string[]; initialLeadId?: string }) {
   const { route, go } = useNavigation();
   const { user, serverNow } = useSession();
   const client = useQueryClient();
-  const [tags, setTags] = useState<string[]>(() => [...(initialTags ?? (route.params?.pieceId ? [normalizeTag(route.params.pieceId)] : []))]);
+  const leadId = initialLeadId ?? route.params?.leadId ?? '';
+  const [tags, setTags] = useState<string[]>(() => [
+    ...(initialTags ?? (leadId ? tagsParam(route.params?.tags) : route.params?.pieceId ? [normalizeTag(route.params.pieceId)] : [])),
+  ]);
+  const [customerPick, setCustomerPick] = useState<{ id: string; name: string } | null>(null);
   const [scan, setScan] = useState('');
   const [scanLine, setScanLine] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -53,6 +62,10 @@ export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
   const recent = useQuery(recentStockOutsQuery);
   const done = useQuery(stockOutQuery(doneId));
   const action = useAction(stockOutAction);
+  const saleLead = useQuery(saleLeadQuery(leadId));
+  const leadCustomer = saleLead.data?.lead.customerId ? { id: saleLead.data.lead.customerId, name: saleLead.data.lead.customerName ?? saleLead.data.lead.customerId } : null;
+  const customer = customerPick ?? leadCustomer;
+  const needsCustomer = leadId !== '' && customer === null;
   const reads = usePieceReads(tags);
   const { listed, loading, gone, problems } = splitRows(tags, reads);
   const options: Pick<SellerOption, 'userId' | 'name'>[] = sellers.data?.items.length ? sellers.data.items : [{ userId: user.userId, name: user.name }];
@@ -76,7 +89,14 @@ export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
   };
   const drop = (tagNo: string) => setTags((now) => now.filter((t) => t !== tagNo));
   const submit = async () => {
-    const result = await action.run({ tagNos: listed.map((p) => p.tagNo), sellerId, reference, invoiceNo });
+    const result = await action.run({
+      tagNos: listed.map((p) => p.tagNo),
+      sellerId,
+      reference,
+      invoiceNo,
+      ...(leadId ? { leadId } : {}),
+      ...(customer ? { customerId: customer.id } : {}),
+    });
     if (result.ok) {
       setDoneId(result.data.id);
       setTags([]);
@@ -101,6 +121,26 @@ export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
           <Notice tone="live">
             {doneLine(done.data.stockOut)}
           </Notice>
+          {leadId && (
+            <Button variant="quiet" className="-ml-3 mt-2" onClick={() => go('lead-convert', { leadId })}>
+              Back to lead {leadId}
+            </Button>
+          )}
+        </div>
+      )}
+      {leadId && (
+        <div className="mb-5">
+          <Card>
+            <SectionLabel className="mb-2">For a lead</SectionLabel>
+            <QueryBoundary label="lead" query={saleLead}>
+              {saleLead.data && (
+                <p className="text-[15px] text-ink-2">
+                  <span className="font-mono">{leadId}</span> · {saleLead.data.lead.title}
+                  {saleLead.data.lead.customerName ? ` · ${saleLead.data.lead.customerName}` : ''}
+                </p>
+              )}
+            </QueryBoundary>
+          </Card>
         </div>
       )}
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
@@ -183,6 +223,7 @@ export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
                 <Input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="INV-2026-0855" className="font-mono" />
               </Field>
             </div>
+            <CustomerPicker customer={customer} required={leadId !== ''} ready={!leadId || saleLead.data !== undefined} onPick={setCustomerPick} />
             <div className="mt-5 flex gap-3 rounded-lg border border-line bg-paper p-3 text-sm text-ink-2">
               <Lock size={18} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />
               <div>
@@ -195,7 +236,7 @@ export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-2">{footerLine({ count: listed.length, pureGoldG: total ?? '0.0000', sellerName, invoiceNo })}</p>
-              <ActionButton variant="primary" size="lg" busy={action.busy} disabled={listed.length === 0} onClick={() => void submit()}>
+              <ActionButton variant="primary" size="lg" busy={action.busy} disabled={listed.length === 0 || needsCustomer} onClick={() => void submit()}>
                 Take them out of stock
               </ActionButton>
             </div>
@@ -221,6 +262,67 @@ export function StockOut({ initialTags }: { initialTags?: readonly string[] }) {
           <RecentStockOuts items={recent.data?.items ?? []} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)} />
         </div>
       </div>
+    </div>
+  );
+}
+/**
+ * Who bought it: the lead's customer, or one found by name or phone (EP-30, G13). A sale for a lead
+ * needs one; with none found the shop adds the customer first.
+ */
+export function CustomerPicker({
+  customer,
+  required,
+  ready = true,
+  onPick,
+}: {
+  customer: { id: string; name: string } | null;
+  required: boolean;
+  /** False while the lead is still read, so its customer is not reported missing too early. */
+  ready?: boolean;
+  onPick: (c: { id: string; name: string } | null) => void;
+}) {
+  const { go } = useNavigation();
+  const [search, setSearch] = useState('');
+  const found = useQuery(customerSearchQuery(search));
+  const items = found.data?.items ?? [];
+  return (
+    <div className="mt-4 space-y-2">
+      <Field label={required ? 'Customer' : 'Customer · if you know who bought it'}>
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or phone" />
+      </Field>
+      {customer && (
+        <p className="text-sm text-ink-2">
+          Sold to <span className="font-semibold text-ink">{customer.name}</span> · <span className="font-mono">{customer.id}</span>
+        </p>
+      )}
+      {search.trim() !== '' && items.length > 0 && (
+        <ul className="space-y-1">
+          {items.map((c) => (
+            <li key={c.id}>
+              <Button
+                variant="quiet"
+                size="sm"
+                className="-ml-3"
+                onClick={() => {
+                  onPick({ id: c.id, name: c.name });
+                  setSearch('');
+                }}
+              >
+                {c.name} · {c.phone}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {search.trim() !== '' && found.data && items.length === 0 && <p className="text-sm text-ink-3">No customer by that name or phone.</p>}
+      {required && ready && customer === null && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Notice tone="wait">{LEAD_ROUTE_MESSAGES.needCustomer}</Notice>
+          <Button variant="secondary" size="sm" onClick={() => go('customer-new')}>
+            Add a customer
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -284,6 +386,21 @@ export function StockOutRecordView({ record }: { record: StockOutRecord }) {
       <p className="text-ink-3">
         {fmtAuditTime(Date.parse(record.at))} · sold by {record.seller.name} · recorded by {record.actor.name}
       </p>
+      {(record.leadId || record.customerId) && (
+        <p className="text-ink-3">
+          {record.leadId ? (
+            <>
+              For lead <span className="font-mono">{record.leadId}</span>
+            </>
+          ) : null}
+          {record.leadId && record.customerId ? ' · ' : ''}
+          {record.customerId ? (
+            <>
+              customer <span className="font-mono">{record.customerId}</span>
+            </>
+          ) : null}
+        </p>
+      )}
       <p className="text-ink-3">
         Reference <span className="font-mono">{record.reference}</span> · tax invoice <span className="font-mono">{record.invoiceNo}</span>
       </p>

@@ -8,6 +8,7 @@ import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/t
 import { renderAs } from '../../test-support/render-as';
 import { isPrototypeRoute, screenFor } from '../registry';
 import { RecentStockOuts, StockOut, StockOutRecordView } from './StockOut';
+import { saleLeadQuery, tagsParam } from './stock-out-queries';
 import {
   checkTag,
   doneLine,
@@ -73,12 +74,14 @@ const RECORD = {
   invoiceNo: 'INV-2026-0855',
   pieceCount: 2,
   pureGoldG: '54.1900',
+  leadId: null,
+  customerId: null,
   pieces: [
     { tagNo: 'TAG-8841', name: 'Antique Kundan Choker', purity: '22K', huid: '9X82K1', pureGoldG: '41.5900' },
     { tagNo: 'TAG-9040', name: 'Floral Polki Bangles', purity: '22K', huid: '4B71C9', pureGoldG: '12.6000' },
   ],
 };
-const CARD = { id: 'SO-109', at: RECORD.at, sellerName: 'Deepak Rao', actorName: 'Rajesh Verma', reference: 'REF-2026-1182', invoiceNo: 'INV-2026-0855', pieceCount: 2, pureGoldG: '54.1900' };
+const CARD = { id: 'SO-109', at: RECORD.at, sellerName: 'Deepak Rao', actorName: 'Rajesh Verma', reference: 'REF-2026-1182', invoiceNo: 'INV-2026-0855', pieceCount: 2, pureGoldG: '54.1900', leadId: null, customerId: null };
 /** `callNo` counts the reads of that tag. */
 type Answer = (callNo: number) => ReturnType<typeof ok>;
 /** A cache whose reads have answered before the screen renders; every tag on the list is observed. */
@@ -264,6 +267,21 @@ describe('taking them out (EP-26-S7)', () => {
     const refs = stockOutAction.affects?.({ tagNos: [], reference: '', invoiceNo: '' }, undefined) ?? [];
     expect(refs.map((r) => r.op).sort()).toEqual(['listPieces', 'listStockOuts', 'readRailBadges', 'readStockOutToday', 'readStockTotals']);
   });
+  it('EP-30: a sale for a lead also refreshes its routing, the matches, the lead, the lead list and the customers', () => {
+    const refs = stockOutAction.affects?.({ tagNos: [], reference: '', invoiceNo: '', leadId: 'LD-2026-208', customerId: 'CU-009' }, undefined) ?? [];
+    expect(refs.map((r) => r.op).sort()).toEqual([
+      'listCustomers',
+      'listLeadLineMatches',
+      'listLeads',
+      'listPieces',
+      'listStockOuts',
+      'readLead',
+      'readLeadRouting',
+      'readRailBadges',
+      'readStockOutToday',
+      'readStockTotals',
+    ]);
+  });
   it('AC1: the done line reads the saved record: pieces, pure gold and the tax invoice', () => {
     expect(doneLine(RECORD)).toBe('Done. 2 pieces · 54.1900 g pure gold are out and locked. Tax invoice INV-2026-0855.');
     expect(doneLine({ ...RECORD, pieceCount: 1, pureGoldG: '41.5900' })).toBe('Done. 1 piece · 41.5900 g pure gold are out and locked. Tax invoice INV-2026-0855.');
@@ -369,5 +387,56 @@ describe('recent stock-outs (EP-26-S13 AC4)', () => {
     expect(renderAs('Rajesh Verma', 'staff', <RecentStockOuts items={[]} openId={null} onOpen={() => {}} />)).toBe('');
     const html = renderAs('Rajesh Verma', 'staff', <RecentStockOuts items={[CARD]} openId="SO-109" onOpen={() => {}} />);
     expect(html).toContain('aria-expanded="true"');
+  });
+});
+describe('a sale for a lead (EP-30)', () => {
+  const LEAD = {
+    leadId: 'LD-2026-208',
+    title: 'Sharma wedding',
+    customerName: 'Ramesh Sharma',
+    customerId: 'CU-009',
+  };
+  async function leadCache(customerId: string | null) {
+    const { queries, fake } = await cacheWith(['TAG-8841', 'TAG-9040']);
+    fake.on('readLead', () => ok({ ok: true, lead: { ...LEAD, customerId } }));
+    queries.subscribe(saleLeadQuery(LEAD.leadId), () => {});
+    await flush();
+    return queries;
+  }
+  const leadScreen = (queries: QueryClient) =>
+    renderAs('Rajesh Verma', 'staff', <StockOut initialTags={['TAG-8841', 'TAG-9040']} initialLeadId={LEAD.leadId} />, { queries });
+  it('the linked tags come from the route, comma separated, trimmed and upper-cased', () => {
+    expect(tagsParam(' tag-9001,TAG-9002,, ')).toEqual(['TAG-9001', 'TAG-9002']);
+    expect(tagsParam(undefined)).toEqual([]);
+  });
+  it('names the lead and its customer, lists the linked pieces and keeps the lock warning', async () => {
+    const html = leadScreen(await leadCache('CU-009'));
+    expect(html).toContain('For a lead');
+    expect(html).toContain('LD-2026-208');
+    expect(html).toContain('Sharma wedding · Ramesh Sharma');
+    expect(html).toContain('Sold to <span class="font-semibold text-ink">Ramesh Sharma</span>');
+    expect(html).toContain('Antique Kundan Choker');
+    expect(html).toContain('Floral Polki Bangles');
+    expect(html).toContain('This locks the pieces for good');
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Take them out of stock/);
+    expect(html).not.toMatch(/₹|INR|Amount/);
+  });
+  it('a lead with no customer asks for one, offers to add one, and the sale waits', async () => {
+    const html = leadScreen(await leadCache(null));
+    expect(html).toContain('Pick the customer for this sale.');
+    expect(html).toContain('Add a customer');
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Take them out of stock/);
+  });
+  it('the request carries the lead and the customer, and still no amount', async () => {
+    const fake = fakeApi();
+    fake.on('stockOut', () => ok({ ok: true, id: 'SO-120' }));
+    const controller = createActionController({ def: stockOutAction, api: fake.api, newKey: () => 'k' });
+    const input = { tagNos: ['TAG-9001', 'TAG-9002'], sellerId: 'u-staff', reference: 'REF-1', invoiceNo: 'INV-1', leadId: 'LD-2026-208', customerId: 'CU-009' };
+    expect((await controller.run(input)).ok).toBe(true);
+    expect(Object.keys(fake.callsOf('stockOut')[0]?.input as object).sort()).toEqual(['customerId', 'invoiceNo', 'leadId', 'reference', 'sellerId', 'tagNos']);
+  });
+  it('a sale record names its lead and customer codes', () => {
+    const html = renderAs('Rajesh Verma', 'staff', <StockOutRecordView record={{ ...RECORD, leadId: 'LD-2026-208', customerId: 'CU-009' }} />);
+    expect(html).toContain('For lead <span class="font-mono">LD-2026-208</span> · customer <span class="font-mono">CU-009</span>');
   });
 });

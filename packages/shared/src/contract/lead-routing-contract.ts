@@ -24,11 +24,11 @@ const linkedPiece = z.object({
   /** Derived at read time: `sold` for a billed piece, `scrapped` for a scrapped one, else null (a stopped piece is not gone). */
   gone: z.enum(['sold', 'scrapped']).nullable(),
   /** The stock-out code that sold this piece for the lead, else null. */
-  soldOn: z.string().nullable().optional(),
+  soldOn: z.string().nullable(),
   /** True when the piece is sold but not through a stock-out made for this lead; it does not count toward the lead's conversion. */
-  soldElsewhere: z.boolean().optional(),
+  soldElsewhere: z.boolean(),
   /** The sentence to show for a piece sold elsewhere ("Unlink it and link a new tag."), else null. */
-  notice: z.string().nullable().optional(),
+  notice: z.string().nullable(),
 });
 /** One step of a line's journey (shared/src/domain/lead-journey.ts). */
 const journeyStep = z.object({
@@ -40,7 +40,7 @@ const journeyStep = z.object({
 });
 const routedBy = { routedAt: z.string().nullable(), routedByName: z.string().nullable() };
 const lineRoute = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece, pieces: z.array(linkedPiece).optional(), steps: z.array(journeyStep) }),
+  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece, pieces: z.array(linkedPiece), steps: z.array(journeyStep) }),
   z.object({
     kind: z.literal('make'),
     ...routedBy,
@@ -84,9 +84,9 @@ export const leadRoutingOperations = {
         lineCount: z.number().int(),
         routedCount: z.number().int(),
         /** What the lead is: `stock` (stock lines only), `make` (make lines only), `mixed` (both, legacy), null with no route. */
-        fulfilment: z.enum(['stock', 'make', 'mixed']).nullable().optional(),
+        fulfilment: z.enum(['stock', 'make', 'mixed']).nullable(),
         /** Lines with sold pieces at or above their quantity. */
-        soldLineCount: z.number().int().optional(),
+        soldLineCount: z.number().int(),
         /** In position order; `route` is null while the line is unrouted. */
         lines: z.array(
           z.object({

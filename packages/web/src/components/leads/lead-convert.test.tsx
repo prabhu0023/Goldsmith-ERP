@@ -8,7 +8,7 @@ import { renderAs } from '../../test-support/render-as';
 import { LeadConvertView } from './LeadConvert';
 import { LeadWorkOrders } from './WorkOrderInfo';
 import { leadLineMatchesQuery, leadRoutingQuery, linkLeadLineToStock, unlinkLeadLine } from './convert-queries';
-import { convertSubtitle, countedName, linesSentence, makeItParams } from './convert-rows';
+import { convertSubtitle, countedName, linesSentence, makeItParams, sellParams } from './convert-rows';
 import type { LineMatch, RoutingLead, RoutingLine } from './convert-rows';
 const ID = 'LD-2026-208';
 const piece = (over: Partial<NonNullable<Extract<RoutingLine['route'], { kind: 'stock' }>['piece']>> = {}) => ({
@@ -19,6 +19,9 @@ const piece = (over: Partial<NonNullable<Extract<RoutingLine['route'], { kind: '
   pureGoldG: '41.5900',
   status: 'in_stock' as const,
   gone: null,
+  soldOn: null,
+  soldElsewhere: false,
+  notice: null,
   ...over,
 });
 const stockRoute = (over: Parameters<typeof piece>[0] = {}): RoutingLine['route'] => ({
@@ -26,6 +29,7 @@ const stockRoute = (over: Parameters<typeof piece>[0] = {}): RoutingLine['route'
   routedAt: '2026-11-21T10:00:00.000Z',
   routedByName: 'Rajesh Verma',
   piece: piece(over),
+  pieces: [piece(over)],
   steps: [
     { key: 'linked', label: 'Linked from stock', state: 'done', at: '2026-11-21T10:00:00.000Z', note: 'TAG-8841' },
     { key: 'in_stock', label: 'In stock', state: 'done', at: null, note: null },
@@ -54,6 +58,8 @@ const lead = (over: Partial<RoutingLead> = {}): RoutingLead => ({
   version: 3,
   lineCount: 2,
   routedCount: 0,
+  fulfilment: null,
+  soldLineCount: 0,
   lines: [haram(), choker()],
   ...over,
 });
@@ -133,12 +139,18 @@ describe('lead convert: link and make (EP-30-S4, S5)', () => {
     expect(html).not.toContain('Hold');
     expect(html).not.toContain('Release the hold');
   });
-  it('AC5: a quantity 2 line shows the sentence and the link button is disabled', async () => {
+  it('a quantity 2 line can be linked one piece at a time', async () => {
     const { queries } = await seeded(lead(), { 0: [match({ tagNo: 'TAG-9001', name: 'Temple Haram' })] });
     const html = view(queries);
-    expect(html).toContain(LEAD_ROUTE_MESSAGES.oneLink(2));
-    expect(html).toContain('A link covers one piece. This line asks for 2, so make it.');
-    expect(disabled(html, 'Link TAG-9001 to this line')).toBe(true);
+    expect(html).toContain('This line takes up to 2 pieces. Link them one at a time.');
+    expect(disabled(html, 'Link TAG-9001 to this line')).toBe(false);
+  });
+  it('every unrouted line offers a stock search, even when the matcher finds nothing', async () => {
+    const { queries } = await seeded(lead());
+    const html = view(queries);
+    expect(html).toContain('Find a piece in stock');
+    expect(html).toContain('aria-label="Find a piece in stock for line 1"');
+    expect(html).toContain('aria-label="Find a piece in stock for line 2"');
   });
   it('a lead that needs a glance sends staff to check it first and disables link and make', async () => {
     const { queries } = await seeded(lead({ state: 'needs_glance' }), { 1: [match()] });
@@ -299,5 +311,77 @@ describe('lead convert: unlink and a sold piece (EP-30-S7, S8)', () => {
     const html = view(queries);
     expect(html).toContain('2 of 2 lines routed');
     expect(html).toContain('Converted');
+  });
+});
+describe('lead convert: sell a lead from stock (EP-30)', () => {
+  const two = (over: Parameters<typeof piece>[0] = {}): RoutingLine['route'] => {
+    const route = stockRoute({ tagNo: 'TAG-9001', name: 'Temple Haram', ...over }) as Extract<RoutingLine['route'], { kind: 'stock' }>;
+    return { ...route, pieces: [route.piece, piece({ tagNo: 'TAG-9002', name: 'Temple Haram', pureGoldG: '78.0000' })] };
+  };
+  const stockLead = (over: Partial<RoutingLead> = {}) =>
+    lead({ state: 'being_worked', fulfilment: 'stock', routedCount: 1, lines: [haram({ route: two() }), choker()], ...over });
+  it('a line shows each linked piece with its own Unlink, and "Make it" gives way to the server sentence', async () => {
+    const { queries } = await seeded(stockLead(), { 1: [match()] });
+    const html = view(queries);
+    expect(html).toContain('2 of 2 pieces linked');
+    expect(html).toContain('aria-label="Unlink TAG-9001"');
+    expect(html).toContain('aria-label="Unlink TAG-9002"');
+    expect(html).toContain('This lead is already being sold from stock. Start a new lead to make it.');
+    expect(html).not.toContain('Make it — order to karigar');
+    expect(html).toContain('Link TAG-8841 to this line');
+  });
+  it('the foot counts sold lines and offers "Sell these pieces" with the linked tags', async () => {
+    const l = stockLead();
+    const { queries } = await seeded(l);
+    const html = view(queries);
+    expect(html).toContain('0 of 2 lines sold');
+    expect(html).toContain('A lead sold from stock is converted once every item on it is sold.');
+    expect(disabled(html, 'Sell these pieces')).toBe(false);
+    expect(sellParams(l)).toEqual({ leadId: ID, tags: 'TAG-9001,TAG-9002' });
+  });
+  it('a piece sold for the lead names its stock-out, has no Unlink, and the lead can no longer be marked lost', async () => {
+    const l = stockLead({ lines: [haram({ route: two({ status: 'billed', gone: 'sold', soldOn: 'SO-120' }) }), choker()] });
+    const { queries } = await seeded(l);
+    const html = view(queries);
+    expect(html).toContain('TAG-9001 sold for this lead · SO-120.');
+    expect(html).not.toContain('aria-label="Unlink TAG-9001"');
+    expect(html).toContain('aria-label="Unlink TAG-9002"');
+    expect(html).not.toContain('Other pieces that match');
+    expect(html).toContain('A lead with a sale cannot be marked lost.');
+    expect(html).not.toContain('Mark lost');
+    expect(sellParams(l).tags).toBe('TAG-9002');
+  });
+  it('a piece sold on another lead shows the server notice', async () => {
+    const notice = LEAD_ROUTE_MESSAGES.soldElsewhere('TAG-9001');
+    const { queries } = await seeded(stockLead({ lines: [haram({ route: two({ status: 'billed', gone: 'sold', soldElsewhere: true, notice }) }), choker()] }));
+    expect(view(queries)).toContain('TAG-9001 was sold on another lead. Unlink it and link a new tag.');
+  });
+  it('a converted stock lead reads the sold sentence and has nothing left to sell', async () => {
+    const sold = { status: 'billed' as const, gone: 'sold' as const, soldOn: 'SO-120' };
+    const route = two(sold) as Extract<RoutingLine['route'], { kind: 'stock' }>;
+    const both = { ...route, pieces: route.pieces.map((p) => ({ ...p, ...sold })) };
+    const chokerSold = stockRoute(sold);
+    const { queries } = await seeded(stockLead({ state: 'converted', soldLineCount: 2, routedCount: 2, lines: [haram({ route: both }), choker({ route: chokerSold })] }));
+    const html = view(queries);
+    expect(html).toContain('2 of 2 lines sold');
+    expect(html).toContain('Every item has been sold from stock, so this lead is converted.');
+    expect(disabled(html, 'Sell these pieces')).toBe(true);
+  });
+  it('a line with room for more pieces offers another link and the stock search', async () => {
+    const one = stockRoute({ tagNo: 'TAG-9001' });
+    const { queries } = await seeded(stockLead({ lines: [haram({ route: one }), choker()] }), { 0: [match({ tagNo: 'TAG-9003' })] });
+    const html = view(queries);
+    expect(html).toContain('1 of 2 pieces linked');
+    expect(html).toContain('Add another piece');
+    expect(html).toContain('Link TAG-9003 to this line');
+  });
+  it('a make lead hides the link controls and the stock search with the server sentence', async () => {
+    const { queries } = await seeded(lead({ state: 'being_worked', fulfilment: 'make', routedCount: 1, lines: [haram({ route: makeRoute() }), choker()] }), { 1: [match()] });
+    const html = view(queries);
+    expect(html).toContain('This lead is already being made. Start a new lead to sell it from stock.');
+    expect(html).not.toContain('Link TAG-8841 to this line');
+    expect(html).not.toContain('Find a piece in stock');
+    expect(html).toContain('Make it — order to karigar');
+    expect(html).not.toContain('Sell these pieces');
   });
 });

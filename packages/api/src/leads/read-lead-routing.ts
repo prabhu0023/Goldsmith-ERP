@@ -171,6 +171,11 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
           notice: r.status === 'billed' && r.sold_on === null ? LEAD_ROUTE_MESSAGES.soldElsewhere(r.tag_no) : null,
         };
       });
+  /** The sale facts of the line's first piece, which `piece` names. */
+  const firstLinked = (lineNo: number) => {
+    const first = piecesOf(lineNo)[0];
+    return first ? { soldOn: first.soldOn, soldElsewhere: first.soldElsewhere, notice: first.notice } : undefined;
+  };
   const facts = await leadRouteFacts(tx.client, ctx.shop, lead.id);
   const extras = await jobExtras(
     tx,
@@ -195,6 +200,7 @@ export const readLeadRouting: Handler<typeof contract.readLeadRouting> = async (
           pureGoldG: unitsToGrams(gross - Number(row.stone_units)),
           status: row.piece_status,
           gone: pieceGone(row.piece_status),
+          ...(firstLinked(row.position) ?? { soldOn: null, soldElsewhere: false, notice: null }),
         },
         steps: stockLineSteps({ routedAt, tagNo: row.tag_no, status: row.piece_status, soldAt: iso(row.piece_sold_at) }),
       };

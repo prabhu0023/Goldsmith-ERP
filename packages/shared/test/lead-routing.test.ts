@@ -24,7 +24,6 @@ describe('lead routing sentences', () => {
     expect(LEAD_ROUTE_MESSAGES.alreadyRouted).toBe('That line has already been routed.');
     expect(LEAD_ROUTE_MESSAGES.closed).toBe('This lead is closed.');
     expect(LEAD_ROUTE_MESSAGES.notInStock('TAG-8841')).toBe('TAG-8841 is not in stock.');
-    expect(LEAD_ROUTE_MESSAGES.oneLink(2)).toBe('A link covers one piece. This line asks for 2, so make it.');
     expect(LEAD_ROUTE_MESSAGES.oneLinkLimit(2)).toBe('This line asks for 2. 2 pieces are already linked.');
     expect(LEAD_ROUTE_MESSAGES.otherKind('stock')).toBe('This lead is already being sold from stock. Start a new lead to make it.');
     expect(LEAD_ROUTE_MESSAGES.otherKind('make')).toBe('This lead is already being made. Start a new lead to sell it from stock.');

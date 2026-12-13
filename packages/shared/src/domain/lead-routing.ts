@@ -9,8 +9,6 @@ export const LEAD_ROUTE_MESSAGES = {
   closed: 'This lead is closed.',
   /** "TAG-8841 is not in stock." */
   notInStock: (tagNo: string): string => `${tagNo} is not in stock.`,
-  /** "A link covers one piece. This line asks for 2, so make it." */
-  oneLink: (qty: number): string => `A link covers one piece. This line asks for ${qty}, so make it.`,
   /** Several pieces may be linked to one line, up to its quantity. */
   oneLinkLimit: (qty: number): string => `This line asks for ${qty}. ${qty} pieces are already linked.`,
   /** A lead is sold from stock or made, not both. `kind` is what the lead already is. */
