@@ -53,9 +53,9 @@ describe('parcel arrival (EP-21-S2, S3, S4)', () => {
   it('S2 AC2: both weights start empty and the pure gold line shows nothing until both are typed', async () => {
     const { queries } = await parcelCache({ parcel: unweighed });
     const html = renderAs('Rajesh Verma', 'staff', <ArrivalForm parcel={unweighed} />, { queries });
-    expect(inputValue(html, 'Everything on the scale together')).toBe('');
-    expect(inputValue(html, 'Of that, the stones, pearls, lac. Anything not gold')).toBe('');
-    expect(html).toContain('So the pure gold in this parcel is');
+    expect(inputValue(html, 'Everything')).toBe('');
+    expect(inputValue(html, 'Stones &amp; non-gold')).toBe('');
+    expect(html).toContain('Pure gold in this parcel');
     expect(html).not.toContain('447.3000');
     expect(pureGold([{ gross: '485.5000', stone: '' }])).toBeNull();
     expect(pureGold([{ gross: '485.5000', stone: '38.2000' }])).toEqual({ netG: '447.3000', formula: '485.5000 − 38.2000' });

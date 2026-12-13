@@ -19,8 +19,8 @@ test('parcel-arrival, parcel-tag by two staff, parcel-qc and parcel-match exact'
   await rajesh.goto('/parcel-arrival');
   await rajesh.getByLabel('Which karigar?').selectOption({ label: 'Mahesh Soni · KG-02' });
   await rajesh.getByLabel('Order reference (if there is one)').fill('PO-E2E-0001');
-  await rajesh.getByLabel('Everything on the scale together').fill('30.0000');
-  await rajesh.getByLabel(/^Of that, the stones/).fill('3.0000');
+  await rajesh.getByLabel('Everything', { exact: true }).fill('30.0000');
+  await rajesh.getByLabel('Stones & non-gold').fill('3.0000');
   await rajesh.getByLabel('Kind of item').selectOption({ label: 'Nakas' });
   await rajesh.getByLabel('How many').fill('1');
   await rajesh.getByRole('button', { name: 'Add another kind of item' }).click();
