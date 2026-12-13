@@ -291,21 +291,24 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
                 . Each tray is its own weighing on its own scale, and they add up.
               </p>
             )}
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-line p-4">
+            <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2">
+              <div className="flex flex-col rounded-xl border border-line p-4">
                 <p className="text-xs font-bold uppercase tracking-[0.1em] text-ink-3">Tags · weighed apart (optional)</p>
-                <p className="mb-3 mt-1 text-sm text-ink-3">Cut the paper tags off and weigh them on their own. Added to the pieces when the parcel is matched.</p>
-                <Field label="Weight of the tags">
+                <p className="mt-1 text-sm text-ink-3">Cut the paper tags off and weigh them on their own. Added to the pieces when the parcel is matched.</p>
+                <Field label="Weight of the tags" className="mt-auto pt-3">
                   <div className="flex items-center gap-2">
                     <Input inputMode="decimal" autoComplete="off" placeholder="0" value={tagValue} onChange={(e) => setTagValue(e.target.value)} className="font-mono text-lg tabular" />
                     <span className="text-sm text-ink-3">mg</span>
                   </div>
                 </Field>
               </div>
-              <div className="rounded-xl bg-gold-soft p-4">
+              <div className="flex flex-col rounded-xl bg-gold-soft p-4">
                 <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">So the pure gold in this parcel is</p>
-                <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
-                {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
+                <p className="mt-1 text-sm text-ink-2">Everything on the scale, less the stones.</p>
+                <div className="mt-auto pt-3">
+                  <p className="font-mono text-[26px] font-semibold leading-none text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
+                  <p className="mt-1 min-h-5 font-mono text-sm text-ink-2 tabular">{gold ? gold.formula : ''}</p>
+                </div>
               </div>
             </div>
           </Card>
