@@ -71,7 +71,7 @@ export function WeightField({
           className="font-mono text-lg tabular"
           aria-invalid={!!error}
         />
-        <span className="text-sm text-ink-3">g</span>
+        <span className="w-7 shrink-0 text-sm text-ink-3">g</span>
       </div>
     </Field>
   );

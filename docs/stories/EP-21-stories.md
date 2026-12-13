@@ -113,13 +113,13 @@ Role note: stories where the server checks, locks, pushes or records on its own 
 - **Status:** Done
 - **Title:** System can enforce the tagging rules on the server
 - **As a:** System
-- **I want:** every Create Tag and Update Tag to check, inside one transaction, that the parcel is weighed and not stopped or released, the tag number is free, the stones are not above the gross, the scale is registered, and the kind is on the manifest with room left
+- **I want:** every Create Tag and Update Tag to check, inside one transaction, that the parcel is weighed and not stopped or released, the tag number is free, the stones are not above the gross, the scale is registered, and the parcel's list total has room left (any active kind may be tagged, on the list or not; EP-21-S16)
 - **So that:** no bad tag reaches the gold record, even when several staff save at once (FR-21-6, FR-21-7, FR-21-8, FR-21-9, BR-21-9)
 - **Acceptance criteria (Given / When / Then):**
   1. Given BATCH-2026-045 has no weighings, when a tag is saved on it, then the server refuses with "Weigh the parcel before tagging."
   2. Given TAG-8841 is on a piece of BATCH-2026-041, when a tag TAG-8841 is saved on BATCH-2026-044, then the server refuses with "TAG-8841 is already used on another piece." (epic acceptance criterion 2).
-  3. Given Polki Kada · pair has count 4 on the manifest and 4 are tagged, when a fifth is saved, then the server refuses with "All 4 Polki Kada · pair on the list are already tagged."; a kind not on the list is refused with "<kind> is not on this parcel's list." (epic acceptance criterion 4).
-  4. Given 3 of 4 Kundan Choker are tagged and two staff save the fourth and a fifth at the same moment, when both requests run, then exactly one succeeds and the other is refused with the count sentence.
+  3. Given Polki Kada · pair has count 4 on the manifest and 4 are tagged, when a fifth is saved, then the server accepts it, because only the parcel's total item count caps the tags (EP-21-S16); a kind not on the list is accepted too. Given 12 of 12 items are tagged, when a 13th is saved, then the server refuses with "All 12 items on this parcel's list are already tagged." (changed from epic acceptance criterion 4 by the user, see EP-21-S16).
+  4. Given 3 of 4 Kundan Choker are tagged and two staff save the fourth and a fifth at the same moment, when both requests run, then exactly one succeeds and the other is refused with the total sentence (the parcel's list total of 8 is reached; a kind is never the limit).
   5. Given a tag with stones 9.0000 g on gross 8.0000 g, gross 0, no name, no tag number or no scale, when it is saved, then the server refuses with "Stones cannot weigh more than the piece.", "Enter what the piece weighs on the scale.", "Name the piece.", "Give the piece a tag number." or "Pick the scale this piece was weighed on." respectively.
 - **Rules enforced on the server:** Staff only for Create Tag; Staff, and Owner on a re-check, for Update Tag (EP-05-S2). The manifest count check and the tag number check run inside the save transaction with the parcel row locked. Tag number and HUID checks are EP-15-S7 and EP-15-S8. Purity, kind and style must be active list entries (EP-15-S4). The server never fills a weight; a missing gross is refused, not defaulted (BR-21-1). Stopped and released rules are EP-21-S13.
 - **Live events emitted / consumed:** None. Refused saves emit nothing; accepted saves emit through EP-21-S6.
@@ -138,7 +138,7 @@ Role note: stories where the server checks, locks, pushes or records on its own 
 - **Status:** Partial: AC5 `tag.saved` keeps the strict EP-07 envelope (tag number, piece version); the kind and the tagger reach other screens through the `readParcel` refetch (FU-EP21-03). Stones are entered in grams only (FU-EP21-05).
 - **Title:** Staff can tag one item with nothing pre-filled
 - **As a:** Staff
-- **I want:** "Tag item 8 of 12" on `parcel-tag` with "Kind of item" picked from the manifest, a suggested "New tag number" and HUID, name, purity, size, collection, style, stone count, the tray, and the weights "On the scale now" and "Stones, kemp, lac on this piece" typed fresh, then "Save tag · go to item 9" or "Save and stop here"
+- **I want:** "Tag item 8 of 12" on `parcel-tag` with "Kind of item" picked from the parcel's kinds first, then every other active kind, a suggested "New tag number" and HUID, name, purity, size, collection, style, stone count, the tray, and the weights "On the scale now" and "Stones, kemp, lac on this piece" typed fresh, then "Save tag · go to item 9" or "Save and stop here"
 - **So that:** each piece is recorded with its own measured weight on a named scale, counted towards the parcel (FR-21-9, FR-21-10, BR-21-1, BR-21-2, BR-21-5)
 - **Acceptance criteria (Given / When / Then):**
   1. Given BATCH-2026-044 with 7 of 12 tagged, when Rajesh Verma opens `parcel-tag`, then the header reads "Tag item 8 of 12", "New tag number" shows the reserved TAG-9108, both weight fields are empty, and the side panel lists "STILL TO TAG" with "Temple Haram · 1 left".
@@ -150,7 +150,7 @@ Role note: stories where the server checks, locks, pushes or records on its own 
 - **Live events emitted / consumed:** Emitted after commit: "Tag saved on a shared parcel" (FR-21-19). Consumed: "Tag saved on a shared parcel" to refresh progress and the STILL TO TAG count (EP-21-S11).
 - **Audit entry written:** Yes: actor, time, entity (piece tag number and parcel id), action (`tag_saved`), after (kind, name, purity, HUID, gross and stones in integer units, scale id, tray).
 - **Data changes:** Inserts or updates `pieces`; updates `parcels.stage`, `verdict` and `version`. Moves `TagItem.tsx` and `util.ts` `nextTagNumber` onto the EP-08 data layer and the EP-15-S6 reservation.
-- **UI reference:** `docs/ux/mockups/21-tag-one-item.svg`, route `parcel-tag` ("Tag item 8 of 12", "Kind of item", "picked from the manifest · 1 of these still to tag", "New tag number", "Hallmark HUID", "WHAT IT WEIGHS · ON THE SAME BENCH BALANCE", "On the scale now", "PURE GOLD IN THIS PIECE", "Save tag · go to item 9", "Save and stop here", "WHY NOTHING IS PRE-FILLED").
+- **UI reference:** `docs/ux/mockups/21-tag-one-item.svg`, route `parcel-tag` ("Tag item 8 of 12", "Kind of item", "picked from the manifest · 1 of these still to tag" (now shown as the group "On this parcel", with the group "Other kinds" after it), "New tag number", "Hallmark HUID", "WHAT IT WEIGHS · ON THE SAME BENCH BALANCE", "On the scale now", "PURE GOLD IN THIS PIECE", "Save tag · go to item 9", "Save and stop here", "WHY NOTHING IS PRE-FILLED").
 - **Non-functional checks:** Precision: weights typed to 4 decimals, stored as integer units; net computed with the shared helper. Performance: a save and its live echo arrive within about 1 second. Concurrency: see EP-21-S5. Open decision D9: weights typed by hand; reading from the balance is EP-36. Open question: how carats are converted to grams for stones (the "itemise →" link); until answered, stones are entered in grams.
 - **Depends on:** EP-21-S3, EP-21-S5, EP-15-S5, EP-15-S6, EP-14-S9, EP-07-S1, EP-07-S11, EP-08-S5, EP-08-S6, EP-08-S17
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
@@ -196,7 +196,7 @@ Role note: stories where the server checks, locks, pushes or records on its own 
   3. Given a check request with any of the three parts false, when it reaches the server, then it refuses with "Confirm all three checks first." (proposed wording) and nothing is stored.
   4. Given BATCH-2026-043 has 8 of 9 pieces checked, when a release is attempted (EP-23), then it is refused with "Check every piece before releasing the parcel." (BR-21-8).
   5. Given the same check is sent twice, when the server processes it, then one check row exists and the second call returns success without change.
-- **Rules enforced on the server:** Staff or Owner only; no QC role exists (BR-21-6). The piece must belong to the parcel ("<tag> is not in this parcel."). The re-weigh must equal the tag gross in integer units for "scale agrees" to be accepted. Not allowed on a stopped or released parcel (EP-21-S13). One check row per parcel and piece. The release check itself is in EP-23.
+- **Rules enforced on the server:** Owner, or a staff member with QC switched on (BR-21-6, a setting, not a role); other staff are refused with "Only the owner and staff set up for QC can check pieces. Ask the owner to switch QC on for you." The piece must belong to the parcel ("<tag> is not in this parcel."). The re-weigh must equal the tag gross in integer units for "scale agrees" to be accepted. Not allowed on a stopped or released parcel (EP-21-S13). One check row per parcel and piece. The release check itself is in EP-23.
 - **Live events emitted / consumed:** None from the catalogue; other screens on the parcel refresh the checked count through the `parcel:<id>` entity channel.
 - **Audit entry written:** Yes: actor, time, entity (piece tag number and parcel id), action (`qc_checked`), after (scale agrees, hallmark, deductions, re-weigh in integer units).
 - **Data changes:** Inserts into the quality check table (EP-21-S1). Ports `qcTick` and moves `QcCheck.tsx` onto the EP-08 data layer.
@@ -267,7 +267,7 @@ Role note: stories where the server checks, locks, pushes or records on its own 
 - **So that:** two of us can tag one parcel at once without tagging the same item twice (FR-21-14, FR-21-19)
 - **Acceptance criteria (Given / When / Then):**
   1. Given Rajesh Verma and Deepak Rao both have BATCH-2026-044 open on `parcel-tag`, when Deepak saves item 8 as the last Temple Haram, then within about a second Rajesh's panel shows "8 of 12 items tagged so far" and Temple Haram leaves "STILL TO TAG" (epic acceptance criterion 3).
-  2. Given Rajesh has Temple Haram · Chettinad picked and not saved, when Deepak's save fills that kind, then Rajesh's form shows "All 4 Temple Haram · Chettinad on the list are already tagged. Pick another kind." before he saves, and a save sent anyway is refused by EP-21-S5.
+  2. Given Rajesh has Temple Haram · Chettinad picked and not saved, when Deepak's save fills that kind, then Rajesh's form shows "All 4 Temple Haram · Chettinad on the list are already tagged. The owner sees the extra one at the match." before he saves, and a save sent anyway is accepted while the parcel's total has room (EP-21-S5, EP-21-S16).
   3. Given Rajesh's suggested tag number was taken by Deepak, when the event arrives, then Rajesh's form reserves a new number and shows it.
   4. Given Rajesh's connection drops while Deepak saves two tags, when it returns, then "Reconnecting…" clears and both tags appear through catch-up (EP-07-S7, EP-08-S10).
   5. Given the event, when it is inspected, then it carries parcel id, tag number, kind, tagger name and parcel version, and no weight beyond what Staff may see.
@@ -355,6 +355,53 @@ Role note: stories where the server checks, locks, pushes or records on its own 
 - **Depends on:** EP-21-S2, EP-21-S3, EP-21-S4, EP-21-S6, EP-21-S7, EP-21-S8, EP-21-S9, EP-21-S13, EP-06-S1, EP-06-S2, EP-06-S3, EP-06-S5, EP-06-S7, EP-06-S10, EP-06-S12
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 
+---
+## EP-21-S15: Staff can weigh a parcel's tags on their own
+- **Story ID:** EP-21-S15
+- **Status:** Done
+- **Title:** Staff can weigh a parcel's tags on their own
+- **As a:** Staff
+- **I want:** to cut the paper tags off a parcel, weigh them on their own after the parcel weighing, and enter that weight (in mg by default, or g, ct or kg) on the parcel
+- **So that:** the few milligrams the tags add are counted in the final match instead of showing up as missing gold (user request, parcel-level tagging first)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given BATCH-2026-044 is weighed and open, when Rajesh Verma enters 5 with the unit mg on the "Weigh the tags" card, then the parcel holds a tag weight of 0.0050 g (50 units), shown as "Tag weight 5 mg · weighed by Rajesh Verma".
+  2. Given the unit list offers mg, g, ct and kg with mg first, when he picks g and enters 0.005, then the same 50 units are stored; a figure finer than 0.0001 g (for example 0.05 mg) is refused with a sentence and nothing is stored.
+  3. Given any number of items are already tagged, when he enters the tag weight, then it is accepted; no tagging, check or release control is disabled because a tag weight is missing or present.
+  4. Given a tag weight is already saved, when he presses "Change" and enters another figure, then the new figure replaces it and the audit entry holds both.
+  5. Given the parcel is stopped or released, when anyone opens the card, then the saved value is shown read-only and the server refuses a change with the existing "stopped" or "released" sentence.
+  6. Given the parcel has no weighing, when a tag weight is sent, then the server answers "Weigh the parcel first."; an empty value answers "Enter the weight of the tags."
+  7. Given a Karigar, when he sends a tag weight, then the server refuses with `forbidden`.
+- **Rules enforced on the server:** Operation Record parcel tag weight (`recordParcelTagWeight`, `shopFloor`: the person who weighs the parcel enters it). Input `{ parcelId, version, tagWeight: { value, unit }, scaleId? }`; the value is parsed digit by digit and converted exactly (1 mg = 10 units, 1 ct = 2000 units), refused when finer than 0.0001 g; zero is allowed. The version is checked. A weighing scale, when given, must be an active scale and counts as one more weighing in the ceiling of EP-23-S1. No tag weight is the same as 0. The server calls the verdict check afterwards, so a tag weight entered after tagging can stop the parcel (EP-23-S15).
+- **Live events emitted / consumed:** None new. A stop caused by it emits the existing `parcel.stopped`. Other browsers see the tag weight on their next read.
+- **Audit entry written:** Yes: actor, time, entity (parcel code), action `parcel_tag_weight_recorded`, before (tag weight units or none), after (units, value and unit as entered, scale id, stage).
+- **Data changes:** Migration `20261213T0900_parcel_tag_weight.sql` adds `tag_weight_units`, `tag_weight_scale_id`, `tag_weighed_by`, `tag_weighed_by_name` and `tag_weighed_at` to `parcels` (null means not entered) and the audit kind. A send-back and hand-over reset clears them.
+- **UI reference:** No mockup. The "Weigh the tags" card on `parcel-arrival` (weighed parcel) and in the `parcel-tag` sidebar: unit select (mg first), value, scale, "Save the tag weight", then the saved line and "Change".
+- **Non-functional checks:** Precision: integer units of 0.0001 g. Never blocks: the card is optional and no other control reads it.
+- **Depends on:** EP-21-S2, EP-21-S6, EP-23-S2, EP-06-S1
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
+## EP-21-S16: Staff can tag a piece as any active kind
+- **Story ID:** EP-21-S16
+- **Status:** Done
+- **Title:** Staff can tag a piece as any active kind
+- **As a:** Staff
+- **I want:** to change "Kind of item" on the tag screen to any active category, not only the kinds on the parcel's list
+- **So that:** the tagger at the bench records what the piece really is, and the owner sees the difference at the match (user request)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given BATCH-2026-044 and the tag screen, when "Kind of item" is opened, then the group "On this parcel" comes first with each listed kind and "N of these still to tag", and the group "Other kinds" follows with every other active category; a retired category is offered only when the parcel's list names it.
+  2. Given a kind that is not on the list is picked, when the form shows, then it reads "Not on this parcel's list. The owner sees it at the match."; the piece is named after the category.
+  3. Given 4 of 4 Polki Kada · pair are tagged, when a fifth is saved, then it is accepted; likewise a kind that is not on the list, both on a new tag and on a re-tag.
+  4. Given 12 of 12 items are tagged, when a 13th is saved, then the server refuses with "All 12 items on this parcel's list are already tagged."; a re-tag of a saved piece is not a new tag and is not refused by the total.
+  5. Given two staff save the last free place at the same moment, when both requests run, then exactly one succeeds and the other gets the total sentence.
+  6. Given the 12th tag is a kind the list does not name and the weights add up, when it is saved, then the parcel is not stopped, the verdict is the weight verdict only, and no event is emitted because of the kind (EP-23-S16 shows the difference).
+- **Rules enforced on the server:** Save Tag and Update Tag no longer compare the kind with the manifest. The kind must be an active category (EP-15-S4); a retired kind the parcel's manifest lists, or the piece already holds, stays valid. The check that a new tag has room under the manifest's total item count runs in the save transaction with the parcel row locked.
+- **Live events emitted / consumed:** None new.
+- **Audit entry written:** As EP-21-S14; the tag's kind is in the tag entry.
+- **Data changes:** None.
+- **UI reference:** `parcel-tag`: "Kind of item" with the groups "On this parcel" and "Other kinds". No mockup.
+- **Non-functional checks:** The total is counted under the parcel lock, so two saves at once never go past it.
+- **Depends on:** EP-21-S5, EP-21-S6, EP-15-S4
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 ---
 
 ## Open questions affecting these stories

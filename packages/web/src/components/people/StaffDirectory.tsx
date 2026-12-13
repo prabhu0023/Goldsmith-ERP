@@ -33,6 +33,7 @@ const reactivateUser = defineAction({ op: 'reactivateUser', affects: affectsList
 const unlockUser = defineAction({ op: 'unlockUser', affects: affectsList });
 const updateUserProfile = defineAction({ op: 'updateUserProfile', affects: affectsList });
 const updateUserRole = defineAction({ op: 'updateUserRole', affects: affectsList });
+export const setUserQc = defineAction({ op: 'setUserQc', affects: affectsList });
 const linkKarigar = defineAction({ op: 'linkKarigar', affects: affectsList });
 const recordAccessReview = defineAction({ op: 'recordAccessReview', affects: () => [{ op: 'readAccessReview' }] });
 /** One row button with its own action, so a refusal shows under the button that caused it. */
@@ -113,6 +114,7 @@ function UserDirectory() {
                     </p>
                   </div>
                   <StatusChip tone={u.role === 'owner' ? 'closed' : 'live'} label={roleLabel(u.role)} />
+                  {u.canQc && <StatusChip tone="live" label="QC" />}
                   <StatusChip tone={statusTone(u)} label={statusLabel(u)} />
                   <div className="flex flex-wrap items-start gap-2">
                     {rowActions(u).map((a) => (
@@ -235,6 +237,8 @@ function UserDrawer({ user, onClose }: { user: UserRow; onClose: () => void }) {
   const [linkCode, setLinkCode] = useState(user.karigarId ?? '');
   const profile = useAction(updateUserProfile);
   const roleChange = useAction(updateUserRole);
+  const qcChange = useAction(setUserQc);
+  const [canQc, setCanQc] = useState(user.canQc);
   const link = useAction(linkKarigar);
   const closeWhenSaved = (result: { ok: boolean }) => {
     if (result.ok) onClose();
@@ -247,6 +251,10 @@ function UserDrawer({ user, onClose }: { user: UserRow; onClose: () => void }) {
     e.preventDefault();
     const karigarId = role === 'karigar' && roleKarigar.trim() ? { karigarId: roleKarigar.trim() } : {};
     void roleChange.run({ userId: user.id, version: openedVersion, role, ...karigarId }).then(closeWhenSaved);
+  };
+  const saveQc = (e: FormEvent) => {
+    e.preventDefault();
+    void qcChange.run({ userId: user.id, version: openedVersion, canQc }).then(closeWhenSaved);
   };
   const saveLink = (e: FormEvent) => {
     e.preventDefault();
@@ -295,6 +303,19 @@ function UserDrawer({ user, onClose }: { user: UserRow; onClose: () => void }) {
         </ActionButton>
         <ActionError refusal={besideButton(roleChange.refusal)} maybeNotSaved={roleChange.maybeNotSaved} onRetry={() => void roleChange.retry().then(closeWhenSaved)} busy={roleChange.busy} />
       </form>
+      {user.role === 'staff' && (
+        <form onSubmit={saveQc} className="mb-6 space-y-3">
+          <label className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+            <input type="checkbox" className="h-5 w-5" checked={canQc} onChange={(e) => setCanQc(e.target.checked)} />
+            Does the QC check
+          </label>
+          <p className="text-sm text-ink-3">Checks each piece before the parcel is matched. They stay staff and can still tag. The owner can always check.</p>
+          <ActionButton type="submit" busy={qcChange.busy} disabled={canQc === user.canQc}>
+            Save QC setting
+          </ActionButton>
+          <ActionError refusal={besideButton(qcChange.refusal)} maybeNotSaved={qcChange.maybeNotSaved} onRetry={() => void qcChange.retry().then(closeWhenSaved)} busy={qcChange.busy} />
+        </form>
+      )}
       {user.role === 'karigar' && (
         <form onSubmit={saveLink} className="space-y-3">
           <Field label="Linked karigar code" error={onField(link.refusal, 'karigarId')}>

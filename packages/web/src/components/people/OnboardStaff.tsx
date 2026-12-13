@@ -37,6 +37,7 @@ function AddUserForm() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<RoleId>('staff');
   const [karigarId, setKarigarId] = useState('');
+  const [canQc, setCanQc] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   // The action keeps one key across "Try again" after a lost answer, so the person is added once (EP-03-S8, EP-08-S6).
   const create = useAction(createUser);
@@ -54,6 +55,7 @@ function AddUserForm() {
       email: email.trim(),
       role,
       ...(role === 'karigar' ? { karigarId: karigarId.trim() } : {}),
+      ...(role === 'staff' && canQc ? { canQc: true } : {}),
     });
     if (answer.ok) go('staff-directory');
   };
@@ -97,6 +99,12 @@ function AddUserForm() {
               </button>
             ))}
         </div>
+        {role === 'staff' && (
+          <label className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+            <input type="checkbox" className="h-5 w-5" checked={canQc} onChange={(e) => setCanQc(e.target.checked)} />
+            Does the QC check (they stay staff and can still tag)
+          </label>
+        )}
         {role === 'karigar' && (
           <Field label="Karigar code · the karigar record they are" hint="For example KG-04." error={fieldError('karigarId')}>
             <Input value={karigarId} onChange={(e) => setKarigarId(e.target.value)} autoComplete="off" />

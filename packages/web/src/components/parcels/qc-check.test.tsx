@@ -1,3 +1,4 @@
+import { PARCEL_MESSAGES } from '@goldsmith/shared';
 import { describe, expect, it } from 'vitest';
 import { EVENT_QUERIES } from '../../query/event-query-map';
 import { createActionController } from '../../query/action-controller';
@@ -5,7 +6,7 @@ import { flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { qcTick, sendTagBack } from './parcel-queries';
 import { KIND, parcel044, parcelCache, piece } from './parcel-test-support';
-import { CheckPiece, checkedLabel, checksFrozen, photoAtTaggingQuery, pieceIndex, reweighLine } from './QcCheck';
+import { CheckPiece, checkedLabel, checkedNote, checksFrozen, photoAtTaggingQuery, pieceIndex, reweighLine } from './QcCheck';
 import { followParcelChannel } from './use-parcel-live';
 /** BATCH-2026-043: nine pieces, three checked; TAG-9104 is the Jadau ring tagged by Deepak Rao at 14.8500 g. */
 const ring = piece(4, KIND.choker, 'Jadau Uncut Emerald Cocktail Ring', { grossG: '14.8500', stoneG: '2.1000', netG: '12.7500', huid: '9X82K1' });
@@ -20,7 +21,7 @@ const parcel043 = (over: Parameters<typeof parcel044>[0] = {}) =>
   parcel044({ id: 'BATCH-2026-043', pieces: NINE, progress: { tagged: 9, expected: 9, checked: 3 }, stage: 3, ...over });
 async function render(parcel = parcel043(), index = 3, more = {}) {
   const { queries, fake } = await parcelCache({ parcel, more });
-  return { html: renderAs('Rajesh Verma', 'staff', <CheckPiece parcel={parcel} index={index} />, { queries }), queries, fake };
+  return { html: renderAs('Rajesh Verma', 'staff', <CheckPiece parcel={parcel} index={index} />, { queries, canQc: true }), queries, fake };
 }
 describe('check this piece (EP-21-S8, S9, S7 AC3, AC4, S13 AC2)', () => {
   it('S8 AC1: the re-weigh says Matches or the differs sentence; Checked stays disabled until all three are confirmed', async () => {
@@ -33,9 +34,27 @@ describe('check this piece (EP-21-S8, S9, S7 AC3, AC4, S13 AC2)', () => {
     expect(html).toContain('You re-weigh');
     expect(html).toContain('Does the scale agree?');
     expect(html).toContain('Is the hallmark on the piece?');
+    expect(html).toContain('I read the hallmark on the piece and it matches');
+    expect(html).toContain('There is no hallmark on this piece');
     expect(html).toContain('Do the deductions look honest?');
     expect(html).toMatch(/<button(?=[^>]*disabled="")[^>]*>Checked — on to piece 5</);
-    expect(html).toContain('There is no separate QC manager.');
+    expect(html).not.toContain('There is no separate QC manager.');
+    expect(html).not.toContain('You can tag pieces.');
+  });
+  it('QC permission: staff without QC see the piece but no actionable check, only a plain explanation', async () => {
+    const { queries } = await parcelCache({ parcel: parcel043(), more: {} });
+    const html = renderAs('Deepak Rao', 'staff', <CheckPiece parcel={parcel043()} index={3} />, { queries });
+    expect(html).toContain('Does the scale agree?');
+    expect(html).toContain('<fieldset disabled=""');
+    expect(html).toContain(PARCEL_MESSAGES.qcNeedsQcStaff);
+    expect(html).not.toContain('Checked — on to piece');
+    expect(html).not.toContain('Send this tag back');
+  });
+  it('QC permission: the owner has the check without being set up for it', async () => {
+    const { queries } = await parcelCache({ parcel: parcel043(), more: {} });
+    const html = renderAs('Sanjay Seth', 'owner', <CheckPiece parcel={parcel043()} index={3} />, { queries });
+    expect(html).toContain('Checked — on to piece 5');
+    expect(html).not.toContain(PARCEL_MESSAGES.qcNeedsQcStaff);
   });
   it('S8 AC2: the header counts the checked pieces; a check sends the three answers and reads the parcel again', async () => {
     const { html, queries, fake } = await render();
@@ -48,7 +67,7 @@ describe('check this piece (EP-21-S8, S9, S7 AC3, AC4, S13 AC2)', () => {
     fake.on('listParcels', () => ok({ ok: true, items: [], nextCursor: null, pageSize: 50 }));
     fake.on('readRailBadges', () => ok({ ok: true }));
     const tick = createActionController({ def: qcTick, api: fake.api, queries, newKey: () => 'k1' });
-    const input = { parcelId: 'BATCH-2026-043', tagNo: 'TAG-9104', reweighG: '14.8500', scaleAgrees: true, hallmark: true, deductions: true };
+    const input = { parcelId: 'BATCH-2026-043', tagNo: 'TAG-9104', reweighG: '14.8500', scaleAgrees: true, hallmark: true, noHallmark: false, deductions: true };
     expect((await tick.run(input)).ok).toBe(true);
     await flush();
     expect(fake.callsOf('qcTick')[0].input).toEqual(input);
@@ -108,7 +127,16 @@ describe('check this piece (EP-21-S8, S9, S7 AC3, AC4, S13 AC2)', () => {
   });
   it('a checked piece says so and offers no Checked button', async () => {
     const { html } = await render(parcel043(), 0);
-    expect(html).toContain('This piece is checked.');
+    expect(html).toMatch(/This piece is checked by Rajesh Verma .*ago\./);
     expect(html).not.toContain('Checked — on to piece');
+  });
+  it('a checked piece shows what was stored: who and when, the re-weigh, and "no hallmark" when that was the answer', async () => {
+    const stored = { byName: 'Asha Rao', at: '2026-10-01T11:00:00.000Z', reweighG: '84.5000', scaleAgrees: true, hallmark: true, noHallmark: true, deductions: true };
+    const none = parcel043({ pieces: [piece(1, KIND.haram, 'Temple Haram', { checked: true, check: stored }), ...NINE.slice(1)] });
+    const { html } = await render(none, 0);
+    expect(html).toMatch(/This piece is checked by Asha Rao/);
+    expect(html).toMatch(/<input[^>]*checked=""[^>]*\/>There is no hallmark on this piece/);
+    expect(html).not.toMatch(/<input[^>]*checked=""[^>]*\/>I read the hallmark/);
+    expect(checkedNote({ check: { ...stored, byName: null, at: null } }, Date.parse('2026-10-01T12:00:00.000Z'))).toBe('This piece is checked.');
   });
 });

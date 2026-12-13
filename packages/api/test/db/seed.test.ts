@@ -59,6 +59,12 @@ describeDb('prototype seed (EP-02-S13)', () => {
       'ST-02',
       'ST-03',
     ]);
+    // QC (the staff setting): Rajesh Verma does the check, Deepak Rao is normal staff, the owner is never set.
+    expect(await codes(`select code, can_qc from users where role <> 'karigar' order by code`)).toEqual([
+      { code: 'ST-01', can_qc: true },
+      { code: 'ST-02', can_qc: false },
+      { code: 'ST-03', can_qc: false },
+    ]);
     expect(
       await codes('select code, name, readability_units, capacity_units, status, version, counter_key from scales order by code'),
     ).toEqual([

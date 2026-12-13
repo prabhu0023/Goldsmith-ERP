@@ -63,6 +63,7 @@ const MANIFEST: Record<string, Row> = {
   deactivateUser: row('users/deactivate-reactivate.test.ts', MATRIX_VALIDATION, 'users/deactivate-reactivate.test.ts'),
   reactivateUser: row('users/deactivate-reactivate.test.ts', MATRIX_VALIDATION, 'users/deactivate-reactivate.test.ts'),
   unlockUser: row('users/directory.test.ts', MATRIX_VALIDATION, 'users/directory.test.ts'),
+  setUserQc: row('users/user-qc.test.ts', MATRIX_VALIDATION, 'users/user-qc.test.ts'),
   linkKarigar: row('users/link-karigar.test.ts', MATRIX_VALIDATION, 'users/link-karigar.test.ts'),
   listUsers: row('users/directory.test.ts', 'users/directory.test.ts', 'users/directory.test.ts'),
   // Access review (EP-39-S12)
@@ -113,6 +114,7 @@ const MANIFEST: Record<string, Row> = {
   recordParcelArrival: row('parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/arrival.test.ts', 'parcels/no-job.test.ts'),
   addParcelWeighings: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
   removeParcelWeighing: row('parcels/trays.test.ts', MATRIX_VALIDATION, 'parcels/trays.test.ts'),
+  recordParcelTagWeight: row('parcels/tag-weight.test.ts', 'parcels/tag-weight.test.ts', 'parcels/tag-weight.test.ts'),
   listParcels: row('parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts', { na: 'no business rule; a karigar refusal is the permission column (parcels/list-parcels.test.ts)' }, 'parcels/list-parcels.test.ts'),
   readParcel: row('parcels/arrival.test.ts', MATRIX_VALIDATION, 'parcels/list-parcels.test.ts', 'parcels/list-parcels.test.ts'),
   saveTag: row('parcels/save-tag.test.ts', 'parcels/save-tag.test.ts', 'parcels/tag-rules.test.ts', 'parcels/tag-rules.test.ts'),

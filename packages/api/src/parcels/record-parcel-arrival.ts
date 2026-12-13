@@ -20,6 +20,7 @@ import {
   DomainError,
   KARIGAR_MESSAGES,
   PARCEL_MESSAGES,
+  tagWeightToUnits,
   trayLabel,
 } from '@goldsmith/shared';
 import { auditChange } from '../audit/audit-writer.js';
@@ -104,6 +105,13 @@ export const recordParcelArrival: Handler<typeof contract.recordParcelArrival> =
   const refusal = checkArrivalInput({ weighings, manifest: input.manifest });
   if (refusal !== null) throw new DomainError(refusal);
   const checked = await checkWeighingScales(tx, ctx, weighings);
+  // A tag weight typed with the arrival (EP-21-S15): blank counts as none; a bad figure refuses the whole arrival.
+  let tagUnits: number | null = null;
+  if (input.tagWeight !== undefined && input.tagWeight.value.trim() !== '') {
+    const parsed = tagWeightToUnits(input.tagWeight.value, input.tagWeight.unit);
+    if (!parsed.ok) throw new DomainError(parsed.error);
+    tagUnits = parsed.units;
+  }
   const manifest: Array<{ categoryId: string; kind: string; count: number }> = [];
   for (const [i, row] of input.manifest.entries()) {
     const categoryId = await resolveReference(tx, ctx.shop, 'categories', row.kindId, { field: `manifest.${i}.kindId` });
@@ -135,6 +143,13 @@ export const recordParcelArrival: Handler<typeof contract.recordParcelArrival> =
       item_count: row.count,
     });
   }
+  if (tagUnits !== null) {
+    await tx.client.query(
+      `update parcels set tag_weight_units = $3, tag_weight_scale_id = $4, tag_weighed_by = $5, tag_weighed_by_name = $6, tag_weighed_at = $7
+        where shop_id = $1 and id = $2`,
+      [ctx.shop.shopId, parcel.id, tagUnits, checked[0].scaleUuid, ctx.by.id, ctx.by.name, ctx.at],
+    );
+  }
   const { stage } = await recomputeStage(tx, ctx, parcel);
   if (ctx.sessionId !== undefined) await rememberScale(tx, ctx, checked[0].scaleUuid, ctx.sessionId);
   const items = manifest.reduce((sum, r) => sum + r.count, 0);
@@ -149,6 +164,7 @@ export const recordParcelArrival: Handler<typeof contract.recordParcelArrival> =
     after: {
       ...(noJob ? { karigarId: karigarCode, poRef } : {}),
       stage,
+      ...(tagUnits !== null ? { tagWeightG: tagUnits, enteredValue: input.tagWeight?.value.trim(), enteredUnit: input.tagWeight?.unit } : {}),
       weighings: weighingRows,
       manifest: manifest.map((r, i) => ({ kindId: input.manifest[i].kindId, kind: r.kind, count: r.count })),
     },

@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { alreadyWeighedNotice, capacityWarning, PARCEL_MESSAGES } from '@goldsmith/shared';
+import { alreadyWeighedNotice, capacityWarning, PARCEL_MESSAGES, type TagWeightUnit } from '@goldsmith/shared';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
@@ -9,6 +9,7 @@ import { CategoryPicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, QueryBoundary, SectionLabel, StepFrame } from '../ui';
 import { addParcelWeighings, grossToSend, type ParcelDetail, parcelQuery, pureGold, recordParcelArrival, removeParcelWeighing } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { TagWeightCard } from './TagWeightCard';
 import { pinDefaultScale, useScaleChoice } from './scale-queries';
 export interface WeighingRow {
   scaleId: string;
@@ -42,12 +43,14 @@ export function arrivalInput(
   kinds: readonly KindRow[],
   who: { karigarId: string; poRef: string },
   resolveScale: (id: string) => string | undefined,
+  tagWeight?: { value: string; unit: TagWeightUnit },
 ) {
   const weighings = rows.map((r) => ({ scaleId: resolveScale(r.scaleId) ?? '', grossG: grossToSend(r.gross), stoneG: r.stone.trim() }));
   const manifest = kinds.filter((k) => k.kindId !== '' && Number(k.count) > 0).map((k) => ({ kindId: k.kindId, count: Number(k.count) }));
-  if (parcel) return { parcelId: parcel.id, version: parcel.version, weighings, manifest };
+  const tags = tagWeight && tagWeight.value.trim() !== '' ? { tagWeight: { value: tagWeight.value.trim(), unit: tagWeight.unit } } : {};
+  if (parcel) return { parcelId: parcel.id, version: parcel.version, weighings, manifest, ...tags };
   const poRef = who.poRef.trim();
-  return { karigarId: who.karigarId, ...(poRef ? { poRef } : {}), weighings, manifest };
+  return { karigarId: who.karigarId, ...(poRef ? { poRef } : {}), weighings, manifest, ...tags };
 }
 /**
  * Step 1 (EP-21-S2, S3, S4): weigh the whole parcel, or each tray, then say what is inside. With a
@@ -136,8 +139,9 @@ export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
             </ul>
           </Card>
           {parcel.pieces.length === 0 && parcel.status === 'open' && <AddTray parcel={parcel} />}
+          <TagWeightCard parcel={parcel} />
         </div>
-        <Card>
+        <Card className="lg:self-start">
           <Button variant="primary" onClick={() => go(next, { parcelId: parcel.id })}>
             Carry on with this parcel
           </Button>
@@ -167,14 +171,15 @@ function AddTray({ parcel }: { parcel: ParcelDetail }) {
     <Card>
       <SectionLabel className="mb-3">Add Tray {trayNo} · before tagging starts</SectionLabel>
       <ScalePicker value={row.scaleId} onChange={(scaleId) => setRow({ ...row, scaleId })} label="Which scale is this tray on?" />
-      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+      <div className="mt-3 grid items-start gap-4 sm:grid-cols-2">
         <WeightField
-          label="Everything on this tray together"
+          label="Everything"
+          hint="All on this tray together"
           value={row.gross}
           onChange={(gross) => setRow({ ...row, gross })}
           warning={scale ? capacityWarning(scale, row.gross) : null}
         />
-        <WeightField label="Of that, the stones, pearls, lac. Anything not gold" value={row.stone} onChange={(stone) => setRow({ ...row, stone })} />
+        <WeightField label="Stones & non-gold" hint="Stones, pearls, lac" value={row.stone} onChange={(stone) => setRow({ ...row, stone })} />
       </div>
       <div className="mt-4 space-y-2">
         <ActionError refusal={add.refusal} maybeNotSaved={add.maybeNotSaved} onRetry={() => void add.retry()} busy={add.busy} />
@@ -183,6 +188,17 @@ function AddTray({ parcel }: { parcel: ParcelDetail }) {
         </ActionButton>
       </div>
     </Card>
+  );
+}
+/** The paper tags cut off and weighed apart, always in mg (EP-21-S15). Optional. */
+function TagWeightInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label="Tags (cut off)" hint="Optional">
+      <div className="flex items-center gap-2">
+        <Input inputMode="decimal" autoComplete="off" placeholder="0" value={value} onChange={(e) => onChange(e.target.value)} className="font-mono text-lg tabular" />
+        <span className="w-7 shrink-0 text-sm text-ink-3">mg</span>
+      </div>
+    </Field>
   );
 }
 export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
@@ -197,6 +213,7 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
   const [rows, setRows] = useState<WeighingRow[]>([{ scaleId: defaultId ?? '', gross: '', stone: '' }]);
   useEffect(() => setRows((rs) => pinDefaultScale(rs, defaultId)), [defaultId]);
   const [kinds, setKinds] = useState<KindRow[]>([{ kindId: '', count: '' }]);
+  const [tagValue, setTagValue] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const arrive = useAction(recordParcelArrival);
   const setRow = (i: number, patch: Partial<WeighingRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -211,7 +228,7 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
     setFormError(null);
     const refusal = kindRowsRefusal(kinds);
     if (refusal) return setFormError(refusal);
-    const r = await arrive.run(arrivalInput(parcel, rows, kinds, { karigarId, poRef }, choice.resolve));
+    const r = await arrive.run(arrivalInput(parcel, rows, kinds, { karigarId, poRef }, choice.resolve, { value: tagValue, unit: 'mg' }));
     if (r.ok) go('parcel-tag', { parcelId: r.data.id });
   };
   const title = parcel ? `A parcel has arrived from ${parcel.karigar.name}` : 'A parcel has arrived';
@@ -222,17 +239,20 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
         <div className="space-y-5">
           {!parcel && (
             <Card>
-              <SectionLabel className="mb-3">Who sent it</SectionLabel>
+              <SectionLabel className="mb-3">1 · Who sent it</SectionLabel>
               <div className="grid gap-4 sm:grid-cols-2">
-                <KarigarPicker label="Which karigar?" value={karigarId} onChange={setKarigarId} />
-                <Field label="Order reference (if there is one)">
+                <div>
+                  <KarigarPicker label="Which karigar?" value={karigarId} onChange={setKarigarId} />
+                </div>
+                <Field label="Order reference (optional)">
                   <Input value={poRef} maxLength={40} onChange={(e) => setPoRef(e.target.value)} placeholder="PO-2026-915" />
                 </Field>
               </div>
             </Card>
           )}
           <Card>
-            <SectionLabel className="mb-3">Weigh the whole parcel · all three figures</SectionLabel>
+            <SectionLabel className="mb-1">{parcel ? '1' : '2'} · Weigh the whole parcel</SectionLabel>
+            <p className="mb-4 text-sm text-ink-3">Put it on the scale as it came, then type what the scale shows.</p>
             <div className="space-y-5">
               {rows.map((r, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a tray is its position; removing one renumbers the rest
@@ -249,14 +269,16 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
                   )}
                   <ScalePicker value={r.scaleId} onChange={(scaleId) => setRow(i, { scaleId })} label={trays ? 'Which scale is this tray on?' : 'Which scale is this on?'} />
                   <p className="mb-3 mt-1 text-sm text-ink-3">The scale sets how exact the match must be. Pick the one you are really using.</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className={`grid items-start gap-4 ${trays ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
                     <WeightField
-                      label={trays ? 'Everything on this tray together' : 'Everything on the scale together'}
+                      label="Everything"
+                      hint={trays ? 'All on this tray together' : 'All on the scale together'}
                       value={r.gross}
                       onChange={(gross) => setRow(i, { gross })}
                       warning={warningFor(r)}
                     />
-                    <WeightField label="Of that, the stones, pearls, lac. Anything not gold" value={r.stone} onChange={(stone) => setRow(i, { stone })} />
+                    <WeightField label="Stones & non-gold" hint="Stones, pearls, lac" value={r.stone} onChange={(stone) => setRow(i, { stone })} />
+                    {!trays && <TagWeightInput value={tagValue} onChange={setTagValue} />}
                   </div>
                 </div>
               ))}
@@ -285,14 +307,21 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
                 . Each tray is its own weighing on its own scale, and they add up.
               </p>
             )}
-            <div className="mt-5 rounded-xl bg-gold-soft p-4">
-              <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">So the pure gold in this parcel is</p>
-              <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
-              {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
+            {trays && (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <TagWeightInput value={tagValue} onChange={setTagValue} />
+              </div>
+            )}
+            <div className="mt-5 flex items-center justify-between gap-4 rounded-xl bg-gold-soft px-4 py-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this parcel</p>
+                <p className={gold ? 'mt-1 font-mono text-sm text-ink-2 tabular' : 'mt-1 text-sm text-ink-2'}>{gold ? gold.formula : 'Everything less the stones'}</p>
+              </div>
+              <p className="font-mono text-[22px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
             </div>
           </Card>
           <Card>
-            <SectionLabel className="mb-1">Say what is inside · mixed is fine</SectionLabel>
+            <SectionLabel className="mb-1">{parcel ? '2' : '3'} · Say what is inside · mixed is fine</SectionLabel>
             <p className="mb-3 text-sm text-ink-3">List the items. Counts add up as you go. You never set a total.</p>
             <div className="space-y-3">
               {kinds.map((k, i) => (
@@ -316,11 +345,25 @@ export function ArrivalForm({ parcel }: { parcel?: ParcelDetail }) {
             <p className="mt-4 text-[15px] font-semibold text-ink">{itemsToTagLine(total)}</p>
           </Card>
         </div>
-        <div className="space-y-5">
+        <div className="space-y-5 lg:sticky lg:top-4 lg:self-start">
           <Card>
             <SectionLabel className="mb-2">Open the parcel for tagging</SectionLabel>
-            <p className="text-sm text-ink-2">
-              The three weights above are what the {total || 'N'} tags will have to add up to, exactly, on this scale. Nothing can be released until every item is tagged and the sums match.
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Pure gold</dt>
+                <dd className="font-mono font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Items to tag</dt>
+                <dd className="font-mono font-semibold text-ink tabular">{total}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Tag weight</dt>
+                <dd className={tagValue.trim() ? 'font-mono font-semibold text-ink tabular' : 'text-ink-3'}>{tagValue.trim() ? `${tagValue.trim()} mg` : 'Not entered'}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-sm text-ink-2">
+              The {total ? `${total} ` : ''}tags plus the tag weight must add up to the parcel weight on this scale. A gap never stops tagging; the owner is told after.
             </p>
             <div className="mt-4 space-y-2">
               <ActionError

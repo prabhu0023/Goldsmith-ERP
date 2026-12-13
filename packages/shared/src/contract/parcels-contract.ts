@@ -19,6 +19,7 @@ import {
   weightG,
 } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
+import { TAG_WEIGHT_UNITS } from '../domain/parcel-tag-weight.js';
 import { inclusionRowInput } from './reference-contract.js';
 import { ERROR_CODES } from './error-codes.js';
 const parcelCode = z.string().trim().min(1).max(64);
@@ -92,6 +93,16 @@ export const parcelListItem = z.object({
 /** One stone line of a piece as a read gives it: the type by code and name, the words and the grams. */
 export const pieceStone = z.object({ typeId: z.string(), type: z.string(), label: z.string(), weightG: z.string() });
 const weightTriple = { grossG: z.string(), stoneG: z.string(), netG: z.string() };
+/** The stored check of one piece. `hallmark` is true when the step was settled, `noHallmark` when the piece has none. byName, at and reweighG are null on checks stored before they were kept. */
+export const pieceCheck = z.object({
+  byName: z.string().nullable(),
+  at: z.string().nullable(),
+  reweighG: z.string().nullable(),
+  scaleAgrees: z.boolean(),
+  hallmark: z.boolean(),
+  noHallmark: z.boolean(),
+  deductions: z.boolean(),
+});
 /** One parcel as the arrival, tag and check screens read it. */
 export const parcelDetail = z.object({
   id: z.string(),
@@ -136,6 +147,8 @@ export const parcelDetail = z.object({
       taggedByName: z.string().nullable(),
       taggedAt: z.string().nullable(),
       checked: z.boolean(),
+      /** The check on the piece: who, when, the re-weigh and the answers; null while not checked. */
+      check: pieceCheck.nullable(),
       retag: z.object({ byName: z.string(), at: z.string(), reason: z.string().nullable() }).nullable(),
       photoFileIds: z.array(z.string()),
       version: z.number().int(),
@@ -144,6 +157,10 @@ export const parcelDetail = z.object({
   progress: z.object({ tagged: z.number().int(), expected: z.number().int(), checked: z.number().int() }),
   /** Net gold of the pieces tagged so far (S6 AC4). */
   netSoFarG: z.string(),
+  /** The weight of the parcel's tags weighed on their own (EP-21-S15); null until entered. */
+  tagWeight: z
+    .object({ weightG: z.string(), text: z.string(), scaleId: z.string().nullable(), byName: z.string().nullable(), at: z.string().nullable() })
+    .nullable(),
   version: z.number().int(),
 });
 export const parcelOperations = {
@@ -179,6 +196,8 @@ export const parcelOperations = {
       poRef: z.string().trim().max(40).optional(),
       weighings: weighingsInput,
       manifest: manifestInput,
+      /** The tags weighed on their own, entered with the parcel (EP-21-S15). Optional; same figure as recordParcelTagWeight. */
+      tagWeight: z.object({ value: z.string().trim().max(32), unit: z.enum(TAG_WEIGHT_UNITS) }).optional(),
     }),
     result: createdResult,
     errors: ERROR_CODES,
@@ -199,6 +218,24 @@ export const parcelOperations = {
     name: 'removeParcelWeighing',
     kind: 'command',
     input: z.object({ parcelId: parcelCode, version, trayNo: z.number().int().min(1) }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Record the weight of the parcel's tags, cut off and weighed on their own (EP-21-S15). Allowed
+   * any time the parcel is open, also after tagging started; it replaces an earlier figure. The
+   * tag weight is added to the pieces in the exact-match gate, so a late one can stop the parcel.
+   * `value` is the figure as typed, in `unit`; the scale is optional.
+   */
+  recordParcelTagWeight: defineOperation({
+    name: 'recordParcelTagWeight',
+    kind: 'command',
+    input: z.object({
+      parcelId: parcelCode,
+      version,
+      tagWeight: z.object({ value: z.string().trim().max(32), unit: z.enum(TAG_WEIGHT_UNITS) }),
+      scaleId: z.string().trim().max(64).optional(),
+    }),
     result: okResult,
     errors: ERROR_CODES,
   }),
@@ -225,7 +262,7 @@ export const parcelOperations = {
     result: okResult,
     errors: ERROR_CODES,
   }),
-  /** The three checks on one piece (S8): all three must be true and the re-weigh must equal the tag. */
+  /** The three checks on one piece (S8): all three must be true (the hallmark may be "none on the piece") and the re-weigh must equal the tag. */
   qcTick: defineOperation({
     name: 'qcTick',
     kind: 'command',
@@ -234,7 +271,10 @@ export const parcelOperations = {
       tagNo,
       reweighG: weightG,
       scaleAgrees: z.boolean(),
+      /** True when the hallmark step is settled: the hallmark matches, or the piece has none. */
       hallmark: z.boolean(),
+      /** True when the checker said the piece has no hallmark; stored apart, the step passes either way. */
+      noHallmark: z.boolean().optional(),
       deductions: z.boolean(),
     }),
     result: okResult,

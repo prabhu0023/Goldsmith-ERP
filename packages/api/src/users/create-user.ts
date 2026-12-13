@@ -32,12 +32,14 @@ export function createUserHandler(deps: UserHandlerDeps): Handler<typeof contrac
       karigar = await resolveKarigar(tx, ctx.shop, input.karigarId);
       await assertKarigarFree(tx, ctx.shop, karigar.id);
     }
+    if (input.canQc && input.role !== 'staff') throw new DomainError(USER_MESSAGES.qcStaffOnly);
+    const canQc = input.canQc === true;
     await assertPhoneFree(tx, ctx.shop, input.phone);
     const id = await withUniqueViolations(async () => {
       const { rows } = await tx.client.query<{ id: string }>(
-        `insert into users (shop_id, name, phone, email, role, karigar_id, status, created_at)
-         values ($1, $2, $3, $4, $5, $6, 'pending_activation', $7) returning id`,
-        [ctx.shop.shopId, input.name, input.phone, input.email, input.role, karigar?.id ?? null, ctx.at],
+        `insert into users (shop_id, name, phone, email, role, karigar_id, can_qc, status, created_at)
+         values ($1, $2, $3, $4, $5, $6, $7, 'pending_activation', $8) returning id`,
+        [ctx.shop.shopId, input.name, input.phone, input.email, input.role, karigar?.id ?? null, canQc, ctx.at],
       );
       return rows[0].id;
     });
@@ -52,6 +54,7 @@ export function createUserHandler(deps: UserHandlerDeps): Handler<typeof contrac
         phone: input.phone,
         email: input.email,
         ...(karigar ? { karigarId: karigar.code } : {}),
+        ...(canQc ? { canQc } : {}),
       },
     });
     await issueActivationLink(tx, {

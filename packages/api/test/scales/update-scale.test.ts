@@ -102,6 +102,16 @@ describeDb('updateScale (EP-14-S5, S6)', () => {
       const ceiling = await h.call('computeCeiling', { weighings: Array.from({ length: 13 }, () => ({ scaleId: code })) }, { session: h.session });
       expect((ceiling.body.ceiling as { halfSteps: number }).halfSteps).toBe(13);
     });
+    it('a parcel whose only use of the scale is its tag weight blocks a smallest-step change (EP-21-S15)', async () => {
+      const code = await fresh('Tag balance', '0.0001', '600');
+      await addParcelOnScale(h, 'BATCH-2026-095', 'SC-PLAT');
+      await h.pool.query(
+        'update parcels set tag_weight_units = 50, tag_weight_scale_id = (select id from scales where shop_id = $1 and code = $2) where shop_id = $1 and code = $3',
+        [h.shop.shopId, code, 'BATCH-2026-095'],
+      );
+      const res = await edit(code, { name: 'Tag balance', readability: '0.001', capacity: '600' });
+      expect(res).toEqual(refused('Tag balance is used by open parcel BATCH-2026-095. Change its smallest step once it is released.'));
+    });
     it('AC3: a stopped parcel and a parcel with only a tagged piece count as open; several are named', async () => {
       const code = await fresh('Shared balance', '0.0001', '600');
       await addParcelOnScale(h, 'BATCH-2026-051', code, { status: 'stopped' });

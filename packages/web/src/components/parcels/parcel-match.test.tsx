@@ -1,4 +1,4 @@
-import { MATCH_MESSAGES } from '@goldsmith/shared';
+import { MATCH_MESSAGES, PARCEL_MESSAGES } from '@goldsmith/shared';
 import { describe, expect, it } from 'vitest';
 import { createActionController } from '../../query/action-controller';
 import { EVENT_QUERIES } from '../../query/event-query-map';
@@ -17,10 +17,31 @@ async function render(v = verdict044(), p = parcel(), role: 'staff' | 'owner' = 
   queries.subscribe(verdictQuery(p.id), () => {});
   await flush();
   const name = role === 'owner' ? 'Sanjay Seth' : 'Rajesh Verma';
-  return { html: renderAs(name, role, <MatchView parcel={p} verdict={v} />, { queries }), queries, fake, clock };
+  return { html: renderAs(name, role, <MatchView parcel={p} verdict={v} />, { queries, canQc: true }), queries, fake, clock };
 }
 const releaseButton = /<button(?![^>]*disabled="")[^>]*>Release 12 pieces into stock</;
+const LISTED_12 = [
+  ...Array.from({ length: 4 }, (_, i) => piece(i + 1, KIND.haram, 'Temple Haram', { checked: true })),
+  ...Array.from({ length: 4 }, (_, i) => piece(i + 5, KIND.choker, 'Kundan Choker', { checked: true })),
+  ...Array.from({ length: 2 }, (_, i) => piece(i + 9, KIND.kada, 'Polki Kada · pair', { checked: true })),
+  ...Array.from({ length: 2 }, (_, i) => piece(i + 11, KIND.pendant, 'Meenakari Pendant', { checked: true })),
+];
 describe('match and release (EP-23-S3 to S6)', () => {
+  it('kind difference: a line of listed against tagged kinds shows when they differ, and never changes the verdict or the release', async () => {
+    const swapped = LISTED_12.map((p, i) => (i === 11 ? piece(12, 'CAT-009', 'Vanki', { checked: true }) : p));
+    const { html } = await render(verdict044(), parcel044({ pieces: swapped, stage: 3 }));
+    expect(html).toContain(
+      'Listed: Temple Haram 4, Kundan Choker 4, Polki Kada · pair 2, Meenakari Pendant 2 · Tagged: Temple Haram 4, Kundan Choker 4, Polki Kada · pair 2, Meenakari Pendant 1, Vanki 1',
+    );
+    expect(html).toContain(MATCH_MESSAGES.everythingMatches);
+    expect(html).toMatch(releaseButton);
+    expect(html).not.toContain(MATCH_MESSAGES.stoppedNotice);
+  });
+  it('kind difference: no line when the tagged kinds are the listed kinds', async () => {
+    const { html } = await render(verdict044(), parcel044({ pieces: LISTED_12, stage: 3 }));
+    expect(html).not.toContain('Listed:');
+    expect(html).not.toContain('kind-difference');
+  });
   it('S3 AC1: a tag saved by Deepak refetches the verdict; the screen then reads 12 of 12 tagged, every gap 0, exactly 0 mg', async () => {
     const before = verdict044({ verdict: 'incomplete', tagged: 11, checked: 11, gap: null, gapUnits: null, worstG: null, worstMg: null });
     let answer = before;
@@ -87,9 +108,41 @@ describe('match and release (EP-23-S3 to S6)', () => {
     expect(html).toContain('11 of 12 pieces checked');
     expect(html).toContain('Keep checking');
   });
+  it('QC permission: staff without QC see no Keep checking button, only why', async () => {
+    const p = parcel(12, { pieces: [...TWELVE.slice(0, 11), piece(12, KIND.haram, 'Temple Haram')] });
+    const { queries } = await parcelCache({ parcel: p, more: {} });
+    const html = renderAs('Deepak Rao', 'staff', <MatchView parcel={p} verdict={verdict044({ checked: 11 })} />, { queries });
+    expect(html).toContain('11 of 12 pieces checked');
+    expect(html).not.toContain('Keep checking');
+    expect(html).toContain(PARCEL_MESSAGES.qcNeedsQcStaff);
+  });
   it('S5 AC3: a last-digit verdict names the gap and the ceiling and offers the release', async () => {
     const { html } = await render(verdict044({ verdict: 'last_digit', gapUnits: { gross: -4, stone: 0, net: -4 } }));
     expect(html).toContain('Off by the last digit only · 0.4 mg, inside the 0.65 mg the scales could cause');
+    expect(html).toMatch(releaseButton);
+  });
+  it('EP-23-S15: an entered tag weight shows "Pieces + tag weight = tags total"; a mismatch of 50 units keeps the stopped notice and the owner button', async () => {
+    const tagged = {
+      pieces: { grossG: '485.4950', stoneG: '38.2000', netG: '447.2950' },
+      tagWeight: { weightG: '0.0050', text: '5 mg', entered: true },
+      tags: { grossG: '485.5000', stoneG: '38.2000', netG: '447.3000' },
+    };
+    const exact = await render(verdict044(tagged));
+    expect(exact.html).toContain('Pieces 485.4950 g + tag weight 5 mg = 485.5000 g');
+    expect(exact.html).not.toContain('Tag weight not entered');
+    expect(exact.html).toContain(MATCH_MESSAGES.everythingMatches);
+    const stopped = await render(
+      mismatch044({ ...tagged, tags: { grossG: '485.5050', stoneG: '38.2000', netG: '447.3050' }, gapUnits: { gross: 50, stone: 0, net: 50 }, worstMg: '5 mg' }),
+      parcel(),
+      'owner',
+    );
+    expect(stopped.html).toContain('Pieces 485.4950 g + tag weight 5 mg = 485.5050 g');
+    expect(stopped.html).toContain(MATCH_MESSAGES.stoppedNotice);
+    expect(stopped.html).toContain("Open the owner&#x27;s screen");
+  });
+  it('EP-23-S15: with no tag weight an open parcel says so quietly and the release is not held back', async () => {
+    const { html } = await render();
+    expect(html).toContain('Tag weight not entered. Counted as 0.');
     expect(html).toMatch(releaseButton);
   });
   it('S6 AC5: a refusal shows the server sentence as sent', async () => {

@@ -5,8 +5,11 @@ import {
   checkWeighingsInput,
   DRAFT_FLAG_DAYS,
   draftAgeLabel,
+  KIND_NOT_ON_LIST_HINT,
+  kindDifferenceLine,
   kindFilledNotice,
   kindFullMessage,
+  parcelFullMessage,
   manifestItemCount,
   nextAction,
   PARCEL_MESSAGES,
@@ -60,11 +63,30 @@ describe('tag checks (EP-21-S5)', () => {
     expect(checkTagInput({ ...tag, tagNo: '' })).toBe('Give the piece a tag number.');
     expect(checkTagInput({ ...tag, scaleId: '' })).toBe('Pick the scale this piece was weighed on.');
   });
-  it('S5 AC3 / S11 AC2: the count sentences', () => {
+  it('S5 AC3 / S11 AC2: the count sentences and hints', () => {
     expect(kindFullMessage(4, 'Polki Kada · pair')).toBe('All 4 Polki Kada · pair on the list are already tagged.');
     expect(kindFilledNotice(4, 'Temple Haram · Chettinad')).toBe(
-      'All 4 Temple Haram · Chettinad on the list are already tagged. Pick another kind.',
+      'All 4 Temple Haram · Chettinad on the list are already tagged. The owner sees the extra one at the match.',
     );
+    expect(KIND_NOT_ON_LIST_HINT).toBe("Not on this parcel's list. The owner sees it at the match.");
+    expect(parcelFullMessage(12)).toBe("All 12 items on this parcel's list are already tagged.");
+  });
+});
+describe('the kind difference line', () => {
+  const listed = [{ kindId: 'CAT-1', kind: 'Semi Nakas', count: 2 }];
+  const tagged = (...rows: Array<[string, string]>) => rows.map(([kindId, kind]) => ({ kindId, kind, count: 1 }));
+  it('names the listed and tagged kinds, the listed ones first, when they differ', () => {
+    expect(kindDifferenceLine(listed, tagged(['CAT-2', 'Nakas'], ['CAT-1', 'Semi Nakas']))).toBe('Listed: Semi Nakas 2 · Tagged: Semi Nakas 1, Nakas 1');
+    expect(kindDifferenceLine(listed, tagged(['CAT-2', 'Nakas'], ['CAT-2', 'Nakas']))).toBe('Listed: Semi Nakas 2 · Tagged: Nakas 2');
+  });
+  it('is null when the kinds are the same, in any order, and rows of one kind are added up', () => {
+    expect(kindDifferenceLine(listed, tagged(['CAT-1', 'Semi Nakas'], ['CAT-1', 'Semi Nakas']))).toBeNull();
+    const two = [{ kindId: 'CAT-1', kind: 'Semi Nakas', count: 1 }, { kindId: 'CAT-2', kind: 'Nakas', count: 1 }, { kindId: 'CAT-1', kind: 'Semi Nakas', count: 1 }];
+    expect(kindDifferenceLine(two, tagged(['CAT-2', 'Nakas'], ['CAT-1', 'Semi Nakas'], ['CAT-1', 'Semi Nakas']))).toBeNull();
+  });
+  it('is null while tagging is not finished', () => {
+    expect(kindDifferenceLine(listed, tagged(['CAT-1', 'Semi Nakas']))).toBeNull();
+    expect(kindDifferenceLine(listed, [])).toBeNull();
   });
 });
 describe('labels, stage and next action (EP-21-S3, S10)', () => {

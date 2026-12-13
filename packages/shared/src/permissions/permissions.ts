@@ -96,6 +96,8 @@ export const OPERATION_RULES = {
   recordParcelArrival: shopFloor,
   addParcelWeighings: shopFloor,
   removeParcelWeighing: shopFloor,
+  // The tag weight (EP-21-S15) is entered by whoever weighs the parcel.
+  recordParcelTagWeight: shopFloor,
   listParcels: shopFloor,
   readParcel: shopFloor,
   saveTag: shopFloor,
@@ -310,6 +312,7 @@ export const OPERATION_RULES = {
   resendActivation: usersRule,
   updateUserProfile: usersRule,
   updateUserRole: usersRule,
+  setUserQc: usersRule,
   deactivateUser: usersRule,
   reactivateUser: usersRule,
   unlockUser: usersRule,

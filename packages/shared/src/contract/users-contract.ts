@@ -22,6 +22,7 @@ export const USER_MESSAGES = {
   phoneTaken: 'Another user already signs in with this phone number.',
   notPending: 'This user has already activated their account.',
   resendDeactivated: 'This user is deactivated. Reactivate them before resending the activation link.',
+  qcStaffOnly: 'Only a staff member can be set to do the QC check. The owner always can.',
 } as const;
 
 const userId = z.uuid();
@@ -72,6 +73,8 @@ export const userOperations = {
       email: z.email(),
       role,
       karigarId: karigarId.optional(),
+      /** Switch QC on for a new staff member (staff only); off when left out. */
+      canQc: z.boolean().optional(),
     }),
     result: createdResult,
     errors: ERROR_CODES,
@@ -94,6 +97,14 @@ export const userOperations = {
     name: 'updateUserRole',
     kind: 'command',
     input: z.object({ userId, version, role, karigarId: karigarId.optional() }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /** The owner switches the QC check on or off for a staff member (not a role: they stay staff). */
+  setUserQc: defineOperation({
+    name: 'setUserQc',
+    kind: 'command',
+    input: z.object({ userId, version, canQc: z.boolean() }),
     result: okResult,
     errors: ERROR_CODES,
   }),
@@ -138,6 +149,8 @@ export const userOperations = {
         role,
         status: z.enum(['pending_activation', 'active', 'deactivated']),
         karigarId: z.string().nullable(),
+        /** Whether this staff member does the QC check (always false for the owner and karigars). */
+        canQc: z.boolean(),
         lockedUntil: z.string().nullable(),
         lockedUntilLocal: z.string().nullable(),
         version: z.number().int(),

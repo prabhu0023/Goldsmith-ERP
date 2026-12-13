@@ -5,7 +5,7 @@ import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { createUser, OnboardStaff } from './OnboardStaff';
-import { StaffDirectory } from './StaffDirectory';
+import { setUserQc, StaffDirectory } from './StaffDirectory';
 import { addUserRefusal, type UserRow } from './user-rows';
 const row = (over: Partial<UserRow>): UserRow => ({
   id: 'u1',
@@ -15,6 +15,7 @@ const row = (over: Partial<UserRow>): UserRow => ({
   role: 'staff',
   status: 'pending_activation',
   karigarId: null,
+  canQc: false,
   lockedUntil: null,
   lockedUntilLocal: null,
   version: 1,
@@ -72,6 +73,13 @@ describe('people screens (EP-05-S4, S11, EP-08-S18)', () => {
     for (const label of ['>Staff<', '>Karigar<', '>Owner<']) expect(html).toContain(label);
     expect(html).toContain('Add this staff member');
     expect(html).not.toContain('Working…');
+  });
+  it('the QC setting: the owner ticks it when adding staff, and the list marks who does QC', async () => {
+    const html = renderAs('Sanjay Seth', 'owner', <OnboardStaff />);
+    expect(html).toContain('Does the QC check (they stay staff and can still tag)');
+    const queries = await cacheAfter(ok({ ok: true, items: [row({ name: 'Rajesh Verma', canQc: true }), row({ id: 'u2' })], nextCursor: null, pageSize: 50 }));
+    const list = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { queries });
+    expect(list.match(/>QC</g)).toHaveLength(1);
   });
   it('S11 AC1: while the connection is down the submit is disabled and says why', () => {
     const connection = createConnectionStore({ windowLike: null });
@@ -154,6 +162,21 @@ describe('adding a user, with the real createUser action (S5 AC2, S7, S18 AC2, A
     await flush();
     expect(fake.callsOf('listUsers')).toHaveLength(2);
     expect(queries.getSnapshot(listUsers).data).toMatchObject({ items: [{ name: 'Deepak Rao' }] });
+  });
+  it('the QC setting: setUserQc sends the version and the choice, and the staff list is read again', async () => {
+    const { fake, queries } = await setup();
+    fake.on('setUserQc', () => ok({ ok: true }));
+    const controller = createActionController({ def: setUserQc, api: fake.api, queries, newKey: () => 'key-2' });
+    expect((await controller.run({ userId: 'u1', version: 3, canQc: true })).ok).toBe(true);
+    await flush();
+    expect(fake.callsOf('setUserQc')[0].input).toEqual({ userId: 'u1', version: 3, canQc: true });
+    expect(fake.callsOf('listUsers')).toHaveLength(2);
+  });
+  it('the owner may add staff with QC on', async () => {
+    const { fake, controller } = await setup();
+    fake.on('createUser', () => ok({ ok: true }));
+    expect((await controller.run({ ...newPerson, canQc: true })).ok).toBe(true);
+    expect(fake.callsOf('createUser')[0].input).toEqual({ ...newPerson, canQc: true });
   });
   it('S5 AC2 and S18 AC5: a duplicate phone is refused on the phone field, with nothing read again', async () => {
     const { fake, controller } = await setup();

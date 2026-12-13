@@ -20,6 +20,8 @@ describeDb('EP-21-S11 two staff tag one parcel live', () => {
   beforeAll(async () => {
     h = await startLiveHarness();
     rajesh = await openBrowser(h, 'Rajesh Verma');
+    // Rajesh is the checker here, so the owner has QC on for him; Deepak only tags.
+    await h.pool.query('update users set can_qc = true where id = $1', [rajesh.userId]);
     deepak = await openBrowser(h, 'Deepak Rao');
     sanjay = await openBrowser(h, 'Sanjay Seth', 'owner');
     parcelId = await seedWeighedParcel(h, rajesh.token);
@@ -63,12 +65,13 @@ describeDb('EP-21-S11 two staff tag one parcel live', () => {
     await sleep(100);
     expect(savedEvent(deepak, 'TAG-9108')()).toBeUndefined();
   });
-  it('S11 AC2 server: a Temple Haram sent anyway after Deepak filled the kind is refused by the tagging rules', async () => {
+  it('S11 AC2 server: a Temple Haram sent anyway after Deepak filled the kind is accepted, because only the list total caps the tags', async () => {
     const res = await h.call('saveTag', { ...ITEM_8, tagNo: 'TAG-9120' }, rajesh.token);
-    expect(res).toEqual({
-      status: 422,
-      body: { code: 'rule_refused', message: 'All 4 Temple Haram · Chettinad on the list are already tagged.' },
-    });
+    expect(res).toEqual({ status: 200, body: { ok: true, id: 'TAG-9120' } });
+    expect((await read(rajesh)).progress).toMatchObject({ tagged: 9, expected: 12 });
+    // Take the extra piece out again, so the tests below keep their counts (8 of 12 before them).
+    await h.pool.query(`delete from pieces where shop_id = $1 and tag_no = 'TAG-9120'`, [h.shop.shopId]);
+    expect((await read(rajesh)).progress).toMatchObject({ tagged: 8, expected: 12 });
   });
   it('S11 AC3 server: when Deepak takes the number Rajesh reserved, the refetch shows it taken and the next reservation is another number', async () => {
     const reserved = (await h.call('reserveTagNumber', {}, rajesh.token)).body.tagNo as string;

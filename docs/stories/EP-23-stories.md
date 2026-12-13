@@ -355,6 +355,50 @@ Role note: stories where the server computes, stops, settles or serialises on it
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 
 ---
+## EP-23-S15: System counts the tag weight in the exact match
+- **Story ID:** EP-23-S15
+- **Status:** Done
+- **Title:** System counts the tag weight in the exact match
+- **As a:** System
+- **I want:** the tags side of the gate to be the sum of the piece weights plus the parcel's tag weight, matched against the parcel weight
+- **So that:** a parcel whose pieces plus tags add up to what was weighed is exact, and a real gap still stops the parcel and reaches the owner (user decision: sum of the piece weight plus the tag weight equals the parcel weight)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given BATCH-2026-044 with 12 pieces 0.0050 g short of the parcel and a tag weight of 5 mg, when it is evaluated, then the verdict is `exact`, and the match screen reads "Pieces 485.4950 g + tag weight 5 mg = 485.5000 g".
+  2. Given the same pieces and no tag weight, when it is evaluated, then the verdict is `mismatch`, gap −50 units, and the parcel stops as in EP-23-S7.
+  3. Given 12 tags that matched exactly and a tag weight of 5 mg entered afterwards, when it is saved, then the parcel stops, one `parcel.stopped` event is emitted and the owner gets the `parcel_mismatch` notice; the owner's three ways out (EP-23-S9 to S11) apply unchanged.
+  4. Given a parcel with no tag weight, when the match screen opens while the parcel is open, then it says "Tag weight not entered. Counted as 0." and the verdict is exactly what it was before this story.
+  5. Given a tag weight is entered, when the owner opens `parcel-clear` for a stopped parcel, then the same "Pieces … + tag weight … = …" line sits under the table.
+  6. Given tagging is in progress with any tag weight, when each of the 12 tags is saved, then none is refused; the verdict is `incomplete` until the last one.
+- **Rules enforced on the server:** `evaluateGate` takes the tag weight in units (default 0). The tag weight is added to the gross of the tags side; the stones side is unchanged; pure gold is gross minus stones, so the tag counts in gross and in pure gold. The gap is still tags minus said, and the tolerance is the existing ceiling (EP-23-S1): the tag weighing, when a scale is given, is one more weighing. The verdict keeps its names, snapshot columns and release rules. `readParcelVerdict` returns `pieces` (pieces alone), `tagWeight` (`weightG`, `text`, `entered`) and `tags` (pieces plus tag weight).
+- **Live events emitted / consumed:** Emitted after commit when it stops a parcel: "Parcel stopped (mismatch or raised problem)", the existing event. Nothing new.
+- **Audit entry written:** Yes, through the existing `parcel_stopped` entry, whose after now holds the tag weight in units.
+- **Data changes:** None beyond EP-21-S15.
+- **UI reference:** `parcel-match` and `parcel-clear`: a line under the weights table; no change to the answer cards or the release rule.
+- **Non-functional checks:** Precision: integer units. Performance: no extra read. Open points: FU-EP21-12 and the "stack value" entry in docs/OPEN-QUESTIONS.md.
+- **Depends on:** EP-21-S15, EP-23-S2, EP-23-S7, EP-23-S9, EP-23-S10, EP-23-S11
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
+## EP-23-S16: Staff and owner can see when the tagged kinds differ from the list
+- **Story ID:** EP-23-S16
+- **Status:** Done
+- **Title:** Staff and owner can see when the tagged kinds differ from the list
+- **As a:** Staff or Owner
+- **I want:** one line on the match screen and the owner's clearance screen that compares the kinds the parcel listed with the kinds tagged
+- **So that:** a piece tagged as another kind is seen at the match, without stopping the parcel (user decision with EP-21-S16)
+- **Acceptance criteria (Given / When / Then):**
+  1. Given a parcel listed Semi Nakas 2 and tagged Semi Nakas 1 and Nakas 1, when the match screen or `parcel-clear` opens, then it shows "Listed: Semi Nakas 2 · Tagged: Semi Nakas 1, Nakas 1" (listed kinds first, then the others in tagging order).
+  2. Given the tagged kinds are the listed kinds, in any order, when either screen opens, then no such line is shown.
+  3. Given tagging is not finished, when the match screen opens, then no such line is shown (an unfinished parcel always differs).
+  4. Given a kind difference and weights that add up, when the parcel is evaluated, then the verdict is `exact` or `last_digit` as the weights say, the parcel is not stopped and no `parcel.stopped` event is emitted; the release is unchanged.
+- **Rules enforced on the server:** None new. The gate reads weights only; the kind is never part of it. The line is worked out on the screen from `readParcel` (manifest rows and pieces), by `kindDifferenceLine` in `packages/shared/src/domain/parcel-intake.ts`.
+- **Live events emitted / consumed:** None.
+- **Audit entry written:** No.
+- **Data changes:** None.
+- **UI reference:** `parcel-match` and `parcel-clear`: one line under the pieces list and under the weights table. No mockup.
+- **Non-functional checks:** Kinds are told apart by category code; a kind listed on two rows is added up.
+- **Depends on:** EP-21-S16, EP-23-S3, EP-23-S9
+- **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
+---
 
 ## Open questions affecting these stories
 

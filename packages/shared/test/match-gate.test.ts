@@ -32,6 +32,29 @@ const pieces = (n: number, grossUnits: number, stoneUnits: number): GateWeight[]
 
 const gate = (tags: GateWeight[], halfSteps = 13, expected = 12) => evaluateGate({ weighings: SAID, pieces: tags, expected, halfSteps });
 
+describe('evaluateGate with a tag weight (EP-23-S15)', () => {
+  const short = pieces(12, 4_855_000 - 50, 382_000);
+  it('pieces plus the tag weight equal the parcel: exact', () => {
+    const out = evaluateGate({ weighings: SAID, pieces: short, expected: 12, halfSteps: 13, tagUnits: 50 });
+    expect(out.verdict).toBe('exact');
+    expect(out.tags).toEqual({ gross: 4_855_000, stone: 382_000, net: 4_473_000 });
+    expect(out.gap).toEqual({ gross: 0, stone: 0, net: 0 });
+  });
+  it('the same pieces without the tag weight are a mismatch of -50 and the stone gap stays 0', () => {
+    const out = evaluateGate({ weighings: SAID, pieces: short, expected: 12, halfSteps: 13 });
+    expect(out.verdict).toBe('mismatch');
+    expect(out.gap).toEqual({ gross: -50, stone: 0, net: -50 });
+    expect(evaluateGate({ weighings: SAID, pieces: short, expected: 12, halfSteps: 13, tagUnits: 0 })).toEqual(out);
+  });
+  it('stays incomplete until every item is tagged', () => {
+    const out = evaluateGate({ weighings: SAID, pieces: short.slice(0, 9), expected: 12, halfSteps: 13, tagUnits: 50 });
+    expect(out).toMatchObject({ verdict: 'incomplete', gap: null, worst: null });
+  });
+  it('refuses a negative or fractional tag weight', () => {
+    expect(() => evaluateGate({ weighings: SAID, pieces: short, expected: 12, halfSteps: 13, tagUnits: -1 })).toThrow(RangeError);
+    expect(() => evaluateGate({ weighings: SAID, pieces: short, expected: 12, halfSteps: 13, tagUnits: 0.5 })).toThrow(RangeError);
+  });
+});
 describe('evaluateGate (EP-23-S2)', () => {
   it('S2 AC1: 9 of 12 tagged is incomplete, with the counts and no gaps', () => {
     const out = gate(pieces(9, 3_000_000, 200_000));

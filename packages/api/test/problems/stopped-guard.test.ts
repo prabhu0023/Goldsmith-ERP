@@ -52,6 +52,18 @@ const GUARDED: Record<string, Guarded[]> = {
         h.call('removeParcelWeighing', { parcelId: PARCEL, version: await parcelVersion(h, s as ParcelShop, PARCEL), trayNo: 1 }, { session: s.staff }),
     },
   ],
+  recordParcelTagWeight: [
+    {
+      kind: 'parcel',
+      stop: 'parcel',
+      call: async (h, { s }) =>
+        h.call(
+          'recordParcelTagWeight',
+          { parcelId: PARCEL, version: await parcelVersion(h, s as ParcelShop, PARCEL), tagWeight: { value: '5', unit: 'mg' } },
+          { session: s.staff },
+        ),
+    },
+  ],
   recordParcelArrival: [
     {
       kind: 'parcel',

@@ -16,6 +16,7 @@ import { reactivateUser } from './reactivate-user.js';
 import { readAccessReview } from './read-access-review.js';
 import { recordAccessReviewHandler } from './record-access-review.js';
 import { resendActivationHandler } from './resend-activation.js';
+import { setUserQc } from './set-user-qc.js';
 import { unlockUser } from './unlock-user.js';
 import { updateUserProfile } from './update-user-profile.js';
 import { updateUserRole } from './update-user-role.js';
@@ -38,6 +39,7 @@ export function createUserHandlers(deps: UserHandlerDeps): Handlers<typeof contr
     resendActivation: resendActivationHandler(deps),
     updateUserProfile,
     updateUserRole,
+    setUserQc,
     deactivateUser,
     reactivateUser,
     unlockUser,

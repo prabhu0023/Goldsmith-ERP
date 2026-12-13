@@ -22,7 +22,7 @@ export const subTypeQuery = () => defineQuery({ op: 'listSubTypes', input: { inc
 /** "22K (916)" for a purity, the name for any other entry. */
 export const entryLabel = (e: ReferenceEntry): string =>
   e.label !== undefined && e.fineness !== undefined ? purityOptionLabel(e.label, e.fineness) : e.name;
-/** A manifest kind offered on a tag: the entry and how many of it are still to tag. */
+/** A kind the parcel lists, offered on a tag: the entry and how many of it are still to tag. */
 export interface LimitedEntry {
   id: string;
   remaining: number;
@@ -33,8 +33,14 @@ export interface ReferencePickerProps {
   value: string;
   onChange: (code: string) => void;
   label: string;
-  /** Offer only these entries, with how many are still to tag (the manifest on `parcel-tag`, BR-15-4). A retired entry among them is offered too, marked "(retired)": the parcel lists it already. */
-  limitTo?: readonly LimitedEntry[];
+  /**
+   * The entries the parcel's list names, with how many are still to tag (`parcel-tag`). They come first,
+   * under `listedLabel`, and every other active entry follows under `otherLabel`. A retired entry among
+   * the listed ones is offered too, marked "(retired)": the parcel lists it already.
+   */
+  listed?: readonly LimitedEntry[];
+  listedLabel?: string;
+  otherLabel?: string;
   error?: string;
 }
 /**
@@ -43,13 +49,14 @@ export interface ReferencePickerProps {
  * current value, marked "(retired)"; no other retired entry is offered. Loading and a failed read
  * show the EP-08 states.
  */
-export function ReferencePicker({ list, value, onChange, label, limitTo, error }: ReferencePickerProps) {
+export function ReferencePicker({ list, value, onChange, label, listed, listedLabel = 'On the list', otherLabel = 'Others', error }: ReferencePickerProps) {
   const query = useQuery(referenceQuery(list));
   const selectId = useId();
   const noun = REFERENCE_NOUN[list];
   const entries = query.data?.entries ?? [];
-  const remaining = new Map(limitTo?.map((l) => [l.id, l.remaining]));
-  const offered = entries.filter((e) => (limitTo === undefined ? e.status === 'active' : remaining.has(e.id)));
+  const remaining = new Map(listed?.map((l) => [l.id, l.remaining]));
+  const offered = entries.filter((e) => (listed === undefined ? e.status === 'active' : remaining.has(e.id)));
+  const others = listed === undefined ? [] : entries.filter((e) => e.status === 'active' && !remaining.has(e.id));
   const current = entries.find((e) => e.id === value);
   const retiredCurrent = current && current.status === 'retired' && !remaining.has(current.id) ? current : undefined;
   const optionText = (e: ReferenceEntry) => {
@@ -57,6 +64,11 @@ export function ReferencePicker({ list, value, onChange, label, limitTo, error }
     const label = e.status === 'retired' ? `${entryLabel(e)} (retired)` : entryLabel(e);
     return left === undefined ? label : `${label} · ${left} of these still to tag`;
   };
+  const option = (e: ReferenceEntry) => (
+    <option key={e.id} value={e.id}>
+      {optionText(e)}
+    </option>
+  );
   return (
     <QueryBoundary label={`${noun} list`} query={query}>
       {/* One block, so a grid of fields keeps the label above its own list. */}
@@ -67,11 +79,14 @@ export function ReferencePicker({ list, value, onChange, label, limitTo, error }
         <Select id={selectId} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
           <option value="">Pick a {noun}</option>
           {retiredCurrent && <option value={retiredCurrent.id}>{`${entryLabel(retiredCurrent)} (retired)`}</option>}
-          {offered.map((e) => (
-            <option key={e.id} value={e.id}>
-              {optionText(e)}
-            </option>
-          ))}
+          {listed === undefined ? (
+            offered.map(option)
+          ) : (
+            <>
+              {offered.length > 0 && <optgroup label={listedLabel}>{offered.map(option)}</optgroup>}
+              {others.length > 0 && <optgroup label={otherLabel}>{others.map(option)}</optgroup>}
+            </>
+          )}
         </Select>
         {error && <p className="mt-1 text-[13px] font-semibold text-stop">{error}</p>}
       </div>

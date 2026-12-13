@@ -35,7 +35,8 @@ export const PARCEL_MESSAGES = {
   sentBackRetagFirst: 'This piece was sent back. Re-tag it before checking.',
   reweighMatches: 'Matches',
   checkEveryPiece: 'Check every piece before releasing the parcel.',
-  noSeparateQc: 'There is no separate QC manager.',
+  qcNotAllowed: 'Only the owner and staff set up for QC can check pieces. Ask the owner to switch QC on for you.',
+  qcNeedsQcStaff: 'You can tag pieces. Checking is done by the owner and the staff the owner has set up for QC.',
   // Freeze (S13).
   stopped: 'This parcel is stopped. Only the owner can start it again.',
   released: 'This parcel has been released.',
@@ -50,12 +51,14 @@ export const trayGrossRequiredMessage = (trayNo: number): string => `Tray ${tray
 export const trayPickScaleMessage = (trayNo: number): string => `Tray ${trayNo}: pick the scale this tray was weighed on.`;
 /** "BATCH-2026-044 is already weighed" (S2 AC5, the arrival screen's notice). */
 export const alreadyWeighedNotice = (parcelCode: string): string => `${parcelCode} is already weighed`;
-/** "All 4 Polki Kada · pair on the list are already tagged." (S5 AC3). */
+/** "All 4 Temple Haram · Chettinad on the list are already tagged." Shown beside the kind picker; the server does not refuse a further one. */
 export const kindFullMessage = (count: number, kind: string): string => `All ${count} ${kind} on the list are already tagged.`;
-/** "All 4 Temple Haram · Chettinad on the list are already tagged. Pick another kind." (S11 AC2). */
-export const kindFilledNotice = (count: number, kind: string): string => `${kindFullMessage(count, kind)} Pick another kind.`;
-/** "<kind> is not on this parcel's list." (S5 AC3). */
-export const kindNotOnListMessage = (kind: string): string => `${kind} is not on this parcel's list.`;
+/** The hint for a picked kind whose listed count is already tagged (S11 AC2): one more is allowed and shown at the match. */
+export const kindFilledNotice = (count: number, kind: string): string => `${kindFullMessage(count, kind)} The owner sees the extra one at the match.`;
+/** The hint for a picked kind that is not on the parcel's list. */
+export const KIND_NOT_ON_LIST_HINT = "Not on this parcel's list. The owner sees it at the match.";
+/** "All 12 items on this parcel's list are already tagged." The total on the list caps the tags (S5 AC3). */
+export const parcelFullMessage = (count: number): string => `All ${count} items on this parcel's list are already tagged.`;
 /** "<tag> is not in this parcel." (S8, S9). */
 export const notInParcelMessage = (tagNo: string): string => `${tagNo} is not in this parcel.`;
 /** "Sent back by Rajesh Verma" (S9 AC2). */
@@ -157,4 +160,46 @@ export function checkTagInput(t: TagInput): string | null {
   if (t.stoneUnits < 0 || t.stoneUnits > t.grossUnits) return PARCEL_MESSAGES.pieceStonesAboveGross;
   if (t.scaleId.trim() === '') return PARCEL_MESSAGES.pickPieceScale;
   return null;
+}
+
+/** One kind with a count, as the listed and tagged sides of the kind comparison carry it. */
+export interface KindCount {
+  kindId: string | null;
+  kind: string;
+  count: number;
+}
+/**
+ * The line comparing the kinds the parcel's list names with the kinds tagged, "Listed: Semi Nakas 2 ·
+ * Tagged: Semi Nakas 1, Nakas 1", or null when they are the same or the tagging is not finished (an
+ * unfinished parcel always differs). It is only shown: a kind difference never stops a parcel and
+ * never changes the weight match. Kinds are told apart by category code (the name for an old row
+ * without one); the listed kinds come first, in list order, then the others in the order tagged.
+ */
+export function kindDifferenceLine(listed: readonly KindCount[], tagged: readonly KindCount[]): string | null {
+  const total = (rows: readonly KindCount[]) => rows.reduce((t, r) => t + r.count, 0);
+  if (total(tagged) < total(listed)) return null;
+  const sum = (rows: readonly KindCount[]) => {
+    const byKey = new Map<string, { kind: string; count: number }>();
+    for (const r of rows) {
+      const key = r.kindId ?? r.kind;
+      const held = byKey.get(key);
+      if (held) held.count += r.count;
+      else byKey.set(key, { kind: r.kind, count: r.count });
+    }
+    return byKey;
+  };
+  const listedBy = sum(listed);
+  const taggedBy = sum(tagged);
+  const same = listedBy.size === taggedBy.size && [...listedBy].every(([key, l]) => taggedBy.get(key)?.count === l.count);
+  if (same) return null;
+  const side = (rows: Map<string, { kind: string; count: number }>) =>
+    [...rows.values()].filter((r) => r.count > 0).map((r) => `${r.kind} ${r.count}`).join(', ');
+  // The tagged side lists the listed kinds first, then the others in tagging order.
+  const taggedOrdered = new Map<string, { kind: string; count: number }>();
+  for (const key of listedBy.keys()) {
+    const t = taggedBy.get(key);
+    if (t) taggedOrdered.set(key, t);
+  }
+  for (const [key, t] of taggedBy) if (!taggedOrdered.has(key)) taggedOrdered.set(key, t);
+  return `Listed: ${side(listedBy)} · Tagged: ${side(taggedOrdered)}`;
 }

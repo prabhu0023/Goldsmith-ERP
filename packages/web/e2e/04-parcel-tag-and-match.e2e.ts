@@ -19,8 +19,8 @@ test('parcel-arrival, parcel-tag by two staff, parcel-qc and parcel-match exact'
   await rajesh.goto('/parcel-arrival');
   await rajesh.getByLabel('Which karigar?').selectOption({ label: 'Mahesh Soni · KG-02' });
   await rajesh.getByLabel('Order reference (if there is one)').fill('PO-E2E-0001');
-  await rajesh.getByLabel('Everything on the scale together').fill('30.0000');
-  await rajesh.getByLabel(/^Of that, the stones/).fill('3.0000');
+  await rajesh.getByLabel('Everything', { exact: true }).fill('30.0000');
+  await rajesh.getByLabel('Stones & non-gold').fill('3.0000');
   await rajesh.getByLabel('Kind of item').selectOption({ label: 'Nakas' });
   await rajesh.getByLabel('How many').fill('1');
   await rajesh.getByRole('button', { name: 'Add another kind of item' }).click();
@@ -55,23 +55,27 @@ test('parcel-arrival, parcel-tag by two staff, parcel-qc and parcel-match exact'
   await deepak.getByRole('button', { name: /^Save tag · go to match/ }).click();
   await expect(deepak.getByRole('heading', { name: /^BATCH-/ })).toBeVisible();
 
-  // Each piece is checked: re-weigh, hallmark, deductions.
-  await deepak.getByRole('button', { name: 'Start checking' }).click();
-  await expect(deepak.getByText('Piece 1 of 2', { exact: true })).toBeVisible();
-  await deepak.getByLabel('You re-weigh').fill('20.0000');
-  await deepak.getByLabel(/I read the hallmark/).check();
-  await deepak.getByLabel(/I looked at the stones/).check();
-  await deepak.getByRole('button', { name: /^Checked — on to piece 2/ }).click();
-  await expect(deepak.getByText('Piece 2 of 2', { exact: true })).toBeVisible();
-  await deepak.getByLabel('You re-weigh').fill('10.0000');
-  await deepak.getByLabel(/I read the hallmark/).check();
-  await deepak.getByLabel(/I looked at the stones/).check();
-  await deepak.getByRole('button', { name: 'Checked', exact: true }).click();
+  // Deepak tags but has no QC switched on: the match screen offers him no check, and says why.
+  await expect(deepak.getByRole('button', { name: 'Start checking' })).toHaveCount(0);
+  await expect(deepak.getByText(/Checking is done by the owner and the staff the owner has set up for QC/)).toBeVisible();
+  // Rajesh has QC on: each piece is checked: re-weigh, hallmark, deductions.
+  await rajesh.goto(deepak.url());
+  await rajesh.getByRole('button', { name: 'Start checking' }).click();
+  await expect(rajesh.getByText('Piece 1 of 2', { exact: true })).toBeVisible();
+  await rajesh.getByLabel('You re-weigh').fill('20.0000');
+  await rajesh.getByLabel(/I read the hallmark/).check();
+  await rajesh.getByLabel(/I looked at the stones/).check();
+  await rajesh.getByRole('button', { name: /^Checked — on to piece 2/ }).click();
+  await expect(rajesh.getByText('Piece 2 of 2', { exact: true })).toBeVisible();
+  await rajesh.getByLabel('You re-weigh').fill('10.0000');
+  await rajesh.getByLabel(/There is no hallmark on this piece/).check();
+  await rajesh.getByLabel(/I looked at the stones/).check();
+  await rajesh.getByRole('button', { name: 'Checked', exact: true }).click();
 
   // The weights agree to the last digit, so staff release it.
-  await expect(deepak.getByText('Everything matches')).toBeVisible();
-  await deepak.getByRole('button', { name: /^Release / }).click();
-  await expect(deepak.getByText(/Released by Deepak Rao/)).toBeVisible();
+  await expect(rajesh.getByText('Everything matches')).toBeVisible();
+  await rajesh.getByRole('button', { name: /^Release / }).click();
+  await expect(rajesh.getByText(/Released by Rajesh Verma/)).toBeVisible();
   await rajesh.context().close();
   await deepak.context().close();
 });

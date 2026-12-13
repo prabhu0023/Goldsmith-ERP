@@ -18,6 +18,7 @@ import { readKarigarRecentGaps } from './read-karigar-recent-gaps.js';
 import { readParcel } from './read-parcel.js';
 import { readParcelVerdict } from './read-parcel-verdict.js';
 import { recordParcelArrival } from './record-parcel-arrival.js';
+import { recordParcelTagWeight } from './record-parcel-tag-weight.js';
 import { releaseParcel } from './release-parcel.js';
 import { removeParcelWeighing } from './remove-parcel-weighing.js';
 import { saveTag } from './save-tag.js';
@@ -30,6 +31,7 @@ export const parcelHandlers: Handlers<typeof contract> = {
   recordParcelArrival,
   addParcelWeighings,
   removeParcelWeighing,
+  recordParcelTagWeight,
   listParcels,
   readParcel,
   saveTag,

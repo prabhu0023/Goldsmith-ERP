@@ -29,7 +29,7 @@ export const MANIFEST_12 = [
 export const WHOLE_PARCEL = [{ scaleId: 'SC-BENCH', grossG: '485.5000', stoneG: '38.2000' }];
 export interface ParcelShop {
   shop: TestShop;
-  /** Rajesh Verma (staff). */
+  /** Rajesh Verma (staff, QC switched on). */
   staff: string;
   staffId: string;
   /** Sanjay Seth (owner). */
@@ -41,7 +41,7 @@ export interface ParcelShop {
 }
 export async function newParcelShop(h: Harness, name = 'Parcel shop'): Promise<ParcelShop> {
   const shop = await newShop(h.pool, name);
-  const staffId = await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff' });
+  const staffId = await newUser(h.pool, shop, { name: 'Rajesh Verma', role: 'staff', canQc: true });
   const ownerId = await newUser(h.pool, shop, { name: 'Sanjay Seth', role: 'owner' });
   const karigarId = await addKarigar(h.pool, shop, 'KG-02');
   await h.pool.query(`update karigars set name = 'Mahesh Soni' where id = $1`, [karigarId]);
@@ -175,9 +175,9 @@ export async function pieceVersion(h: Harness, s: ParcelShop, tagNo: string): Pr
   return (await h.pool.query<{ version: number }>('select version from pieces where shop_id = $1 and tag_no = $2', [s.shop.shopId, tagNo]))
     .rows[0].version;
 }
-/** Another staff member of the shop with a session: Deepak Rao by default. */
-export async function addStaff(h: Harness, s: ParcelShop, name = 'Deepak Rao'): Promise<{ id: string; session: string }> {
-  const id = await newUser(h.pool, s.shop, { name, role: 'staff' });
+/** Another staff member of the shop with a session: Deepak Rao by default, with QC off (pass `canQc` to switch it on). */
+export async function addStaff(h: Harness, s: ParcelShop, name = 'Deepak Rao', canQc = false): Promise<{ id: string; session: string }> {
+  const id = await newUser(h.pool, s.shop, { name, role: 'staff', canQc });
   return { id, session: await newSession(h.pool, s.shop, id) };
 }
 /** Draft pieces of BATCH-2026-044 by kind, as earlier saves leave them: TAG-9101 on, in order. */

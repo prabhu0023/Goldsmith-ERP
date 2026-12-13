@@ -4,6 +4,7 @@ import {
   alsoOnItemLabel,
   capacityWarning,
   checkHuidFormat,
+  KIND_NOT_ON_LIST_HINT,
   kindFilledNotice,
   type LivePresenceOther,
   notInParcelMessage,
@@ -17,8 +18,8 @@ import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
 import { ProblemBanner } from '../problems/ProblemBanner';
 import { PrintTagButton } from '../stock/print/PrintTagButton';
-import { CategoryPicker, PurityPicker, referenceQuery, StylePicker, SubTypePicker, subTypeQuery } from '../reference/ReferencePicker';
-import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, Textarea, cn } from '../ui';
+import { CategoryPicker, PurityPicker, referenceQuery, SubTypePicker, subTypeQuery } from '../reference/ReferencePicker';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, cn } from '../ui';
 import {
   grossToSend,
   type KindLeft,
@@ -34,6 +35,8 @@ import {
   updateTag,
 } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { TagWeightCard } from './TagWeightCard';
+import { linksById, photoLinksQuery } from '../stock/stock-queries';
 import { isKundanPiece, settingPcsToSend, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
 import { useScaleChoice } from './scale-queries';
 import { useRefetchWhenBack } from './use-parcel-live';
@@ -41,6 +44,67 @@ import { useRefetchWhenBack } from './use-parcel-live';
 export interface TagPhoto {
   id: string;
   name: string;
+  /** A local preview of a photo picked on this form (object URL); saved photos load theirs from the server. */
+  previewUrl?: string;
+}
+/**
+ * The tag's photos as square thumbnails, each with a remove button, and an Add tile at the end. A
+ * photo picked on this form shows its local preview; a saved one (a re-tag) loads its thumbnail.
+ */
+export function TagPhotoGrid({
+  photos,
+  uploading,
+  onRemove,
+  onPick,
+}: {
+  photos: readonly TagPhoto[];
+  uploading: boolean;
+  onRemove: (id: string) => void;
+  onPick: (files: FileList | null) => void;
+}) {
+  const saved = photos.filter((p) => !p.previewUrl).map((p) => p.id);
+  const urls = linksById(useQuery(photoLinksQuery(saved, 'thumbnail')).data);
+  return (
+    <ul className="flex flex-wrap gap-3">
+      {photos.map((p, i) => {
+        const src = p.previewUrl ?? urls.get(p.id);
+        return (
+          <li key={p.id} className="relative h-24 w-24 overflow-hidden rounded-lg border border-line bg-paper">
+            {src ? (
+              <img src={src} alt={`View ${i + 1}`} className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-xs text-ink-3">Photo {i + 1}</span>
+            )}
+            <button
+              type="button"
+              aria-label={`Remove photo ${i + 1}`}
+              onClick={() => onRemove(p.id)}
+              className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-surface/90 text-ink shadow"
+            >
+              <X size={14} />
+            </button>
+          </li>
+        );
+      })}
+      <li>
+        <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line-2 bg-surface text-xs font-semibold text-ink-2">
+          <ImagePlus size={18} />
+          {uploading ? 'Uploading…' : photos.length === 0 ? 'Add photo' : 'Add more'}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="sr-only"
+            disabled={uploading}
+            onChange={(e) => {
+              onPick(e.target.files);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </li>
+    </ul>
+  );
 }
 /**
  * Uploads the picked files one by one, in the order picked (S7 AC1). The first refusal stops the
@@ -58,10 +122,16 @@ export async function uploadInOrder(
   }
   return { added, error: null };
 }
-/** The notice for a picked kind that another person's save filled (S11 AC2), else null. */
+/**
+ * The hint for a picked kind that is not on the parcel's list, or whose listed count is already
+ * tagged (S11 AC2), else null. It is only a hint: any active kind can be saved, and the owner sees
+ * the difference at the match.
+ */
 export function kindNotice(kinds: readonly KindLeft[], kindId: string): string | null {
+  if (kindId === '') return null;
   const picked = kinds.find((k) => k.kindId === kindId);
-  return picked && picked.left <= 0 ? kindFilledNotice(picked.count, picked.kind) : null;
+  if (!picked) return KIND_NOT_ON_LIST_HINT;
+  return picked.left <= 0 ? kindFilledNotice(picked.count, picked.kind) : null;
 }
 /** Who else is on this item ("Deepak Rao is also on item 8") and everyone else tagging the parcel (S12). */
 export function presenceLines(others: readonly LivePresenceOther[], pieceId: string | null, itemNo: number) {
@@ -185,10 +255,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const [huid, setHuid] = useState(editing?.huid ?? '');
   const [huidError, setHuidError] = useState<string | null>(null);
   const [purityId, setPurityId] = useState(editing?.purityId ?? '');
-  const [styleId, setStyleId] = useState(editing?.styleId ?? '');
-  const [collection, setCollection] = useState(editing?.collection ?? '');
+  // Style, collection and description are no longer asked on the tag form; a re-tag keeps what was saved.
+  const styleId = editing?.styleId ?? '';
+  const collection = editing?.collection ?? '';
   const [size, setSize] = useState(editing?.size ?? '');
-  const [note, setNote] = useState(editing?.note ?? '');
+  const note = editing?.note ?? '';
   const [trayNo, setTrayNo] = useState(editing?.trayNo ? String(editing.trayNo) : '');
   const [photos, setPhotos] = useState<TagPhoto[]>(editing?.photoFileIds.map((id) => ({ id, name: id })) ?? []);
   const [uploading, setUploading] = useState(false);
@@ -205,6 +276,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   // The stone slip: one box per stone type, keyed by the type's code. A re-tag starts from what was saved.
   const [slip, setSlip] = useState<Record<string, string>>(() => Object.fromEntries((editing?.stones ?? []).map((s) => [s.typeId, s.weightG])));
   const [wax, setWax] = useState(editing?.waxG ?? '');
+  const categories = useQuery(referenceQuery('categories')).data?.entries ?? [];
   const styles = useQuery(referenceQuery('styles')).data?.entries ?? [];
   const styleName = styles.find((e) => e.id === styleId)?.name;
   const subTypeName = useQuery(subTypeQuery()).data?.entries.find((e) => e.id === subTypeId)?.name;
@@ -221,7 +293,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const action = editing ? update : save;
   const gold = pureGold([{ gross, stone: stoneShown }]);
   const filled = kindNotice(kinds, kindId);
-  const limitTo = kinds.filter((k) => k.left > 0 || k.kindId === kindId).map((k) => ({ id: k.kindId, remaining: Math.max(0, k.left) }));
+  const listed = kinds.map((k) => ({ id: k.kindId, remaining: Math.max(0, k.left) }));
   const pieceId = editing ? editing.tagNo : reservedTagNo;
   const presence = presenceLines(others, pieceId, itemNo);
   const trays = parcel.weighings.length > 1 ? parcel.weighings : [];
@@ -230,8 +302,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
     if (!list || list.length === 0) return;
     setUploadError(null);
     setUploading(true);
-    const out = await uploadInOrder(Array.from(list, (file) => ({ file, name: file.name })));
-    setPhotos((ps) => [...ps, ...out.added]);
+    const files = Array.from(list, (file) => ({ file, name: file.name }));
+    const out = await uploadInOrder(files);
+    // Uploads go in order and stop at the first refusal, so added[i] is files[i].
+    const withPreview = out.added.map((p, i) => ({ ...p, previewUrl: URL.createObjectURL(files[i].file) }));
+    setPhotos((ps) => [...ps, ...withPreview]);
     setUploadError(out.error);
     setUploading(false);
   };
@@ -246,8 +321,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
       tagNo: tagNo.trim(),
       kindId,
       ...(subTypeId ? { subTypeId } : {}),
-      // The tag takes the kind's name; a re-tag of the same kind keeps the name it was saved with.
-      name: (editing && editing.kindId === kindId ? editing.name : '') || picked?.kind || '',
+      // The tag takes the kind's name (the list's own wording when the parcel lists it); a re-tag of the same kind keeps the name it was saved with.
+      name: (editing && editing.kindId === kindId ? editing.name : '') || picked?.kind || categories.find((c) => c.id === kindId)?.name || '',
       ...(huid.trim() ? { huid: huid.trim().toUpperCase() } : {}),
       ...(purityId ? { purityId } : {}),
       ...(styleId ? { styleId } : {}),
@@ -283,18 +358,21 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
         <aside className="space-y-4">
           <Card>
             <SectionLabel className="mb-2">This parcel</SectionLabel>
-            <p className="font-mono text-[15px] font-semibold text-ink">{parcel.id}</p>
-            <p className="text-sm text-ink-2">{parcel.karigar.name}</p>
-            <p className="mt-3 text-[26px] font-semibold text-ink">
-              {tagged} of {expected}
+            <p className="text-sm text-ink-2">
+              <span className="font-mono text-[15px] font-semibold text-ink">{parcel.id}</span> · {parcel.karigar.name}
             </p>
-            <p className="text-sm text-ink-3">items tagged so far</p>
-            <p className="mt-1 font-mono text-sm text-ink-2 tabular">pure gold so far {parcel.netSoFarG} g</p>
+            <p className="mt-3 text-[26px] font-semibold leading-tight text-ink">
+              {tagged} of {expected} <span className="text-sm font-normal text-ink-3">items tagged so far</span>
+            </p>
+            <p className="mt-1 flex justify-between text-sm text-ink-3">
+              pure gold so far <span className="font-mono text-ink-2 tabular">{parcel.netSoFarG} g</span>
+            </p>
             <div className="mt-3 h-1.5 rounded-full bg-closed-soft" role="progressbar" aria-valuemin={0} aria-valuemax={expected} aria-valuenow={tagged}>
               <div className="h-1.5 rounded-full bg-gold" style={{ width: `${expected ? (tagged / expected) * 100 : 0}%` }} />
             </div>
             {presence.onParcel.length > 0 && <p className="mt-3 text-sm text-ink-2">Also tagging: {presence.onParcel.join(', ')}</p>}
           </Card>
+          <TagWeightCard parcel={parcel} />
           <Card>
             <SectionLabel className="mb-2">Still to tag</SectionLabel>
             {stillToTag(parcel).length === 0 ? (
@@ -370,17 +448,29 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
             <fieldset disabled={frozen !== null} className="space-y-5">
               <Card>
                 <SectionLabel className="mb-3">What it is</SectionLabel>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <div>
-                    <CategoryPicker label="Kind of item" value={kindId} onChange={pickKind} limitTo={limitTo} />
-                    {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
-                    <div className="mt-3 empty:hidden">
-                      <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
-                    </div>
+                    <CategoryPicker
+                      label="Kind of item"
+                      value={kindId}
+                      onChange={pickKind}
+                      listed={listed}
+                      listedLabel="On this parcel"
+                      otherLabel="Other kinds"
+                    />
+                    {filled ? (
+                      <p className="mt-1 text-[13px] font-semibold text-wait">{filled}</p>
+                    ) : (
+                      <p className="mt-1 text-[13px] text-ink-3">Kinds on this parcel's list come first. Any other kind can be picked.</p>
+                    )}
                   </div>
-                  <Field label="New tag number" hint="Suggested. Change it if the tag on the piece differs.">
-                    <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} className="font-mono" />
+                  <Field label="New tag number" hint={editing ? 'The tag on this piece.' : 'Given by the system. Write this on the tag.'}>
+                    <Input value={tagNo} readOnly aria-readonly="true" tabIndex={-1} className="cursor-default bg-paper font-mono" />
                   </Field>
+                  <div className="empty:hidden">
+                    <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
+                  </div>
+                  <PurityPicker label="Purity" value={purityId} onChange={setPurityId} />
                   <Field label="Hallmark HUID" error={huidError ?? undefined}>
                     <Input
                       value={huid}
@@ -392,11 +482,6 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                       placeholder="From the hallmark"
                       className="font-mono"
                     />
-                  </Field>
-                  <PurityPicker label="Purity" value={purityId} onChange={setPurityId} />
-                  <StylePicker label="Style" value={styleId} onChange={setStyleId} />
-                  <Field label="Collection">
-                    <Input value={collection} maxLength={80} onChange={(e) => setCollection(e.target.value)} />
                   </Field>
                   <Field label="Size">
                     <Input value={size} maxLength={40} onChange={(e) => setSize(e.target.value)} placeholder="28 inches" />
@@ -414,39 +499,8 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     </Field>
                   )}
                 </div>
-                <Field label="Description" hint="Shown on the piece in Stock." className="mt-4">
-                  <Textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Chettinad finish, red and green stones, adjustable dori" />
-                </Field>
-                <p className="mb-2 mt-4 text-sm font-semibold text-ink-2">Photos · {photos.length} added</p>
-                {photos.length > 0 && (
-                  <ul className="mb-2 space-y-1 text-sm text-ink-2">
-                    {photos.map((p, i) => (
-                      <li key={p.id} className="flex items-center gap-2">
-                        <span>
-                          {i + 1}. {p.name}
-                        </span>
-                        <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))} className="text-ink-3">
-                          <X size={14} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-semibold text-ink">
-                  <ImagePlus size={16} />
-                  {uploading ? 'Uploading…' : photos.length === 0 ? 'Photo' : 'Add more angles'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    className="sr-only"
-                    disabled={uploading}
-                    onChange={(e) => {
-                      void addPhotos(e.target.files);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
+                <p className="mb-2 mt-5 text-sm font-semibold text-ink-2">Photos · {photos.length} added</p>
+                <TagPhotoGrid photos={photos} uploading={uploading} onRemove={(id) => setPhotos(photos.filter((x) => x.id !== id))} onPick={(files) => void addPhotos(files)} />
                 {uploadError && <p className="mt-2 text-[13px] font-semibold text-stop">{uploadError}</p>}
               </Card>
               <Card>
@@ -474,7 +528,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                 {useSlip && (
                   <div className="mt-4">
                     <p className="mb-2 text-sm font-semibold text-ink-2">Stones on this piece · grams, taken off the gross</p>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                       {visibleTypes(types, kundan).map((t) => (
                         <WeightField key={t.id} label={t.name} value={slip[t.id] ?? ''} onChange={(v) => setSlip((cur) => ({ ...cur, [t.id]: v }))} />
                       ))}
@@ -487,10 +541,12 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     </div>
                   </div>
                 )}
-                <div className="mt-5 rounded-xl bg-gold-soft p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this piece</p>
-                  <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
-                  {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
+                <div className="mt-5 flex items-center justify-between gap-4 rounded-xl bg-gold-soft px-4 py-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this piece</p>
+                    <p className={gold ? 'mt-1 font-mono text-sm text-ink-2 tabular' : 'mt-1 text-sm text-ink-2'}>{gold ? gold.formula : 'On the scale less the stones'}</p>
+                  </div>
+                  <p className="font-mono text-[22px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
                 </div>
                 <p className="mt-3 text-sm text-ink-3">This piece is drawn against the parcel total. It does not match until all {expected} are in.</p>
                 <div className="mt-4">

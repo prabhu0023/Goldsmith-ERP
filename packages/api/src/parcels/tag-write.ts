@@ -7,7 +7,9 @@
  *   2. the piece's own fields (checkTagInput, integer units) and its scale (registered, active);
  *   3. kind, purity and style are active list entries (a retired one the piece holds stays valid,
  *      and so does a retired kind the parcel's manifest lists);
- *   4. the kind is on the manifest and has room left (the re-tagged piece itself not counted);
+ *   4. a new tag has room left under the manifest's total item count (a re-tag is already counted).
+ *      The kind is not limited: any active category may be tagged, on the list or not, and past its
+ *      own listed count. A kind difference is shown at the match and never refuses a tag;
  *   5. the tag number and the HUID are on no other piece (EP-15-S7, S8);
  *   6. the tray, when the parcel was weighed in trays, is one of its weighings.
  *
@@ -16,12 +18,11 @@
 import {
   checkTagInput,
   DomainError,
-  kindFullMessage,
-  kindNotOnListMessage,
   normaliseTagNumber,
   notInParcelMessage,
   type OperationArgs,
   PARCEL_MESSAGES,
+  parcelFullMessage,
   PROBLEM_MESSAGES,
   REFERENCE_MESSAGES,
 } from '@goldsmith/shared';
@@ -177,23 +178,17 @@ export async function checkTag(tx: Tx, ctx: OperationCtx, parcel: LockedParcel, 
     { purityId: input.purityId, styleId: input.styleId },
     { purityId: existing?.purity_id, styleId: existing?.style_id },
   );
-  // The kind's room on the manifest, counted under the parcel lock (S5 AC3, AC4).
-  const { rows: kindRows } = await tx.client.query<{ name: string; listed: number | null; kind: string | null; tagged: number }>(
+  // The total on the manifest caps the tags, counted under the parcel lock (S5 AC3, AC4). A re-tag is one of them already.
+  if (existing === null && counts.tagged >= counts.expected) throw new DomainError(parcelFullMessage(counts.expected));
+  // The kind is the manifest's own label when the parcel lists it, else the category's name.
+  const { rows: kindRows } = await tx.client.query<{ name: string; kind: string | null }>(
     `select c.name,
-            (select sum(r.item_count) from parcel_manifest_rows r
-              where r.shop_id = c.shop_id and r.parcel_id = $3 and r.category_id = c.id)::int as listed,
             (select r.kind from parcel_manifest_rows r
-              where r.shop_id = c.shop_id and r.parcel_id = $3 and r.category_id = c.id order by r.position limit 1) as kind,
-            (select count(*) from pieces p
-              where p.shop_id = c.shop_id and p.parcel_id = $3 and p.category_id = c.id
-                and ($4::uuid is null or p.id <> $4::uuid))::int as tagged
+              where r.shop_id = c.shop_id and r.parcel_id = $3 and r.category_id = c.id order by r.position limit 1) as kind
        from categories c where c.shop_id = $1 and c.id = $2`,
-    [shopId, categoryId, parcel.id, existing?.id ?? null],
+    [shopId, categoryId, parcel.id],
   );
-  const kindRow = kindRows[0];
-  if (kindRow.listed === null) throw new DomainError(kindNotOnListMessage(kindRow.name));
-  const kind = kindRow.kind ?? kindRow.name;
-  if (kindRow.tagged >= kindRow.listed) throw new DomainError(kindFullMessage(kindRow.listed, kind));
+  const kind = kindRows[0].kind ?? kindRows[0].name;
   const tagNo = await assertTagNumberFree(tx, ctx.shop, input.tagNo, existing?.id);
   const huid = await assertHuidFree(tx, ctx.shop, input.huid, existing?.tag_no);
   // A parcel weighed in trays names the tray each piece came from; a single reading has none.

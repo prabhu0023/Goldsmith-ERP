@@ -7,6 +7,7 @@
 import { OPERATION_AUDIT_KINDS } from '@goldsmith/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
+import { addEntry } from '../reference/reference-test-helpers.js';
 import { addDraftPiece, KINDS, newParcelShop, type ParcelShop, weighedParcel } from '../parcels/parcel-test-helpers.js';
 import { type Harness, SERVER_NOW, startHarness } from '../support/api-harness.js';
 import { outboxOf, PARCEL, pendant, pieceStatuses, seedTags, storedParcel } from './match-gate-helpers.js';
@@ -83,6 +84,25 @@ describeDb('EP-23-S2 the verdict on every tag save', () => {
     });
   });
 
+  it('S2 rule: a kind that differs from the list does not stop the parcel or change the weight match, and the read shows both kinds', async () => {
+    const s = await newParcelShop(h);
+    const parcelId = await weighedParcel(h, s);
+    await seedTags(h, s, parcelId);
+    await addEntry(h.pool, s.shop, 'categories', { code: 'CAT-005', name: 'Nakas' });
+    // The 12th is a kind the list does not name, weighed to make the parcel exact.
+    const res = await h.call('saveTag', { ...pendant(0), kindId: 'CAT-005', name: 'Nakas' }, { session: s.staff });
+    expect(res, JSON.stringify(res.body)).toEqual({ status: 200, body: { ok: true, id: 'TAG-9112' } });
+    expect(await storedParcel(h, s)).toMatchObject({ status: 'open', verdict: 'exact', gap_net_units: 0, stopped_at: null });
+    expect(await outboxOf(h, s, 'parcel.stopped')).toEqual([]);
+    expect(await read(s)).toMatchObject({ verdict: 'exact', status: 'open', tagged: 12 });
+    const parcel = (await h.call('readParcel', { parcelId: PARCEL }, { session: s.staff })).body.parcel as {
+      manifest: Array<{ kindId: string; kind: string; count: number }>;
+      pieces: Array<{ kindId: string; kind: string }>;
+    };
+    expect(parcel.manifest.find((m) => m.kindId === KINDS.pendant.code)).toMatchObject({ count: 1 });
+    expect(parcel.pieces.find((p) => p.kindId === 'CAT-005')).toMatchObject({ kind: 'Nakas' });
+    expect(parcel.pieces.filter((p) => p.kindId === KINDS.pendant.code)).toHaveLength(0);
+  });
   it('S2 AC3: tags of 485.4996 g against 485.5000 g are −4/0/−4, last digit, and the parcel stays open', async () => {
     const { s } = await twelfth(-4);
     expect(await storedParcel(h, s)).toMatchObject({ status: 'open', verdict: 'last_digit', gap_gross_units: -4, gap_stone_units: 0, gap_net_units: -4 });

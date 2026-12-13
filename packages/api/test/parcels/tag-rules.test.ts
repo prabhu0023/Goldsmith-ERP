@@ -17,8 +17,10 @@ import {
   KINDS,
   type ParcelShop,
   newParcelShop,
+  pieceVersion,
   refused,
   saveTag,
+  TAG_9108,
   weighedParcel,
 } from './parcel-test-helpers.js';
 describeDb('EP-21-S5 the tagging rules on the server', () => {
@@ -50,39 +52,61 @@ describeDb('EP-21-S5 the tagging rules on the server', () => {
     expect(await pieces(s)).toBe(1);
     expect(await tagSaves(s)).toBe(0);
   });
-  it('S5 AC3: a fifth Polki Kada · pair is refused with the count sentence, and a kind not on the list with its sentence (epic AC4)', async () => {
+  it('S5 AC3: a fifth Polki Kada · pair and a kind not on the list are accepted, a tag past the list total is refused (epic AC4)', async () => {
     const s = await newParcelShop(h);
     const parcelId = await weighedParcel(h, s);
     await addDraftPieces(h, s, parcelId, [KINDS.kada.code, KINDS.kada.code, KINDS.kada.code, KINDS.kada.code]);
-    expect(await saveTag(h, s, { kindId: KINDS.kada.code, name: 'Polki Kada' })).toMatchObject(
-      refused('All 4 Polki Kada · pair on the list are already tagged.'),
-    );
+    // The fifth Polki Kada is over its own listed count of 4: no longer refused.
+    expect((await saveTag(h, s, { tagNo: 'TAG-9201', kindId: KINDS.kada.code, name: 'Polki Kada' })).status).toBe(200);
+    // A kind the list does not name is accepted too, under the category's own name.
     await addEntry(h.pool, s.shop, 'categories', { code: 'CAT-005', name: 'Gold Bangle' });
-    expect(await saveTag(h, s, { kindId: 'CAT-005', name: 'Bangle' })).toMatchObject(refused("Gold Bangle is not on this parcel's list."));
-    expect(await pieces(s)).toBe(4);
+    expect(await saveTag(h, s, { tagNo: 'TAG-9202', kindId: 'CAT-005', name: 'Bangle' })).toEqual({ status: 200, body: { ok: true, id: 'TAG-9202' } });
+    const { rows } = await h.pool.query<{ kind: string }>(`select kind from pieces where shop_id = $1 and tag_no = 'TAG-9202'`, [s.shop.shopId]);
+    expect(rows[0].kind).toBe('Gold Bangle');
+    expect(await pieces(s)).toBe(6);
     // The other kinds still have room.
-    expect((await saveTag(h, s)).status).toBe(200);
+    expect((await saveTag(h, s, { tagNo: 'TAG-9203' })).status).toBe(200);
   });
-  it('S5 AC4: with 3 of 4 Kundan Choker tagged, two saves at once give one success and one count refusal', async () => {
+  it('S5 AC3: the list total of 12 still caps the tags, whatever the kinds: the 13th is refused and stores nothing', async () => {
+    const s = await newParcelShop(h);
+    const parcelId = await weighedParcel(h, s);
+    await addEntry(h.pool, s.shop, 'categories', { code: 'CAT-005', name: 'Gold Bangle' });
+    await addDraftPieces(h, s, parcelId, Array<string>(12).fill('CAT-005'));
+    const extra = await saveTag(h, s, { tagNo: 'TAG-9302', kindId: KINDS.haram.code });
+    expect(extra).toMatchObject(refused("All 12 items on this parcel's list are already tagged."));
+    expect(await pieces(s)).toBe(12);
+    expect(await tagSaves(s)).toBe(0);
+  });
+  it('S5 AC3: a re-tag changes a piece to any active kind, also when every listed item is tagged', async () => {
+    const s = await newParcelShop(h);
+    const parcelId = await weighedParcel(h, s);
+    await addEntry(h.pool, s.shop, 'categories', { code: 'CAT-005', name: 'Gold Bangle' });
+    await addDraftPieces(h, s, parcelId, Array<string>(12).fill(KINDS.choker.code));
+    const version = await pieceVersion(h, s, 'TAG-9101');
+    const res = await h.call('updateTag', { ...TAG_9108, tagNo: 'TAG-9101', kindId: 'CAT-005', name: 'Bangle', version }, { session: s.staff });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { rows } = await h.pool.query<{ kind: string }>(`select kind from pieces where shop_id = $1 and tag_no = 'TAG-9101'`, [s.shop.shopId]);
+    expect(rows[0].kind).toBe('Gold Bangle');
+    expect(await pieces(s)).toBe(12);
+  });
+  it('S5 AC4: with 7 of 8 tagged, two saves at once give one success and one refusal at the list total', async () => {
     const s = await newParcelShop(h);
     const manifest = [
       { kindId: KINDS.choker.code, count: 4 },
       { kindId: KINDS.haram.code, count: 4 },
     ];
     const parcelId = await weighedParcel(h, s, 'BATCH-2026-044', { manifest });
-    await addDraftPieces(h, s, parcelId, [KINDS.choker.code, KINDS.choker.code, KINDS.choker.code]);
-    const choker = { kindId: KINDS.choker.code, name: 'Kundan Choker' };
+    await addDraftPieces(h, s, parcelId, [...Array<string>(4).fill(KINDS.choker.code), ...Array<string>(3).fill(KINDS.haram.code)]);
+    // 7 × 40.0000 g (3.0000 g stones) and the one more tag of 205.5000 g (17.2000 g) make the parcel exact, so it stays open.
+    await h.pool.query('update pieces set gross_units = 400000, stone_units = 30000, scale_id = $2 where parcel_id = $1', [parcelId, s.scaleIds['SC-BENCH']]);
+    const choker = { kindId: KINDS.choker.code, name: 'Kundan Choker', grossG: '205.5000', stoneG: '17.2000' };
     const results = await releaseTogether([
       () => saveTag(h, s, { ...choker, tagNo: 'TAG-9201' }),
       () => saveTag(h, s, { ...choker, tagNo: 'TAG-9202' }, s.owner),
     ]);
     const { losers } = expectExactlyOne(results);
-    expect(losers).toEqual([refused('All 4 Kundan Choker on the list are already tagged.')]);
-    const { rows } = await h.pool.query<{ n: number }>(
-      `select count(*)::int as n from pieces p join categories c on c.id = p.category_id where p.parcel_id = $1 and c.code = $2`,
-      [parcelId, KINDS.choker.code],
-    );
-    expect(rows[0].n).toBe(4);
+    expect(losers).toEqual([refused("All 8 items on this parcel's list are already tagged.")]);
+    expect(await pieces(s)).toBe(8);
     expect(await tagSaves(s)).toBe(1);
   });
   it('S5 concurrency: same tag number, saved twice at once on one parcel or on two, gives one success and the tag sentence', async () => {

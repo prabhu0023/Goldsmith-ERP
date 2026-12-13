@@ -26,9 +26,9 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-18](stories/EP-18-stories.md) | 12 | 12 | 0 | 0 | 0 | 0 |
 | [EP-19](stories/EP-19-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
 | [EP-20](stories/EP-20-stories.md) | 15 | 6 | 5 | 2 | 2 | 0 |
-| [EP-21](stories/EP-21-stories.md) | 14 | 9 | 5 | 0 | 0 | 0 |
+| [EP-21](stories/EP-21-stories.md) | 16 | 11 | 5 | 0 | 0 | 0 |
 | [EP-22](stories/EP-22-stories.md) | 11 | 10 | 1 | 0 | 0 | 0 |
-| [EP-23](stories/EP-23-stories.md) | 14 | 11 | 2 | 1 | 0 | 0 |
+| [EP-23](stories/EP-23-stories.md) | 16 | 13 | 2 | 1 | 0 | 0 |
 | [EP-24](stories/EP-24-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-25](stories/EP-25-stories.md) | 14 | 14 | 0 | 0 | 0 | 0 |
 | [EP-26](stories/EP-26-stories.md) | 14 | 12 | 2 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Values: Done means the acceptance criteria are met on `main`. Partial means the 
 | [EP-43](stories/EP-43-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-44](stories/EP-44-stories.md) | 12 | 0 | 0 | 0 | 0 | 12 |
 | [EP-45](stories/EP-45-stories.md) | 9 | 0 | 0 | 9 | 0 | 0 |
-| Total | 589 | 387 | 101 | 54 | 8 | 39 |
+| Total | 593 | 391 | 101 | 54 | 8 | 39 |
 
 ## Partial stories
 

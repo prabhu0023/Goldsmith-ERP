@@ -27,8 +27,12 @@ export const parcelVerdict = z.object({
   verdict: z.enum(['incomplete', 'exact', 'last_digit', 'mismatch']),
   /** What the parcel weighed: the sum of its weighings. */
   said: weightTriple,
-  /** What the tags add up to. */
+  /** What the tags add up to: the pieces plus the tag weight (EP-23-S15). */
   tags: weightTriple,
+  /** The tagged pieces alone. */
+  pieces: weightTriple,
+  /** The parcel's tag weight; `entered` false counts as 0. */
+  tagWeight: z.object({ weightG: z.string(), text: z.string(), entered: z.boolean() }),
   /** Tags minus weighings (short is negative); null while incomplete. */
   gap: weightTriple.nullable(),
   gapUnits: z.object({ gross: z.number().int(), stone: z.number().int(), net: z.number().int() }).nullable(),
