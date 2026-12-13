@@ -52,18 +52,19 @@ describe('weigh the tags on their own (EP-21-S15)', () => {
     const weighed = parcel044({ pieces: [] });
     const { queries } = await parcelCache({ parcel: weighed });
     const html = renderAs('Rajesh Verma', 'staff', <AlreadyWeighed parcel={weighed} />, { queries });
-    expect(html).toContain('Weigh the tags');
-    expect(html).toContain('Cut the tags off and weigh them on their own.');
-    expect(html).toContain('Weight of the tags, in mg');
+    // Closed until Add is tapped: one line and a button, no form.
+    expect(html).toContain('Tags · weighed apart');
+    expect(html).toContain('Not entered · counted as 0');
+    expect(html).toContain('Add tag weight');
+    expect(html).not.toContain('Save the tag weight');
     expect(html).not.toContain('<option value="mg"');
-    expect(html).toContain('Save the tag weight');
     expect(html).toContain('Carry on with this parcel');
   });
   it('AC2: the card is on the tag page and the tagging controls stay enabled with no tag weight', async () => {
     const parcel = parcel044();
     const { queries } = await parcelCache({ parcel });
     const html = renderAs('Rajesh Verma', 'staff', <TagForm parcel={parcel} reservedTagNo="TAG-9108" others={[]} onSaved={() => {}} />, { queries });
-    expect(html).toContain('Weigh the tags');
+    expect(html).toContain('Tags · weighed apart');
     expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Save tag · go to item 9</);
     expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Save and stop here</);
   });
@@ -71,9 +72,8 @@ describe('weigh the tags on their own (EP-21-S15)', () => {
     const withTag = parcel044({ tagWeight: saved });
     const { queries } = await parcelCache({ parcel: withTag });
     const html = renderAs('Rajesh Verma', 'staff', <TagWeightCard parcel={withTag} />, { queries });
-    expect(html).toContain('Tag weight');
     expect(html).toContain('5 mg');
-    expect(html).toContain('weighed by Rajesh Verma');
+    expect(html).toContain('by Rajesh Verma');
     expect(html).toContain('>Change<');
     expect(html).not.toContain('Save the tag weight');
     const stopped = renderAs('Rajesh Verma', 'staff', <TagWeightCard parcel={{ ...withTag, status: 'stopped' }} />, { queries });
@@ -81,7 +81,8 @@ describe('weigh the tags on their own (EP-21-S15)', () => {
     expect(stopped).not.toContain('>Change<');
     expect(stopped).not.toContain('Save the tag weight');
     const none = renderAs('Rajesh Verma', 'staff', <TagWeightCard parcel={{ ...parcel044(), status: 'released' }} />, { queries });
-    expect(none).toContain('No tag weight was entered. Counted as 0.');
+    expect(none).toContain('Not entered · counted as 0');
+    expect(none).not.toContain('Add tag weight');
   });
   it('EP-23-S15: the breakdown adds the pieces and the tag weight; with none entered an open parcel says it counts as 0', () => {
     const entered = verdict044({

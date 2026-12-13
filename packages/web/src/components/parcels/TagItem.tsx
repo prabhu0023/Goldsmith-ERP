@@ -284,13 +284,15 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
         <aside className="space-y-4">
           <Card>
             <SectionLabel className="mb-2">This parcel</SectionLabel>
-            <p className="font-mono text-[15px] font-semibold text-ink">{parcel.id}</p>
-            <p className="text-sm text-ink-2">{parcel.karigar.name}</p>
-            <p className="mt-3 text-[26px] font-semibold text-ink">
-              {tagged} of {expected}
+            <p className="text-sm text-ink-2">
+              <span className="font-mono text-[15px] font-semibold text-ink">{parcel.id}</span> · {parcel.karigar.name}
             </p>
-            <p className="text-sm text-ink-3">items tagged so far</p>
-            <p className="mt-1 font-mono text-sm text-ink-2 tabular">pure gold so far {parcel.netSoFarG} g</p>
+            <p className="mt-3 text-[26px] font-semibold leading-tight text-ink">
+              {tagged} of {expected} <span className="text-sm font-normal text-ink-3">items tagged so far</span>
+            </p>
+            <p className="mt-1 flex justify-between text-sm text-ink-3">
+              pure gold so far <span className="font-mono text-ink-2 tabular">{parcel.netSoFarG} g</span>
+            </p>
             <div className="mt-3 h-1.5 rounded-full bg-closed-soft" role="progressbar" aria-valuemin={0} aria-valuemax={expected} aria-valuenow={tagged}>
               <div className="h-1.5 rounded-full bg-gold" style={{ width: `${expected ? (tagged / expected) * 100 : 0}%` }} />
             </div>
@@ -476,7 +478,7 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                 {useSlip && (
                   <div className="mt-4">
                     <p className="mb-2 text-sm font-semibold text-ink-2">Stones on this piece · grams, taken off the gross</p>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                       {visibleTypes(types, kundan).map((t) => (
                         <WeightField key={t.id} label={t.name} value={slip[t.id] ?? ''} onChange={(v) => setSlip((cur) => ({ ...cur, [t.id]: v }))} />
                       ))}
@@ -489,10 +491,12 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     </div>
                   </div>
                 )}
-                <div className="mt-5 rounded-xl bg-gold-soft p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this piece</p>
-                  <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
-                  {gold && <p className="font-mono text-sm text-ink-2 tabular">{gold.formula}</p>}
+                <div className="mt-5 flex items-center justify-between gap-4 rounded-xl bg-gold-soft px-4 py-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this piece</p>
+                    <p className={gold ? 'mt-1 font-mono text-sm text-ink-2 tabular' : 'mt-1 text-sm text-ink-2'}>{gold ? gold.formula : 'On the scale less the stones'}</p>
+                  </div>
+                  <p className="font-mono text-[22px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>
                 </div>
                 <p className="mt-3 text-sm text-ink-3">This piece is drawn against the parcel total. It does not match until all {expected} are in.</p>
                 <div className="mt-4">

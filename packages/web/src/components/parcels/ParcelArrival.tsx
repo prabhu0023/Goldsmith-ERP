@@ -141,7 +141,7 @@ export function AlreadyWeighed({ parcel }: { parcel: ParcelDetail }) {
           {parcel.pieces.length === 0 && parcel.status === 'open' && <AddTray parcel={parcel} />}
           <TagWeightCard parcel={parcel} />
         </div>
-        <Card>
+        <Card className="lg:self-start">
           <Button variant="primary" onClick={() => go(next, { parcelId: parcel.id })}>
             Carry on with this parcel
           </Button>
@@ -171,14 +171,15 @@ function AddTray({ parcel }: { parcel: ParcelDetail }) {
     <Card>
       <SectionLabel className="mb-3">Add Tray {trayNo} · before tagging starts</SectionLabel>
       <ScalePicker value={row.scaleId} onChange={(scaleId) => setRow({ ...row, scaleId })} label="Which scale is this tray on?" />
-      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+      <div className="mt-3 grid items-start gap-4 sm:grid-cols-2">
         <WeightField
-          label="Everything on this tray together"
+          label="Everything"
+          hint="All on this tray together"
           value={row.gross}
           onChange={(gross) => setRow({ ...row, gross })}
           warning={scale ? capacityWarning(scale, row.gross) : null}
         />
-        <WeightField label="Of that, the stones, pearls, lac. Anything not gold" value={row.stone} onChange={(stone) => setRow({ ...row, stone })} />
+        <WeightField label="Stones & non-gold" hint="Stones, pearls, lac" value={row.stone} onChange={(stone) => setRow({ ...row, stone })} />
       </div>
       <div className="mt-4 space-y-2">
         <ActionError refusal={add.refusal} maybeNotSaved={add.maybeNotSaved} onRetry={() => void add.retry()} busy={add.busy} />
