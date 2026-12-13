@@ -48,14 +48,14 @@ describe('weigh the tags on their own (EP-21-S15)', () => {
     expect(r).toMatchObject({ ok: false, message: 'Enter the weight of the tags.' });
     expect(record.getSnapshot().refusal?.message).toBe('Enter the weight of the tags.');
   });
-  it('AC2: the card is on the weighed-parcel screen, with mg first, and offers the other units', async () => {
+  it('AC2: the card is on the weighed-parcel screen, and the weight is always in mg', async () => {
     const weighed = parcel044({ pieces: [] });
     const { queries } = await parcelCache({ parcel: weighed });
     const html = renderAs('Rajesh Verma', 'staff', <AlreadyWeighed parcel={weighed} />, { queries });
     expect(html).toContain('Weigh the tags');
     expect(html).toContain('Cut the tags off and weigh them on their own.');
-    expect(html).toMatch(/<option value="mg" selected="">Milligrams \(mg\)<\/option>/);
-    for (const label of ['Grams (g)', 'Carats (ct)', 'Kilograms (kg)']) expect(html).toContain(label);
+    expect(html).toContain('Weight of the tags, in mg');
+    expect(html).not.toContain('<option value="mg"');
     expect(html).toContain('Save the tag weight');
     expect(html).toContain('Carry on with this parcel');
   });
