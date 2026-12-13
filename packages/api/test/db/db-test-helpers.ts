@@ -57,10 +57,25 @@ export async function createTempDatabase(): Promise<{ url: string; drop(): Promi
   };
 }
 
-/** Insert a shop (its "Main shop" location is created by a trigger) and return both ids. */
-export async function newShop(client: Queryable, name = 'Test shop'): Promise<{ shopId: string; locationId: string }> {
+/**
+ * Insert a shop (its "Main shop" location and settings row are created by triggers) and return
+ * both ids. A test shop has the metal pool switched on, so the pool tests exercise the ledger;
+ * pass `metalPool: false` for the shipped default (off, migration 20261209T1158).
+ */
+export async function newShop(
+  client: Queryable,
+  name = 'Test shop',
+  options: { metalPool?: boolean } = {},
+): Promise<{ shopId: string; locationId: string }> {
   const shop = await client.query<{ id: string }>('insert into shops (name) values ($1) returning id', [name]);
   const shopId = shop.rows[0].id;
+  // Schema tests run on a database migrated part of the way; the column exists from 20261209T1158.
+  const column = await client.query(
+    `select 1 from information_schema.columns where table_schema = 'public' and table_name = 'settings' and column_name = 'metal_pool_enabled'`,
+  );
+  if (column.rows.length > 0) {
+    await client.query('update settings set metal_pool_enabled = $2 where shop_id = $1', [shopId, options.metalPool ?? true]);
+  }
   const loc = await client.query<{ id: string }>('select id from locations where shop_id = $1', [shopId]);
   return { shopId, locationId: loc.rows[0].id };
 }

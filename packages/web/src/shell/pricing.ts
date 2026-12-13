@@ -13,6 +13,18 @@ const nothing = () => {};
  * "Setting changed" event refetches the settings, so the sockets fill or collapse on their own.
  */
 export function usePricingEnabled(): boolean {
+  return useSettingsFlag('pricingEnabled');
+}
+
+/**
+ * Whether the shop uses the metal pool: `metalPoolEnabled` from Read Settings. False under the
+ * same conditions as pricing, so the pool screens, tiles and lines stay hidden rather than flash.
+ */
+export function useMetalPoolEnabled(): boolean {
+  return useSettingsFlag('metalPoolEnabled');
+}
+
+function useSettingsFlag(key: 'pricingEnabled' | 'metalPoolEnabled'): boolean {
   const client = useOptionalQuery()?.client ?? null;
   const session = useOptionalSession();
   const reads = client !== null && session !== null && session.role !== 'karigar' && session.can('readSettings');
@@ -22,5 +34,5 @@ export function usePricingEnabled(): boolean {
   );
   const getSnapshot = () => (reads && client ? client.getSnapshot(settingsQuery) : NO_SNAPSHOT);
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  return snapshot?.data?.settings.pricingEnabled === true;
+  return snapshot?.data?.settings[key] === true;
 }

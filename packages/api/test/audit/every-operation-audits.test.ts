@@ -200,7 +200,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async unlinkLeadLine(h) {
     const leadId = await addLead(h.pool, h.shop, { code: 'LD-2026-651', state: 'converted', arrivedAt: '2026-11-21T09:00:00Z' });
     const pieceId = await addPiece(h.pool, h.shop, 'TAG-8842');
-    await insertScoped(h.pool, h.shop, 'lead_items', {
+    const line = await insertScoped<{ id: string }>(h.pool, h.shop, 'lead_items', {
       lead_id: leadId,
       position: 0,
       name: 'Kundan Choker',
@@ -209,6 +209,7 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
       route_piece_id: pieceId,
       routed_at: new Date('2026-11-21T10:00:00Z'),
     });
+    await insertScoped(h.pool, h.shop, 'lead_item_pieces', { lead_item_id: line.id, piece_id: pieceId, position: 0 });
     return () => h.call('unlinkLeadLine', { leadId: 'LD-2026-651', lineNo: 0 }, { session: h.session });
   },
   async retryJobRun(h) {
@@ -497,6 +498,18 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
   async updateReferenceEntry(h) {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-605', name: 'Audit Kada 605' });
     return () => h.asOwner('updateReferenceEntry', { list: 'categories', entryId: 'CAT-605', version: 1, name: 'Audit Kada pair 605' });
+  },
+  async createSubType(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-606', name: 'Audit Nakas 606' });
+    return () => h.asOwner('createSubType', { categoryId: 'CAT-606', name: 'Audit Light 606' });
+  },
+  async updateSubType(h) {
+    const categoryId = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-607', name: 'Audit Nakas 607' });
+    await h.pool.query(
+      `insert into category_sub_types (shop_id, category_id, code, name, sort_order) values ($1, $2, 'SUB-607', 'Audit Light 607', 1)`,
+      [h.shop.shopId, categoryId],
+    );
+    return () => h.asOwner('updateSubType', { subTypeId: 'SUB-607', version: 1, name: 'Audit Exclusive 607' });
   },
   async createDesign(h) {
     await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-601', name: 'Audit Haram 601' });

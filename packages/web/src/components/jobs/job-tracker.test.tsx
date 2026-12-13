@@ -6,7 +6,7 @@ import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { acceptJob, cancelJob, handOverJob, jobTrackerQuery } from './job-queries';
-import { cardKarigarLine, JobTracker } from './JobTracker';
+import { cardKarigarLine, isOpenJob, JobTracker } from './JobTracker';
 const card = (id: string, status: string, over: Record<string, unknown> = {}) => ({
   id,
   title: 'Chettinad long haram',
@@ -17,6 +17,7 @@ const card = (id: string, status: string, over: Record<string, unknown> = {}) =>
   overdueDays: 0,
   stopped: false,
   version: 1,
+  leadId: null,
   ...over,
 });
 const mahesh = card('MO-2026-111', 'on_bench', { karigar: { id: 'KG-03', name: 'Mahesh Soni' }, overdueDays: 3, agreedDate: '2026-11-14' });
@@ -49,6 +50,21 @@ const laneCodes = (html: string, label: string): string[] => {
   const m = new RegExp(`<section aria-label="${label}">(.*?)</section>`).exec(html);
   return m ? [...m[1].matchAll(/MO-2026-\d+/g)].map((x) => x[0]) : [];
 };
+describe('job tracker and its lead', () => {
+  it('a job made from a lead names the lead on its card; a job without one does not', async () => {
+    const answer = ok({ ...seven, lanes: { ...seven.lanes, sent: [card('MO-2026-113', 'sent', { leadId: 'LD-2026-208' }), card('MO-2026-114', 'sent')] }, overdue: [] });
+    const { queries } = await cacheWith(answer);
+    const html = renderAs('Rajesh Verma', 'staff', <JobTracker />, { queries });
+    expect(html).toContain('From lead');
+    expect(html).toContain('LD-2026-208');
+    expect(html.match(/From lead/g)).toHaveLength(1);
+  });
+  it('knows whether a job from a lead is still open, so a handed-over job gets a notice and not an empty screen', () => {
+    expect(isOpenJob(seven, 'MO-2026-113')).toBe(true);
+    expect(isOpenJob(seven, 'MO-2026-111')).toBe(true);
+    expect(isOpenJob(seven, 'MO-2026-999')).toBe(false);
+  });
+});
 describe('job tracker (EP-19-S8)', () => {
   it('AC1: each job is in the lane of its status, and the Overdue lane lists the late ones worst first', async () => {
     const { queries } = await cacheWith(ok(seven));

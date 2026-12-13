@@ -10,10 +10,13 @@
  * store the stock-out; move the pieces to billed through updatePieceState (EP-22, which also voids
  * the open edit proposals of the pieces, EP-25-S11: S8); add to the seller's sale count; write the stock_out audit entry.
  */
-import { checkPieceTransition, type contract, DomainError, type PieceState } from '@goldsmith/shared';
+import { assertCanRoute, checkPieceTransition, type contract, DomainError, LEAD_ROUTE_MESSAGES, type PieceState } from '@goldsmith/shared';
 import { appendAudit } from '../audit/audit-writer.js';
 import { nextCode } from '../db/codes.js';
 import { insertScoped } from '../db/shop-context.js';
+import { loadCustomerForUpdate } from '../customers/customer-store.js';
+import { loadLead } from '../leads/lead-store.js';
+import { settleLeadState } from '../leads/settle-lead-state.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { updatePieceState } from './update-piece-state.js';
@@ -38,6 +41,20 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
   if (reference === '') throw new DomainError(STOCK_OUT_MESSAGES.noReference);
   if (invoiceNo === '') throw new DomainError(STOCK_OUT_MESSAGES.noInvoice);
   const shopId = ctx.shop.shopId;
+  // A sale for a lead (EP-30): the lead row is locked first, then the pieces in tag order (the link's order).
+  const lead = input.leadId === undefined ? null : await loadLead(tx.client, ctx.shop, input.leadId, true);
+  if (lead) assertCanRoute(lead.state);
+  let customer: { id: string } | null = null;
+  if (input.customerId !== undefined) customer = await loadCustomerForUpdate(tx, ctx.shop, input.customerId);
+  else if (lead) {
+    const own = await tx.client.query<{ code: string }>(
+      `select c.code from leads l join customers c on c.shop_id = l.shop_id and c.id = l.customer_id and c.status = 'active'
+        where l.shop_id = $1 and l.id = $2`,
+      [shopId, lead.id],
+    );
+    if (!own.rows[0]) throw new DomainError(LEAD_ROUTE_MESSAGES.needCustomer);
+    customer = await loadCustomerForUpdate(tx, ctx.shop, own.rows[0].code);
+  }
   const sellerId = input.sellerId === undefined ? ctx.by.id : input.sellerId;
   if (!UUID.test(sellerId)) throw new DomainError(STOCK_OUT_MESSAGES.badSeller);
   const { rows: sellers } = await tx.client.query<{ id: string; name: string }>(
@@ -68,6 +85,26 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     if (!piece) throw new NotFoundError('Piece', tag);
     return piece;
   });
+  if (lead) {
+    const linked = await tx.client.query<{ piece_id: string }>(
+      `select lp.piece_id from lead_item_pieces lp join lead_items i on i.shop_id = lp.shop_id and i.id = lp.lead_item_id
+        where lp.shop_id = $1 and i.lead_id = $2 and lp.piece_id = any($3::uuid[])`,
+      [shopId, lead.id, pieces.map((p) => p.id)],
+    );
+    const onLead = new Set(linked.rows.map((r) => r.piece_id));
+    const stray = pieces.find((p) => !onLead.has(p.id));
+    if (stray) throw new DomainError(LEAD_ROUTE_MESSAGES.notLinkedToLead(stray.tag_no));
+    // A linked piece already sold through another stock-out is refused with its own sentence; one sold for this lead falls to "not in stock".
+    const other = await tx.client.query<{ tag_no: string }>(
+      `select p.tag_no from pieces p
+        where p.shop_id = $1 and p.id = any($2::uuid[]) and p.status = 'billed'
+          and not exists (select 1 from stock_out_pieces sp join stock_outs so on so.shop_id = sp.shop_id and so.id = sp.stock_out_id
+                           where sp.shop_id = p.shop_id and sp.piece_id = p.id and so.lead_id = $3)
+        order by p.tag_no`,
+      [shopId, pieces.map((p) => p.id), lead.id],
+    );
+    if (other.rows[0]) throw new DomainError(LEAD_ROUTE_MESSAGES.soldElsewhere(other.rows[0].tag_no));
+  }
   for (const piece of locked) {
     if (piece.status === 'draft' || piece.status === 'with_owner') {
       throw new DomainError(STOCK_OUT_MESSAGES.notInStock(piece.tag_no));
@@ -84,11 +121,24 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     billing_ref: reference,
     invoice_no: invoiceNo,
     at: ctx.at,
+    lead_id: lead?.id ?? null,
+    customer_id: customer?.id ?? null,
   });
   for (const [position, piece] of pieces.entries()) {
     await insertScoped(tx.client, ctx.shop, 'stock_out_pieces', { stock_out_id: header.id, piece_id: piece.id, position });
   }
   await updatePieceState(tx, ctx, { tagNos, to: 'billed', operation: 'stock_out', stockOutId: header.id });
+  if (customer) {
+    // The customer's purchase list (G13): one row per piece, after the rows it has.
+    await tx.client.query(
+      `insert into customer_history (shop_id, customer_id, position, tag_no, name, pure_units, on_at)
+       select $1, $2, (select coalesce(max(position) + 1, 0) from customer_history where shop_id = $1 and customer_id = $2) + (t.ord - 1),
+              p.tag_no, p.name, p.gross_units - p.stone_units, $4
+         from unnest($3::uuid[]) with ordinality as t(piece_id, ord)
+         join pieces p on p.shop_id = $1 and p.id = t.piece_id`,
+      [shopId, customer.id, pieces.map((p) => p.id), ctx.at],
+    );
+  }
   await tx.client.query(
     `insert into seller_sales_counts (shop_id, user_id, sales_count) values ($1, $2, $3)
      on conflict (shop_id, user_id) do update set sales_count = seller_sales_counts.sales_count + excluded.sales_count`,
@@ -106,5 +156,21 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     before: { pieces: tagNos.map((tagNo) => ({ tagNo, status: 'in_stock' })) },
     after: { stockOutId: code, pieces: tagNos.map((tagNo) => ({ tagNo, status: 'billed' })) },
   });
+  if (lead) {
+    const settled = await settleLeadState(tx, ctx, lead);
+    await appendAudit(tx.client, {
+      shopId,
+      at: ctx.at,
+      actor: { kind: 'user', ...ctx.by },
+      kind: 'lead_sold_from_stock',
+      entityType: 'lead',
+      entityId: lead.code,
+      ref: code,
+      summary: `Lead ${lead.code}: ${tagNos.length === 1 ? '1 piece' : `${tagNos.length} pieces`} sold from stock (${code})`,
+      detail: JSON.stringify({ tags: tagNos }),
+      before: { state: settled.previous },
+      after: { state: settled.state, stockOutId: code, tags: tagNos },
+    });
+  }
   return { ok: true, id: code };
 };

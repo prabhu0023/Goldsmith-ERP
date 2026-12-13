@@ -22,6 +22,8 @@ export const referenceEntry = z.object({
   fineness: z.number().int().optional(),
   /** Inclusion types only. */
   unit: z.enum(['g', 'ct']).optional(),
+  /** Inclusion types only: the slip marks it with a circled K; the tag page shows it for Kundan pieces only. */
+  kundanOnly: z.boolean().optional(),
 });
 const version = z.number().int().min(1);
 /**

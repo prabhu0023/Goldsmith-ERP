@@ -28,6 +28,9 @@ const stockOutItem = z.object({
   invoiceNo: z.string(),
   pieceCount: z.number().int(),
   pureGoldG: z.string(),
+  /** The lead code and customer code of a sale made for a lead or a customer, else null. */
+  leadId: z.string().nullable().optional(),
+  customerId: z.string().nullable().optional(),
 });
 const stockOutRecord = z.object({
   id: z.string(),
@@ -38,6 +41,8 @@ const stockOutRecord = z.object({
   invoiceNo: z.string(),
   pieceCount: z.number().int(),
   pureGoldG: z.string(),
+  leadId: z.string().nullable().optional(),
+  customerId: z.string().nullable().optional(),
   pieces: z.array(
     z.object({
       tagNo: z.string(),
@@ -58,6 +63,10 @@ export const stockOutOperations = {
         sellerId: z.string().trim().min(1).max(64).optional(),
         reference: z.string().max(200),
         invoiceNo: z.string().max(200),
+        /** A sale for a lead: every tag must be linked to it (EP-30). */
+        leadId: z.string().trim().min(1).max(64).optional(),
+        /** The buyer; the lead's customer when left out. */
+        customerId: z.string().trim().min(1).max(64).optional(),
       })
       .strict(),
     result: createdResult,

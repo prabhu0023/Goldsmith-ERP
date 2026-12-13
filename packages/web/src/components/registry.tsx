@@ -31,6 +31,7 @@ import { EditPropose } from './stock/EditPropose';
 import { ScrapDecision } from './stock/ScrapDecision';
 import { ShowroomStock } from './stock/ShowroomStock';
 import { StockOut } from './stock/StockOut';
+import { PieceCategories } from './reference/PieceCategories';
 import { ScalesRules } from './settings/ScalesRules';
 import { SecurityLog } from './settings/SecurityLog';
 import { ShopSettings } from './settings/ShopSettings';
@@ -47,6 +48,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   security: SecurityLog,
   'shop-settings': ShopSettings,
   scales: ScalesRules,
+  'piece-categories': PieceCategories,
   'metal-pool': MetalPoolPage,
   leads: LeadInbox,
   'lead-create': LeadCreate,

@@ -150,6 +150,22 @@ describe('operation contract (EP-03-S1)', () => {
     expect(input.safeParse({}).success).toBe(false);
     expect(input.parse({ leadId: ' LD-2026-214 ', by: 'someone' })).toEqual({ leadId: 'LD-2026-214' });
   });
+
+  it('EP-30: stockOut takes an optional leadId and customerId and is still strict', () => {
+    const input = contract.stockOut.input;
+    const base = { tagNos: ['TAG-1'], reference: 'BB-1', invoiceNo: 'INV-1' };
+    expect(input.safeParse(base).success).toBe(true);
+    expect(input.parse({ ...base, leadId: ' LD-2026-1 ', customerId: 'CU-009' })).toMatchObject({ leadId: 'LD-2026-1', customerId: 'CU-009' });
+    expect(input.safeParse({ ...base, leadId: '' }).success).toBe(false);
+    expect(input.safeParse({ ...base, amount: 5 }).success).toBe(false);
+  });
+
+  it('EP-30: unlinkLeadLine takes an optional tagNo', () => {
+    const input = contract.unlinkLeadLine.input;
+    expect(input.safeParse({ leadId: 'LD-2026-1', lineNo: 0 }).success).toBe(true);
+    expect(input.parse({ leadId: 'LD-2026-1', lineNo: 0, tagNo: ' TAG-1 ' })).toMatchObject({ tagNo: 'TAG-1' });
+    expect(input.safeParse({ leadId: 'LD-2026-1', lineNo: 0, tagNo: '' }).success).toBe(false);
+  });
 });
 
 describe('weightG', () => {

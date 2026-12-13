@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { LIVE_CATALOGUE, type LiveEnvelope, type LiveTopic } from '@goldsmith/shared';
 import { describe, expect, it } from 'vitest';
 import { canOpenRoute } from '../../nav';
@@ -11,8 +13,8 @@ import { shareParams, startPieceOf } from '../marketing/catalogue-queries';
 import { pieceEditHistoryQuery } from './edit-queries';
 import { problemsOnQuery } from '../problems/problem-queries';
 import { problem } from '../problems/problem-test-support';
-import { EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
-import { PieceList, reorderRoute, ShowroomStock, SoldOutList } from './ShowroomStock';
+import { drawerSubtitle, EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
+import { PieceList, reorderRoute, selectedLine, ShowroomStock, SoldOutList } from './ShowroomStock';
 import { askedLine, groupGrams, orderAnotherLabel, pieceQuery, SOLD_OUT_PAGE_SIZE, stockListInput, stockTotalsQuery, totalsLine } from './stock-queries';
 const card = (over: Record<string, unknown> = {}) => ({
   tagNo: 'TAG-8841',
@@ -40,6 +42,7 @@ const facts = (over: Record<string, unknown> = {}) => ({
     tagNo: 'TAG-8841',
     name: 'Antique Kundan Choker',
     kind: 'Choker',
+    subType: null,
     collection: 'Festive Bridal 2026',
     style: 'Kundan',
     purity: '22K',
@@ -48,6 +51,8 @@ const facts = (over: Record<string, unknown> = {}) => ({
     stoneG: '7.0600',
     pureGoldG: '41.5900',
     stoneCount: 5,
+    stones: [],
+    waxG: null,
     size: '16 in adjustable dori',
     status: 'in_stock',
     version: 3,
@@ -190,6 +195,31 @@ describe('piece drawer (EP-22-S5, S7, S8)', () => {
   const TWO_EDITS = historyPage([ed102Applied(), ed102Applied({ editId: 'ED-090', field: 'huid', from: '', to: '9X82K1', deltaG: null, netBeforeG: null, netAfterG: null, proposedBy: { name: 'Deepak Rao' } })]);
   const drawerCache = (answer: (callNo: number) => ReturnType<typeof ok>) =>
     cacheWith({ readPiece: (_i, n) => answer(n), listPieceEditHistory: () => ok(TWO_EDITS) }, [pieceQuery('TAG-8841'), pieceEditHistoryQuery('TAG-8841')]);
+  it('shows the stone slip lines and the wax under the weight breakdown', async () => {
+    const stones = [
+      { typeId: 'INC-001', type: 'Stones', label: 'Stones', weightG: '4.1000' },
+      { typeId: 'INC-011', type: 'Real ruby', label: 'Real ruby', weightG: '1.7100' },
+    ];
+    const { queries } = await drawerCache(() => ok(facts({ stones, waxG: '1.2500' })));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    for (const text of ['Stone weight (total of the slip)', 'Stones on this piece', 'Real ruby', '1.7100 g', 'Wax', '1.2500 g', 'minus 7.0600 g of stones, pearls and lac and wax']) {
+      expect(html).toContain(text);
+    }
+  });
+  it('keeps the one lump stone figure for a piece tagged without a slip', async () => {
+    const { queries } = await drawerCache(() => ok(facts()));
+    const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
+    expect(html).toContain('Stones, pearls, lac');
+    expect(html).not.toContain('Stones on this piece');
+  });
+  it('the subtitle shows the kind and the sub-type when the piece has one, and the old line when it has none', async () => {
+    const { queries } = await drawerCache(() => ok(facts({ subType: 'Light' })));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('Festive Bridal 2026 · Choker · Light · 16 in adjustable dori');
+    const none = await drawerCache(() => ok(facts()));
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, none.queries)).toContain('Festive Bridal 2026 · 16 in adjustable dori');
+    expect(drawerSubtitle({ collection: null, style: null, kind: 'Nakas', subType: 'Exclusive', size: null })).toBe('Nakas · Exclusive');
+    expect(drawerSubtitle({ collection: null, style: null, kind: 'Nakas', subType: null, size: '7' })).toBe('Nakas · 7');
+  });
   it('S5 AC1, AC2, AC3: the pure gold first, the facts, the reorder count and the edit count; Edit tag (EP-25), Add to a sale (EP-26) and Share (EP-34), and no value', async () => {
     const { queries } = await drawerCache(() => ok(facts()));
     const html = asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries);
@@ -362,5 +392,62 @@ describe('live stock (EP-22-S7, EP-07-S2 AC5, S11 AC4)', () => {
     await queries.refetch(pieceQuery('TAG-8841'));
     expect(fake.callsOf('readPiece')).toHaveLength(2);
     expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).toContain('48.6100 g on the scale');
+  });
+});
+describe('print the tag (EP-36-S8, S9)', () => {
+  const drawerOf = (status: string) => cacheWith({ readPiece: () => ok(facts({ status })), listPieceEditHistory: () => ok(historyPage([])) }, [pieceQuery('TAG-8841'), pieceEditHistoryQuery('TAG-8841')]);
+  it('the drawer offers "Print tag" for an in-stock and a billed piece, to staff and owner', async () => {
+    for (const status of ['in_stock', 'billed']) {
+      const { queries } = await drawerOf(status);
+      expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries), status).toContain('Print tag');
+      expect(renderAs('Sanjay Seth', 'owner', <PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, { queries }), status).toContain('Print tag');
+    }
+  });
+  it('the drawer shows no "Print tag" to a karigar, and no sentence about a finished print before anything is sent', async () => {
+    const { queries } = await drawerOf('in_stock');
+    const html = renderAs('Vijay Kumar', 'karigar', <PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, { queries });
+    expect(html).not.toContain('Print tag');
+    expect(asRajesh(<PieceDrawer tagNo="TAG-8841" onClose={() => {}} />, queries)).not.toContain('Sent to the print dialog');
+  });
+  describe('the stock list selection', () => {
+    const input = stockListInput('can_sell', '');
+    const two = () => piecePage([card(), card({ tagNo: 'TAG-8842', name: 'Temple Haram' })]);
+    const list = (selection?: Parameters<typeof PieceList>[0]['selection']) => <PieceList input={input} term="" onOpen={() => {}} selection={selection} />;
+    it('shows one labelled checkbox per card, checked for a picked tag', async () => {
+      const { queries } = await cacheWith({ listPieces: () => two() }, [CAN_SELL]);
+      const html = asRajesh(list({ picked: new Set(['TAG-8842']), onToggle: () => {} }), queries);
+      expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+      expect(html).toContain('aria-label="Select TAG-8841 for printing"');
+      expect(html).toContain('aria-label="Select TAG-8842 for printing"');
+      const boxes = html.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? [];
+      expect(boxes.filter((b) => b.includes('checked=""'))).toHaveLength(1);
+      expect(boxes.find((b) => b.includes('TAG-8842'))).toContain('checked=""');
+    });
+    it('shows no checkbox without a selection, and never nests one inside the card button', async () => {
+      const { queries } = await cacheWith({ listPieces: () => two() }, [CAN_SELL]);
+      expect(asRajesh(list(), queries)).not.toContain('type="checkbox"');
+      const html = asRajesh(list({ picked: new Set(), onToggle: () => {} }), queries);
+      for (const button of html.match(/<button[\s\S]*?<\/button>/g) ?? []) expect(button).not.toContain('<input');
+    });
+    it('names how many cards are selected', () => {
+      expect(selectedLine(1)).toBe('1 selected');
+      expect(selectedLine(3)).toBe('3 selected');
+    });
+    it('the screen shows no print row until a card is ticked', async () => {
+      const { queries } = await screenCache(() => two());
+      const html = asRajesh(<ShowroomStock />, queries);
+      expect(html).toContain('Select TAG-8841 for printing');
+      expect(html).not.toContain('Print Selected Tags');
+      expect(renderAs('Vijay Kumar', 'karigar', <ShowroomStock />, { queries })).not.toContain('for printing');
+    });
+  });
+  it('no print source file calls an action or touches a piece status', () => {
+    const dir = fileURLToPath(new URL('./print/', import.meta.url));
+    const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
+    expect(files).toContain('PrintTagButton.tsx');
+    for (const f of files) {
+      const source = readFileSync(`${dir}${f}`, 'utf8');
+      for (const word of ['useAction', 'defineAction', 'saveTag']) expect(source, `${f} ${word}`).not.toContain(word);
+    }
   });
 });

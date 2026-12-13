@@ -9,10 +9,12 @@ import { auditChange } from '../audit/audit-writer.js';
 import { NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { lockPool } from './lock-pool.js';
+import { assertPoolEnabled } from './pool-switch.js';
 import { postPoolEntry } from './post-pool-entry.js';
 export const createReturnEntry: Handler<typeof contract.createReturnEntry> = async (tx, ctx, input) => {
   const amountUnits = input.amountG;
   if (amountUnits <= 0) throw new ValidationError('amountG', 'The returned gold must be a weight above zero.');
+  await assertPoolEnabled(tx, ctx);
   const pool = await lockPool(tx, ctx.shop);
   const job = await tx.client.query<{ code: string; gold_issued_units: number }>(
     'select code, gold_issued_units from karigar_jobs where shop_id = $1 and code = $2',

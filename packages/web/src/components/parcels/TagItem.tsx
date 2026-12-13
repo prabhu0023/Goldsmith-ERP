@@ -16,8 +16,9 @@ import { useQuery } from '../../query/use-query';
 import { useParcelPresence } from '../../live/use-live';
 import { useNavigation } from '../../shell/navigation';
 import { ProblemBanner } from '../problems/ProblemBanner';
-import { CategoryPicker, PurityPicker, StylePicker } from '../reference/ReferencePicker';
-import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, cn } from '../ui';
+import { PrintTagButton } from '../stock/print/PrintTagButton';
+import { CategoryPicker, PurityPicker, referenceQuery, StylePicker, SubTypePicker, subTypeQuery } from '../reference/ReferencePicker';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, QueryBoundary, SectionLabel, Select, StepFrame, Textarea, cn } from '../ui';
 import {
   grossToSend,
   type KindLeft,
@@ -33,6 +34,7 @@ import {
   updateTag,
 } from './parcel-queries';
 import { ScalePicker, WeightField } from './ScaleAndWeights';
+import { isKundanPiece, settingPcsToSend, slipRows, slipTotal, slipTypes, visibleTypes } from './stone-slip';
 import { useScaleChoice } from './scale-queries';
 import { useRefetchWhenBack } from './use-parcel-live';
 /** A photo added on the form: the uploaded file id and the name it was picked under. */
@@ -145,6 +147,8 @@ function TagScreen({ parcelId, pieceTagNo }: { parcelId: string; pieceTagNo: str
     </QueryBoundary>
   );
 }
+/** The sub-type held after the kind changes from `before` to `after`: kept for the same kind, else cleared (it belongs to one category). */
+export const subTypeAfterKindChange = (before: string, after: string, subTypeId: string): string => (before === after ? subTypeId : '');
 export interface TagFormProps {
   parcel: ParcelDetail;
   editing?: ParcelPiece;
@@ -162,6 +166,12 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const frozen = frozenReason(parcel, editing);
   const recheck = parcel.status === 'stopped' && frozen === null;
   const [kindId, setKindId] = useState(editing?.kindId ?? kinds.find((k) => k.left > 0)?.kindId ?? '');
+  const [subTypeId, setSubTypeId] = useState(editing?.subTypeId ?? '');
+  // A sub-type belongs to one category, so choosing another category clears it.
+  const pickKind = (id: string) => {
+    setSubTypeId(subTypeAfterKindChange(kindId, id, subTypeId));
+    setKindId(id);
+  };
   const [tagNo, setTagNo] = useState(editing?.tagNo ?? reservedTagNo ?? '');
   // A number reserved after the form opened (or again, because another save took it, S11 AC3)
   // replaces the shown one unless the person typed their own.
@@ -174,12 +184,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   }, [editing, reservedTagNo]);
   const [huid, setHuid] = useState(editing?.huid ?? '');
   const [huidError, setHuidError] = useState<string | null>(null);
-  const [name, setName] = useState(editing?.name ?? '');
   const [purityId, setPurityId] = useState(editing?.purityId ?? '');
   const [styleId, setStyleId] = useState(editing?.styleId ?? '');
   const [collection, setCollection] = useState(editing?.collection ?? '');
   const [size, setSize] = useState(editing?.size ?? '');
-  const [stoneCount, setStoneCount] = useState(editing?.stoneCount === null || editing?.stoneCount === undefined ? '' : String(editing.stoneCount));
+  const [note, setNote] = useState(editing?.note ?? '');
   const [trayNo, setTrayNo] = useState(editing?.trayNo ? String(editing.trayNo) : '');
   const [photos, setPhotos] = useState<TagPhoto[]>(editing?.photoFileIds.map((id) => ({ id, name: id })) ?? []);
   const [uploading, setUploading] = useState(false);
@@ -193,11 +202,24 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const scale = choice.scaleOf(scaleId);
   const [gross, setGross] = useState('');
   const [stone, setStone] = useState('');
+  // The stone slip: one box per stone type, keyed by the type's code. A re-tag starts from what was saved.
+  const [slip, setSlip] = useState<Record<string, string>>(() => Object.fromEntries((editing?.stones ?? []).map((s) => [s.typeId, s.weightG])));
+  const [wax, setWax] = useState(editing?.waxG ?? '');
+  const styles = useQuery(referenceQuery('styles')).data?.entries ?? [];
+  const styleName = styles.find((e) => e.id === styleId)?.name;
+  const subTypeName = useQuery(subTypeQuery()).data?.entries.find((e) => e.id === subTypeId)?.name;
+  const kundan = isKundanPiece(styleName, subTypeName);
+  // Setting pieces are a count (stone_count), never part of the stone weight.
+  const [settingPcs, setSettingPcs] = useState(editing?.stoneCount == null ? '' : String(editing.stoneCount));
+  const types = slipTypes(useQuery(referenceQuery('inclusionTypes')).data?.entries ?? [], (editing?.stones ?? []).map((s) => s.typeId));
+  const useSlip = types.length > 0;
+  const slipSum = useSlip ? slipTotal(types, slip, kundan, wax) : null;
+  const stoneShown = useSlip ? (slipSum ?? '') : stone;
   const [formError, setFormError] = useState<string | null>(null);
   const save = useAction(saveTag);
   const update = useAction(updateTag);
   const action = editing ? update : save;
-  const gold = pureGold([{ gross, stone }]);
+  const gold = pureGold([{ gross, stone: stoneShown }]);
   const filled = kindNotice(kinds, kindId);
   const limitTo = kinds.filter((k) => k.left > 0 || k.kindId === kindId).map((k) => ({ id: k.kindId, remaining: Math.max(0, k.left) }));
   const pieceId = editing ? editing.tagNo : reservedTagNo;
@@ -216,22 +238,30 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
   const submit = async (stop: boolean) => {
     setFormError(null);
     if (!kindId) return setFormError('Pick the kind of item from the list.');
+    const pcs = settingPcsToSend(kundan, settingPcs, editing?.stoneCount ?? null);
+    if (!pcs.ok) return setFormError(pcs.message);
     const picked = kinds.find((k) => k.kindId === kindId);
     const input = {
       parcelId: parcel.id,
       tagNo: tagNo.trim(),
       kindId,
-      name: name.trim() || picked?.kind || '',
+      ...(subTypeId ? { subTypeId } : {}),
+      // The tag takes the kind's name; a re-tag of the same kind keeps the name it was saved with.
+      name: (editing && editing.kindId === kindId ? editing.name : '') || picked?.kind || '',
       ...(huid.trim() ? { huid: huid.trim().toUpperCase() } : {}),
       ...(purityId ? { purityId } : {}),
       ...(styleId ? { styleId } : {}),
       ...(collection.trim() ? { collection: collection.trim() } : {}),
       ...(size.trim() ? { size: size.trim() } : {}),
-      ...(stoneCount !== '' ? { stoneCount: Number(stoneCount) } : {}),
+      // Setting pieces are asked for on a Kundan piece only; any other re-tag keeps the figure saved before.
+      ...(pcs.value != null ? { stoneCount: pcs.value } : {}),
       grossG: grossToSend(gross),
-      stoneG: stone.trim(),
+      stoneG: stoneShown.trim(),
+      ...(useSlip ? { inclusions: slipRows(types, slip, kundan) } : {}),
+      ...(useSlip && kundan && wax.trim() ? { waxG: wax.trim() } : {}),
       scaleId: choice.resolve(scaleId) ?? '',
       ...(trayNo ? { trayNo: Number(trayNo) } : {}),
+      ...(note.trim() ? { note: note.trim() } : {}),
       photoFileIds: photos.map((p) => p.id),
     };
     const r = editing ? await update.run({ ...input, version: editing.version }) : await save.run(input);
@@ -321,6 +351,14 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
               {line}
             </Notice>
           ))}
+          {editing && (
+            <Card>
+              <div className="flex flex-wrap items-center gap-3">
+                <PrintTagButton tagNos={[editing.tagNo]} label="Print label" />
+                <p className="text-sm text-ink-3">Prints the saved tag. Save the tag first if you changed anything.</p>
+              </div>
+            </Card>
+          )}
           {!frozen && !editing && expected > 0 && tagged >= expected ? (
             <Card>
               <p className="mb-3 text-[15px] text-ink-2">Every item on the list is tagged.</p>
@@ -334,8 +372,11 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                 <SectionLabel className="mb-3">What it is</SectionLabel>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <CategoryPicker label="Kind of item" value={kindId} onChange={setKindId} limitTo={limitTo} />
+                    <CategoryPicker label="Kind of item" value={kindId} onChange={pickKind} limitTo={limitTo} />
                     {filled ? <p className="mt-1 text-[13px] font-semibold text-stop">{filled}</p> : <p className="mt-1 text-[13px] text-ink-3">Picked from the list on this parcel.</p>}
+                    <div className="mt-3 empty:hidden">
+                      <SubTypePicker label="Sub-type" categoryId={kindId} value={subTypeId} onChange={setSubTypeId} />
+                    </div>
                   </div>
                   <Field label="New tag number" hint="Suggested. Change it if the tag on the piece differs.">
                     <Input value={tagNo} onChange={(e) => setTagNo(e.target.value)} disabled={!!editing} className="font-mono" />
@@ -352,9 +393,6 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                       className="font-mono"
                     />
                   </Field>
-                  <Field label="Name">
-                    <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name on the tag" />
-                  </Field>
                   <PurityPicker label="Purity" value={purityId} onChange={setPurityId} />
                   <StylePicker label="Style" value={styleId} onChange={setStyleId} />
                   <Field label="Collection">
@@ -362,9 +400,6 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                   </Field>
                   <Field label="Size">
                     <Input value={size} maxLength={40} onChange={(e) => setSize(e.target.value)} placeholder="28 inches" />
-                  </Field>
-                  <Field label="Number of stones">
-                    <Input inputMode="numeric" value={stoneCount} onChange={(e) => setStoneCount(e.target.value.replace(/\D/g, ''))} placeholder="0" />
                   </Field>
                   {trays.length > 0 && (
                     <Field label="Which tray is it from?">
@@ -379,6 +414,9 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     </Field>
                   )}
                 </div>
+                <Field label="Description" hint="Shown on the piece in Stock." className="mt-4">
+                  <Textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Chettinad finish, red and green stones, adjustable dori" />
+                </Field>
                 <p className="mb-2 mt-4 text-sm font-semibold text-ink-2">Photos · {photos.length} added</p>
                 {photos.length > 0 && (
                   <ul className="mb-2 space-y-1 text-sm text-ink-2">
@@ -423,8 +461,32 @@ export function TagForm({ parcel, editing, reservedTagNo, others, onSaved }: Tag
                     hint={editing ? `Was ${editing.grossG} g` : undefined}
                     warning={scale ? capacityWarning(scale, gross) : null}
                   />
-                  <WeightField label="Stones, kemp, lac on this piece" value={stone} onChange={setStone} hint={editing ? `Was ${editing.stoneG} g` : undefined} />
+                  {useSlip ? (
+                    <Field label="Stone weight (total of the slip)" hint={editing ? `Was ${editing.stoneG} g` : 'Adds up from the boxes below.'}>
+                      <p className="font-mono text-lg tabular text-ink" data-testid="slip-total">
+                        {slipSum ?? '—'} g
+                      </p>
+                    </Field>
+                  ) : (
+                    <WeightField label="Stones, kemp, lac on this piece" value={stone} onChange={setStone} hint={editing ? `Was ${editing.stoneG} g` : undefined} />
+                  )}
                 </div>
+                {useSlip && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-sm font-semibold text-ink-2">Stones on this piece · grams, taken off the gross</p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {visibleTypes(types, kundan).map((t) => (
+                        <WeightField key={t.id} label={t.name} value={slip[t.id] ?? ''} onChange={(v) => setSlip((cur) => ({ ...cur, [t.id]: v }))} />
+                      ))}
+                      {kundan && <WeightField label="Wax weight" value={wax} onChange={setWax} />}
+                      {kundan && (
+                        <Field label="Setting pcs">
+                          <Input inputMode="numeric" value={settingPcs} onChange={(e) => setSettingPcs(e.target.value)} />
+                        </Field>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="mt-5 rounded-xl bg-gold-soft p-4">
                   <p className="text-xs font-bold uppercase tracking-[0.1em] text-gold-ink">Pure gold in this piece</p>
                   <p className="mt-1 font-mono text-[26px] font-semibold text-ink tabular">{gold ? `${gold.netG} g` : '—'}</p>

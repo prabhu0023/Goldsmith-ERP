@@ -41,4 +41,5 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   staffNotifyChannels: 'How staff hear',
   karigarNotifyChannels: 'How karigars hear',
   ageingThresholdDays: 'Gold sitting too long',
+  metalPoolEnabled: 'Metal pool',
 };

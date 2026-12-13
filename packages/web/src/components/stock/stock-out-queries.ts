@@ -1,4 +1,4 @@
-import { gramsToUnits, type OperationResult, unitsToGrams } from '@goldsmith/shared';
+import { gramsToUnits, type OperationResult, scannedTagNumber, unitsToGrams } from '@goldsmith/shared';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { defineAction } from '../../query/action-controller';
 import { defineQuery, type QueryError, type QuerySnapshot } from '../../query/query-client';
@@ -29,8 +29,8 @@ export const stockOutAction = defineAction({
 export type SellerOption = OperationResult<'listSellers'>['items'][number];
 export type StockOutCard = OperationResult<'listStockOuts'>['items'][number];
 export type StockOutRecord = OperationResult<'readStockOut'>['stockOut'];
-/** A typed or scanned tag: trimmed and upper case (EP-26-S4). */
-export const normalizeTag = (text: string): string => text.trim().toUpperCase();
+/** A typed or scanned tag: trimmed and upper case (EP-26-S4). The barcode's digits-only form (05260001) becomes TAG-0526-0001. */
+export const normalizeTag = (text: string): string => scannedTagNumber(text);
 export const pieceWord = (n: number): string => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
 /** The integer sum of four-decimal gram strings, as a gram string; null when one is not a weight. */
 export function sumPureGold(grams: readonly string[]): string | null {

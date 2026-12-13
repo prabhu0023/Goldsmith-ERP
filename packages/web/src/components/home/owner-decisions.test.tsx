@@ -524,7 +524,7 @@ describe('EP-32-S8 the rules panel', () => {
 
 describe('EP-32-S9 where the gold is', () => {
   it('AC1 to AC3: the four tiles read the server grams with their lines', async () => {
-    const { queries } = await seeded(full());
+    const { queries } = await seeded(full({ settings: settingsRead({ metalPoolEnabled: true }) }));
     const html = screen(queries);
     expect(html).toContain('Where the gold is right now');
     expect(html).toContain('Gold on the floor');
@@ -537,6 +537,15 @@ describe('EP-32-S9 where the gold is', () => {
     expect(html).toContain('1,250.5000');
     expect(html).toContain('free to issue');
     expect(html).toMatch(/Pieces out today<\/h3>\s*<p[^>]*>11<\/p>\s*<p[^>]*>212\.4000 g pure gold/);
+  });
+  it('with the metal pool switched off the pool tile is not shown and the other three are', async () => {
+    const { queries } = await seeded(full());
+    const html = screen(queries);
+    expect(html).not.toContain('Metal pool');
+    expect(html).not.toContain('free to issue');
+    expect(html).toContain('Gold on the floor');
+    expect(html).toContain('Gold with karigars');
+    expect(html).toContain('Pieces out today');
   });
   it('AC4: no rupee value anywhere on the screen', async () => {
     const { queries } = await seeded(full());

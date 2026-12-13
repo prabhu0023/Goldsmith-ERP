@@ -22,6 +22,7 @@ export const SETTING_KEYS = [
   'staffNotifyChannels',
   'karigarNotifyChannels',
   'ageingThresholdDays',
+  'metalPoolEnabled',
 ] as const satisfies readonly (keyof Settings)[];
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -45,9 +46,10 @@ export const SETTING_VALUE_SCHEMAS = {
   karigarNotifyChannels: channels,
   // G5: one whole number of days for all pieces, or empty (null).
   ageingThresholdDays: z.number().int().min(1).max(MAX_INT).nullable(),
+  metalPoolEnabled: z.boolean(),
 } as const satisfies { [K in SettingKey]: z.ZodType<Settings[K]> };
 
-/** The seed defaults every new shop starts with (migrations 0010 and EP-11 notifications; ageing threshold empty, G5). */
+/** The seed defaults every new shop starts with (migrations 0010 and EP-11 notifications; ageing threshold empty, G5; metal pool off). */
 export const SETTING_DEFAULTS: Settings = {
   pricingEnabled: false,
   leadSlaHours: 8,
@@ -58,6 +60,8 @@ export const SETTING_DEFAULTS: Settings = {
   staffNotifyChannels: { whatsapp: false, app: true, email: false },
   karigarNotifyChannels: { whatsapp: false, app: true, email: false },
   ageingThresholdDays: null,
+  // The metal pool is switched off until the owner turns it on (migration 20261209T1158).
+  metalPoolEnabled: false,
 };
 
 /** How the lead timer counts when the settings row cannot be read (A2: clock hours). */

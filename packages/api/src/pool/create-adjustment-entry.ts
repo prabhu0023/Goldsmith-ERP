@@ -8,10 +8,12 @@ import { auditChange } from '../audit/audit-writer.js';
 import { ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { lockPool } from './lock-pool.js';
+import { assertPoolEnabled } from './pool-switch.js';
 import { postPoolEntry } from './post-pool-entry.js';
 export const createAdjustmentEntry: Handler<typeof contract.createAdjustmentEntry> = async (tx, ctx, input) => {
   const deltaUnits = input.adjustmentDeltaG;
   if (deltaUnits === 0) throw new ValidationError('adjustmentDeltaG', 'The adjustment must not be zero.');
+  await assertPoolEnabled(tx, ctx);
   const pool = await lockPool(tx, ctx.shop);
   const posted = await postPoolEntry(tx, ctx, { kind: 'adjustment', deltaUnits, note: input.reason });
   await auditChange(tx, ctx, {

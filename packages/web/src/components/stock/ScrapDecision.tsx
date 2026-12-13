@@ -3,7 +3,8 @@ import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
-import { poolBalanceQuery } from '../pool/pool-queries';
+import { poolBalanceQueryWhen } from '../pool/pool-queries';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { ActionError, ActionButton, Button, Card, Notice, PageHeader, QueryBoundary, SectionLabel } from '../ui';
 import { ScrapAged } from './ScrapAged';
 import {
@@ -80,17 +81,19 @@ function Pending() {
     </QueryBoundary>
   );
 }
-/** One request and the pool it would change; both reads have their own boundary. */
+/** One request and the pool it would change; both reads have their own boundary. With the metal pool off only the request is read. */
 export function DecideFor({ requestId }: { requestId: string }) {
   const { go } = useNavigation();
   const read = useQuery(scrapRequestQuery(requestId));
-  const pool = useQuery(poolBalanceQuery);
+  const metalPool = useMetalPoolEnabled();
+  const pool = useQuery(poolBalanceQueryWhen(metalPool));
   const request = read.data?.request;
   return (
     <div>
       <PageHeader title="Scrap request" actions={<Button onClick={() => go('stock')}>Back to showroom stock</Button>} />
       <QueryBoundary label="scrap request" query={read}>
-        {request && (
+        {request && !metalPool && <Decide request={request} poolNow={null} />}
+        {request && metalPool && (
           <QueryBoundary label="metal pool" query={pool}>
             {pool.data && <Decide request={request} poolNow={{ balanceG: pool.data.balanceG, balanceUnits: pool.data.balanceUnits }} />}
           </QueryBoundary>
@@ -100,14 +103,14 @@ export function DecideFor({ requestId }: { requestId: string }) {
   );
 }
 /** The facts, the reason, what each choice does, and the owner's two buttons. */
-export function Decide({ request, poolNow }: { request: ScrapItem; poolNow: { balanceG: string; balanceUnits: number } }) {
+export function Decide({ request, poolNow }: { request: ScrapItem; poolNow: { balanceG: string; balanceUnits: number } | null }) {
   const { go } = useNavigation();
   const { can, serverNow } = useSession();
   const scrap = useAction(ownerScrapAction);
   const decline = useAction(ownerDeclineScrapAction);
   const owner = can('ownerScrap') && can('ownerDeclineScrap');
   const pending = request.status === 'pending';
-  const after = poolAfterG(poolNow.balanceUnits, request.pureGoldG);
+  const after = poolNow ? poolAfterG(poolNow.balanceUnits, request.pureGoldG) : null;
   const busy = scrap.busy || decline.busy;
   const decide = async (run: () => Promise<{ ok: boolean }>) => {
     const answer = await run();
@@ -144,11 +147,15 @@ export function Decide({ request, poolNow }: { request: ScrapItem; poolNow: { ba
           {pending && (
             <>
             <SectionLabel className="mb-2 mt-5">If you mark it scrap</SectionLabel>
-            <p className="text-sm text-ink-2">
-              The piece closes for good. Its {request.pureGoldG} g of pure gold goes into the metal pool, which then holds{' '}
-              <span className="font-mono tabular">{after ?? 'more'} g</span> (now <span className="font-mono tabular">{poolNow.balanceG} g</span>). The stones ({request.stoneG} g) are
-              recorded on the scrapped piece and do not join the pool.
-            </p>
+            {poolNow ? (
+              <p className="text-sm text-ink-2">
+                The piece closes for good. Its {request.pureGoldG} g of pure gold goes into the metal pool, which then holds{' '}
+                <span className="font-mono tabular">{after ?? 'more'} g</span> (now <span className="font-mono tabular">{poolNow.balanceG} g</span>). The stones ({request.stoneG} g) are
+                recorded on the scrapped piece and do not join the pool.
+              </p>
+            ) : (
+              <p className="text-sm text-ink-2">The piece closes for good and leaves the showroom stock.</p>
+            )}
             <SectionLabel className="mb-2 mt-5">If you decline</SectionLabel>
             <p className="text-sm text-ink-2">The piece goes back on the floor and can be sold.</p>
             </>

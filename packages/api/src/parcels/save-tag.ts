@@ -14,6 +14,7 @@ import { auditChange } from '../audit/audit-writer.js';
 import { insertScoped } from '../db/shop-context.js';
 import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { Handler } from '../pipeline/registry.js';
+import { replacePieceInclusions } from '../reference/piece-inclusions.js';
 import { assertParcelOpen, lockParcel, recomputeStage } from './parcel-store.js';
 import { syncParcelVerdict } from './parcel-verdict.js';
 import { attachPhotos, checkNewPhotos, checkTag, tagAuditValues, tagColumns, withTagIndexes } from './tag-write.js';
@@ -36,6 +37,7 @@ export const saveTag: Handler<typeof contract.saveTag> = async (tx, ctx, input) 
     }),
   );
   await attachPhotos(tx, ctx, tag.tagNo, photos);
+  if (input.inclusions !== undefined) await replacePieceInclusions(tx, ctx.shop, piece.id, input.inclusions);
   const { stage } = await recomputeStage(tx, ctx, parcel);
   await syncParcelVerdict(tx, ctx, parcel);
   await auditChange(tx, ctx, {
@@ -51,6 +53,10 @@ export const saveTag: Handler<typeof contract.saveTag> = async (tx, ctx, input) 
         scaleCode: input.scaleId,
         trayNo: tag.trayNo,
         photoFileIds: photos.map((p) => p.code),
+        ...(input.inclusions === undefined
+          ? {}
+          : { stones: input.inclusions.map((s) => ({ typeId: s.inclusionTypeId, weightUnits: s.weightG })) }),
+        ...(input.waxG === undefined ? {} : { waxUnits: input.waxG }),
       }),
       status: 'draft',
       stage,

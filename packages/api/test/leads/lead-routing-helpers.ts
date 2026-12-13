@@ -57,6 +57,12 @@ export async function routeLineToPiece(h: H, code: string, lineNo: number, piece
       where shop_id = $1 and position = $3 and lead_id = (select id from leads where shop_id = $1 and code = $2)`,
     [h.shop.shopId, code, lineNo, pieceId, SERVER_NOW, h.userId],
   );
+  await h.pool.query(
+    `insert into lead_item_pieces (shop_id, lead_item_id, piece_id, position, linked_at, linked_by)
+     select i.shop_id, i.id, $4, coalesce((select max(position) + 1 from lead_item_pieces where lead_item_id = i.id), 0), $5, $6
+       from lead_items i where i.shop_id = $1 and i.position = $3 and i.lead_id = (select id from leads where shop_id = $1 and code = $2)`,
+    [h.shop.shopId, code, lineNo, pieceId, SERVER_NOW, h.userId],
+  );
 }
 /** Route a line to a new make job straight in the table; returns the job id. */
 export async function routeLineToJob(h: H, code: string, lineNo: number, jobCode: string): Promise<string> {

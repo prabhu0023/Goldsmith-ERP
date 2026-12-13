@@ -19,6 +19,27 @@ export function formatTagNumber(n: number, atMs: number): string {
 }
 /** Trimmed and upper-cased: " tag-8841 " is TAG-8841. */
 export const normaliseTagNumber = (raw: string): string => raw.trim().toUpperCase();
+/** A tag in the current format: group 1 is MMYY, group 2 the counter (four digits or more). */
+const TAG_MMYY_NUMBER = /^TAG-([0-9]{4})-([0-9]{4,9})$/;
+/** The digits-only form as printed in the barcode: MMYY then the counter, 8 digits or more. */
+const TAG_DIGITS = /^([0-9]{4})([0-9]{4,9})$/;
+/**
+ * The digits-only form of a TAG-MMYY-NNNN tag (TAG-0526-0001 is 05260001), as the printed barcode
+ * encodes it. Null for any other tag (older TAG-9404, hand-typed): those have no digits-only form.
+ */
+export function tagDigitsOnly(tag: string): string | null {
+  const m = TAG_MMYY_NUMBER.exec(normaliseTagNumber(tag));
+  return m ? `${m[1]}${m[2]}` : null;
+}
+/**
+ * A typed or scanned value as the stored tag number. The barcode scans as digits only
+ * (05260001), so 8 to 13 digits become TAG-MMYY-NNNN; anything else is just trimmed and upper-cased.
+ */
+export function scannedTagNumber(raw: string): string {
+  const tag = normaliseTagNumber(raw);
+  const m = TAG_DIGITS.exec(tag);
+  return m ? `TAG-${m[1]}-${m[2]}` : tag;
+}
 /** The counter number of a tag (9404 for TAG-9404, 9405 for TAG-1126-9405), or null. */
 export function tagNumberNumber(tag: string): number | null {
   const m = TAG_NUMBER.exec(normaliseTagNumber(tag));

@@ -11,9 +11,9 @@ import { leadRoutingQuery, linkLeadLineToStock, unlinkLeadLine } from './convert
 import { convertSubtitle, lineTitle, makeItParams, titleHead } from './convert-rows';
 import type { LineMatch, RoutingLead, RoutingLine } from './convert-rows';
 import { canMarkLost } from './lead-rows';
+import { WorkOrderInfo } from './WorkOrderInfo';
 type StockRoute = Extract<NonNullable<RoutingLine['route']>, { kind: 'stock' }>;
 type MakeRoute = Extract<NonNullable<RoutingLine['route']>, { kind: 'make' }>;
-const JOB_CHIPS = ['sent', 'accepted', 'on_bench', 'ready', 'handed_over', 'stopped'] as const;
 const MAKE_LABEL = 'Make it — order to karigar';
 /** `lead-convert` (EP-30-S3 to S8): the route params name the lead and, after a send, the new job. */
 export function LeadConvert() {
@@ -216,7 +216,7 @@ function OtherMatches({ lead, line }: { lead: RoutingLead; line: RoutingLine }) 
   );
 }
 function MakeLine({ line, route }: { line: RoutingLine; route: MakeRoute }) {
-  const known = (JOB_CHIPS as readonly string[]).includes(route.job.status);
+  const { can } = useSession();
   return (
     <Card>
       <h3 className="text-[17px] font-semibold text-ink">{lineTitle(line)}</h3>
@@ -224,12 +224,12 @@ function MakeLine({ line, route }: { line: RoutingLine; route: MakeRoute }) {
         {aroundText(line)}
         routed
       </p>
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-paper p-3">
-        {known && <StatusChip kind="job" value={route.job.status as (typeof JOB_CHIPS)[number]} />}
-        <p className="text-sm text-ink-2">
-          Order copy sent as {route.job.jobId}
-          {route.job.karigarName ? ` to ${route.job.karigarName}` : ''}.
-        </p>
+      <p className="mt-3 text-sm text-ink-2">
+        Order copy sent as {route.job.jobId}
+        {route.job.karigarName ? ` to ${route.job.karigarName}` : ''}.
+      </p>
+      <div className="mt-3">
+        <WorkOrderInfo route={route} canOpen={can('readJobTracker')} />
       </div>
     </Card>
   );

@@ -32,11 +32,12 @@ export interface SettingsRow {
   karigar_notify_app: boolean;
   karigar_notify_email: boolean;
   ageing_threshold_days: number | null;
+  metal_pool_enabled: boolean;
 }
 
 export const SETTINGS_COLUMNS = `pricing_enabled, lead_sla_hours, require_edit_token, notify_whatsapp, notify_app,
   notify_email, late_lead_audience, auto_send_wishes, staff_notify_whatsapp, staff_notify_app, staff_notify_email,
-  karigar_notify_whatsapp, karigar_notify_app, karigar_notify_email, ageing_threshold_days`;
+  karigar_notify_whatsapp, karigar_notify_app, karigar_notify_email, ageing_threshold_days, metal_pool_enabled`;
 
 export function settingsOf(row: SettingsRow): Settings {
   return {
@@ -53,6 +54,7 @@ export function settingsOf(row: SettingsRow): Settings {
       email: row.karigar_notify_email,
     },
     ageingThresholdDays: row.ageing_threshold_days,
+    metalPoolEnabled: row.metal_pool_enabled,
   };
 }
 
@@ -83,6 +85,8 @@ export function columnsFor(key: SettingKey, value: unknown): Partial<SettingsRow
     }
     case 'ageingThresholdDays':
       return { ageing_threshold_days: value as number | null };
+    case 'metalPoolEnabled':
+      return { metal_pool_enabled: value as boolean };
   }
 }
 
@@ -124,4 +128,12 @@ export async function readShopSettings(client: Queryable, shop: ShopContext): Pr
     updatedAt: row.updated_at,
     updatedBy: row.updated_by,
   };
+}
+
+/**
+ * Whether the shop's metal pool is in use (`metalPoolEnabled`). Read inside the operation's
+ * transaction by every pool posting, so a job, a cancel or a scrap and the setting agree.
+ */
+export async function isMetalPoolEnabled(client: Queryable, shop: ShopContext): Promise<boolean> {
+  return (await readShopSettings(client, shop)).settings.metalPoolEnabled;
 }

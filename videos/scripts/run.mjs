@@ -20,6 +20,10 @@ const baseURL = opt('base-url', process.env.JGD_BASE_URL ?? 'http://127.0.0.1:30
 const only = opt('only', '');
 const pace = Number(opt('pace', '1'));
 const headed = args.includes('--headed');
+const narrate = args.includes('--narrate');
+const voice = opt('voice', 'Rishi');
+const rate = Number(opt('rate', '165'));
+const sfx = narrate ? '-narrated' : '';
 
 const roles = JSON.parse(readFileSync(join(here, 'roles.json'), 'utf8'));
 const cfg = roles[role];
@@ -66,7 +70,7 @@ for (const file of files) {
     storageState: scenario.freshLogin ? undefined : storageState,
     recordVideo: { dir: rawDir, size: VIEW },
   });
-  const stage = await Stage.attach(ctx, { pace });
+  const stage = await Stage.attach(ctx, { pace, narrate: narrate ? { voice, rate, dir: join(rawDir, `${id}-audio`) } : null });
   stage.title = scenario.title;
   const video = stage.page.video();
   let failed = null;
@@ -83,8 +87,17 @@ for (const file of files) {
     process.exitCode = 1;
     continue;
   }
-  const mp4 = join(outDir, `${id}.mp4`);
-  ff(['-i', webm, '-an', '-r', '25', '-vf', 'scale=1920:1080', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
+  const mp4 = join(outDir, `${id}${sfx}.mp4`);
+  const venc = ['-r', '25', '-vf', 'scale=1920:1080', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+  if (narrate && stage.speech.length) {
+    // Each sentence starts when its caption appears; the clip ends a moment after the last one stops.
+    const ins = stage.speech.flatMap((x) => ['-i', x.file]);
+    const delays = stage.speech.map((x, i) => `[${i + 1}:a]adelay=${x.at}|${x.at}[a${i}]`).join(';');
+    const mix = stage.speech.map((_, i) => `[a${i}]`).join('') + `amix=inputs=${stage.speech.length}:normalize=0,aresample=44100[aout]`;
+    ff(['-i', webm, ...ins, '-filter_complex', `${delays};${mix}`, '-map', '0:v', '-map', '[aout]', ...venc, '-c:a', 'aac', '-b:a', '128k', mp4]);
+  } else {
+    ff(['-i', webm, '-an', ...venc, mp4]);
+  }
   made.push(mp4);
   console.log(`   -> ${mp4}`);
 }
@@ -93,8 +106,8 @@ await browser.close();
 if (!only && made.length === files.length) {
   const list = join(rawDir, 'concat.txt');
   writeFileSync(list, made.map((f) => `file '${f}'`).join('\n'));
-  ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', join(outDir, `${role}-full.mp4`)]);
-  console.log(`\nCombined: ${join(outDir, `${role}-full.mp4`)}`);
+  ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', join(outDir, `${role}-full${sfx}.mp4`)]);
+  console.log(`\nCombined: ${join(outDir, `${role}-full${sfx}.mp4`)}`);
 } else if (!only) {
   console.error('Some scenarios failed; the combined video was not written.');
 }

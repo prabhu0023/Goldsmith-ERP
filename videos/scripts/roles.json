@@ -5,5 +5,12 @@
     "phone": "98410 11111",
     "passwordEnv": "JGD_STAFF_PASSWORD",
     "defaultPassword": "demo-counter-2026"
+  },
+  "owner": {
+    "label": "Owner (role id `owner`)",
+    "name": "Sanjay Seth",
+    "phone": "98410 33333",
+    "passwordEnv": "JGD_OWNER_PASSWORD",
+    "defaultPassword": "demo-owner-2026"
   }
 }

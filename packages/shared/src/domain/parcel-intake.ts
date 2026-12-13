@@ -12,6 +12,9 @@ export const PARCEL_MESSAGES = {
   pickScale: 'Pick the scale this was weighed on.',
   parcelGrossRequired: 'Enter what the parcel weighs on the scale.',
   parcelStonesAboveGross: 'Stones cannot weigh more than the whole parcel.',
+  // The weight slip on the tag: stones listed by type, and wax.
+  stonesTotalMismatch: 'The stone weight must equal the total of the stones and wax listed.',
+  stoneTypeTwice: 'List each kind of stone once.',
   listContents: 'List what is inside the parcel.',
   alreadyWeighed: 'This parcel has already been weighed.',
   taggingStarted: 'Tagging has started. Weighings can no longer change.',

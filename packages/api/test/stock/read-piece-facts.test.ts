@@ -195,6 +195,13 @@ describeDb('readPiece facts and history (EP-22-S5)', () => {
   it('EP-26-S4: a lower-case or mixed-case tag resolves to the piece, as typed at the counter', async () => {
     for (const typed of ['tag-8841', 'Tag-8841']) expect((await read(typed)).tagNo).toBe('TAG-8841');
   });
+  it('a scan of the printed barcode (digits only, MMYYNNNN) and the full tag both resolve to the piece; a tag with no digits-only form still reads as typed', async () => {
+    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-0526-0001', name: 'Scan test ring', inStockAt: new Date('2026-11-08T05:00:00Z') });
+    for (const typed of ['05260001', ' 05260001\n', 'TAG-0526-0001', 'tag-0526-0001']) expect((await read(typed)).tagNo, typed).toBe('TAG-0526-0001');
+    expect((await read('tag-8841')).tagNo).toBe('TAG-8841');
+    const res = await h.call('readPiece', { tagNo: '05260002' }, { session: h.session });
+    expect(res.status).toBe(404);
+  });
   it('EP-26-S11: the seller of the stock-out is who sold it when seller and recorder differ; the invoice number comes with it, no amount', async () => {
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7915' });
     const sold = await h.call('sellPiece', { pieceId: 'TAG-7915' }, { session: h.deepak.session });

@@ -5,11 +5,13 @@ import {
   DomainError,
   gramsToUnits,
   isFullyRouted,
+  isStockLead,
   LEAD_ROUTE_MESSAGES,
   lineKindMatches,
   lineMatchCloseness,
   pieceGone,
   settledLeadState,
+  settledStockLeadState,
   withinWeightWindow,
 } from '../src/index.js';
 const units = (g: string): number => {
@@ -23,6 +25,16 @@ describe('lead routing sentences', () => {
     expect(LEAD_ROUTE_MESSAGES.closed).toBe('This lead is closed.');
     expect(LEAD_ROUTE_MESSAGES.notInStock('TAG-8841')).toBe('TAG-8841 is not in stock.');
     expect(LEAD_ROUTE_MESSAGES.oneLink(2)).toBe('A link covers one piece. This line asks for 2, so make it.');
+    expect(LEAD_ROUTE_MESSAGES.oneLinkLimit(2)).toBe('This line asks for 2. 2 pieces are already linked.');
+    expect(LEAD_ROUTE_MESSAGES.otherKind('stock')).toBe('This lead is already being sold from stock. Start a new lead to make it.');
+    expect(LEAD_ROUTE_MESSAGES.otherKind('make')).toBe('This lead is already being made. Start a new lead to sell it from stock.');
+    expect(LEAD_ROUTE_MESSAGES.soldCannotUnlink('TAG-8841')).toBe('TAG-8841 has been sold, so it cannot be unlinked.');
+    expect(LEAD_ROUTE_MESSAGES.needCustomer).toBe('Pick the customer for this sale.');
+    expect(LEAD_ROUTE_MESSAGES.notLinkedToLead('TAG-8841')).toBe('TAG-8841 is not linked to this lead.');
+    expect(LEAD_ROUTE_MESSAGES.alreadyLinkedToLead('TAG-8841')).toBe('TAG-8841 is already linked to this lead.');
+    expect(LEAD_ROUTE_MESSAGES.soldElsewhere('TAG-8841')).toBe('TAG-8841 was sold on another lead. Unlink it and link a new tag.');
+    expect(LEAD_ROUTE_MESSAGES.severalPieces).toBe('This line has several pieces. Say which one to unlink.');
+    expect(LEAD_ROUTE_MESSAGES.hasSale).toBe('A lead with a sale cannot be marked lost.');
     expect(LEAD_ROUTE_MESSAGES.notLinked).toBe('That line is not linked to stock.');
     expect(LEAD_ROUTE_MESSAGES.onlyLinkedCanUnlink).toBe('Only a line linked to stock can be unlinked.');
     expect(LEAD_ROUTE_MESSAGES.notReserved('TAG-8841')).toBe('Not reserved. Anyone can still sell TAG-8841.');
@@ -64,6 +76,35 @@ describe('settledLeadState (S2)', () => {
       expect(settledLeadState(state, 2, 2)).toBe(state);
       expect(settledLeadState(state, 0, 2)).toBe(state);
     }
+  });
+});
+describe('settledStockLeadState', () => {
+  it('converts only when every line has sold its quantity', () => {
+    expect(settledStockLeadState('being_worked', 2, 2)).toBe('converted');
+    expect(settledStockLeadState('opened', 1, 1)).toBe('converted');
+    expect(settledStockLeadState('being_worked', 1, 2)).toBe('being_worked');
+  });
+  it('linking alone gives being_worked, and a converted lead with a line not sold goes back', () => {
+    expect(settledStockLeadState('opened', 0, 2)).toBe('being_worked');
+    expect(settledStockLeadState('converted', 1, 2)).toBe('being_worked');
+  });
+  it('a lead with no lines never converts', () => {
+    expect(settledStockLeadState('being_worked', 0, 0)).toBe('being_worked');
+  });
+  it('never changes a lost or needs_glance lead', () => {
+    for (const state of ['lost', 'needs_glance'] as const) expect(settledStockLeadState(state, 2, 2)).toBe(state);
+  });
+});
+describe('isStockLead', () => {
+  it('is true for stock lines and no make line', () => {
+    expect(isStockLead(['stock', null])).toBe(true);
+    expect(isStockLead(['stock', 'stock'])).toBe(true);
+  });
+  it('is false for a make lead, a mixed legacy lead and a lead with no route', () => {
+    expect(isStockLead(['make', null])).toBe(false);
+    expect(isStockLead(['stock', 'make'])).toBe(false);
+    expect(isStockLead([null, null])).toBe(false);
+    expect(isStockLead([])).toBe(false);
   });
 });
 describe('lineKindMatches (S3)', () => {

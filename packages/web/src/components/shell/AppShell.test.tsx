@@ -2,21 +2,23 @@ import type { RoleId } from '@goldsmith/shared';
 import { PrototypeStoreProvider } from '@prototype';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { navFor } from '../../nav';
+import { navFor, withoutMetalPool } from '../../nav';
 import { KarigarFrame, PrototypeNotice, PrototypeStoreProvider as ProductionStoreProvider, prototypeScreens } from '../../prototype/index.production';
 import { createConnectionStore } from '../../query/connection';
+import type { QueryClient } from '../../query/query-client';
+import { metalPoolOnCache } from '../../query/test-support';
 import { OFFLINE_TEXT } from '../ui/ConnectionBanner';
 import { renderAs, SHOP_NAME } from '../../test-support/render-as';
 import { AppShell } from './AppShell';
 const NAMES: Record<RoleId, string> = { owner: 'Sanjay Seth', staff: 'Rajesh Verma', karigar: 'Lakshmi Devi' };
-const shell = (role: RoleId, path = '/', connection?: ReturnType<typeof createConnectionStore>) =>
+const shell = (role: RoleId, path = '/', connection?: ReturnType<typeof createConnectionStore>, queries?: QueryClient) =>
   renderAs(
     NAMES[role],
     role,
     <PrototypeStoreProvider>
       <AppShell />
     </PrototypeStoreProvider>,
-    { path, connection },
+    { path, connection, queries },
   );
 /** The labels of the rail items, in order. */
 const railLabels = (html: string) =>
@@ -24,19 +26,28 @@ const railLabels = (html: string) =>
 const offline = () =>
   createConnectionStore({ windowLike: { navigator: { onLine: false }, addEventListener: () => {}, removeEventListener: () => {} } });
 describe('AppShell (EP-08-S13, S14)', () => {
-  it.each(['owner', 'staff'] as const)('S13 AC1: the %s rail equals navFor(role)', (role) => {
-    const expected = navFor(role).flatMap((s) => s.items.map((i) => i.label));
+  it.each(['owner', 'staff'] as const)('S13 AC1: the %s rail equals navFor(role), without Metal pool while the pool is off', (role) => {
+    const expected = withoutMetalPool(navFor(role)).flatMap((s) => s.items.map((i) => i.label));
     expect(railLabels(shell(role))).toEqual(expected);
+    expect(railLabels(shell(role))).not.toContain('Metal pool');
+  });
+  it('S13 AC1: with the metal pool on the owner rail equals navFor(owner), Metal pool included', async () => {
+    const { queries } = await metalPoolOnCache();
+    const labels = railLabels(shell('owner', '/', undefined, queries));
+    expect(labels).toEqual(navFor('owner').flatMap((s) => s.items.map((i) => i.label)));
+    expect(labels).toContain('Metal pool');
   });
   it('S13 AC5: the staff rail has no Staff or Security log entry; the owner rail has both', () => {
     expect(railLabels(shell('staff'))).not.toContain('Staff');
     expect(railLabels(shell('staff'))).not.toContain('Security log');
     expect(railLabels(shell('owner'))).toEqual(expect.arrayContaining(['Staff', 'Security log']));
   });
-  it('EP-13-S13 AC4: the owner rail has Shop settings after Scales & rules; the staff rail has none', () => {
+  it('EP-13-S13 AC4: the owner rail has Piece categories after Scales & rules, then Shop settings; the staff rail has neither', () => {
     const owner = railLabels(shell('owner'));
-    expect(owner.indexOf('Shop settings')).toBe(owner.indexOf('Scales & rules') + 1);
+    expect(owner.indexOf('Piece categories')).toBe(owner.indexOf('Scales & rules') + 1);
+    expect(owner.indexOf('Shop settings')).toBe(owner.indexOf('Piece categories') + 1);
     expect(railLabels(shell('staff'))).not.toContain('Shop settings');
+    expect(railLabels(shell('staff'))).not.toContain('Piece categories');
   });
   it('S12 AC2: each role opens on its landing screen', () => {
     expect(shell('owner')).toContain('aria-current="page"');

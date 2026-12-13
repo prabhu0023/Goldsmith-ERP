@@ -41,7 +41,7 @@ describeDb('Read Settings (EP-13-S1)', () => {
   const read = (session: string) => h.call('readSettings', {}, { session });
 
   it('EP-13-S1 AC1: a new shop has exactly one settings row with the seed defaults and version 1', async () => {
-    const shop = await newShop(h.pool, 'Fresh settings shop');
+    const shop = await newShop(h.pool, 'Fresh settings shop', { metalPool: false });
     const { rows } = await h.pool.query(
       `select pricing_enabled, lead_sla_hours, require_edit_token, notify_whatsapp, notify_app, notify_email,
               late_lead_audience, auto_send_wishes, ageing_threshold_days, lead_sla_counting, version,
@@ -106,6 +106,7 @@ describeDb('Read Settings (EP-13-S1)', () => {
         'karigarNotifyChannels',
         'lateLeadAudience',
         'leadSlaHours',
+        'metalPoolEnabled',
         'notifyChannels',
         'pricingEnabled',
         'requireEditToken',

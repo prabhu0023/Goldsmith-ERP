@@ -10,7 +10,8 @@ import { useNavigation } from '../../shell/navigation';
 import { LeadPhotos } from '../leads/LeadDrawer';
 import { leadRoutingQuery } from '../leads/lead-routing-queries';
 import { KarigarPicker } from '../people/KarigarPicker';
-import { poolBalanceQuery } from '../pool/pool-queries';
+import { poolBalanceQueryWhen } from '../pool/pool-queries';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { CategoryPicker, PurityPicker, StylePicker } from '../reference/ReferencePicker';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, QueryBoundary, SectionLabel, Textarea } from '../ui';
 import { bpPercent, createOrderCopyAndJob, reorderDraftQuery, suggestedGoldQuery } from './job-queries';
@@ -244,7 +245,8 @@ export function OrderCopyForm({
   const [errors, setErrors] = useState<Partial<Record<keyof OrderCopyValues, string>>>({});
   const [sent, setSent] = useState<string | null>(null);
   const send = useAction(createOrderCopyAndJob);
-  const balance = useQuery(poolBalanceQuery);
+  const metalPool = useMetalPoolEnabled();
+  const balance = useQuery(poolBalanceQueryWhen(metalPool));
   const pickerList = usePagedQuery({ op: 'listKarigarPicker', input: {} });
   const suggestion = useQuery(suggestedGoldQuery(suggestionInput(values)));
   const karigar = pickerList.items.find((k) => k.id === values.karigarId);
@@ -255,7 +257,7 @@ export function OrderCopyForm({
   const errorOf = (field: keyof OrderCopyValues): string | undefined =>
     errors[field] ?? (routed && 'field' in routed && routed.field === field ? routed.message : undefined);
   // A warning only: the server decides when the gold is issued (EP-18-S10).
-  const overPool = balance.data !== undefined && isOverPool(balance.data.balanceUnits, values.goldIssuedG);
+  const overPool = metalPool && balance.data !== undefined && isOverPool(balance.data.balanceUnits, values.goldIssuedG);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSent(null);
@@ -352,11 +354,13 @@ export function OrderCopyForm({
               overPool && balance.data ? `The metal pool holds ${balance.data.balanceG} g.` : undefined,
             )}
           </div>
-          <div className="text-sm text-ink-3">
-            <QueryBoundary label="metal pool balance" query={balance}>
-              {balance.data && <p>{balance.data.balanceG} g in the metal pool</p>}
-            </QueryBoundary>
-          </div>
+          {metalPool && (
+            <div className="text-sm text-ink-3">
+              <QueryBoundary label="metal pool balance" query={balance}>
+                {balance.data && <p>{balance.data.balanceG} g in the metal pool</p>}
+              </QueryBoundary>
+            </div>
+          )}
         </Card>
         <ActionError
           refusal={routed && 'notice' in routed ? { message: routed.notice } : null}
@@ -368,7 +372,7 @@ export function OrderCopyForm({
           Send the order copy
         </ActionButton>
         <p className="max-w-3xl text-sm text-ink-3">
-          On send this becomes a karigar job and the gold issued is drawn from the metal pool. The karigar accepts and confirms the date, works it, marks it ready, and hands it over as a parcel.
+          On send this becomes a karigar job{metalPool ? ' and the gold issued is drawn from the metal pool' : ' and the gold issued is recorded on it'}. The karigar accepts and confirms the date, works it, marks it ready, and hands it over as a parcel.
         </p>
       </div>
     </form>

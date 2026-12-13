@@ -11,6 +11,14 @@ export type ReferenceEntry = OperationResult<'listReference'>['entries'][number]
  * offers a retired entry for anything else.
  */
 export const referenceQuery = (list: ReferenceList) => defineQuery({ op: 'listReference', input: { list, includeRetired: true } });
+/** One sub-type as List Sub types answers it; `id` is its code ("SUB-002"), `categoryId` its category's code. */
+export type SubTypeEntry = OperationResult<'listSubTypes'>['entries'][number];
+/**
+ * The read behind the sub-type picker and the owner's category screen, through the EP-08 cache. It
+ * asks for every category's sub-types and the retired ones too, so a piece holding a retired
+ * sub-type can show it; the picker keeps only the chosen category's active ones.
+ */
+export const subTypeQuery = () => defineQuery({ op: 'listSubTypes', input: { includeRetired: true } });
 /** "22K (916)" for a purity, the name for any other entry. */
 export const entryLabel = (e: ReferenceEntry): string =>
   e.label !== undefined && e.fineness !== undefined ? purityOptionLabel(e.label, e.fineness) : e.name;
@@ -25,7 +33,7 @@ export interface ReferencePickerProps {
   value: string;
   onChange: (code: string) => void;
   label: string;
-  /** Offer only these entries, with how many are still to tag (the manifest on `parcel-tag`, BR-15-4). */
+  /** Offer only these entries, with how many are still to tag (the manifest on `parcel-tag`, BR-15-4). A retired entry among them is offered too, marked "(retired)": the parcel lists it already. */
   limitTo?: readonly LimitedEntry[];
   error?: string;
 }
@@ -41,28 +49,32 @@ export function ReferencePicker({ list, value, onChange, label, limitTo, error }
   const noun = REFERENCE_NOUN[list];
   const entries = query.data?.entries ?? [];
   const remaining = new Map(limitTo?.map((l) => [l.id, l.remaining]));
-  const offered = entries.filter((e) => e.status === 'active' && (limitTo === undefined || remaining.has(e.id)));
+  const offered = entries.filter((e) => (limitTo === undefined ? e.status === 'active' : remaining.has(e.id)));
   const current = entries.find((e) => e.id === value);
-  const retiredCurrent = current && current.status === 'retired' ? current : undefined;
+  const retiredCurrent = current && current.status === 'retired' && !remaining.has(current.id) ? current : undefined;
   const optionText = (e: ReferenceEntry) => {
     const left = remaining.get(e.id);
-    return left === undefined ? entryLabel(e) : `${entryLabel(e)} · ${left} of these still to tag`;
+    const label = e.status === 'retired' ? `${entryLabel(e)} (retired)` : entryLabel(e);
+    return left === undefined ? label : `${label} · ${left} of these still to tag`;
   };
   return (
     <QueryBoundary label={`${noun} list`} query={query}>
-      <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-ink-2">
-        {label}
-      </label>
-      <Select id={selectId} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
-        <option value="">Pick a {noun}</option>
-        {retiredCurrent && <option value={retiredCurrent.id}>{`${entryLabel(retiredCurrent)} (retired)`}</option>}
-        {offered.map((e) => (
-          <option key={e.id} value={e.id}>
-            {optionText(e)}
-          </option>
-        ))}
-      </Select>
-      {error && <p className="mt-1 text-[13px] font-semibold text-stop">{error}</p>}
+      {/* One block, so a grid of fields keeps the label above its own list. */}
+      <div>
+        <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-ink-2">
+          {label}
+        </label>
+        <Select id={selectId} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
+          <option value="">Pick a {noun}</option>
+          {retiredCurrent && <option value={retiredCurrent.id}>{`${entryLabel(retiredCurrent)} (retired)`}</option>}
+          {offered.map((e) => (
+            <option key={e.id} value={e.id}>
+              {optionText(e)}
+            </option>
+          ))}
+        </Select>
+        {error && <p className="mt-1 text-[13px] font-semibold text-stop">{error}</p>}
+      </div>
     </QueryBoundary>
   );
 }
@@ -71,3 +83,46 @@ export const CategoryPicker = (props: ListPickerProps) => <ReferencePicker list=
 export const StylePicker = (props: ListPickerProps) => <ReferencePicker list="styles" {...props} />;
 export const PurityPicker = (props: ListPickerProps) => <ReferencePicker list="purities" {...props} />;
 export const InclusionTypePicker = (props: ListPickerProps) => <ReferencePicker list="inclusionTypes" {...props} />;
+
+export interface SubTypePickerProps {
+  /** The code of the category chosen above, or "" for none. */
+  categoryId: string;
+  /** The sub-type code the record holds, or "" for none. */
+  value: string;
+  onChange: (code: string) => void;
+  label: string;
+}
+/**
+ * A select over the sub-types of one category: the active ones in the owner's order, sending the
+ * code. Choosing one is optional. A retired sub-type the record already holds stays as the current
+ * value, marked "(retired)". It renders nothing when the category has no sub-type to offer and the
+ * record holds none.
+ */
+export function SubTypePicker({ categoryId, value, onChange, label }: SubTypePickerProps) {
+  const query = useQuery(subTypeQuery());
+  const selectId = useId();
+  if (categoryId === '') return null;
+  const ofCategory = (query.data?.entries ?? []).filter((e) => e.categoryId === categoryId);
+  const offered = ofCategory.filter((e) => e.status === 'active');
+  const current = ofCategory.find((e) => e.id === value);
+  const retiredCurrent = current && current.status === 'retired' ? current : undefined;
+  if (query.data !== undefined && offered.length === 0 && !retiredCurrent) return null;
+  return (
+    <QueryBoundary label="sub-type list" query={query}>
+      <div>
+        <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-ink-2">
+          {label}
+        </label>
+        <Select id={selectId} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">No sub-type</option>
+          {retiredCurrent && <option value={retiredCurrent.id}>{`${retiredCurrent.name} (retired)`}</option>}
+          {offered.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </QueryBoundary>
+  );
+}

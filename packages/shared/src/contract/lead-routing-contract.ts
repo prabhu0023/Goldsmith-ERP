@@ -23,14 +23,38 @@ const linkedPiece = z.object({
   status: pieceStatus,
   /** Derived at read time: `sold` for a billed piece, `scrapped` for a scrapped one, else null (a stopped piece is not gone). */
   gone: z.enum(['sold', 'scrapped']).nullable(),
+  /** The stock-out code that sold this piece for the lead, else null. */
+  soldOn: z.string().nullable().optional(),
+  /** True when the piece is sold but not through a stock-out made for this lead; it does not count toward the lead's conversion. */
+  soldElsewhere: z.boolean().optional(),
+  /** The sentence to show for a piece sold elsewhere ("Unlink it and link a new tag."), else null. */
+  notice: z.string().nullable().optional(),
+});
+/** One step of a line's journey (shared/src/domain/lead-journey.ts). */
+const journeyStep = z.object({
+  key: z.string(),
+  label: z.string(),
+  state: z.enum(['done', 'now', 'todo', 'stopped']),
+  at: z.string().nullable(),
+  note: z.string().nullable(),
 });
 const routedBy = { routedAt: z.string().nullable(), routedByName: z.string().nullable() };
 const lineRoute = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece }),
+  z.object({ kind: z.literal('stock'), ...routedBy, piece: linkedPiece, pieces: z.array(linkedPiece).optional(), steps: z.array(journeyStep) }),
   z.object({
     kind: z.literal('make'),
     ...routedBy,
-    job: z.object({ jobId: z.string(), status: z.string(), karigarName: z.string().nullable() }),
+    steps: z.array(journeyStep),
+    job: z.object({
+      jobId: z.string(),
+      status: z.string(),
+      karigarName: z.string().nullable(),
+      /** The work order's own title and figures, so the lead shows it without opening the job. No money field. */
+      title: z.string().nullable(),
+      /** Shop date (YYYY-MM-DD): the confirmed date, else the due date. */
+      agreedDate: z.string().nullable(),
+      goldIssuedG: z.string(),
+    }),
   }),
 ]);
 /** The lead as a routing command leaves it: its state and version, and how many of its lines have a route. */
@@ -59,6 +83,10 @@ export const leadRoutingOperations = {
         version: z.number().int(),
         lineCount: z.number().int(),
         routedCount: z.number().int(),
+        /** What the lead is: `stock` (stock lines only), `make` (make lines only), `mixed` (both, legacy), null with no route. */
+        fulfilment: z.enum(['stock', 'make', 'mixed']).nullable().optional(),
+        /** Lines with sold pieces at or above their quantity. */
+        soldLineCount: z.number().int().optional(),
         /** In position order; `route` is null while the line is unrouted. */
         lines: z.array(
           z.object({
@@ -95,7 +123,7 @@ export const leadRoutingOperations = {
     name: 'linkLeadLineToStock',
     kind: 'command',
     /**
-     * Link one line to one in-stock piece by its tag (EP-30-S4). A reference only: the piece is not held,
+     * Link one line to an in-stock piece by its tag (EP-30-S4); a line takes several pieces, up to its quantity. A reference only: the piece is not held,
      * locked or changed. The server reads the lead version itself under the lead row lock, so a screen
      * loaded earlier is refused with "That line has already been routed." instead of a conflict.
      */
@@ -106,8 +134,8 @@ export const leadRoutingOperations = {
   unlinkLeadLine: defineOperation({
     name: 'unlinkLeadLine',
     kind: 'command',
-    /** Clear the stock route of one line (EP-30-S7); a converted lead goes back to being worked. */
-    input: z.object({ leadId, lineNo }),
+    /** Clear the stock route of one line (EP-30-S7), or with `tagNo` one linked piece of it; a converted lead goes back to being worked. */
+    input: z.object({ leadId, lineNo, tagNo: z.string().trim().min(1).optional() }),
     result: routeResult,
     errors: ERROR_CODES,
   }),

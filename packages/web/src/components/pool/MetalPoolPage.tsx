@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { useAction } from '../../query/use-action';
 import { useQuery } from '../../query/use-query';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Card, Field, Input, PageHeader, QueryBoundary, ReadError, SectionLabel, Select } from '../ui';
 import { PoolBalance } from './PoolBalance';
@@ -22,9 +23,20 @@ import {
   poolListInput,
 } from './pool-queries';
 import type { PoolFilters } from './pool-queries';
-/** Owner only (EP-18-S7 to S11). The metal pool: balance, every movement, where the gold is, and the owner's three postings. */
+/** Owner only (EP-18-S7 to S11). The metal pool: balance, every movement, where the gold is, and the owner's three postings. Hidden while the shop's metal pool setting is off. */
 export function MetalPoolPage() {
   const { can } = useSession();
+  const metalPool = useMetalPoolEnabled();
+  if (can('listPoolEntries') && !metalPool) {
+    return (
+      <div>
+        <PageHeader title="Metal pool" />
+        <Card>
+          <p className="text-[15px] text-ink-2">The metal pool is switched off. Turn it on in Shop settings to issue gold from it again.</p>
+        </Card>
+      </div>
+    );
+  }
   if (!can('listPoolEntries')) {
     return (
       <div>

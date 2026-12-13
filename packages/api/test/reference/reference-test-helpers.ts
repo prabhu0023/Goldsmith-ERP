@@ -59,3 +59,16 @@ export async function addSpecialtyList(client: Queryable, shop: TestShop): Promi
   }
   return ids;
 }
+/** Insert a sub-type of a category (by the category's uuid); returns its uuid. */
+export async function addSubType(
+  client: Queryable,
+  shop: TestShop,
+  categoryUuid: string,
+  entry: { code: string; name: string; status?: 'active' | 'retired'; sortOrder?: number },
+): Promise<string> {
+  const { rows } = await client.query<{ id: string }>(
+    `insert into category_sub_types (shop_id, category_id, code, name, status, sort_order) values ($1, $2, $3, $4, $5, $6) returning id`,
+    [shop.shopId, categoryUuid, entry.code, entry.name, entry.status ?? 'active', entry.sortOrder ?? ++sortSeq],
+  );
+  return rows[0].id;
+}

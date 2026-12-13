@@ -386,6 +386,11 @@ export interface Settings {
   karigarNotifyChannels: { whatsapp: boolean; app: boolean; email: boolean };
   /** Days a piece may sit unsold before the ageing alert counts it (G5); null until the owner sets it. */
   ageingThresholdDays: number | null;
+  /**
+   * Whether the metal pool is in use. Off: a job's gold is recorded on the job but not drawn from
+   * the pool, cancel and scrap post no pool entry, and the pool screens are hidden.
+   */
+  metalPoolEnabled: boolean;
 }
 
 export interface AppState {

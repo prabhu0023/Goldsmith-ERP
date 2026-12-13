@@ -164,3 +164,33 @@ export async function loadLead(client: Queryable, shop: ShopContext, code: strin
   if (!rows[0]) throw new NotFoundError('Lead', code);
   return rows[0];
 }
+
+/** What a lead's lines are routed to, and how many lines have sold at least their quantity (EP-30, sold from stock). */
+export interface LeadRouteFacts {
+  lines: number;
+  routed: number;
+  stockLines: number;
+  makeLines: number;
+  /** Stock lines whose pieces sold through a stock-out made for this lead reach the line's quantity (null counts 1). */
+  soldLines: number;
+}
+
+export async function leadRouteFacts(client: Queryable, shop: ShopContext, leadId: string): Promise<LeadRouteFacts> {
+  const { rows } = await client.query<{ route_kind: 'stock' | 'make' | null; qty: number | null; sold: number }>(
+    `select i.route_kind, i.qty,
+            (select count(*)::int
+               from lead_item_pieces lp
+               join stock_out_pieces sp on sp.shop_id = lp.shop_id and sp.piece_id = lp.piece_id
+               join stock_outs so on so.shop_id = sp.shop_id and so.id = sp.stock_out_id
+              where lp.shop_id = i.shop_id and lp.lead_item_id = i.id and so.lead_id = i.lead_id) as sold
+       from lead_items i where i.shop_id = $1 and i.lead_id = $2`,
+    [shop.shopId, leadId],
+  );
+  return {
+    lines: rows.length,
+    routed: rows.filter((r) => r.route_kind !== null).length,
+    stockLines: rows.filter((r) => r.route_kind === 'stock').length,
+    makeLines: rows.filter((r) => r.route_kind === 'make').length,
+    soldLines: rows.filter((r) => r.route_kind === 'stock' && r.sold >= (r.qty ?? 1)).length,
+  };
+}

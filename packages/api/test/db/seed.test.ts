@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { nextCode } from '../../src/db/codes.js';
 import { createPool } from '../../src/db/connection.js';
 import { migrate } from '../../src/db/migrator.js';
+import { withDemoCategories } from '../../src/db/seed/demo-categories.js';
 import { loadPrototypeState } from '../../src/db/seed/prototype-loader.js';
 import { countRows, SeedRefusedError, seedPrototype } from '../../src/db/seed/seed-database.js';
 import { loadShopContext } from '../../src/db/shop-context.js';
@@ -29,7 +30,8 @@ describeDb('prototype seed (EP-02-S13)', () => {
     temp = await createTempDatabase();
     pool = createPool(temp.url, 2);
     await migrate(pool, new URL('../../migrations/', import.meta.url));
-    state = await loadPrototypeState();
+    // The seed files every prototype kind under the owner's five categories before it writes.
+    state = withDemoCategories(await loadPrototypeState()).state;
     counts = await seedPrototype(pool, { appEnv: 'development', now: NOW, storage, log: (l) => seedLog.push(l) });
   }, 60_000);
   afterAll(async () => {
@@ -92,10 +94,11 @@ describeDb('prototype seed (EP-02-S13)', () => {
       scales: state.scales.length,
       karigars: 3,
       karigar_specialties: 5,
-      categories: 11,
+      categories: 5,
+      category_sub_types: 12,
       styles: 8,
       purities: 4,
-      inclusion_types: 4,
+      inclusion_types: 12,
       specialties: 7,
       staff_members: 3,
       users: 6,
@@ -197,36 +200,56 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect(await names('specialties')).toEqual(seven);
     expect((await names('styles')).slice(0, 7)).toEqual(seven);
   });
-  it('EP-15-S2 AC3: seeds every distinct kind as a category, and the inclusion types with a unit', async () => {
-    const categories = await names('categories');
-    for (const kind of [
-      'Temple Haram',
-      'Kundan Choker',
-      'Polki Kada',
-      'Meenakari Pendant',
-      'Temple Nakshi Ring',
-      'Kasu Mala',
-      'Jadau Emerald Ring',
-      'Antique Jhumka',
-      'Peacock Ruby Pendant',
-      'Meenakari Bangle',
-    ]) {
-      expect(categories).toContain(kind);
-    }
-    expect(new Set(categories.map((c) => c.toLowerCase())).size).toBe(categories.length);
-    expect(await codes('select name, unit from inclusion_types order by sort_order')).toEqual([
-      { name: 'stones', unit: 'ct' },
-      { name: 'kemp', unit: 'g' },
-      { name: 'lac', unit: 'g' },
-      { name: 'pearls', unit: 'g' },
-    ]);
+  it('EP-15: seeds the default categories first, with Light, Exclusive and Kundan under the four that have them', async () => {
+    expect((await names('categories')).slice(0, 5)).toEqual(['Chettinad', 'Semi Nakas', 'E.F', 'Cash', 'Nakas']);
+    expect(await codes('select code from categories order by sort_order limit 5')).toEqual(
+      ['CAT-001', 'CAT-002', 'CAT-003', 'CAT-004', 'CAT-005'].map((code) => ({ code })),
+    );
+    const rows = await codes(
+      `select c.name as category, string_agg(s.name, ', ' order by s.sort_order) as sub_types, min(s.code) as first_code
+         from categories c join category_sub_types s on s.category_id = c.id group by c.name, c.sort_order order by c.sort_order`,
+    );
+    expect(rows).toEqual(
+      [
+        ['Semi Nakas', 'SUB-001'],
+        ['E.F', 'SUB-004'],
+        ['Cash', 'SUB-007'],
+        ['Nakas', 'SUB-010'],
+      ].map(([category, first_code]) => ({ category, sub_types: 'Light, Exclusive, Kundan', first_code })),
+    );
+  });
+  it('seeds only the owner\'s five categories, all active: no prototype kind is a category', async () => {
+    expect(await names('categories')).toEqual(['Chettinad', 'Semi Nakas', 'E.F', 'Cash', 'Nakas']);
+    expect(await codes(`select count(*)::int as n from categories where status <> 'active'`)).toEqual([{ n: 0 }]);
+    // Every piece and manifest row is filed under one of them; a sub-type always belongs to the piece's category.
+    expect(await codes(`select count(*)::int as n from pieces where category_id is null`)).toEqual([{ n: 0 }]);
+    expect(await codes(`select distinct kind from pieces order by kind`)).toEqual(
+      ['Cash', 'Chettinad', 'E.F', 'Nakas', 'Semi Nakas'].map((kind) => ({ kind })),
+    );
+    expect(await codes(`select distinct kind from parcel_manifest_rows order by kind`)).toEqual(
+      ['Cash', 'Chettinad', 'E.F', 'Nakas', 'Semi Nakas'].map((kind) => ({ kind })),
+    );
+    expect(
+      await codes(
+        `select count(*)::int as n from pieces p join category_sub_types s on s.id = p.sub_type_id where s.category_id <> p.category_id`,
+      ),
+    ).toEqual([{ n: 0 }]);
+    // Chettinad has no sub-types; the other four are used (3 + 2 + 3 + 2 sub-types in the demo pieces).
+    expect(await codes(`select count(*)::int as n from pieces p join categories c on c.id = p.category_id where c.name = 'Chettinad' and p.sub_type_id is not null`)).toEqual([{ n: 0 }]);
+    expect(await codes(`select count(distinct sub_type_id)::int as n from pieces`)).toEqual([{ n: 10 }]);
+  });
+  it('EP-15-S2 AC3: seeds the inclusion types with a unit', async () => {
+    expect(await codes('select name, unit, kundan_only from inclusion_types order by sort_order')).toEqual([
+      ['Stones', false], ['Pearls', false], ['Beads', false], ['Lab stones', false], ['White stone / AD', false], ['Coral', false],
+      ['Lab beads', false], ['Special green / red', false], ['Real emerald', true], ['Uncut', true], ['Real ruby', true], ['Kundan weight', true],
+    ].map(([name, kundan_only]) => ({ name, unit: 'g', kundan_only })));
   });
   it('EP-15-S2 AC4: maps the manifest of BATCH-2026-044 and TAG-8841 to their entries', async () => {
     const rows = await codes(
       `select m.kind, c.name from parcel_manifest_rows m join parcels p on p.id = m.parcel_id
          left join categories c on c.id = m.category_id where p.code = 'BATCH-2026-044' order by m.position`,
     );
-    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((r) => r.kind)).toEqual(['Nakas', 'Semi Nakas', 'E.F']);
     for (const r of rows) expect(r.name, r.kind).toBe(r.kind);
     expect(await codes(`select count(*)::int as n from parcel_manifest_rows where category_id is null`)).toEqual([{ n: 0 }]);
     const [piece] = await codes(
@@ -234,7 +257,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
          join styles s on s.id = p.style_id join purities u on u.id = p.purity_id join categories c on c.id = p.category_id
         where p.tag_no = 'TAG-8841'`,
     );
-    expect(piece).toEqual({ style: 'Kundan', purity: '22K', category: 'Kundan Choker' });
+    expect(piece).toEqual({ style: 'Kundan', purity: '22K', category: 'Nakas' });
     expect(await codes(`select count(*)::int as n from pieces where style is not null and style <> '' and style_id is null`)).toEqual([{ n: 0 }]);
     expect(await codes(`select count(*)::int as n from order_copies where purity is not null and purity_id is null`)).toEqual([{ n: 0 }]);
     expect(await codes(`select count(*)::int as n from karigar_specialties where specialty_id is null`)).toEqual([{ n: 0 }]);
@@ -243,7 +266,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
     expect((await names('styles'))[7]).toBe('Nakshi');
     const line = seedLog.find((l) => l.startsWith('Reference entries added from seed data:'));
     expect(line).toContain('styles Nakshi');
-    expect(line).toContain('categories Kundan Choker');
+    expect(line).not.toContain('categories');
   });
   it('moves demo times so the demo now is the load time, stored in UTC (AC6)', async () => {
     const shift = NOW.getTime() - DEMO_BASE;

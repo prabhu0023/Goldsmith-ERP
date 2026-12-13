@@ -12,7 +12,7 @@ import { ValueSlot } from '../ui/ValueSlot';
 import { AutoSendWishesSwitch, AutoSendWishesView } from './AutoSendWishesSwitch';
 import { ageingValue, draftAfterSave, numberValue, setSettingAction, settingsQuery } from './settings-queries';
 import type { SettingChange, SettingsRead } from './settings-queries';
-import { AgeingField, PricingField, SettingChanges, ShopSettings } from './ShopSettings';
+import { AgeingField, MetalPoolField, PricingField, SettingChanges, ShopSettings } from './ShopSettings';
 import { ChannelsField, LeadHoursField, ShopRules } from './ShopRules';
 import type { SaveHandle } from './ShopRules';
 
@@ -102,6 +102,7 @@ describe('shop settings page (EP-13-S13)', () => {
       'Gold sitting too long after',
       '90 days in stock',
       'Pricing · Off',
+      'Metal pool · Off',
       'href="#change-history"',
       'See the change history',
       'Change history',
@@ -224,6 +225,17 @@ describe('the rules on the settings page (EP-13-S6 to S9)', () => {
     expect(html).toContain('Value');
     expect(html).toContain('not set');
     expect(renderToStaticMarkup(<PricingField stored={true} handle={handle()} />)).toContain('Pricing · On');
+  });
+
+  it('the metal pool switch saves metalPoolEnabled, reads the settings again, and shows On', async () => {
+    const { fake, queries } = await cacheWith([ok(read()), ok(read({ metalPoolEnabled: true }, 2))]);
+    expect(renderToStaticMarkup(<MetalPoolField stored={false} handle={handle()} />)).toContain('Metal pool · Off');
+    fake.on('setSetting', () => ok({ ok: true }));
+    const controller = createActionController({ def: setSettingAction, api: fake.api, queries, newKey: () => 'k-1' });
+    expect(await controller.run({ key: 'metalPoolEnabled', value: true, version: 1 })).toMatchObject({ ok: true });
+    expect(fake.callsOf('setSetting')[0].input).toEqual({ key: 'metalPoolEnabled', value: true, version: 1 });
+    expect(fake.callsOf('readSettings')).toHaveLength(2);
+    expect(renderToStaticMarkup(<MetalPoolField stored={true} handle={handle()} />)).toContain('Metal pool · On');
   });
 
   it('EP-13-S9: a karigar, a session without readSettings or a pending read keep the sockets dark', async () => {

@@ -153,7 +153,7 @@ describeDb('Create Stock-out (EP-26)', () => {
   it('S5 AC4: a request with an amount is refused as validation and stores nothing', async () => {
     await seedPiece(h, 'TAG-5701');
     const before = (await stockOutRows(h)).length;
-    for (const extra of [{ amountINR: 125000 }, { amount: 5 }, { price: '10' }, { customerId: 'CU-001' }]) {
+    for (const extra of [{ amountINR: 125000 }, { amount: 5 }, { price: '10' }]) {
       const res = await sell(['TAG-5701'], extra);
       expect(res.status, JSON.stringify(extra)).toBe(400);
       expect(res.body.code).toBe('validation');

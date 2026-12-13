@@ -21,6 +21,19 @@ export const REFERENCE_NOUN = {
   inclusionTypes: 'inclusion type',
   specialties: 'specialty',
 } as const satisfies Record<ReferenceList, string>;
+/**
+ * The categories every shop starts with, in order, and the sub-types each one has (owner decision,
+ * EP-15). Chettinad has none. The owner renames, adds and retires them in the lists afterwards.
+ */
+export const DEFAULT_PIECE_CATEGORIES = [
+  { name: 'Chettinad', subTypes: [] },
+  { name: 'Semi Nakas', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+  { name: 'E.F', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+  { name: 'Cash', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+  { name: 'Nakas', subTypes: ['Light', 'Exclusive', 'Kundan'] },
+] as const;
+/** The code prefix of a category's sub-types: SUB-001. */
+export const SUB_TYPE_CODE_PREFIX = 'SUB';
 /** The prototype purities in order (parcels/util.ts PURITIES); fineness in parts per thousand. */
 export const PROTOTYPE_PURITIES = [
   { label: '24K', fineness: 999 },
@@ -30,12 +43,26 @@ export const PROTOTYPE_PURITIES = [
 ] as const;
 /** The prototype styles, also the specialties (OnboardKarigar.tsx SPECIALTIES). */
 export const PROTOTYPE_STYLES = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'] as const;
-/** Inclusion types for dev and staging only; which are weighed in carats is still open (EP-15-S2). */
+/**
+ * The stone types on the karigar's weight slip, in slip order, all weighed in grams; the three
+ * the slip marks with a circled K (real emerald, uncut, real ruby) show only for Kundan pieces.
+ * Kundan weight (the old tag's KW) is the last line, also Kundan only; migration 20261212T1100 adds it.
+ * Dev and staging only: the shop's own list is the owner's (EP-15-S2). Migration 20261209T1200
+ * gives the same list to shops that already exist.
+ */
 export const PROTOTYPE_INCLUSION_TYPES = [
-  { name: 'stones', unit: 'ct' },
-  { name: 'kemp', unit: 'g' },
-  { name: 'lac', unit: 'g' },
-  { name: 'pearls', unit: 'g' },
+  { name: 'Stones', unit: 'g', kundanOnly: false },
+  { name: 'Pearls', unit: 'g', kundanOnly: false },
+  { name: 'Beads', unit: 'g', kundanOnly: false },
+  { name: 'Lab stones', unit: 'g', kundanOnly: false },
+  { name: 'White stone / AD', unit: 'g', kundanOnly: false },
+  { name: 'Coral', unit: 'g', kundanOnly: false },
+  { name: 'Lab beads', unit: 'g', kundanOnly: false },
+  { name: 'Special green / red', unit: 'g', kundanOnly: false },
+  { name: 'Real emerald', unit: 'g', kundanOnly: true },
+  { name: 'Uncut', unit: 'g', kundanOnly: true },
+  { name: 'Real ruby', unit: 'g', kundanOnly: true },
+  { name: 'Kundan weight', unit: 'g', kundanOnly: true },
 ] as const;
 /** "22K (916)", as the purity picker shows it. */
 export const purityOptionLabel = (label: string, fineness: number): string => `${label} (${fineness})`;
@@ -45,6 +72,8 @@ export const REFERENCE_MESSAGES = {
   /** "Antique is no longer on the style list." */
   retired: (name: string, noun: string): string => `${name} is no longer on the ${noun} list.`,
   styleForMake: 'Pick a style from the list before this item is made.',
+  /** A tag saved with a sub-type that belongs to another category. */
+  subTypeNotOfCategory: 'Pick a sub-type of the chosen category, or leave it empty.',
 } as const;
 /** The longest list entry name the owner may save. */
 export const REFERENCE_NAME_MAX = 60;
@@ -60,4 +89,6 @@ export const REFERENCE_ADMIN_MESSAGES = {
   /** The purity's fineness or the inclusion type's unit sent for a list that has none. */
   notForList: (field: string, noun: string): string => `A ${noun} has no ${field}.`,
   position: (count: number): string => `Pick a place from 1 to ${count}.`,
+  /** "Light is already a sub-type of Nakas." (the stored spelling) */
+  subTypeDuplicate: (name: string, category: string): string => `${name} is already a sub-type of ${category}.`,
 } as const;

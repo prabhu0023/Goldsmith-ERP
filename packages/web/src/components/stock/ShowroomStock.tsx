@@ -4,10 +4,12 @@ import { useQuery } from '../../query/use-query';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { defineQuery } from '../../query/query-client';
 import { useNavigation } from '../../shell/navigation';
+import { useMetalPoolEnabled } from '../../shell/pricing';
 import { useSession } from '../../shell/session-context';
 import { Button, Card, Input, PageHeader, QueryBoundary, ReadError, StatusChip, cn } from '../ui';
 import { MetalPool } from './MetalPool';
 import { PieceDrawer } from './PieceDrawer';
+import { PrintTagButton } from './print/PrintTagButton';
 import {
   askedLine,
   linksById,
@@ -36,6 +38,13 @@ const CHIPS: { id: StockChip; label: string; count: (c: StockCounts) => number }
 ];
 /** Where "Order another" goes: the wired order copy for the design, no weight filled in (EP-19-S13). */
 export const reorderRoute = (designId: string): ['order-copy', { designId: string }] => ['order-copy', { designId }];
+/** The ticked cards of the stock list: the set of tag numbers, in the order they were ticked, and the toggle for one card. */
+export interface PieceSelection {
+  picked: ReadonlySet<string>;
+  onToggle: (tagNo: string) => void;
+}
+/** "1 selected", "3 selected". */
+export const selectedLine = (n: number): string => `${n} selected`;
 /** `value`, once it has stayed the same for `ms`. */
 function useDebounced<T>(value: T, ms: number): T {
   const [settled, setSettled] = useState(value);
@@ -60,6 +69,15 @@ export function ShowroomStock() {
   const term = useDebounced(text.trim(), SEARCH_DEBOUNCE_MS);
   const [selected, setSelected] = useState<string | null>(route.params?.pieceId ?? null);
   const [showPool, setShowPool] = useState(false);
+  // Tag numbers ticked for printing; a Set keeps the order they were ticked in. Nothing else clears it.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (tagNo: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (!next.delete(tagNo)) next.add(tagNo);
+      return next;
+    });
+  const metalPool = useMetalPoolEnabled();
   const input = stockListInput(pieceChip, term);
   // The first page's answer, for the counts (the same cache entry as the list's first page).
   const first = useQuery(defineQuery({ op: 'listPieces', input }));
@@ -76,7 +94,7 @@ export function ShowroomStock() {
         subtitle={totals.data ? totalsLine(totals.data.inStockCount, totals.data.pureGoldG) : undefined}
         actions={
           <>
-            {role === 'owner' && (
+            {role === 'owner' && metalPool && (
               <Button onClick={() => setShowPool(!showPool)} aria-expanded={showPool}>
                 {showPool ? 'Hide the metal pool' : 'Metal pool'}
               </Button>
@@ -92,7 +110,7 @@ export function ShowroomStock() {
           <ReadError label="stock totals" message={totals.error.message} code={totals.error.code} onRetry={() => void totals.refetch()} />
         </div>
       )}
-      {showPool && role === 'owner' && (
+      {showPool && role === 'owner' && metalPool && (
         <div className="mb-5">
           <MetalPool />
         </div>
@@ -131,17 +149,36 @@ export function ShowroomStock() {
         </div>
         <span className="text-sm text-ink-3">Newest first</span>
       </div>
+      {chip !== 'sold_out' && picked.size > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span className="text-sm font-semibold text-ink-2">{selectedLine(picked.size)}</span>
+          <PrintTagButton tagNos={[...picked]} label="Print Selected Tags" />
+          <Button variant="quiet" onClick={() => setPicked(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      )}
       {chip === 'sold_out' ? (
         <SoldOutList onOrder={(designId) => go(...reorderRoute(designId))} />
       ) : (
-        <PieceList input={input} term={term} onOpen={setSelected} />
+        <PieceList input={input} term={term} onOpen={setSelected} selection={role === 'karigar' ? undefined : { picked, onToggle: toggle }} />
       )}
       {selected && <PieceDrawer tagNo={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
 /** One chip's pieces, newest first, page by page. A changed chip or term is a new input, so a new chain of pages. */
-export function PieceList({ input, term, onOpen }: { input: ReturnType<typeof stockListInput>; term: string; onOpen: (tagNo: string) => void }) {
+export function PieceList({
+  input,
+  term,
+  onOpen,
+  selection,
+}: {
+  input: ReturnType<typeof stockListInput>;
+  term: string;
+  onOpen: (tagNo: string) => void;
+  selection?: PieceSelection;
+}) {
   const list = usePagedQuery({ op: 'listPieces', input });
   return (
     <>
@@ -151,7 +188,7 @@ export function PieceList({ input, term, onOpen }: { input: ReturnType<typeof st
             <p className="text-[15px] text-ink-2">{term ? `No piece matches "${term}".` : 'Nothing in this list.'}</p>
           </Card>
         ) : (
-          <PieceCards items={list.items} onOpen={onOpen} />
+          <PieceCards items={list.items} onOpen={onOpen} selection={selection} />
         )}
       </QueryBoundary>
       {list.loadMoreError && (
@@ -169,25 +206,36 @@ export function PieceList({ input, term, onOpen }: { input: ReturnType<typeof st
   );
 }
 /** The cards in groups of at most 50, so each group's photos come in one readFileLinks call. */
-function PieceCards({ items, onOpen }: { items: PieceCard[]; onOpen: (tagNo: string) => void }) {
+function PieceCards({ items, onOpen, selection }: { items: PieceCard[]; onOpen: (tagNo: string) => void; selection?: PieceSelection }) {
   const groups: PieceCard[][] = [];
   for (let i = 0; i < items.length; i += LINKS_PER_CALL) groups.push(items.slice(i, i + LINKS_PER_CALL));
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {groups.map((group) => (
-        <CardGroup key={group[0].tagNo} items={group} onOpen={onOpen} />
+        <CardGroup key={group[0].tagNo} items={group} onOpen={onOpen} selection={selection} />
       ))}
     </ul>
   );
 }
-function CardGroup({ items, onOpen }: { items: PieceCard[]; onOpen: (tagNo: string) => void }) {
+function CardGroup({ items, onOpen, selection }: { items: PieceCard[]; onOpen: (tagNo: string) => void; selection?: PieceSelection }) {
   const photos = useQuery(photoLinksQuery(items.flatMap((p) => (p.photoFileId ? [p.photoFileId] : [])), 'thumbnail'));
   const urls = linksById(photos.data);
   return (
     <>
       {items.map((p) => (
-        <li key={p.tagNo}>
+        <li key={p.tagNo} className="relative">
           <StockCard piece={p} photoUrl={p.photoFileId ? urls.get(p.photoFileId) : undefined} onOpen={() => onOpen(p.tagNo)} />
+          {selection && (
+            <label className="absolute right-1 top-1 flex h-11 w-11 cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                className="h-5 w-5 cursor-pointer"
+                aria-label={`Select ${p.tagNo} for printing`}
+                checked={selection.picked.has(p.tagNo)}
+                onChange={() => selection.onToggle(p.tagNo)}
+              />
+            </label>
+          )}
         </li>
       ))}
     </>

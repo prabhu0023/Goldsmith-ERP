@@ -5,23 +5,26 @@
  * it gives the drawer's facts: maker, parcel and design by code, days in stock in Asia/Kolkata
  * days, how often the design was reordered, photo file codes, applied edits, the state history
  * and who billed it (EP-22-S6 AC4: the seller's name reaches other browsers through this read;
- * EP-26-S4, S10, S11: the tag matches ignoring case, a sold piece names its stock-out's seller and
+ * EP-26-S4, S10, S11: the tag matches ignoring case, and the barcode's digits-only form (05260001) finds TAG-0526-0001, a sold piece names its stock-out's seller and
  * gives the stock-out code and tax invoice number, never an amount; EP-27: the pending scrap request).
  */
-import { type contract, type PieceState, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
+import { type contract, type PieceState, scannedTagNumber, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
+import { readStonesOfPieces } from '../reference/piece-inclusions.js';
 interface PieceRow {
   id: string;
   tag_no: string;
   name: string;
   kind: string | null;
+  sub_type: string | null;
   collection: string | null;
   style: string | null;
   purity: string | null;
   huid: string | null;
   gross_units: string;
   stone_units: string;
+  wax_units: string | null;
   stone_count: number | null;
   size: string | null;
   status: PieceState;
@@ -63,8 +66,8 @@ const editValue = (units: string | null, count: number | null, text: string | nu
 export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const { rows } = await tx.client.query<PieceRow>(
-    `select p.id, p.tag_no, p.name, p.kind, p.collection, p.style, p.purity, p.huid, p.gross_units::text as gross_units,
-            p.stone_units::text as stone_units, p.stone_count, p.size, p.status, p.version, p.in_stock_at, p.sold_at, p.note,
+    `select p.id, p.tag_no, p.name, coalesce(c.name, p.kind) as kind, sub.name as sub_type, p.collection, p.style, p.purity, p.huid, p.gross_units::text as gross_units,
+            p.stone_units::text as stone_units, p.wax_units::text as wax_units, p.stone_count, p.size, p.status, p.version, p.in_stock_at, p.sold_at, p.note,
             k.code as maker_code, k.name as maker_name, pa.code as parcel_code, d.code as design_code,
             case when p.design_id is null then null
                  else (select count(*)::int from order_copies oc where oc.shop_id = p.shop_id and oc.design_id = p.design_id)
@@ -76,13 +79,15 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
                      and f.removed_at is null
                    order by a.position) as photo_file_ids
        from pieces p
+       left join categories c on c.shop_id = p.shop_id and c.id = p.category_id
+       left join category_sub_types sub on sub.shop_id = p.shop_id and sub.id = p.sub_type_id
        left join karigars k on k.shop_id = p.shop_id and k.id = p.made_by_id
        left join parcels pa on pa.shop_id = p.shop_id and pa.id = p.parcel_id
        left join designs d on d.shop_id = p.shop_id and d.id = p.design_id
        left join stock_outs so on so.shop_id = p.shop_id and so.id = p.stock_out_id
        left join users seller on seller.shop_id = so.shop_id and seller.id = so.seller_user_id
-      where p.shop_id = $1 and p.tag_no = upper($2)`,
-    [shopId, input.tagNo],
+      where p.shop_id = $1 and p.tag_no = $2`,
+    [shopId, scannedTagNumber(input.tagNo)],
   );
   const row = rows[0];
   if (!row) throw new NotFoundError('Piece', input.tagNo);
@@ -117,6 +122,7 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       tagNo: row.tag_no,
       name: row.name,
       kind: row.kind,
+      subType: row.sub_type,
       collection: row.collection,
       style: row.style,
       purity: row.purity,
@@ -125,6 +131,8 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
       stoneG: unitsToGrams(stone),
       pureGoldG: unitsToGrams(gross - stone),
       stoneCount: row.stone_count,
+      stones: (await readStonesOfPieces(tx.client, [row.id])).get(row.id) ?? [],
+      waxG: row.wax_units === null ? null : unitsToGrams(Number(row.wax_units)),
       size: row.size,
       status: row.status,
       version: row.version,

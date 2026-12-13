@@ -6,6 +6,7 @@ import type { QueryDef } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { LeadConvertView } from './LeadConvert';
+import { LeadWorkOrders } from './WorkOrderInfo';
 import { leadLineMatchesQuery, leadRoutingQuery, linkLeadLineToStock, unlinkLeadLine } from './convert-queries';
 import { convertSubtitle, countedName, linesSentence, makeItParams } from './convert-rows';
 import type { LineMatch, RoutingLead, RoutingLine } from './convert-rows';
@@ -25,12 +26,22 @@ const stockRoute = (over: Parameters<typeof piece>[0] = {}): RoutingLine['route'
   routedAt: '2026-11-21T10:00:00.000Z',
   routedByName: 'Rajesh Verma',
   piece: piece(over),
+  steps: [
+    { key: 'linked', label: 'Linked from stock', state: 'done', at: '2026-11-21T10:00:00.000Z', note: 'TAG-8841' },
+    { key: 'in_stock', label: 'In stock', state: 'done', at: null, note: null },
+    { key: 'sold', label: 'Sold', state: 'now', at: null, note: null },
+  ],
 });
 const makeRoute = (): RoutingLine['route'] => ({
   kind: 'make',
   routedAt: '2026-11-21T10:00:00.000Z',
   routedByName: 'Rajesh Verma',
-  job: { jobId: 'MO-2026-119', status: 'sent', karigarName: 'Lakshmi Devi' },
+  steps: [
+    { key: 'sent', label: 'Sent to karigar', state: 'done', at: '2026-11-21T10:00:00.000Z', note: null },
+    { key: 'accepted', label: 'Accepted', state: 'now', at: null, note: null },
+    { key: 'on_bench', label: 'On the bench', state: 'todo', at: null, note: null },
+  ],
+  job: { jobId: 'MO-2026-119', status: 'sent', karigarName: 'Lakshmi Devi', title: 'Temple Haram', agreedDate: '2026-11-28', goldIssuedG: '162.4000' },
 });
 const haram = (over: Partial<RoutingLine> = {}): RoutingLine => ({ lineNo: 0, name: 'Temple Haram', style: 'Chettinad', qty: 2, approxWeightG: '80.0000', route: null, ...over });
 const choker = (over: Partial<RoutingLine> = {}): RoutingLine => ({ lineNo: 1, name: 'Kundan Choker', style: 'Kundan', qty: 1, approxWeightG: null, route: null, ...over });
@@ -174,6 +185,51 @@ describe('lead convert: link and make (EP-30-S4, S5)', () => {
     expect(html).toContain('Order copy sent. MO-2026-119 is on Lakshmi Devi’s phone, waiting to be accepted.');
     expect(html).toContain('Order copy sent as MO-2026-119 to Lakshmi Devi.');
     expect(html).toContain('Sent to karigar');
+  });
+  it('the work order shows its code, karigar, agreed date and gold issued, with an Open job button', async () => {
+    const { queries } = await seeded(lead({ routedCount: 1, state: 'being_worked', lines: [haram({ route: makeRoute() }), choker()] }), { 1: [match()] });
+    const html = view(queries, null);
+    expect(html).toContain('MO-2026-119');
+    expect(html).toContain('with Lakshmi Devi');
+    expect(html).toContain('Temple Haram');
+    expect(html).toContain('162.4000 g');
+    expect(html).toMatch(/Agreed [^<]*28/);
+    expect(html).toMatch(/<button[^>]*aria-label="Open job MO-2026-119 on the Karigar jobs board"[^>]*>Show on jobs board<\/button>/);
+  });
+  it('the work order shows its steps: sent is done with its day, accepted is the step the work is at', async () => {
+    const { queries } = await seeded(lead({ routedCount: 1, state: 'being_worked', lines: [haram({ route: makeRoute() }), choker()] }), { 1: [match()] });
+    const html = view(queries, null);
+    expect(html).toContain('aria-label="Progress of MO-2026-119"');
+    expect(html).toMatch(/Sent to karigar<span class="sr-only"> \(done\)<\/span><span[^>]*>21 Nov/);
+    expect(html).toMatch(/<li[^>]*aria-current="step"[^>]*>.*?Accepted<span class="sr-only"> \(now\)/s);
+    expect(html).toContain('On the bench<span class="sr-only"> (to do)</span>');
+  });
+  it('the lead drawer\'s Progress section shows every routed line, work order and stock piece, each with its steps', async () => {
+    const { queries } = await seeded(lead({ state: 'converted', routedCount: 2, lines: [haram({ route: makeRoute() }), choker({ route: stockRoute() })] }));
+    const html = renderAs('Rajesh Verma', 'staff', <LeadWorkOrders leadId={ID} />, { queries });
+    expect(html).toContain('Progress');
+    expect(html).toContain('Line 1 · Temple Haram');
+    expect(html).toContain('aria-label="Progress of MO-2026-119"');
+    expect(html).toContain('Line 2 · Kundan Choker');
+    expect(html).toContain('aria-label="Progress of TAG-8841"');
+    expect(html).toContain('Linked from stock');
+  });
+  it('the lead drawer shows no Progress section for a lead with no routed line', async () => {
+    const { queries } = await seeded(lead({ lines: [haram(), choker()] }));
+    expect(renderAs('Rajesh Verma', 'staff', <LeadWorkOrders leadId={ID} />, { queries })).toBe('');
+  });
+  it('a job handed over has no "Show on jobs board" button, since the board lists open jobs only', async () => {
+    const handed = { ...makeRoute(), job: { ...(makeRoute() as { job: object }).job, status: 'handed_over' } } as RoutingLine['route'];
+    const { queries } = await seeded(lead({ routedCount: 1, state: 'being_worked', lines: [haram({ route: handed }), choker()] }), { 1: [match()] });
+    const html = view(queries, null);
+    expect(html).toContain('MO-2026-119');
+    expect(html).not.toContain('Show on jobs board');
+  });
+  it('a session that cannot read the job tracker sees the work order but no Open job button', async () => {
+    const { queries } = await seeded(lead({ routedCount: 1, state: 'being_worked', lines: [haram({ route: makeRoute() }), choker()] }), { 1: [match()] });
+    const html = renderAs('Rajesh Verma', 'staff', <LeadConvertView leadId={ID} sent={null} />, { queries, permissions: ['readLeadRouting', 'listLeads', 'readLead', 'listLeadLineMatches'] });
+    expect(html).toContain('MO-2026-119');
+    expect(html).not.toContain('Show on jobs board');
   });
 });
 describe('lead convert: the foot (EP-30-S6)', () => {

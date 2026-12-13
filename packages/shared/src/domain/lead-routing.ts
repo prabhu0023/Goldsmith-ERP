@@ -11,6 +11,22 @@ export const LEAD_ROUTE_MESSAGES = {
   notInStock: (tagNo: string): string => `${tagNo} is not in stock.`,
   /** "A link covers one piece. This line asks for 2, so make it." */
   oneLink: (qty: number): string => `A link covers one piece. This line asks for ${qty}, so make it.`,
+  /** Several pieces may be linked to one line, up to its quantity. */
+  oneLinkLimit: (qty: number): string => `This line asks for ${qty}. ${qty} pieces are already linked.`,
+  /** A lead is sold from stock or made, not both. `kind` is what the lead already is. */
+  otherKind: (kind: 'stock' | 'make'): string =>
+    kind === 'stock'
+      ? 'This lead is already being sold from stock. Start a new lead to make it.'
+      : 'This lead is already being made. Start a new lead to sell it from stock.',
+  soldCannotUnlink: (tagNo: string): string => `${tagNo} has been sold, so it cannot be unlinked.`,
+  needCustomer: 'Pick the customer for this sale.',
+  /** The same piece twice in one lead, on the same line or another. */
+  alreadyLinkedToLead: (tagNo: string): string => `${tagNo} is already linked to this lead.`,
+  /** A tag linked to this lead was sold through a stock-out that is not this lead's. Names no other lead or customer. */
+  soldElsewhere: (tagNo: string): string => `${tagNo} was sold on another lead. Unlink it and link a new tag.`,
+  severalPieces: 'This line has several pieces. Say which one to unlink.',
+  notLinkedToLead: (tagNo: string): string => `${tagNo} is not linked to this lead.`,
+  hasSale: 'A lead with a sale cannot be marked lost.',
   notLinked: 'That line is not linked to stock.',
   onlyLinkedCanUnlink: 'Only a line linked to stock can be unlinked.',
   /** "Not reserved. Anyone can still sell TAG-8841." */
@@ -34,6 +50,20 @@ export function settledLeadState(state: LeadState, routedCount: number, lineCoun
   if (lineCount > 0 && routedCount >= lineCount) return 'converted';
   if (routedCount > 0 || state === 'converted') return 'being_worked';
   return state;
+}
+/**
+ * The state of a stock lead (sold from stock, EP-30), settled after a link, an unlink or a sale: `converted`
+ * when it has lines and every line has sold at least its quantity (`soldLines` counts those lines), else
+ * `being_worked`. A `lost` or `needs_glance` lead is never changed. Linking alone does not convert it.
+ */
+export function settledStockLeadState(state: LeadState, soldLines: number, lineCount: number): LeadState {
+  if (state === 'lost' || state === 'needs_glance') return state;
+  if (lineCount > 0 && soldLines >= lineCount) return 'converted';
+  return 'being_worked';
+}
+/** Whether a lead is a stock lead: it has a stock line and no make line. Legacy leads that mix both keep the old rules. */
+export function isStockLead(routes: readonly ('stock' | 'make' | null)[]): boolean {
+  return routes.includes('stock') && !routes.includes('make');
 }
 const words = (text: string): string[] =>
   text

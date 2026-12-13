@@ -26,6 +26,7 @@ describeDb('unlinking a lead line (EP-30-S7)', () => {
   afterAll(async () => {
     await h?.close();
   });
+  const unlinkTag = (leadId: string, lineNo: number, tagNo: string | undefined) => h.asStaff('unlinkLeadLine', { leadId, lineNo, ...(tagNo === undefined ? {} : { tagNo }) });
   const unlink = (leadId: string, lineNo: number) => h.asStaff('unlinkLeadLine', { leadId, lineNo });
   /** LD-2026-208 as the story has it: converted, the choker linked to TAG-8841, the haram made as a job. */
   const convertedSharma = async (code: string, tag: string) => {
@@ -110,5 +111,47 @@ describeDb('unlinking a lead line (EP-30-S7)', () => {
     await routeLineToPiece(h, 'LD-2026-808', 0, await addKindPiece(h, 'TAG-8808', 'Ring'));
     expect(await h.call('unlinkLeadLine', { leadId: 'LD-2026-808', lineNo: 0 }, { session: h.karigar })).toEqual(KARIGAR_REFUSED);
     expect(await lineState(h, 'LD-2026-808', 0)).toMatchObject({ route_kind: 'stock' });
+  });
+  it('S7: a stopped piece can still be unlinked, the piece row untouched (the stopped guard does not apply)', async () => {
+    await addLineLead(h, 'LD-2026-809', [{ name: 'Ring' }], 'being_worked', h.userId);
+    await routeLineToPiece(h, 'LD-2026-809', 0, await addKindPiece(h, 'TAG-8809', 'Ring', 'stopped'));
+    const piece = await pieceSnapshot(h, 'TAG-8809');
+    expect((await unlink('LD-2026-809', 0)).status).toBe(200);
+    expect(await lineState(h, 'LD-2026-809', 0)).toMatchObject({ route_kind: null, route_piece_id: null });
+    expect(await pieceSnapshot(h, 'TAG-8809')).toEqual(piece);
+  });
+  it('several pieces: a tag unlinks one piece and moves the first piece on; no tag on a line of several is refused; the last piece clears the route', async () => {
+    await addLineLead(h, 'LD-2026-810', [{ name: 'Bangle', qty: 2 }], 'being_worked', h.userId);
+    const first = await addKindPiece(h, 'TAG-8101', 'Bangle');
+    const second = await addKindPiece(h, 'TAG-8102', 'Bangle');
+    await routeLineToPiece(h, 'LD-2026-810', 0, first);
+    await h.pool.query(
+      `insert into lead_item_pieces (shop_id, lead_item_id, piece_id, position) select shop_id, id, $2, 1 from lead_items where shop_id = $1 and position = 0 and lead_id = (select id from leads where shop_id = $1 and code = 'LD-2026-810')`,
+      [h.shop.shopId, second],
+    );
+    expect(await unlinkTag('LD-2026-810', 0, undefined)).toEqual(refusedWith('This line has several pieces. Say which one to unlink.'));
+    expect(await unlinkTag('LD-2026-810', 0, 'TAG-0000')).toEqual(refusedWith('TAG-0000 is not linked to this lead.'));
+    expect((await unlinkTag('LD-2026-810', 0, 'tag-8101')).status).toBe(200);
+    expect(await lineState(h, 'LD-2026-810', 0)).toMatchObject({ route_kind: 'stock', route_piece_id: second });
+    expect((await unlinkTag('LD-2026-810', 0, undefined)).status).toBe(200);
+    expect(await lineState(h, 'LD-2026-810', 0)).toMatchObject({ route_kind: null, route_piece_id: null });
+  });
+  it('a piece sold for this lead cannot be unlinked; one sold for another lead can', async () => {
+    await addLineLead(h, 'LD-2026-811', [{ name: 'Ring' }], 'being_worked', h.userId);
+    await addLineLead(h, 'LD-2026-812', [{ name: 'Ring' }], 'being_worked', h.userId);
+    const piece = await addKindPiece(h, 'TAG-8111', 'Ring', 'billed');
+    await routeLineToPiece(h, 'LD-2026-811', 0, piece);
+    await routeLineToPiece(h, 'LD-2026-812', 0, piece);
+    const seller = h.userId;
+    const so = (
+      await h.pool.query<{ id: string }>(
+        `insert into stock_outs (shop_id, code, seller_user_id, actor_user_id, billing_ref, invoice_no, at, lead_id)
+         values ($1, 'SO-8111', $2, $2, 'R', 'I', now(), (select id from leads where shop_id = $1 and code = 'LD-2026-811')) returning id`,
+        [h.shop.shopId, seller],
+      )
+    ).rows[0].id;
+    await h.pool.query('insert into stock_out_pieces (shop_id, stock_out_id, piece_id, position) values ($1, $2, $3, 0)', [h.shop.shopId, so, piece]);
+    expect(await unlinkTag('LD-2026-811', 0, undefined)).toEqual(refusedWith('TAG-8111 has been sold, so it cannot be unlinked.'));
+    expect((await unlinkTag('LD-2026-812', 0, undefined)).status).toBe(200);
   });
 });

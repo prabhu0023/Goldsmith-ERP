@@ -10,6 +10,7 @@ import { ProblemBanner } from '../problems/ProblemBanner';
 import { StopTheLine } from '../problems/StopTheLine';
 import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Modal, Notice, QueryBoundary, StatusChip, Textarea } from '../ui';
 import { decidedWhen, type EditHistoryPage, historyLine, type OpenEdit, openLine, pieceEditHistoryQuery } from './edit-queries';
+import { PrintTagButton } from './print/PrintTagButton';
 import { requestScrapAction } from './scrap-queries';
 import { daysText, JUST_NOW_MS, linksById, photoLinksQuery, pieceQuery, stateWord, type PieceFacts } from './stock-queries';
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -26,6 +27,14 @@ export function headerWord(p: Pick<PieceFacts, 'status' | 'daysInStock'>): strin
   if (p.status === 'billed') return 'Billed · locked';
   return stateWord(p.status);
 }
+/**
+ * The line under the piece name: the collection, else the style, else the kind, then the size. A piece
+ * with a sub-type shows its kind and sub-type instead, after the collection or style when it has one.
+ */
+export function drawerSubtitle(p: Pick<PieceFacts, 'collection' | 'style' | 'kind' | 'subType' | 'size'>): string | undefined {
+  const lead = p.subType ? [p.collection || p.style, p.kind, p.subType] : [p.collection || p.style || p.kind];
+  return [...lead, p.size].filter(Boolean).join(' · ') || undefined;
+}
 /** "Sold by Deepak Rao just now" within a minute of the sale (server time), else with the shop time. */
 export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: number): string | null {
   if (p.soldAt === null) return null;
@@ -41,6 +50,7 @@ export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: nu
  * number. "Ask to scrap" opens a dialog for an in-stock piece (staff and owner); a piece parked with the owner
  * shows who asked. "Share" is shown for an in-stock piece to staff and owner and opens `catalogue` (EP-34-S13) with
  * the tag and `mode: 'one'`: a one-piece showcase with "To one person" selected.
+ * "Print tag" opens the browser print dialog for this piece's label.
  */
 export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => void }) {
   const read = useQuery(pieceQuery(tagNo));
@@ -50,13 +60,13 @@ export function PieceDrawer({ tagNo, onClose }: { tagNo: string; onClose: () => 
       open
       onClose={onClose}
       title={piece?.name ?? tagNo}
-      subtitle={piece ? [piece.collection || piece.style || piece.kind, piece.size].filter(Boolean).join(' · ') || undefined : undefined}
+      subtitle={piece ? drawerSubtitle(piece) : undefined}
       hero={
         piece
           ? {
               label: 'Pure gold in this piece',
               value: <span className="font-mono text-[26px] font-semibold tabular text-ink">{piece.pureGoldG} g</span>,
-              note: `${piece.grossG} g on the scale, minus ${piece.stoneG} g of stones, pearls and lac`,
+              note: `${piece.grossG} g on the scale, minus ${piece.stoneG} g of stones, pearls and lac${piece.waxG !== null ? ' and wax' : ''}`,
             }
           : undefined
       }
@@ -80,6 +90,7 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusChip kind="piece" value={piece.status} label={headerWord(piece)} />
+        {role !== 'karigar' && <PrintTagButton tagNos={[piece.tagNo]} label="Print tag" size="sm" />}
         {piece.status === 'in_stock' && (
           <Button variant="primary" size="sm" onClick={() => go('stock-out', { pieceId: piece.tagNo })}>
             Add to a sale
@@ -126,18 +137,32 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
           </Fact>
         </dl>
       </DrawerSection>
-      <DrawerSection title="Weight breakdown">
+      <DrawerSection title="Weight breakdown" defaultOpen>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           <Fact label="On the scale">
             <span className="font-mono tabular">{piece.grossG} g</span>
           </Fact>
-          <Fact label="Stones, pearls, lac">
+          <Fact label={piece.stones.length > 0 || piece.waxG !== null ? 'Stone weight (total of the slip)' : 'Stones, pearls, lac'}>
             <span className="font-mono tabular">{piece.stoneG} g</span>
           </Fact>
           <Fact label="Pure gold">
             <span className="font-mono tabular">{piece.pureGoldG} g</span>
           </Fact>
         </dl>
+        {(piece.stones.length > 0 || piece.waxG !== null) && (
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 sm:grid-cols-3" aria-label="Stones on this piece">
+            {piece.stones.map((s) => (
+              <Fact key={s.typeId} label={s.type}>
+                <span className="font-mono tabular">{s.weightG} g</span>
+              </Fact>
+            ))}
+            {piece.waxG !== null && (
+              <Fact label="Wax">
+                <span className="font-mono tabular">{piece.waxG} g</span>
+              </Fact>
+            )}
+          </dl>
+        )}
       </DrawerSection>
       <DrawerSection title={count === undefined ? 'Edit history' : `Edit history · ${count} ${count === 1 ? 'entry' : 'entries'}`}>
         <QueryBoundary label="edit history" query={edits}>

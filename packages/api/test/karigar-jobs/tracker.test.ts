@@ -60,6 +60,7 @@ describeDb('EP-19-S8 the job tracker with an overdue lane', () => {
         overdueDays: 3,
         stopped: false,
         version: 1,
+        leadId: null,
       },
       expect.objectContaining({ id: 'MO-2026-118', karigar: { id: 'KG-LD', name: 'Lakshmi Devi' }, agreedDate: '2026-11-20', overdueDays: 1 }),
     ]);

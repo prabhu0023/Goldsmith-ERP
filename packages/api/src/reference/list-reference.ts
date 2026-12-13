@@ -20,6 +20,7 @@ interface EntryRow {
   label?: string;
   fineness?: number;
   unit?: 'g' | 'ct';
+  kundan_only?: boolean;
 }
 /** The SQL that limits a karigar to the entries on own jobs; `$2` is the karigar's id. Null: none. */
 const KARIGAR_SCOPE: Record<ReferenceList, string | null> = {
@@ -33,7 +34,7 @@ const EXTRA_COLUMNS: Record<ReferenceList, string> = {
   categories: '',
   styles: '',
   purities: ', e.label, e.fineness',
-  inclusionTypes: ', e.unit',
+  inclusionTypes: ', e.unit, e.kundan_only',
   specialties: '',
 };
 export const listReference: Handler<typeof contract.listReference> = async (tx, ctx, input) => {
@@ -62,7 +63,7 @@ export const listReference: Handler<typeof contract.listReference> = async (tx, 
     sortOrder: r.sort_order,
     version: r.version,
     ...(input.list === 'purities' ? { label: r.label, fineness: r.fineness } : {}),
-    ...(input.list === 'inclusionTypes' ? { unit: r.unit } : {}),
+    ...(input.list === 'inclusionTypes' ? { unit: r.unit, kundanOnly: r.kundan_only === true } : {}),
   }));
   return { ok: true, entries };
 };

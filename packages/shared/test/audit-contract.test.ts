@@ -98,6 +98,7 @@ describe('setSetting contract (EP-06-S8)', () => {
       'staffNotifyChannels',
       'karigarNotifyChannels',
       'ageingThresholdDays',
+      'metalPoolEnabled',
     ]);
     expect(Object.keys(SETTING_VALUE_SCHEMAS)).toEqual([...SETTING_KEYS]);
   });
