@@ -621,6 +621,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     expect((await h.call('recordParcelArrival', twoTrays, { session })).status).toBe(200);
     return () => h.call('removeParcelWeighing', { parcelId: 'BATCH-2026-044', version: 2, trayNo: 2 }, { session });
   },
+  async recordParcelTagWeight(h) {
+    const session = await taggingShop(h, 'Parcel audit shop H', false);
+    return () => h.call('recordParcelTagWeight', { parcelId: 'BATCH-2026-044', version: 2, tagWeight: { value: '5', unit: 'mg' } }, { session });
+  },
   async saveTag(h) {
     const session = await taggingShop(h, 'Parcel audit shop C', false);
     return () => h.call('saveTag', tag, { session });

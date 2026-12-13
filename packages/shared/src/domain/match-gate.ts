@@ -9,6 +9,10 @@
  * last-digit gap is released by staff and logged; `LAST_DIGIT_POLICY` can treat it as a
  * mismatch instead (S5 AC5).
  *
+ * Tag weight (EP-23-S15): the paper tags cut off the parcel are weighed apart. What the tags add
+ * up to is the sum of the pieces plus that tag weight (`tagUnits`), added to gross and so to net;
+ * stones are untouched. No tag weight counts as 0, so a parcel without one is judged as before.
+ *
  * The prototype's `evaluateParcel` in match.ts (0.00001 g units) is unchanged.
  */
 import { PARCEL_MESSAGES } from './parcel-intake.js';
@@ -57,6 +61,8 @@ export interface GateInput {
   expected: number;
   /** Ceiling as a count of 0.00005 g half-steps. */
   halfSteps: number;
+  /** Weight of the parcel's tags, units of 0.0001 g, added to the tags' gross. Default 0. */
+  tagUnits?: number;
 }
 export interface GateEvaluation {
   verdict: GateVerdict;
@@ -83,7 +89,10 @@ const sum = (rows: readonly GateWeight[]): GateTriple => {
 /** The gate's verdict for a parcel. Pure and integer-only. */
 export function evaluateGate(input: GateInput, policy: LastDigitPolicy = LAST_DIGIT_POLICY): GateEvaluation {
   const said = sum(input.weighings);
-  const tags = sum(input.pieces);
+  const tagUnits = input.tagUnits ?? 0;
+  if (!Number.isSafeInteger(tagUnits) || tagUnits < 0) throw new RangeError(`Tag weight must be a whole number of units: ${tagUnits}`);
+  const pieceSum = sum(input.pieces);
+  const tags = { gross: pieceSum.gross + tagUnits, stone: pieceSum.stone, net: pieceSum.gross + tagUnits - pieceSum.stone };
   const tagged = input.pieces.length;
   const { expected } = input;
   const base = { said, tags, tagged, expected };

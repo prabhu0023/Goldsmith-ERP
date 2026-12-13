@@ -40,7 +40,7 @@ async function seedSendBack(
   const { job_id: jobId, parcel_id: parcelId } = ids.rows[0];
   await pool.query(
     `update parcels set stage = 3, status = 'stopped', resolution = 'sent_back', verdict = 'mismatch',
-       gap_net_units = -12000, loss_units = 12000, stopped_at = $3 where shop_id = $1 and id = $2`,
+       gap_net_units = -12000, loss_units = 12000, stopped_at = $3, tag_weight_units = 50, tag_weighed_by_name = 'Rajesh Verma', tag_weighed_at = $3 where shop_id = $1 and id = $2`,
     [shop.shopId, parcelId, new Date('2026-11-20T09:00:00Z')],
   );
   for (const position of [1, 2]) {
@@ -92,7 +92,8 @@ describeDb('EP-20-S7 hand over again after a send-back', () => {
   const parcelRow = async (s: JobShop, id: string) =>
     (
       await h.pool.query(
-        `select code, stage, status, resolution, recheck_piece_id, verdict, gap_net_units, loss_units, stopped_at, arrived_at, version
+        `select code, stage, status, resolution, recheck_piece_id, verdict, gap_net_units, loss_units, stopped_at, arrived_at, version,
+                tag_weight_units, tag_weight_scale_id, tag_weighed_by, tag_weighed_by_name, tag_weighed_at
            from parcels where shop_id = $1 and id = $2`,
         [s.shop.shopId, id],
       )
@@ -140,6 +141,12 @@ describeDb('EP-20-S7 hand over again after a send-back', () => {
       loss_units: null,
       stopped_at: null,
       arrived_at: SERVER_NOW,
+      // The old tag weight goes with the old weighing (EP-21-S15).
+      tag_weight_units: null,
+      tag_weight_scale_id: null,
+      tag_weighed_by: null,
+      tag_weighed_by_name: null,
+      tag_weighed_at: null,
     });
     expect(await count('select count(*)::int as n from parcel_weighings where parcel_id = $1', [seeded.parcelId])).toBe(0);
     expect(await count('select count(*)::int as n from parcel_qc_ticks where parcel_id = $1', [seeded.parcelId])).toBe(0);

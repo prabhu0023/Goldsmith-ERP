@@ -218,7 +218,7 @@ describe('permission list (EP-05-S1)', () => {
     expect(refusalFor('listPendingScrapRequests')).toBe('Only the owner can see the scrap requests waiting for him.');
   });
   it('EP-21: the shop floor records arrivals and reads parcels; a karigar is refused', () => {
-    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'listParcels', 'readParcel']) {
+    for (const op of ['recordParcelArrival', 'addParcelWeighings', 'removeParcelWeighing', 'recordParcelTagWeight', 'listParcels', 'readParcel']) {
       expect(roleMay('owner', op), op).toBe(true);
       expect(roleMay('staff', op), op).toBe(true);
       expect(roleMay('karigar', op), op).toBe(false);

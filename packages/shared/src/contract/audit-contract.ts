@@ -265,6 +265,8 @@ export const OPERATION_AUDIT_KINDS = {
   recordParcelArrival: ['parcel_arrival_recorded', 'parcel_created_without_job'],
   addParcelWeighings: ['parcel_weighing_added'],
   removeParcelWeighing: ['parcel_weighing_removed'],
+  // A late tag weight can stop the parcel through the exact-match gate (EP-23-S15).
+  recordParcelTagWeight: ['parcel_tag_weight_recorded', 'parcel_stopped', 'piece_state_changed'],
   listParcels: null,
   readParcel: null,
   // A tag save writes tag_saved (and file_attached per photo); a re-tag writes tag_saved, or

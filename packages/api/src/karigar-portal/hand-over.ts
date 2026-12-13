@@ -88,6 +88,12 @@ async function resetSentBackParcel(tx: Tx, ctx: OperationCtx, job: LockedJob): P
       tagged_count: null,
       evaluated_at: null,
       loss_units: null,
+      // A re-weighed parcel starts without the old tag weight (EP-21-S15).
+      tag_weight_units: null,
+      tag_weight_scale_id: null,
+      tag_weighed_by: null,
+      tag_weighed_by_name: null,
+      tag_weighed_at: null,
       stopped_at: null,
       arrived_at: ctx.at,
     },

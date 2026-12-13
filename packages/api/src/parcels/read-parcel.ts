@@ -5,7 +5,7 @@
  * progress. Net is computed on read with `netUnits`, never stored. A manifest row is matched to
  * pieces by category; when two rows name one category the pieces fill them in row order.
  */
-import { type contract, netUnits, type OperationResult, type ParcelStage, type ParcelStatus, unitsToGrams } from '@goldsmith/shared';
+import { type contract, mgText, netUnits, type OperationResult, type ParcelStage, type ParcelStatus, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { readStonesOfPieces } from '../reference/piece-inclusions.js';
@@ -22,6 +22,10 @@ interface ParcelRow {
   status: ParcelStatus;
   resolution: Detail['resolution'];
   recheck_tag_no: string | null;
+  tag_weight_units: number | null;
+  tag_weight_scale_code: string | null;
+  tag_weighed_by_name: string | null;
+  tag_weighed_at: Date | null;
   version: number;
 }
 interface WeighingRow {
@@ -77,11 +81,13 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
   const parcel = (
     await tx.client.query<ParcelRow>(
       `select p.id, p.code, k.code as karigar_code, k.name as karigar_name, j.code as job_code, p.po_ref, p.arrived_at,
-              p.stage, p.status, p.resolution, rp.tag_no as recheck_tag_no, p.version
+              p.stage, p.status, p.resolution, rp.tag_no as recheck_tag_no, p.version,
+              p.tag_weight_units, ts.code as tag_weight_scale_code, p.tag_weighed_by_name, p.tag_weighed_at
          from parcels p
          join karigars k on k.shop_id = p.shop_id and k.id = p.karigar_id
          left join karigar_jobs j on j.shop_id = p.shop_id and j.id = p.job_id
          left join pieces rp on rp.shop_id = p.shop_id and rp.id = p.recheck_piece_id
+         left join scales ts on ts.shop_id = p.shop_id and ts.id = p.tag_weight_scale_id
         where p.shop_id = $1 and p.code = $2`,
       [shopId, input.parcelId],
     )
@@ -205,6 +211,16 @@ export const readParcel: Handler<typeof contract.readParcel> = async (tx, ctx, i
       checked: pieces.filter((p) => p.checked).length,
     },
     netSoFarG: unitsToGrams(netUnits(tagged.gross, tagged.stone)),
+    tagWeight:
+      parcel.tag_weight_units === null
+        ? null
+        : {
+            weightG: unitsToGrams(parcel.tag_weight_units),
+            text: mgText(parcel.tag_weight_units),
+            scaleId: parcel.tag_weight_scale_code,
+            byName: parcel.tag_weighed_by_name,
+            at: parcel.tag_weighed_at?.toISOString() ?? null,
+          },
     version: parcel.version,
   };
   return { ok: true, parcel: detail };

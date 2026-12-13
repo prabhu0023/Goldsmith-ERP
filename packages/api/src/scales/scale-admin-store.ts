@@ -26,14 +26,15 @@ export function assertScaleActive(scale: ScaleRow): void {
 }
 /**
  * The codes of the open parcels (not released) with a weighing on this scale: a parcel weighing,
- * or a piece of the parcel that is not scrapped. These are the weighings the ceiling counts.
+ * a piece of the parcel that is not scrapped, or the parcel's tag weight. These are the weighings the ceiling counts.
  */
 export async function openParcelsUsing(tx: Tx, shop: ShopContext, scaleUuid: string): Promise<string[]> {
   const { rows } = await tx.client.query<{ code: string }>(
     `select p.code
        from parcels p
       where p.shop_id = $1 and p.status <> 'released'
-        and (exists (select 1 from parcel_weighings w where w.shop_id = p.shop_id and w.parcel_id = p.id and w.scale_id = $2)
+        and (p.tag_weight_scale_id = $2
+          or exists (select 1 from parcel_weighings w where w.shop_id = p.shop_id and w.parcel_id = p.id and w.scale_id = $2)
           or exists (select 1 from pieces x where x.shop_id = p.shop_id and x.parcel_id = p.id and x.scale_id = $2 and x.status <> 'scrapped'))
       order by p.code`,
     [shop.shopId, scaleUuid],

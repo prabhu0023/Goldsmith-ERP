@@ -19,6 +19,7 @@ import {
   weightG,
 } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
+import { TAG_WEIGHT_UNITS } from '../domain/parcel-tag-weight.js';
 import { inclusionRowInput } from './reference-contract.js';
 import { ERROR_CODES } from './error-codes.js';
 const parcelCode = z.string().trim().min(1).max(64);
@@ -144,6 +145,10 @@ export const parcelDetail = z.object({
   progress: z.object({ tagged: z.number().int(), expected: z.number().int(), checked: z.number().int() }),
   /** Net gold of the pieces tagged so far (S6 AC4). */
   netSoFarG: z.string(),
+  /** The weight of the parcel's tags weighed on their own (EP-21-S15); null until entered. */
+  tagWeight: z
+    .object({ weightG: z.string(), text: z.string(), scaleId: z.string().nullable(), byName: z.string().nullable(), at: z.string().nullable() })
+    .nullable(),
   version: z.number().int(),
 });
 export const parcelOperations = {
@@ -199,6 +204,24 @@ export const parcelOperations = {
     name: 'removeParcelWeighing',
     kind: 'command',
     input: z.object({ parcelId: parcelCode, version, trayNo: z.number().int().min(1) }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Record the weight of the parcel's tags, cut off and weighed on their own (EP-21-S15). Allowed
+   * any time the parcel is open, also after tagging started; it replaces an earlier figure. The
+   * tag weight is added to the pieces in the exact-match gate, so a late one can stop the parcel.
+   * `value` is the figure as typed, in `unit`; the scale is optional.
+   */
+  recordParcelTagWeight: defineOperation({
+    name: 'recordParcelTagWeight',
+    kind: 'command',
+    input: z.object({
+      parcelId: parcelCode,
+      version,
+      tagWeight: z.object({ value: z.string().trim().max(32), unit: z.enum(TAG_WEIGHT_UNITS) }),
+      scaleId: z.string().trim().max(64).optional(),
+    }),
     result: okResult,
     errors: ERROR_CODES,
   }),

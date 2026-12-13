@@ -5,7 +5,9 @@
  *
  *   - It works the verdict out from the stored rows (`evaluateLocked`): the parcel's weighings, its
  *     pieces that are not scrapped, the items on its list, and the ceiling from the registry over
- *     every weighing and every tag weighing (G10). Nothing the client sent counts.
+ *     every weighing and every tag weighing (G10). The parcel's own tag weight (EP-23-S15) is added
+ *     to what the tags add up to and, when it was weighed on a scale, counts as one more weighing.
+ *     Nothing the client sent counts.
  *   - It stores the snapshot on the parcel (verdict, gaps, worst gap, ceiling, counts, when).
  *   - An open parcel that is now a mismatch stops: status `stopped`, `stopped_at` set once, its
  *     draft pieces `with_owner`, one `parcel_stopped` entry and one `parcel.stopped` event.
@@ -41,6 +43,8 @@ import type { LockedParcel } from './parcel-store.js';
 export interface LockedEvaluation {
   evaluation: GateEvaluation;
   ceiling: RegistryCeiling;
+  /** The parcel's tag weight, units of 0.0001 g; 0 when not entered. */
+  tagUnits: number;
 }
 
 interface WeightRow {
@@ -75,19 +79,28 @@ export async function evaluateLocked(tx: Tx, ctx: OperationCtx, parcel: Pick<Loc
       [shopId, parcel.id],
     )
   ).rows[0].expected;
+  const tagRow = (
+    await tx.client.query<{ tag_weight_units: number | null; scale_code: string | null }>(
+      `select p.tag_weight_units, s.code as scale_code
+         from parcels p left join scales s on s.shop_id = p.shop_id and s.id = p.tag_weight_scale_id
+        where p.shop_id = $1 and p.id = $2`,
+      [shopId, parcel.id],
+    )
+  ).rows[0];
+  const tagUnits = tagRow?.tag_weight_units ?? 0;
   const weight = (r: WeightRow) => ({ grossUnits: r.gross_units, stoneUnits: r.stone_units });
-  const ceiling = await computeCeilingFor(
-    tx,
-    ctx,
-    rows.flatMap((r) => (r.scale_code ? [{ scaleId: r.scale_code }] : [])),
-  );
+  const ceiling = await computeCeilingFor(tx, ctx, [
+    ...rows.flatMap((r) => (r.scale_code ? [{ scaleId: r.scale_code }] : [])),
+    ...(tagRow?.scale_code ? [{ scaleId: tagRow.scale_code }] : []),
+  ]);
   const evaluation = evaluateGate({
     weighings: rows.filter((r) => r.source === 'weighing').map(weight),
     pieces: rows.filter((r) => r.source === 'piece').map(weight),
     expected,
     halfSteps: ceiling.halfSteps,
+    tagUnits,
   });
-  return { evaluation, ceiling };
+  return { evaluation, ceiling, tagUnits };
 }
 
 /** The snapshot columns, in the order of `snapshotValues`. */
@@ -194,7 +207,7 @@ async function recordStop(
   tx: Tx,
   ctx: OperationCtx,
   parcel: LockedParcel,
-  { evaluation: ev, ceiling }: LockedEvaluation,
+  { evaluation: ev, ceiling, tagUnits }: LockedEvaluation,
   version: number,
   before: Record<string, unknown>,
 ): Promise<void> {
@@ -216,6 +229,7 @@ async function recordStop(
       netGapG: ev.gap?.net ?? null,
       worstGapG: ev.worst,
       ceilingHalfSteps: ceiling.halfSteps,
+      tagWeightG: tagUnits,
       piecesMoved: moved.length,
     },
   });
@@ -265,6 +279,7 @@ interface VerdictRow {
   said_stone: number;
   tags_gross: number;
   tags_stone: number;
+  tag_weight_units: number | null;
   checked: number;
   version: number;
 }
@@ -286,7 +301,7 @@ export async function readVerdict(tx: Tx, ctx: OperationCtx, code: string): Prom
       `select p.id, p.code, k.code as karigar_code, k.name as karigar_name, j.code as job_code, p.status, p.resolution,
               rp.tag_no as recheck_tag_no, p.verdict, p.gap_gross_units, p.gap_stone_units, p.gap_net_units, p.worst_gap_units,
               p.ceiling_half_steps, p.ceiling_line, p.weighing_count, p.expected_count, p.tagged_count, p.evaluated_at,
-              p.stopped_at, p.released_at, p.released_by_name, p.version,
+              p.stopped_at, p.released_at, p.released_by_name, p.version, p.tag_weight_units,
               coalesce((select sum(w.gross_units) from parcel_weighings w where w.shop_id = p.shop_id and w.parcel_id = p.id), 0)::bigint as said_gross,
               coalesce((select sum(w.stone_units) from parcel_weighings w where w.shop_id = p.shop_id and w.parcel_id = p.id), 0)::bigint as said_stone,
               coalesce((select sum(x.gross_units) from pieces x where x.shop_id = p.shop_id and x.parcel_id = p.id and x.status <> 'scrapped'), 0)::bigint as tags_gross,
@@ -340,7 +355,13 @@ export async function readVerdict(tx: Tx, ctx: OperationCtx, code: string): Prom
   return {
     verdict: snapshot.verdict,
     said: triple(row.said_gross, row.said_stone),
-    tags: triple(row.tags_gross, row.tags_stone),
+    tags: triple(row.tags_gross + (row.tag_weight_units ?? 0), row.tags_stone),
+    pieces: triple(row.tags_gross, row.tags_stone),
+    tagWeight: {
+      weightG: unitsToGrams(row.tag_weight_units ?? 0),
+      text: mgText(row.tag_weight_units ?? 0),
+      entered: row.tag_weight_units !== null,
+    },
     gap: gap ? { grossG: unitsToGrams(gap.gross), stoneG: unitsToGrams(gap.stone), netG: unitsToGrams(gap.net) } : null,
     gapUnits: gap,
     worstG: worst === null ? null : unitsToGrams(worst),
