@@ -1,4 +1,4 @@
-import { fmtAuditTime, LEAD_ROUTE_MESSAGES } from '@goldsmith/shared';
+import { fmtAuditTime, journeyDateLabel, LEAD_ROUTE_MESSAGES } from '@goldsmith/shared';
 import { Lock, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useQueryClient } from '../../query/QueryProvider';
@@ -8,17 +8,19 @@ import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, QueryBoundary, SectionLabel, Select } from '../ui';
 import { ValueSlot } from '../ui/ValueSlot';
+import { approvalQuery } from '../approvals/approval-queries';
 import {
+  cannotJoinLine,
   checkTag,
   customerSearchQuery,
   doneLine,
   footerLine,
   normalizeTag,
-  notInStockLine,
   pieceWord,
   recentStockOutsQuery,
   saleLeadQuery,
   type SellerOption,
+  saleInput,
   sellerLabel,
   sellersQuery,
   soldElsewhereLine,
@@ -39,15 +41,18 @@ import { pieceQuery, type PieceFacts } from './stock-queries';
  * on the list is read from the server, so a "Piece billed" event for it refetches the row and a
  * piece sold at another counter leaves the list with a line saying who sold it. Opened from a lead
  * (`leadId` and `tags` route params, EP-30) it lists the lead's linked pieces, names the lead and
- * its customer, and sends both with the sale; a sale for a lead needs a customer.
+ * its customer, and sends both with the sale; a sale for a lead needs a customer. Opened from a
+ * memo (`approvalId` and `tags`) it lists the memo's pieces that are out, takes the customer from
+ * the memo (no picker) and sends only the memo code.
  */
-export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonly string[]; initialLeadId?: string }) {
+export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { initialTags?: readonly string[]; initialLeadId?: string; initialApprovalId?: string }) {
   const { route, go } = useNavigation();
   const { user, serverNow } = useSession();
   const client = useQueryClient();
   const leadId = initialLeadId ?? route.params?.leadId ?? '';
+  const approvalId = initialApprovalId ?? route.params?.approvalId ?? '';
   const [tags, setTags] = useState<string[]>(() => [
-    ...(initialTags ?? (leadId ? tagsParam(route.params?.tags) : route.params?.pieceId ? [normalizeTag(route.params.pieceId)] : [])),
+    ...(initialTags ?? (leadId || approvalId ? tagsParam(route.params?.tags) : route.params?.pieceId ? [normalizeTag(route.params.pieceId)] : [])),
   ]);
   const [customerPick, setCustomerPick] = useState<{ id: string; name: string } | null>(null);
   const [scan, setScan] = useState('');
@@ -64,10 +69,12 @@ export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonl
   const action = useAction(stockOutAction);
   const saleLead = useQuery(saleLeadQuery(leadId));
   const leadCustomer = saleLead.data?.lead.customerId ? { id: saleLead.data.lead.customerId, name: saleLead.data.lead.customerName ?? saleLead.data.lead.customerId } : null;
-  const customer = customerPick ?? leadCustomer;
-  const needsCustomer = leadId !== '' && customer === null;
+  const memo = useQuery(approvalQuery(approvalId));
+  const memoCustomer = memo.data?.approval.customer ? { id: memo.data.approval.customer.id, name: memo.data.approval.customer.name } : null;
+  const customer = approvalId ? memoCustomer : (customerPick ?? leadCustomer);
+  const needsCustomer = (leadId !== '' || approvalId !== '') && customer === null;
   const reads = usePieceReads(tags);
-  const { listed, loading, gone, problems } = splitRows(tags, reads);
+  const { listed, loading, gone, problems } = splitRows(tags, reads, approvalId !== '');
   const options: Pick<SellerOption, 'userId' | 'name'>[] = sellers.data?.items.length ? sellers.data.items : [{ userId: user.userId, name: user.name }];
   const sellerId = sellerPick ?? user.userId;
   const sellerName = options.find((o) => o.userId === sellerId)?.name ?? null;
@@ -81,7 +88,7 @@ export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonl
     setChecking(true);
     const def = pieceQuery(typed);
     await client.refetch(def);
-    const verdict = checkTag(client.getSnapshot(def));
+    const verdict = checkTag(client.getSnapshot(def), approvalId !== '');
     setChecking(false);
     if (!verdict.ok) return setScanLine(verdict.line);
     setScan('');
@@ -89,14 +96,9 @@ export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonl
   };
   const drop = (tagNo: string) => setTags((now) => now.filter((t) => t !== tagNo));
   const submit = async () => {
-    const result = await action.run({
-      tagNos: listed.map((p) => p.tagNo),
-      sellerId,
-      reference,
-      invoiceNo,
-      ...(leadId ? { leadId } : {}),
-      ...(customer ? { customerId: customer.id } : {}),
-    });
+    const result = await action.run(
+      saleInput({ tagNos: listed.map((p) => p.tagNo), sellerId, reference, invoiceNo, leadId, approvalId, customerId: customer?.id ?? null }),
+    );
     if (result.ok) {
       setDoneId(result.data.id);
       setTags([]);
@@ -126,6 +128,25 @@ export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonl
               Back to lead {leadId}
             </Button>
           )}
+          {approvalId && (
+            <Button variant="quiet" className="-ml-3 mt-2" onClick={() => go('approval-memo', { approvalId })}>
+              Back to memo {approvalId}
+            </Button>
+          )}
+        </div>
+      )}
+      {approvalId && (
+        <div className="mb-5">
+          <Card>
+            <SectionLabel className="mb-2">From memo {approvalId}</SectionLabel>
+            <QueryBoundary label="memo" query={memo}>
+              {memo.data && (
+                <p className="text-[15px] text-ink-2">
+                  <span className="font-mono">{approvalId}</span> · {memo.data.approval.customer.name} · due {journeyDateLabel(memo.data.approval.dueDate)}
+                </p>
+              )}
+            </QueryBoundary>
+          </Card>
         </div>
       )}
       {leadId && (
@@ -150,7 +171,7 @@ export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonl
             {(gone.length > 0 || problems.length > 0) && (
               <ul className="mb-3 space-y-2">
                 {[
-                  ...gone.map((p) => ({ tagNo: p.tagNo, line: p.status === 'billed' ? soldElsewhereLine(p, serverNow()) : notInStockLine(p.tagNo) })),
+                  ...gone.map((p) => ({ tagNo: p.tagNo, line: p.status === 'billed' ? soldElsewhereLine(p, serverNow()) : cannotJoinLine(p, approvalId !== '') })),
                   ...problems,
                 ].map((n) => (
                   <li key={n.tagNo} className="flex items-start justify-between gap-3">
@@ -223,7 +244,15 @@ export function StockOut({ initialTags, initialLeadId }: { initialTags?: readonl
                 <Input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="INV-2026-0855" className="font-mono" />
               </Field>
             </div>
-            <CustomerPicker customer={customer} required={leadId !== ''} ready={!leadId || saleLead.data !== undefined} onPick={setCustomerPick} />
+            {approvalId ? (
+              memoCustomer && (
+                <p className="mt-4 text-sm text-ink-2">
+                  Sold to <span className="font-semibold text-ink">{memoCustomer.name}</span> · <span className="font-mono">{memoCustomer.id}</span>, the customer on the memo.
+                </p>
+              )
+            ) : (
+              <CustomerPicker customer={customer} required={leadId !== ''} ready={!leadId || saleLead.data !== undefined} onPick={setCustomerPick} />
+            )}
             <div className="mt-5 flex gap-3 rounded-lg border border-line bg-paper p-3 text-sm text-ink-2">
               <Lock size={18} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />
               <div>

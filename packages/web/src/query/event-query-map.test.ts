@@ -82,6 +82,8 @@ describe('event to query map (S8 AC2)', () => {
       'readBroadcastPreview',
       'readShowcaseDraft',
       'listShareablePieces',
+      'listApprovals',
+      'readApproval',
       'readRailBadges',
     ]);
     expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
@@ -161,11 +163,12 @@ describe('event to query map (S8 AC2)', () => {
       );
     }
   });
-  it('on approval: a piece moved on or off approval refetches the piece, the stock reads, the showcase figures, the owner queue and the badges', () => {
+  it('on approval: a piece moved on or off approval refetches the piece, the stock reads, the showcase figures, the owner queue, the memo reads and the badges', () => {
     expect(queriesForEvent(envelope('approval.moved'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
     expect(opsOf('approval.moved')).toEqual(
-      expect.arrayContaining(['listPieces', 'readStockTotals', 'readShowcaseFigures', 'readOwnerQueue', 'readRailBadges']),
+      expect.arrayContaining(['listPieces', 'readStockTotals', 'readShowcaseFigures', 'readOwnerQueue', 'readRailBadges', 'listApprovals', 'readApproval']),
     );
+    expect(opsOf('piece.billed')).toEqual(expect.arrayContaining(['listApprovals', 'readApproval']));
   });
   it('EP-27-S10: a scrap refetches the request, the owner\'s pending list, the aged list, the stock reads, the edit reads and the badges', () => {
     for (const op of ['readScrapRequest', 'listPendingScrapRequests', 'listAgedPieces'] as const) expect(REAL_READS).toContain(op);

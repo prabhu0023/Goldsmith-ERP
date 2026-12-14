@@ -72,6 +72,8 @@ export const REAL_READS = [
   'readBroadcastPreview',
   'listShareablePieces',
   'readShowcaseDraft',
+  'listApprovals',
+  'readApproval',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -137,6 +139,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readBroadcastPreview,
     R.readShowcaseDraft,
     R.listShareablePieces,
+    R.listApprovals,
+    R.readApproval,
     R.readRailBadges,
   ],
   // A stopped parcel's pieces count under With QC (EP-22-S8 AC5). A raised stop (EP-24-S11) adds
@@ -255,7 +259,6 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'scrap.requested': (e) => scrapMove(e),
   'scrap.declined': (e) => scrapMove(e),
   // On approval: a piece goes out, comes back, is held for a weight difference or is sold from the memo.
-  // The approval reads are added with the approval operations.
   'approval.moved': (e) => [
     thePiece(e),
     R.listPieces,
@@ -263,6 +266,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readRailBadges,
     R.readOwnerQueue,
+    R.listApprovals,
+    R.readApproval,
   ],
   'problem.raised': (e) => [
     thePiece(e),

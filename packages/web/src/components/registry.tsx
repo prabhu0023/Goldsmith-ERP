@@ -1,6 +1,10 @@
 import { prototypeScreens } from '@prototype';
 import type { ComponentType } from 'react';
 import type { RouteId } from '../nav';
+import { ApprovalMemo } from './approvals/ApprovalMemo';
+import { ApprovalNew } from './approvals/ApprovalNew';
+import { ApprovalPrint } from './approvals/ApprovalPrint';
+import { ApprovalsList } from './approvals/ApprovalsList';
 import { OwnerDecisions } from './home/OwnerDecisions';
 import { StaffToday } from './home/StaffToday';
 import { JobTracker } from './jobs/JobTracker';
@@ -61,6 +65,10 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'edit-apply': EditApply,
   'scrap-decision': ScrapDecision,
   'stock-out': StockOut,
+  'on-approval': ApprovalsList,
+  'approval-new': ApprovalNew,
+  'approval-memo': ApprovalMemo,
+  'approval-print': ApprovalPrint,
   parcels: ParcelsList,
   'parcel-arrival': ParcelArrival,
   'parcel-tag': TagItem,

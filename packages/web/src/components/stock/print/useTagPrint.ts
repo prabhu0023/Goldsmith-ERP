@@ -60,7 +60,7 @@ export function startPrint(env: PrintEnv, onClosed: () => void): void {
   if (!closed) cancel = env.setTimer(finish, PRINT_FALLBACK_MS);
 }
 
-const windowEnv = (): PrintEnv => ({
+export const windowEnv = (): PrintEnv => ({
   print: () => window.print(),
   onAfterPrint: (cb) => {
     window.addEventListener('afterprint', cb);
