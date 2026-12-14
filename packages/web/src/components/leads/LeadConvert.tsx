@@ -6,6 +6,7 @@ import { useQuery } from '../../query/use-query';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, Pill, QueryBoundary, SectionLabel, Select, StatusChip } from '../ui';
+import { LeadApprovalsSection } from './LeadApprovals';
 import { MarkLost, startWorkingLead } from './LeadDrawer';
 import { leadRoutingQuery, linkLeadLineToStock, unlinkLeadLine } from './convert-queries';
 import { convertSubtitle, fulfilmentOf, hasSale, lineTitle, linkedPieces, makeItParams, sellableTags, sellParams, titleHead } from './convert-rows';
@@ -80,6 +81,7 @@ function ConvertBody({ lead, sent }: { lead: RoutingLead; sent: string | null })
           </li>
         ))}
       </ul>
+      <LeadApprovalsSection leadId={lead.leadId} as="card" />
       <Foot lead={lead} />
     </>
   );
@@ -396,6 +398,11 @@ function Foot({ lead }: { lead: RoutingLead }) {
                 : 'The lead is only converted once every item on it has been routed one way or the other.'}
           </p>
         </div>
+        {lead.state !== 'lost' && can('createApproval') && (
+          <Button variant="secondary" disabled={lead.state === 'needs_glance'} onClick={() => go('approval-new', { leadId: lead.leadId })}>
+            Send on approval
+          </Button>
+        )}
         {stock && lead.state !== 'lost' && can('stockOut') && (
           <Button variant="primary" disabled={sellable.length === 0 || lead.state === 'needs_glance'} onClick={() => go('stock-out', sellParams(lead))}>
             Sell these pieces

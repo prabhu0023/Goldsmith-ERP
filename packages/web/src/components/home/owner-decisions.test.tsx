@@ -1,5 +1,5 @@
 import { prototypeScreens } from '@prototype';
-import { SETTING_DEFAULTS, SETTING_MESSAGES } from '@goldsmith/shared';
+import { approvalOverdueCard, approvalReturnCard, railBadgeCounts, SETTING_DEFAULTS, SETTING_MESSAGES } from '@goldsmith/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { landingRoute } from '../../nav';
 import { createActionController } from '../../query/action-controller';
@@ -87,6 +87,19 @@ const overdue = card({
   action: { label: 'See tracker', route: 'job-tracker', params: {} },
 });
 
+const heldReturn = card({
+  key: 'APR-2026-001',
+  kind: 'approval_return',
+  ...approvalReturnCard({ code: 'APR-2026-001', tags: ['TAG-8841'], daysHeld: 0 }),
+  action: { label: 'Decide', route: 'approval-memo', params: { approvalId: 'APR-2026-001' } },
+});
+const overdueMemos = card({
+  key: 'approval_overdue',
+  kind: 'approval_overdue',
+  block: 'late',
+  ...approvalOverdueCard(1, [{ code: 'APR-2026-002', pieceCount: 2, dueDate: '2026-11-20', daysOver: 2 }]),
+  action: { label: 'See memos', route: 'on-approval', params: {} },
+});
 const queueOf = (cards: OwnerQueueCard[]) => {
   const blockingCount = cards.filter((c) => c.block === 'blocking').length;
   const lateCount = cards.length - blockingCount;
@@ -752,5 +765,49 @@ describe('EP-32 FR-32-15 empty states and the screen as a whole', () => {
     const html = screen(queries);
     expect(html).not.toContain('Prototype');
     expect(html).not.toContain('Metal lost this month');
+  });
+});
+describe('On approval cards', () => {
+  it('a memo with a held return is a red card that names the memo and no customer, and opens the memo', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([heldReturn]) }));
+    const html = screen(queries);
+    expect(html).toContain('APR-2026-001 · 1 piece came back at a different weight');
+    expect(html).toContain('TAG-8841 · waiting since today');
+    expect(html).toContain('>Decide<');
+    expect(html).toContain('border-l-stop');
+    expect(html).not.toContain('border-l-wait');
+    expect(html).toContain('Nothing moves until you answer · 1');
+  });
+  it('an overdue memo is a red card in the late block with the memo code, no customer, and a button to the list', async () => {
+    const { queries } = await seeded(full({ queue: queueOf([overdueMemos]) }));
+    const html = screen(queries);
+    expect(html).toContain('1 memo on approval is past its due date');
+    expect(html).toContain('APR-2026-002 · 2 pieces still out · due 20 Nov 2026 · 2 days over');
+    expect(html).not.toContain('Meera');
+    expect(html).toContain('>See memos<');
+    expect(html).toContain('border-l-stop');
+    expect(html).not.toContain('border-l-wait');
+    expect(html).toContain('Running late · 1');
+  });
+  it('the two routes the cards open are wired screens', async () => {
+    const { isWiredRoute } = await realRegistry();
+    expect(isWiredRoute('approval-memo')).toBe(true);
+    expect(isWiredRoute('on-approval')).toBe(true);
+  });
+  it('the owner badge counts the same two cards the queue shows', () => {
+    const tallies = {
+      openParcels: 0,
+      inStock: 0,
+      mismatchedParcels: 0,
+      openProblems: 0,
+      pendingEdits: 0,
+      pendingScrap: 0,
+      lateLeads: 0,
+      overdueJobs: 0,
+      approvalReturns: 1,
+      overdueApprovals: 1,
+      leadsNeedingGlance: 0,
+    };
+    expect(railBadgeCounts('owner', tallies).decisions).toBe([heldReturn, overdueMemos].length);
   });
 });

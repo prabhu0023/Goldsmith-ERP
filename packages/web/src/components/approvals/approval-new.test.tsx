@@ -39,6 +39,18 @@ describe('send jewellery on approval', () => {
     expect(html).toContain('LD-2026-208');
     expect(html).not.toContain(APPROVAL_MESSAGES.pickCustomer);
   });
+  it('opened from a lead with no customer it shows the lead code and asks to pick an existing customer', async () => {
+    const { queries } = await cacheWith([
+      { def: stockDef, answer: stockAnswer },
+      { def: saleLeadQuery('LD-2026-209'), answer: { ok: true, lead: { id: 'LD-2026-209', title: 'Walk-in enquiry', customerId: null, customerName: null } } },
+    ]);
+    const html = renderAs('Rajesh Verma', 'staff', <ApprovalNew initialLeadId="LD-2026-209" />, { queries });
+    expect(html).toContain('For lead');
+    expect(html).toContain('LD-2026-209');
+    expect(html).not.toContain('Going to');
+    expect(html).toContain(APPROVAL_MESSAGES.pickCustomer);
+    expect(html).toContain('Pick a customer who is already in the book.');
+  });
   it('the totals strip adds gross, stone and net by integer units', () => {
     expect(memoStrip([{ grossG: '48.6500', stoneG: '7.0600' }, { grossG: '13.2000', stoneG: '0.6000' }])).toEqual({
       count: 2,
