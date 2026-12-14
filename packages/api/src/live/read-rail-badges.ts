@@ -69,6 +69,9 @@ export const readRailBadges: Handler<typeof contract.readRailBadges> = async (tx
     pendingScrap: c.pending_scrap,
     lateLeads,
     overdueJobs,
+    // On approval counts are filled in with the approval reads.
+    approvalReturns: 0,
+    overdueApprovals: 0,
     leadsNeedingGlance: c.needs_glance,
   };
   return { ok: true, badges: railBadgeCounts(ctx.by.role, tallies) };

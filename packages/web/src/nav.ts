@@ -152,6 +152,10 @@ export const routeTitles: Record<RouteId, string> = {
   broadcast: 'Broadcast',
   catalogue: 'Catalogue',
   'k-jobs': 'My jobs',
+  'on-approval': 'On approval',
+  'approval-new': 'Send jewellery on approval',
+  'approval-memo': 'Approval memo',
+  'approval-print': 'Print the memo',
 };
 
 

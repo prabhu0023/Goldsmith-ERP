@@ -32,6 +32,9 @@ const ALLOWED = new Set([
   'in_stock>scrapped',
   'in_stock>with_owner',
   'in_stock>stopped',
+  'in_stock>on_approval',
+  'on_approval>in_stock',
+  'on_approval>billed',
 ]);
 
 describeDb('the piece transition table (EP-22-S2)', () => {

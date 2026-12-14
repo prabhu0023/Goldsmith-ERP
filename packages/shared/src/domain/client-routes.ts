@@ -37,5 +37,9 @@ export const CLIENT_ROUTE_IDS = [
   'broadcast',
   'catalogue',
   'k-jobs',
+  'on-approval',
+  'approval-new',
+  'approval-memo',
+  'approval-print',
 ] as const;
 export type ClientRouteId = (typeof CLIENT_ROUTE_IDS)[number];

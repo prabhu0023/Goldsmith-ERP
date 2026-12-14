@@ -12,7 +12,7 @@ import { ERROR_CODES } from './error-codes.js';
 const leadId = z.string().trim().min(1);
 const lineNo = z.number().int().min(0);
 const state = z.enum(['needs_glance', 'opened', 'being_worked', 'converted', 'lost']);
-const pieceStatus = z.enum(['draft', 'with_owner', 'stopped', 'in_stock', 'billed', 'scrapped']);
+const pieceStatus = z.enum(['draft', 'with_owner', 'stopped', 'in_stock', 'on_approval', 'billed', 'scrapped']);
 /** The piece a stock line is linked to, as the convert screen shows it. */
 const linkedPiece = z.object({
   tagNo: z.string(),

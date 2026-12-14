@@ -21,16 +21,21 @@ export interface RailBadgeTallies {
   /** Leads past their SLA. */
   lateLeads: number;
   overdueJobs: number;
+  /** Memos on approval with a piece held for a weight difference: one decision card each. */
+  approvalReturns: number;
+  /** Memos on approval past their due date with a piece still out or held. */
+  overdueApprovals: number;
   leadsNeedingGlance: number;
 }
 /**
  * The owner's Decisions total: the cards under "Nothing moves until you answer" (each mismatched
- * parcel and open problem, plus one card for all pending edits and one for all pending scrap) and
- * under "Running late" (one card for late leads, one for overdue jobs).
+ * parcel and open problem, each memo with a held return, plus one card for all pending edits and one
+ * for all pending scrap) and under "Running late" (one card for late leads, one for overdue jobs, one
+ * for overdue approvals).
  */
 export function ownerDecisionCount(t: RailBadgeTallies): number {
-  const blocking = t.mismatchedParcels + t.openProblems + (t.pendingEdits ? 1 : 0) + (t.pendingScrap ? 1 : 0);
-  const late = (t.lateLeads ? 1 : 0) + (t.overdueJobs ? 1 : 0);
+  const blocking = t.mismatchedParcels + t.openProblems + (t.pendingEdits ? 1 : 0) + (t.pendingScrap ? 1 : 0) + t.approvalReturns;
+  const late = (t.lateLeads ? 1 : 0) + (t.overdueJobs ? 1 : 0) + (t.overdueApprovals ? 1 : 0);
   return blocking + late;
 }
 /** Owner: decisions, late leads, parcels, stock. Staff: leads needing a glance, parcels, stock. Karigar: none. */

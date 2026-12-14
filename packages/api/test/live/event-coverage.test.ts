@@ -41,6 +41,7 @@ const MANIFEST: Record<keyof typeof LIVE_CATALOGUE, Row> = {
   'piece.scrapped': row('scrap/scrap-live.test.ts'),
   'scrap.requested': row('scrap/scrap-live.test.ts'),
   'scrap.declined': row('scrap/scrap-live.test.ts'),
+  'approval.moved': row({ na: 'emitted by the on-approval handlers, which come after the foundation; their tests cite this event then' }),
   'problem.raised': row('problems/clear-live.test.ts'),
   'problem.cleared': row('problems/clear-live.test.ts'),
   'parcel.problem_cleared': row('problems/clear-live.test.ts'),

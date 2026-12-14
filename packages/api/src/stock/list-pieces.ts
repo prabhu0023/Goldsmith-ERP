@@ -19,7 +19,7 @@ interface CardRow {
   style: string | null;
   collection: string | null;
   huid: string | null;
-  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'billed' | 'scrapped';
+  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'on_approval' | 'billed' | 'scrapped';
   version: number;
   gross_units: string;
   stone_units: string;

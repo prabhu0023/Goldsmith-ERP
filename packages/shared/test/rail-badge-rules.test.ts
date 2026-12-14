@@ -10,6 +10,8 @@ const none: RailBadgeTallies = {
   pendingScrap: 0,
   lateLeads: 0,
   overdueJobs: 0,
+  approvalReturns: 0,
+  overdueApprovals: 0,
   leadsNeedingGlance: 0,
 };
 
@@ -26,6 +28,12 @@ describe('EP-07-S9 rail badge rules', () => {
     expect(ownerDecisionCount(none)).toBe(0);
   });
 
+  it('owner decisions count one card per memo with a held return and one card for all overdue approvals', () => {
+    expect(ownerDecisionCount({ ...none, approvalReturns: 2 })).toBe(2);
+    expect(ownerDecisionCount({ ...none, overdueApprovals: 5 })).toBe(1);
+    expect(ownerDecisionCount({ ...none, approvalReturns: 2, overdueApprovals: 5, pendingScrap: 1, overdueJobs: 1 })).toBe(5);
+    expect(railBadgeCounts('staff', { ...none, approvalReturns: 2, overdueApprovals: 5 })).toEqual({ parcels: 0, stock: 0, leads: 0 });
+  });
   it('staff: leads needing a glance, open parcels and in-stock count, no decisions', () => {
     const t = { ...none, openParcels: 2, inStock: 42, lateLeads: 4, leadsNeedingGlance: 3, mismatchedParcels: 1 };
     expect(railBadgeCounts('staff', t)).toEqual({ leads: 3, parcels: 2, stock: 42 });

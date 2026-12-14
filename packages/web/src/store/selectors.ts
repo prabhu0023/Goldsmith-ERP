@@ -159,6 +159,8 @@ export function railBadges(s: AppState, role: RoleId, now: number): Partial<Reco
     pendingScrap: q.pendingScrap.length,
     lateLeads: q.lateLeads.length,
     overdueJobs: q.overdueJobs.length,
+    approvalReturns: 0,
+    overdueApprovals: 0,
     leadsNeedingGlance: leadsNeedingGlance(s).length,
   });
 }

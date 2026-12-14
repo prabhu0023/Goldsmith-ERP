@@ -67,6 +67,14 @@ export const AUDIT_ACTIONS = [
   'line_unlinked',
   'line_routed_make',
   'lead_sold_from_stock',
+  'approval_created',
+  'approval_piece_returned',
+  'approval_return_mismatch',
+  'approval_return_decided',
+  'approval_piece_sold',
+  'approval_closed',
+  'approval_return_reminded',
+  'approval_overdue',
   'order_copy_job_created',
   'job_accepted',
   'job_started',
@@ -218,6 +226,14 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   line_unlinked: 'Lead line unlinked',
   line_routed_make: 'Lead line sent to make',
   lead_sold_from_stock: 'Lead sold from stock',
+  approval_created: 'Memo sent on approval',
+  approval_piece_returned: 'Approval piece returned',
+  approval_return_mismatch: 'Approval return weight differs',
+  approval_return_decided: 'Approval return decided',
+  approval_piece_sold: 'Approval piece sold',
+  approval_closed: 'Approval memo closed',
+  approval_return_reminded: 'Approval return reminder sent',
+  approval_overdue: 'Approval memo overdue',
   order_copy_job_created: 'Order copy and job created',
   job_accepted: 'Job accepted',
   job_started: 'Job started',
@@ -323,6 +339,7 @@ export const AUDIT_ENTITY_TYPES = [
   'deletion_request',
   'access_review',
   'showcase',
+  'approval',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -380,6 +397,14 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   line_unlinked: 'lead',
   line_routed_make: 'lead',
   lead_sold_from_stock: 'lead',
+  approval_created: 'approval',
+  approval_piece_returned: 'approval',
+  approval_return_mismatch: 'approval',
+  approval_return_decided: 'approval',
+  approval_piece_sold: 'approval',
+  approval_closed: 'approval',
+  approval_return_reminded: 'approval',
+  approval_overdue: 'approval',
   order_copy_job_created: 'job',
   job_accepted: 'job',
   job_started: 'job',
@@ -461,7 +486,7 @@ export const AUDIT_ACTOR_ROLES = ['owner', 'staff', 'karigar', 'system', 'setup'
 
 export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'pieces', 'leads', 'reference'] as const;
+export const AUDIT_GROUP_IDS = ['all', 'edits', 'losses', 'problems', 'scrap', 'stock-out', 'rules', 'jobs', 'parcels', 'pieces', 'leads', 'approvals', 'reference'] as const;
 
 export type AuditGroupId = (typeof AUDIT_GROUP_IDS)[number];
 
@@ -524,6 +549,7 @@ export const AUDIT_GROUPS: readonly AuditGroup[] = [
   },
   { id: 'pieces', label: 'Piece states', kinds: ['piece_state_changed'] },
   { id: 'leads', label: 'Leads', kinds: ['lead_created', 'lead_confirmed', 'lead_work_started', 'lead_lost', 'lead_not_an_order', 'lead_marked_late', 'line_linked_stock', 'line_unlinked', 'line_routed_make', 'lead_sold_from_stock'] },
+  { id: 'approvals', label: 'On approval', kinds: ['approval_created', 'approval_piece_returned', 'approval_return_mismatch', 'approval_return_decided', 'approval_piece_sold', 'approval_closed', 'approval_return_reminded', 'approval_overdue'] },
   {
     id: 'reference',
     label: 'Lists and designs',

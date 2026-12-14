@@ -254,6 +254,16 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   // change the pure gold on the floor.
   'scrap.requested': (e) => scrapMove(e),
   'scrap.declined': (e) => scrapMove(e),
+  // On approval: a piece goes out, comes back, is held for a weight difference or is sold from the memo.
+  // The approval reads are added with the approval operations.
+  'approval.moved': (e) => [
+    thePiece(e),
+    R.listPieces,
+    R.readStockTotals,
+    R.readShowcaseFigures,
+    R.readRailBadges,
+    R.readOwnerQueue,
+  ],
   'problem.raised': (e) => [
     thePiece(e),
     R.listPieces,

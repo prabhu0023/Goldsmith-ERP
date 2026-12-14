@@ -38,6 +38,7 @@ export * from './contract/problems-contract.js';
 export * from './contract/decisions-contract.js';
 export * from './contract/today-contract.js';
 export * from './domain/alert-rules.js';
+export * from './domain/approval-rules.js';
 export * from './domain/audit-log.js';
 export * from './domain/client-routes.js';
 export * from './domain/clock.js';
