@@ -36,6 +36,7 @@ export const APPROVAL_MESSAGES = {
   notInStock: (tag: string) => `${tag} is not in stock, so it cannot go out on approval.`,
   alreadyOnApproval: (tag: string, code: string) => `${tag} is already on approval (${code}).`,
   onApproval: (tag: string, code: string) => `${tag} is on approval (${code}). Sell it from the memo.`,
+  weightsLocked: (tag: string) => `${tag} is on approval. Its weights are locked until it comes back.`,
   notOnMemo: (tag: string) => `${tag} is not out on this memo.`,
   settled: (tag: string) => `${tag} is already settled on this memo.`,
   heldWaiting: (tag: string) => `${tag} came back at a different weight and is waiting for the owner.`,

@@ -7,7 +7,8 @@
  * seller picker: active staff and the owner. The reads (EP-26-S4, S11, S13): `listStockOuts` pages
  * the sales newest first, `readStockOut` is one record with its pieces, and `readStockOutToday`
  * counts today's pieces out and their pure gold (Asia/Kolkata day). Weights are four-decimal gram
- * strings; no read has an amount or value (pricing is off in v1).
+ * strings; no read has an amount or value (pricing is off in v1). With `approvalId` the pieces are
+ * lines of an on-approval memo (see approvals-contract.ts) and are marked sold on it.
  */
 import { z } from 'zod';
 import { createdResult, pageInput, pageResult } from './contract-fields.js';
@@ -67,6 +68,8 @@ export const stockOutOperations = {
         leadId: z.string().trim().min(1).max(64).optional(),
         /** The buyer; the lead's customer when left out. */
         customerId: z.string().trim().min(1).max(64).optional(),
+        /** A sale of pieces out on approval: the memo code. Every tag must be an open line of it; the customer is the memo's. */
+        approvalId: z.string().trim().min(1).max(64).optional(),
       })
       .strict(),
     result: createdResult,

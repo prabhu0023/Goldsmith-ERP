@@ -72,7 +72,7 @@ const EVER_IN_STOCK = `(p.in_stock_at is not null or p.status in ('in_stock', 'b
 /** The sold-out condition on a design row aliased `d`. */
 export const SOLD_OUT_SQL = `(
   exists (select 1 from pieces p where p.shop_id = d.shop_id and p.design_id = d.id and ${EVER_IN_STOCK})
-  and not exists (select 1 from pieces p where p.shop_id = d.shop_id and p.design_id = d.id and p.status = 'in_stock')
+  and not exists (select 1 from pieces p where p.shop_id = d.shop_id and p.design_id = d.id and p.status in ('in_stock', 'on_approval'))
 )`;
 /** Select list for one design with its entries, maker, images and counts (`from designs d`). */
 export const DESIGN_SELECT = `

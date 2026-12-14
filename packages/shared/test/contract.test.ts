@@ -226,3 +226,53 @@ describe('assertCanMarkLost', () => {
     expect(() => assertCanMarkLost(state)).not.toThrow();
   });
 });
+describe('on approval operations', () => {
+  const memo = { customerId: 'CU-101', dueDate: '2026-12-20', tagNos: ['TAG-8841'] };
+  it('have their kinds', () => {
+    expect(contract.createApproval.kind).toBe('create');
+    expect(contract.listApprovals.kind).toBe('list');
+    expect(contract.readApproval.kind).toBe('read');
+    expect(contract.returnApprovalPiece.kind).toBe('command');
+    expect(contract.ownerDecideApprovalReturn.kind).toBe('command');
+  });
+  it('createApproval takes the typed fields, trims text and refuses keys it does not know (no price or amount)', () => {
+    expect(contract.createApproval.input.parse({ ...memo, leadId: ' LD-2026-1 ', note: ' For the wedding ' })).toEqual({
+      ...memo,
+      leadId: 'LD-2026-1',
+      note: 'For the wedding',
+    });
+    for (const extra of [{ amountINR: 100 }, { price: 1 }, { status: 'closed' }]) {
+      expect(contract.createApproval.input.safeParse({ ...memo, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(contract.createApproval.input.safeParse({ ...memo, note: 'x'.repeat(501) }).success).toBe(false);
+    expect(contract.createApproval.input.safeParse({ customerId: 'CU-101', tagNos: [] }).success).toBe(false);
+  });
+  it('createApproval leaves an empty list and a blank customer to the handler, and the due date is a text of up to 32 characters', () => {
+    expect(contract.createApproval.input.safeParse({ ...memo, tagNos: [], customerId: '' }).success).toBe(true);
+    expect(contract.createApproval.input.safeParse({ ...memo, dueDate: '' }).success).toBe(true);
+    expect(contract.createApproval.input.safeParse({ ...memo, dueDate: 'x'.repeat(33) }).success).toBe(false);
+    expect(contract.createApproval.input.safeParse({ ...memo, dueDate: 20261220 }).success).toBe(false);
+  });
+  it('listApprovals defaults to open memos and takes a status, a lead and a customer', () => {
+    expect(contract.listApprovals.input.parse({})).toEqual({ status: 'open' });
+    expect(contract.listApprovals.input.parse({ status: 'all', leadId: 'LD-2026-1', customerId: 'CU-101', pageSize: 5 })).toMatchObject({ status: 'all' });
+    expect(contract.listApprovals.input.safeParse({ status: 'done' }).success).toBe(false);
+    expect(contract.listApprovals.input.safeParse({ extra: 1 }).success).toBe(false);
+  });
+  it('returnApprovalPiece parses the gross to units and refuses five decimals', () => {
+    const base = { approvalId: 'APR-2026-001', tagNo: 'TAG-8841', scaleId: 'SC-BENCH' };
+    expect(contract.returnApprovalPiece.input.parse({ ...base, grossG: '48.6500' })).toMatchObject({ grossG: 486500 });
+    expect(contract.returnApprovalPiece.input.safeParse({ ...base, grossG: '48.65001' }).success).toBe(false);
+    expect(contract.returnApprovalPiece.input.safeParse({ ...base, grossG: 48.65 }).success).toBe(false);
+    expect(contract.returnApprovalPiece.input.safeParse({ ...base, grossG: '48.6500', weighedAt: 'now' }).success).toBe(false);
+  });
+  it('ownerDecideApprovalReturn takes accept or reject and a note, and stockOut takes an optional approvalId', () => {
+    const base = { approvalId: 'APR-2026-001', tagNo: 'TAG-8841', note: 'Checked' };
+    expect(contract.ownerDecideApprovalReturn.input.safeParse({ ...base, decision: 'accept' }).success).toBe(true);
+    expect(contract.ownerDecideApprovalReturn.input.safeParse({ ...base, decision: 'maybe' }).success).toBe(false);
+    const sale = { tagNos: ['TAG-8841'], reference: 'R', invoiceNo: 'I' };
+    expect(contract.stockOut.input.parse({ ...sale, approvalId: ' APR-2026-001 ' })).toMatchObject({ approvalId: 'APR-2026-001' });
+    expect(contract.stockOut.input.safeParse({ ...sale, approvalId: '' }).success).toBe(false);
+    expect(contract.stockOut.input.safeParse({ ...sale, approvalId: 'x'.repeat(65) }).success).toBe(false);
+  });
+});

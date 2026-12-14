@@ -9,8 +9,24 @@
  * the pieces in tag order; refuse the first piece that is not sellable, before anything is written;
  * store the stock-out; move the pieces to billed through updatePieceState (EP-22, which also voids
  * the open edit proposals of the pieces, EP-25-S11: S8); add to the seller's sale count; write the stock_out audit entry.
+ *
+ * A sale of pieces out on approval passes the memo code as `approvalId`. The memo is locked first (before
+ * the customer and the pieces, the lead branch's order discipline); it cannot be combined with a lead; the
+ * customer is the memo's; every tag must be an `out` line of that memo (a held line waits for the owner, a
+ * settled line or a closed memo is refused). After the pieces are billed the chosen lines are marked sold
+ * with the stock-out, one approval_piece_sold entry is written, and the memo closes when no line is left
+ * out or held. Without an approvalId an on_approval piece is refused and named with its memo.
  */
-import { assertCanRoute, checkPieceTransition, type contract, DomainError, LEAD_ROUTE_MESSAGES, type PieceState } from '@goldsmith/shared';
+import {
+  APPROVAL_MESSAGES,
+  assertCanRoute,
+  checkPieceTransition,
+  type contract,
+  DomainError,
+  LEAD_ROUTE_MESSAGES,
+  type PieceState,
+} from '@goldsmith/shared';
+import { closeIfSettled, lineRefusal, loadApprovalForUpdate } from '../approvals/approval-store.js';
 import { appendAudit } from '../audit/audit-writer.js';
 import { nextCode } from '../db/codes.js';
 import { insertScoped } from '../db/shop-context.js';
@@ -41,11 +57,18 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
   if (reference === '') throw new DomainError(STOCK_OUT_MESSAGES.noReference);
   if (invoiceNo === '') throw new DomainError(STOCK_OUT_MESSAGES.noInvoice);
   const shopId = ctx.shop.shopId;
+  if (input.approvalId !== undefined && input.leadId !== undefined) throw new DomainError(APPROVAL_MESSAGES.memoAndLead);
+  // A sale of pieces on approval: the memo is locked before the customer and the pieces.
+  const memo = input.approvalId === undefined ? null : await loadApprovalForUpdate(tx, ctx.shop, input.approvalId);
+  if (memo && input.customerId !== undefined && input.customerId !== memo.customer_code) {
+    throw new DomainError(APPROVAL_MESSAGES.customerMismatch);
+  }
   // A sale for a lead (EP-30): the lead row is locked first, then the pieces in tag order (the link's order).
   const lead = input.leadId === undefined ? null : await loadLead(tx.client, ctx.shop, input.leadId, true);
   if (lead) assertCanRoute(lead.state);
   let customer: { id: string } | null = null;
-  if (input.customerId !== undefined) customer = await loadCustomerForUpdate(tx, ctx.shop, input.customerId);
+  if (memo) customer = await loadCustomerForUpdate(tx, ctx.shop, memo.customer_code);
+  else if (input.customerId !== undefined) customer = await loadCustomerForUpdate(tx, ctx.shop, input.customerId);
   else if (lead) {
     const own = await tx.client.query<{ code: string }>(
       `select c.code from leads l join customers c on c.shop_id = l.shop_id and c.id = l.customer_id and c.status = 'active'
@@ -85,6 +108,20 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     if (!piece) throw new NotFoundError('Piece', tag);
     return piece;
   });
+  if (memo) {
+    // Every tag is a line of this memo that is still out; a closed memo has no such line.
+    const { rows: lines } = await tx.client.query<{ piece_id: string; status: 'out' | 'held' | 'returned' | 'sold' }>(
+      `select piece_id, status from approval_pieces where shop_id = $1 and approval_id = $2 and piece_id = any($3::uuid[]) for update`,
+      [shopId, memo.id, pieces.map((p) => p.id)],
+    );
+    const lineOf = new Map(lines.map((l) => [l.piece_id, l.status]));
+    for (const piece of pieces) {
+      const status = lineOf.get(piece.id);
+      if (status === undefined) throw new DomainError(APPROVAL_MESSAGES.notOnMemo(piece.tag_no));
+      const refusal = lineRefusal(piece.tag_no, status);
+      if (refusal) throw new DomainError(refusal);
+    }
+  }
   if (lead) {
     const linked = await tx.client.query<{ piece_id: string }>(
       `select lp.piece_id from lead_item_pieces lp join lead_items i on i.shop_id = lp.shop_id and i.id = lp.lead_item_id
@@ -108,6 +145,14 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
   for (const piece of locked) {
     if (piece.status === 'draft' || piece.status === 'with_owner') {
       throw new DomainError(STOCK_OUT_MESSAGES.notInStock(piece.tag_no));
+    }
+    if (piece.status === 'on_approval' && !memo) {
+      const { rows } = await tx.client.query<{ code: string }>(
+        `select a.code from approval_pieces ap join approvals a on a.shop_id = ap.shop_id and a.id = ap.approval_id
+          where ap.shop_id = $1 and ap.piece_id = $2 and ap.status in ('out', 'held')`,
+        [shopId, piece.id],
+      );
+      throw new DomainError(APPROVAL_MESSAGES.onApproval(piece.tag_no, rows[0]?.code ?? 'a memo'));
     }
     const refusal = checkPieceTransition(piece.tag_no, piece.status, piece.prev_status, 'billed');
     if (refusal) throw new DomainError(refusal);
@@ -156,6 +201,26 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     before: { pieces: tagNos.map((tagNo) => ({ tagNo, status: 'in_stock' })) },
     after: { stockOutId: code, pieces: tagNos.map((tagNo) => ({ tagNo, status: 'billed' })) },
   });
+  if (memo) {
+    await tx.client.query(
+      `update approval_pieces set status = 'sold', stock_out_id = $3, sold_at = $4
+        where shop_id = $1 and approval_id = $2 and piece_id = any($5::uuid[])`,
+      [shopId, memo.id, header.id, ctx.at, pieces.map((p) => p.id)],
+    );
+    await appendAudit(tx.client, {
+      shopId,
+      at: ctx.at,
+      actor: { kind: 'user', ...ctx.by },
+      kind: 'approval_piece_sold',
+      entityId: memo.code,
+      ref: code,
+      summary: `${memo.code}: ${tagNos.length === 1 ? '1 piece' : `${tagNos.length} pieces`} sold (${code})`,
+      detail: JSON.stringify({ tags: tagNos }),
+      before: { lineStatus: 'out' },
+      after: { lineStatus: 'sold', stockOutId: code },
+    });
+    await closeIfSettled(tx, ctx, memo);
+  }
   if (lead) {
     const settled = await settleLeadState(tx, ctx, lead);
     await appendAudit(tx.client, {

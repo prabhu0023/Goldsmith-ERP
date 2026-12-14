@@ -20,6 +20,7 @@ import { deletionRunJob } from '../../src/privacy/deletion-run.js';
 import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
 import { accessReviewReminderJob } from '../../src/users/access-review-reminder.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
+import { addScale } from '../scales/scale-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
 import {
   addKarigarJob,
@@ -280,6 +281,28 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-9204');
     const request = await h.call('requestScrap', { tagNo: 'TAG-9204', reason: '108 days unsold.' }, { session: h.session });
     return () => h.asOwner('ownerDeclineScrap', { requestId: request.body.id as string });
+  },
+  async createApproval(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9210');
+    const { code } = await addCustomer(h, { name: 'Meera Iyer', phone: phone() });
+    return () => h.call('createApproval', { customerId: code, dueDate: '2026-12-20', tagNos: ['TAG-9210'] }, { session: h.session });
+  },
+  async returnApprovalPiece(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9211');
+    await addScale(h, 'SC-AUD1', 'Audit balance', 1, 6_000_000);
+    const { code } = await addCustomer(h, { name: 'Meera Iyer', phone: phone() });
+    const memo = await h.call('createApproval', { customerId: code, dueDate: '2026-12-20', tagNos: ['TAG-9211'] }, { session: h.session });
+    const gross = (await h.pool.query<{ gross_units: string }>('select gross_units::text from pieces where shop_id = $1 and tag_no = $2', [h.shop.shopId, 'TAG-9211'])).rows[0].gross_units;
+    const grossG = `${Math.trunc(Number(gross) / 10000)}.${String(Number(gross) % 10000).padStart(4, '0')}`;
+    return () => h.call('returnApprovalPiece', { approvalId: memo.body.id as string, tagNo: 'TAG-9211', grossG, scaleId: 'SC-AUD1' }, { session: h.session });
+  },
+  async ownerDecideApprovalReturn(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9212');
+    await addScale(h, 'SC-AUD2', 'Audit balance two', 1, 6_000_000);
+    const { code } = await addCustomer(h, { name: 'Meera Iyer', phone: phone() });
+    const memo = await h.call('createApproval', { customerId: code, dueDate: '2026-12-20', tagNos: ['TAG-9212'] }, { session: h.session });
+    await h.call('returnApprovalPiece', { approvalId: memo.body.id as string, tagNo: 'TAG-9212', grossG: '1.0000', scaleId: 'SC-AUD2' }, { session: h.session });
+    return () => h.asOwner('ownerDecideApprovalReturn', { approvalId: memo.body.id as string, tagNo: 'TAG-9212', decision: 'accept', note: 'Checked on the scale' });
   },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
