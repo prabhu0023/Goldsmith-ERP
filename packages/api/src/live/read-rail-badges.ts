@@ -5,8 +5,9 @@
  * jobOverdueDays, both at the operation's server time. A karigar is refused by the permission
  * list before this runs.
  */
-import { type contract, type JobStatus, jobOverdueDays, type RailBadgeTallies, railBadgeCounts, slaState } from '@goldsmith/shared';
+import { type contract, type JobStatus, jobOverdueDays, type RailBadgeTallies, railBadgeCounts, shopDate, slaState } from '@goldsmith/shared';
 import type { LeadState } from '@goldsmith/shared';
+import { listHeldApprovals, listOverdueApprovals } from '../decisions/queue-queries.js';
 import type { Handler } from '../pipeline/registry.js';
 
 interface CountRow {
@@ -69,9 +70,9 @@ export const readRailBadges: Handler<typeof contract.readRailBadges> = async (tx
     pendingScrap: c.pending_scrap,
     lateLeads,
     overdueJobs,
-    // On approval counts are filled in with the approval reads.
-    approvalReturns: 0,
-    overdueApprovals: 0,
+    // The same queries as the owner queue's cards, so the badge equals the card count.
+    approvalReturns: (await listHeldApprovals(tx.client, ctx.shop)).length,
+    overdueApprovals: (await listOverdueApprovals(tx.client, ctx.shop, shopDate(now))).length,
     leadsNeedingGlance: c.needs_glance,
   };
   return { ok: true, badges: railBadgeCounts(ctx.by.role, tallies) };

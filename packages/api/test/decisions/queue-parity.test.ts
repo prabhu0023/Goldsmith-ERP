@@ -7,6 +7,7 @@ import { describeDb } from '../db/db-test-helpers.js';
 import { stoppedParcel } from '../match-gate/match-gate-helpers.js';
 import { SERVER_NOW, type Harness } from '../support/api-harness.js';
 import {
+  addApproval,
   addInStock,
   addJob,
   addLateLead,
@@ -64,6 +65,18 @@ describeDb('EP-32 the Decisions badge equals the queue total', () => {
     await expectParity(s, 2);
   });
 
+  it('memos on approval: a memo with a held line is a card, one overdue card covers every overdue memo', async () => {
+    const s = await newDecisionsShop(h);
+    await stoppedParcel(h, s);
+    await addInStock(h, s, 'TAG-A1');
+    await addInStock(h, s, 'TAG-A2');
+    await addInStock(h, s, 'TAG-A3');
+    await addApproval(h, s, 'APR-2026-901', { tags: ['TAG-A1'], dueDate: '2026-11-25', heldTags: ['TAG-A1'] });
+    await addApproval(h, s, 'APR-2026-902', { tags: ['TAG-A2'], dueDate: '2026-11-10' });
+    await addApproval(h, s, 'APR-2026-903', { tags: ['TAG-A3'], dueDate: '2026-11-15', heldTags: ['TAG-A3'] });
+    // One parcel, two held memos (one of them also overdue) and one more overdue memo: 1 + 2 + 1.
+    await expectParity(s, 4);
+  });
   it('running late: four late leads, two late jobs and one open lead make 2; everything together makes 6', async () => {
     const s = await newDecisionsShop(h);
     for (let i = 0; i < 4; i++) await addLateLead(h, s, `LD-2026-35${i}`, `Lead ${i}`, 9 + i);

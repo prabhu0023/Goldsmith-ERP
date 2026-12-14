@@ -382,6 +382,7 @@ export const EVENT_RULES: Readonly<Record<string, EventRule>> = {
  */
 export const NOT_NOTIFIED_TOPICS: ReadonlySet<string> = new Set([
   'piece.billed',
+  'approval.moved',
   'edit.applied',
   'parcel.handed_over',
   'tag.saved',

@@ -175,6 +175,7 @@ describeDb('EP-37-S6 job alerts', () => {
     });
     const missed = await checkMissedRuns({ pool, route, now: clock.now(), graceMinutes: 30, shopIds: [s.shopId] });
     expect(missed.map((m) => m.jobName).sort()).toEqual([
+      'approval-overdue',
       'edit-token-expiry',
       'karigar-overdue',
       'lead-sla-breach',
@@ -183,6 +184,7 @@ describeDb('EP-37-S6 job alerts', () => {
       'wishes-9am',
     ]);
     expect((await alertsOf(pool, s, 'job_missed')).map((a) => a.ref).sort()).toEqual([
+      'approval-overdue',
       'edit-token-expiry',
       'karigar-overdue',
       'lead-sla-breach',

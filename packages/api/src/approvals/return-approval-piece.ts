@@ -8,15 +8,28 @@
  * A match puts the piece back in stock (approval_returned) and records the line returned; a
  * difference holds the line, leaves the piece on approval and records the weighing for the owner,
  * who decides with ownerDecideApprovalReturn. Both close the memo when no line is left out or held.
- * A weighing after the owner rejected a held return clears that decision.
+ * A weighing after the owner rejected a held return clears that decision. A hold tells the owners
+ * (approval_return_mismatch, no customer name) and schedules one reminder APPROVAL_RETURN_REMINDER_MINUTES
+ * later (return-reminder-job.ts) in the same transaction.
  */
-import { APPROVAL_MESSAGES, compareReturnWeight, type contract, DomainError, unitsToGrams } from '@goldsmith/shared';
+import {
+  APPROVAL_MESSAGES,
+  APPROVAL_RETURN_REMINDER_MINUTES,
+  compareReturnWeight,
+  type contract,
+  DomainError,
+  unitsToGrams,
+} from '@goldsmith/shared';
 import { appendAudit } from '../audit/audit-writer.js';
+import { scheduleJob } from '../jobs/job-store.js';
+import { usersWithRoles } from '../notifications/event-rules.js';
+import { createNotifications } from '../notifications/notification-store.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { checkWeighingScale } from '../scales/check-weighing-scale.js';
 import { updatePieceState } from '../stock/update-piece-state.js';
 import { closeIfSettled, emitApprovalMoved, lineRefusal, loadApprovalForUpdate, lockLine } from './approval-store.js';
+import { APPROVAL_RETURN_REMINDER_JOB, APPROVAL_RETURN_REMINDER_MAX_ATTEMPTS } from './return-reminder-job.js';
 export const returnApprovalPiece: Handler<typeof contract.returnApprovalPiece> = async (tx, ctx, input) => {
   const shopId = ctx.shop.shopId;
   const memo = await loadApprovalForUpdate(tx, ctx.shop, input.approvalId);
@@ -79,6 +92,30 @@ export const returnApprovalPiece: Handler<typeof contract.returnApprovalPiece> =
       summary: `${line.tag_no} came back on ${memo.code} at a different weight (${unitsToGrams(outcome.gapUnits)} g)`,
       before: { lineStatus: 'out', grossG: tagGross },
       after: { lineStatus: 'held', grossG: weighed, gapG: outcome.gapUnits, scale: input.scaleId },
+    });
+    await createNotifications(tx, ctx.shop, {
+      sourceKey: `approval:${line.id}:mismatch`,
+      sourceEventName: 'Piece came back on approval with a different weight',
+      kind: 'approval_return_mismatch',
+      entityType: 'approval',
+      entityId: memo.code,
+      variables: {
+        tagNo: line.tag_no,
+        memoId: memo.code,
+        gapMg: Math.abs(outcome.gapUnits),
+        direction: weighed > tagGross ? 'over' : 'short',
+      },
+      recipients: await usersWithRoles(tx.client, ctx.shop, ['owner']),
+      at: ctx.at,
+    });
+    await scheduleJob(tx.client, ctx.shop, {
+      jobName: APPROVAL_RETURN_REMINDER_JOB,
+      runKey: line.id,
+      dueAt: new Date(ctx.at.getTime() + APPROVAL_RETURN_REMINDER_MINUTES * 60_000),
+      maxAttempts: APPROVAL_RETURN_REMINDER_MAX_ATTEMPTS,
+      now: ctx.at,
+      payload: { approvalPieceId: line.id },
+      idempotencyKey: `${memo.code}:${line.tag_no}:remind`,
     });
   }
   const closed = await closeIfSettled(tx, ctx, memo);

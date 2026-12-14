@@ -324,3 +324,53 @@ export function keysOf(value: unknown): string[] {
 }
 /** Keys no Decisions read may carry: a rating or any money figure. */
 export const FORBIDDEN_KEY = /rating|price|rate|amount|inr|rupee|money|cost/i;
+/**
+ * A memo on approval written directly: `tags` (in-stock pieces of the shop) go on approval as lines out,
+ * those in `heldTags` as lines held for a weight difference; the shop's one customer is made on first use.
+ */
+export async function addApproval(
+  h: Harness,
+  s: ParcelShop,
+  code: string,
+  values: { tags: string[]; dueDate: string; heldTags?: string[] },
+): Promise<void> {
+  const shopId = s.shop.shopId;
+  let customer = (await h.pool.query<{ id: string }>('select id from customers where shop_id = $1 order by code limit 1', [shopId])).rows[0];
+  if (!customer) {
+    customer = (
+      await h.pool.query<{ id: string }>(
+        `insert into customers (shop_id, code, name, phone, customer_group, opted_in) values ($1, 'CU-APR', 'Meera Iyer', '+91 98840 21107', 'Regular', false) returning id`,
+        [shopId],
+      )
+    ).rows[0];
+  }
+  const memo = (
+    await h.pool.query<{ id: string }>(
+      `insert into approvals (shop_id, code, customer_id, due_date, created_by, created_at) values ($1, $2, $3, $4, $5, $6) returning id`,
+      [shopId, code, customer.id, values.dueDate, s.staffId, SERVER_NOW],
+    )
+  ).rows[0];
+  for (const [position, tag] of values.tags.entries()) {
+    const held = values.heldTags?.includes(tag) ?? false;
+    const piece = (await h.pool.query<{ id: string; gross_units: string; stone_units: string }>(
+      `update pieces set status = 'on_approval' where shop_id = $1 and tag_no = $2 returning id, gross_units::text, stone_units::text`,
+      [shopId, tag],
+    )).rows[0];
+    await h.pool.query(
+      `insert into approval_pieces (shop_id, approval_id, piece_id, position, status, gross_units, stone_units, held_at, held_gross_units, held_gap_units)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        shopId,
+        memo.id,
+        piece.id,
+        position,
+        held ? 'held' : 'out',
+        piece.gross_units,
+        piece.stone_units,
+        held ? SERVER_NOW : null,
+        held ? Number(piece.gross_units) - 500 : null,
+        held ? -500 : null,
+      ],
+    );
+  }
+}

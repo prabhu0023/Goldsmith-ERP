@@ -95,6 +95,28 @@ describeDb('EP-11-S10, S11, S13 AC5 the in-app list', () => {
       expect((second.body.items as Array<{ id: string }>).map((i) => i.id)).toEqual([items[2].id]);
     });
 
+    it('a notice about a memo on approval opens the approval-memo route, for staff and for the owner', async () => {
+      for (const [userId, session] of [
+        [h.userId, h.session],
+        [h.ownerId, h.owner],
+      ] as const) {
+        await inTx(h.pool, (tx) =>
+          createNotifications(tx, ctx, {
+            sourceKey: `evt-approval-${++n}`,
+            sourceEventName: 'test',
+            kind: 'approval_overdue',
+            entityType: 'approval',
+            entityId: 'APR-2026-001',
+            variables: { memoId: 'APR-2026-001', pieceCount: 2, dueDate: '20 Nov 2026' },
+            recipients: [userId],
+            at: nextAt(),
+          }),
+        );
+        const res = await list(session);
+        const item = (res.body.items as Array<{ kind: string; route: string | null; entityType: string | null }>).find((i) => i.kind === 'approval_overdue');
+        expect(item).toMatchObject({ entityType: 'approval', route: 'approval-memo' });
+      }
+    });
     it('validation: a page size of 0 or a bad cursor is refused', async () => {
       expect((await list(h.session, { pageSize: 0 })).status).toBe(400);
       const bad = await list(h.session, { cursor: 'not-a-cursor' });
