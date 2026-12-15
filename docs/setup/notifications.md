@@ -164,3 +164,6 @@ Test files are under `packages/api/test/notifications/` unless named otherwise; 
 | S14 | 1 fail then succeed | scheduler retry | `delivery.test.ts` "S14 AC1" |
 | S14 | 2, 3, 5 final failure, report, app row, no more retries; growing waits | `reportDeliveryFailure` | `delivery.test.ts` "S14 AC2, AC3, AC5 and the backoff" |
 | S14 | 4 retry and late original | success committed at once | `delivery.test.ts` "S14 AC4" |
+
+## On approval templates (EP-46)
+Three templates, app only (`whatsapp_template_ref` null): `approval_return_mismatch` ({tagNo} {memoId} {gapMg} {direction}), `approval_return_reminder` ({tagNo} {memoId}) and `approval_overdue` ({memoId} {pieceCount} {dueDate}). The owner is the only recipient; no customer name appears. A new shop now seeds 18 templates. The topic `approval.moved` is not notified.

@@ -171,3 +171,5 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 9. EP-22-S9: Staff can see sold-out designs with a reorder pointer (G3)
 10. EP-22-S10: Owner can see pure gold on the floor
 11. EP-22-S11: System can audit every state transition
+
+**EP-46 addition (On approval).** The lifecycle has a seventh state, `on_approval`: `in_stock -> on_approval`, and `on_approval -> in_stock | billed`. A piece on approval cannot be stopped, scrapped, edited or linked to a lead, and its weights are locked. See [EP-46](EP-46-on-approval.md).

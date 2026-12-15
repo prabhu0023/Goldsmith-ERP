@@ -215,3 +215,6 @@ API test paths are under `packages/api/test/live/`, shared ones under `packages/
 | S12 | 4 karigar gets nothing for another's job; deactivation closes within about 1 s | filter, access close | `two-clients.test.ts` "S12 AC4" |
 | S12 | 5 a failure names the criterion | test titles | `two-clients.test.ts` titles "S12 AC1"…"S12 AC4", run by the CI Test check |
 | S12 | rule: stub absent in production | `app.ts` mounts it outside production | `dev-emit.test.ts` |
+
+## approval.moved (EP-46)
+One topic, entity type `piece`, audience staff and owner, emitted for each piece a memo operation moves or holds. The web refetches the piece, the stock reads, the approval reads, the rail badges and the owner queue.

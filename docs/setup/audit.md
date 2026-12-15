@@ -170,3 +170,6 @@ Api tests are in `packages/api/test/audit/` unless noted; shared tests in `packa
 | S12 | 2 karigar read: `forbidden` | `OPERATION_RULES.readAuditEntry` | `audit-log-reads.test.ts` "S12 AC2"; `role-matrix.test.ts` |
 | S12 | 3 staff screen and rail | `SecurityLog.tsx` `can('listAuditEntries')`, `nav.ts` | `security-log.test.tsx` "S12 AC3"; `packages/web/src/nav.test.ts` "EP-06-S12 AC3" |
 | S12 | 4 no session: `unauthenticated` | session check | `audit-log-reads.test.ts` "S12 AC4"; `role-matrix.test.ts` "AC5" |
+
+## On approval kinds (EP-46)
+Eight kinds on the new entity type `approval`, group `approvals` (label "On approval"): `approval_created`, `approval_piece_returned`, `approval_return_mismatch`, `approval_return_decided`, `approval_piece_sold`, `approval_closed`, `approval_return_reminded`, `approval_overdue`. The two job kinds use the system actors "System (approval reminder)" and "System (approval overdue)".
