@@ -96,4 +96,16 @@ describeDb('approval return reminder job', () => {
     expect((await reminders()).length).toBe(before + 1);
     expect(await remindedAt('TAG-V5')).not.toBeNull();
   });
+  it('a second hold is reminded even when the notice of the first hold no longer exists', async () => {
+    await stockTags(h, 'TAG-V6');
+    const memo = (await sendOut(h, ['TAG-V6'])).body.id as string;
+    await giveBack(h, memo, 'TAG-V6', '48.6000');
+    await h.asOwner('ownerDecideApprovalReturn', { approvalId: memo, tagNo: 'TAG-V6', decision: 'reject', note: 'Weigh it again' });
+    await h.pool.query(`delete from notifications where shop_id = $1 and source_key like 'approval:%:mismatch%'`, [h.shop.shopId]);
+    const before = (await reminders()).length;
+    await giveBack(h, memo, 'TAG-V6', '48.7000');
+    await scheduler(manualClock(new Date(SERVER_NOW.getTime() + 600 * MIN))).tick();
+    expect((await reminders()).length).toBe(before + 1);
+    expect(await remindedAt('TAG-V6')).not.toBeNull();
+  });
 });

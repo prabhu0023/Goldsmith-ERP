@@ -60,7 +60,7 @@ export const readApproval: Handler<typeof contract.readApproval> = async (tx, ct
       label: state.label,
       daysLeft: state.daysLeft,
       lines: lines.map((l) => ({
-        position: l.position,
+        position: l.position + 1,
         tagNo: l.tag_no,
         name: l.name,
         purity: l.purity,

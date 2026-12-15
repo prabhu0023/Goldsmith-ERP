@@ -39,6 +39,7 @@ const approvalItem = z.object({
   createdByName: z.string(),
 });
 const approvalLine = z.object({
+  /** The line number on the memo, counting from 1. */
   position: z.number().int(),
   tagNo: z.string(),
   name: z.string(),

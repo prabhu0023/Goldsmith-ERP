@@ -62,8 +62,8 @@ One register of every open question found in the repository, answered and unansw
 | [EP-43 Staff gamification](#ep43) | 0 | 7 | 7 |
 | [EP-44 Localisation](#ep44) | 0 | 6 | 6 |
 | [EP-45 Shop setup wizard](#ep45) | 0 | 5 | 5 |
-| [EP-46 On approval](#ep46) | 0 | 10 | 10 |
-| **Total** | **81** | **185** | **266** |
+| [EP-46 On approval](#ep46) | 0 | 11 | 11 |
+| **Total** | **81** | **186** | **267** |
 
 ## Unanswered index
 
@@ -253,6 +253,7 @@ One register of every open question found in the repository, answered and unansw
 | [OQ-EP46-08](#oq-ep46-08) | Does a memo sale convert a lead or link the piece to a lead line? | 46 |
 | [OQ-EP46-09](#oq-ep46-09) | Where do the shop address and phone on the memo come from? | 46 |
 | [OQ-EP46-10](#oq-ep46-10) | Is gold on approval counted in the custody and gold-location reads? | 46 |
+| [OQ-EP46-11](#oq-ep46-11) | Must the lead on a memo belong to the memo customer? | 46 |
 
 ## X
 
@@ -3264,6 +3265,12 @@ One register of every open question found in the repository, answered and unansw
 - **Sources:**
   - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S13)
 - **Note:** Built: no, those reads do not include pieces on approval yet (FU-EP46-01). A built default is not an answer.
+#### OQ-EP46-11
+- **Question:** Must the lead on a memo belong to the memo customer?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S10)
+- **Note:** Built: the lead only has to be open for routing. It is not compared with the memo customer, so the printout can show a lead code beside a different customer. A built default is not an answer.
 ## Source coverage
 
 Every file matched by the "open question" scan, with the entries that cite it. Files with no direct citation carry a note.

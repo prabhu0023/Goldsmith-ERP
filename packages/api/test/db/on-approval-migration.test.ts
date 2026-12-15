@@ -27,9 +27,9 @@ describeDb('on approval migration (on_approval state, approvals, approval_pieces
   beforeEach(async () => {
     db = await createTempDatabase();
     pool = createPool(db.url, 2);
-    // Every real migration except this one: the database as it was before jewellery could go on approval.
+    // Every real migration before this one: the database as it was before jewellery could go on approval.
     before = mkdtempSync(join(tmpdir(), 'gs-before-on-approval-'));
-    for (const file of readdirSync(REAL)) if (file !== ON_APPROVAL) copyFileSync(join(REAL, file), join(before, file));
+    for (const file of readdirSync(REAL)) if (file < ON_APPROVAL) copyFileSync(join(REAL, file), join(before, file));
     await migrate(pool, before);
   });
   afterEach(async () => {

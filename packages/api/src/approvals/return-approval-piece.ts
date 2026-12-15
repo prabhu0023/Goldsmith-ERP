@@ -75,19 +75,17 @@ export const returnApprovalPiece: Handler<typeof contract.returnApprovalPiece> =
       after: { lineStatus: 'returned', grossG: weighed, scale: input.scaleId },
     });
   } else {
-    await tx.client.query(
+    const { rows: held } = await tx.client.query<{ hold_count: number }>(
       `update approval_pieces
           set status = 'held', held_at = $3, held_gross_units = $4, held_gap_units = $5, held_scale_id = $6, held_by = $7,
-              reminded_at = null, decision = null, decided_by = null, decided_at = null, decision_note = null
-        where shop_id = $1 and id = $2`,
+              reminded_at = null, decision = null, decided_by = null, decided_at = null, decision_note = null,
+              hold_count = hold_count + 1
+        where shop_id = $1 and id = $2
+        returning hold_count`,
       [shopId, line.id, ctx.at, weighed, outcome.gapUnits, scale.scaleUuid, ctx.by.id],
     );
     // A line the owner rejected can be held again: each hold gets its own notice and reminder.
-    const { rows: earlier } = await tx.client.query<{ n: number }>(
-      `select count(distinct source_key)::int as n from notifications where shop_id = $1 and source_key like $2`,
-      [shopId, `approval:${line.id}:mismatch%`],
-    );
-    const hold = earlier[0]?.n ?? 0;
+    const hold = (held[0]?.hold_count ?? 1) - 1;
     const suffix = hold === 0 ? '' : `:${hold}`;
     await appendAudit(tx.client, {
       shopId,

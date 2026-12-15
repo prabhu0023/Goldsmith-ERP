@@ -49,7 +49,7 @@ describeDb('readApproval and listApprovals', () => {
       totals: { count: 2, grossG: '97.3000', stoneG: '14.1200', netG: '83.1800' },
     });
     const lines = (res.body.approval as { lines: Array<Record<string, unknown>> }).lines;
-    expect(lines[0]).toMatchObject({ position: 0, tagNo: 'TAG-L1', name: 'Piece TAG-L1', purity: '22K', huid: null, grossG: '48.6500', stoneG: '7.0600', netG: '41.5900', status: 'returned', heldGapG: null, soldOn: null });
+    expect(lines[0]).toMatchObject({ position: 1, tagNo: 'TAG-L1', name: 'Piece TAG-L1', purity: '22K', huid: null, grossG: '48.6500', stoneG: '7.0600', netG: '41.5900', status: 'returned', heldGapG: null, soldOn: null });
     expect(lines[0].returnedAt).toEqual(expect.any(String));
     expect(lines[1]).toMatchObject({ tagNo: 'TAG-L2', status: 'out', returnedAt: null });
     expect(JSON.stringify(res.body)).not.toMatch(/amount|price|INR/i);
