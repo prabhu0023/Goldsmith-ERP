@@ -5,6 +5,9 @@ import { createQueryClient, defineQuery } from '../../query/query-client';
 import type { QueryDef } from '../../query/query-client';
 import { fakeApi, fakeTimers, flush, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
+import { approvalQuery } from '../approvals/approval-queries';
+import { line as memoLine, record, row as memoRow } from '../approvals/approval-test-support';
+import { leadApprovalsQuery } from './LeadApprovals';
 import { LeadConvertView } from './LeadConvert';
 import { LeadWorkOrders } from './WorkOrderInfo';
 import { leadLineMatchesQuery, leadRoutingQuery, linkLeadLineToStock, unlinkLeadLine } from './convert-queries';
@@ -383,5 +386,50 @@ describe('lead convert: sell a lead from stock (EP-30)', () => {
     expect(html).not.toContain('Find a piece in stock');
     expect(html).toContain('Make it — order to karigar');
     expect(html).not.toContain('Sell these pieces');
+  });
+});
+
+describe('lead convert: On approval (FEAT-005)', () => {
+  it('Send on approval sits beside Sell these pieces and goes to approval-new with the lead', async () => {
+    const { queries } = await seeded(lead({ state: 'being_worked', fulfilment: 'stock', routedCount: 1, lines: [haram({ route: stockRoute() }), choker()] }));
+    const html = view(queries);
+    expect(html).toContain('Send on approval');
+    expect(html).toContain('Sell these pieces');
+    expect(disabled(html, 'Send on approval')).toBe(false);
+  });
+  it('a lost lead has no Send on approval and one that needs a glance has it closed', async () => {
+    expect(view((await seeded(lead({ state: 'lost' }))).queries)).not.toContain('Send on approval');
+    expect(disabled(view((await seeded(lead({ state: 'needs_glance' }))).queries), 'Send on approval')).toBe(true);
+  });
+  it('with no memo there is no On approval card; with one it shows the memo, its steps and the outcome', async () => {
+    const none = await seeded(lead());
+    expect(view(none.queries)).not.toContain('Steps of memo');
+    const fake = fakeApi();
+    const clock = fakeTimers();
+    const queries = createQueryClient({ api: fake.api, now: clock.now, timers: clock.timers });
+    const memo = memoRow('APR-2026-004', { leadId: ID, pieceCount: 3, settledCount: 3, status: 'closed', state: 'closed', label: 'Closed' });
+    const rec = record({
+      id: 'APR-2026-004',
+      leadId: ID,
+      status: 'closed',
+      state: 'closed',
+      lines: [memoLine(1, { status: 'returned', returnedAt: '2026-10-05T05:00:00.000Z' }), memoLine(2, { status: 'returned', returnedAt: '2026-10-06T05:00:00.000Z' }), memoLine(3, { status: 'sold', soldOn: 'SO-2026-020' })],
+    });
+    const answers: Array<[QueryDef, ReturnType<typeof ok>]> = [
+      [leadRoutingQuery(ID), ok({ ok: true, lead: lead() })],
+      [leadApprovalsQuery(ID), ok({ ok: true, items: [memo], nextCursor: null, pageSize: 25 })],
+      [approvalQuery('APR-2026-004'), ok({ ok: true, approval: rec })],
+    ];
+    for (const [def, answer] of answers) {
+      fake.on(def.op, (input) => (JSON.stringify(input) === JSON.stringify(def.input) ? answer : ok({ ok: true, items: [], nextCursor: null, pageSize: 50 })));
+      queries.subscribe(def, () => {});
+    }
+    await flush();
+    const html = view(queries);
+    expect(html).toContain('On approval');
+    expect(html).toContain('APR-2026-004');
+    expect(html).toContain('Sent on approval');
+    expect(html).toContain('Pieces coming back (3 of 3 settled)');
+    expect(html).toContain('Returned 2 · Sold 1');
   });
 });

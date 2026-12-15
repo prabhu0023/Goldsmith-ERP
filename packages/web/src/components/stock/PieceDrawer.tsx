@@ -1,4 +1,4 @@
-import { fmtAuditTime, PIECE_MESSAGES } from '@goldsmith/shared';
+import { APPROVAL_MESSAGES, fmtAuditTime, PIECE_MESSAGES } from '@goldsmith/shared';
 import { type ReactNode, useState } from 'react';
 import type { ActionSnapshot } from '../../query/action-controller';
 import { useAction } from '../../query/use-action';
@@ -84,8 +84,8 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
   const sold = soldLine(piece, serverNow());
   const edits = useQuery(pieceEditHistoryQuery(piece.tagNo));
   const count = edits.data?.items.length;
-  // A billed or scrapped piece is closed and cannot be stopped (EP-24-S7 AC4).
-  const canStop = role !== 'karigar' && piece.status !== 'billed' && piece.status !== 'scrapped';
+  // A billed or scrapped piece is closed and cannot be stopped (EP-24-S7 AC4); one out on approval comes back first.
+  const canStop = role !== 'karigar' && piece.status !== 'billed' && piece.status !== 'scrapped' && piece.status !== 'on_approval';
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -111,6 +111,7 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
             {piece.stockOut && <>Tax invoice {piece.stockOut.invoiceNo}. </>}Its weights are locked.
           </Notice>
         )}
+        {piece.status === 'on_approval' && <Notice tone="wait">{APPROVAL_MESSAGES.weightsLocked(piece.tagNo)}</Notice>}
         {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}
         {piece.status === 'scrapped' && <Notice tone="stop">{piece.tagNo} is scrapped. Its weights are locked.</Notice>}
         {piece.status === 'with_owner' && piece.scrapRequest && <ScrapWaiting request={piece.scrapRequest} />}

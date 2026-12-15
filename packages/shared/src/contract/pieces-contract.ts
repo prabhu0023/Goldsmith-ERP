@@ -10,7 +10,7 @@ import { pageInput, pageResult } from './contract-fields.js';
 import { pieceStone } from './parcels-contract.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
-const pieceStatus = z.enum(['draft', 'with_owner', 'stopped', 'in_stock', 'billed', 'scrapped']);
+const pieceStatus = z.enum(['draft', 'with_owner', 'stopped', 'in_stock', 'on_approval', 'billed', 'scrapped']);
 const codeAndName = z.object({ id: z.string(), name: z.string() });
 export const piece = z.object({
   tagNo: z.string(),

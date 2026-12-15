@@ -32,7 +32,7 @@ export interface Scale {
 
 // ---------- pieces ----------
 /** The six states. The enum stays in the data; screens print a word (see StatusChip). */
-export type PieceStatus = 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'billed' | 'scrapped';
+export type PieceStatus = 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'on_approval' | 'billed' | 'scrapped';
 
 export interface Piece {
   /** The tag number, e.g. TAG-8841. */

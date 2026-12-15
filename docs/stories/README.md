@@ -66,5 +66,6 @@ Layers: A Platform foundation, B Master data, C Core gold pipeline, D Experience
 | EP-43 | Staff gamification | F | None (later) | 12 | [EP-43-stories.md](./EP-43-stories.md) |
 | EP-44 | Localisation | F | None (later) | 12 | [EP-44-stories.md](./EP-44-stories.md) |
 | EP-45 | Shop setup wizard | B | M2 Masters | 9 | [EP-45-stories.md](./EP-45-stories.md) |
+| EP-46 | On approval | C | None | 13 | [EP-46-stories.md](./EP-46-stories.md) |
 
-Total stories: 586
+Total stories: 606

@@ -46,6 +46,7 @@ import { listSettingChanges } from '../settings/list-setting-changes.js';
 import { readSettings } from '../settings/read-settings.js';
 import { setSetting } from '../settings/set-setting.js';
 import { scrapHandlers } from '../scrap/index.js';
+import { approvalHandlers } from '../approvals/index.js';
 import { stockHandlers } from '../stock/index.js';
 import { createUserHandlers, type UserHandlerDeps } from '../users/index.js';
 import { createWhatsAppHandlers } from '../whatsapp/index.js';
@@ -124,6 +125,7 @@ export function createServiceHandlers(deps: ServiceHandlerDeps): Handlers<typeof
     ...todayHandlers,
     ...stockHandlers,
     ...scrapHandlers,
+    ...approvalHandlers,
     ...createEditHandlers(deps),
     ...customerHandlers,
     ...leadHandlers,

@@ -68,3 +68,6 @@ The `scales` screen (owner rail "Scales & rules") reads `listScales` with `inclu
 | S12 AC3 | `packages/api/test/scales/scale-audit.test.ts`, `update-scale-status.test.ts`, `update-scale-assignment.test.ts` |
 | S12 AC4, AC6 | `packages/api/test/scales/scale-audit.test.ts`; every operation has an audit case in `test/audit/every-operation-audits.test.ts` |
 | Screen | web `components/settings/scale-admin.test.tsx` |
+
+## Return weighing (EP-46)
+A return from approval uses the same ceiling rule as the parcel gate: the gap must be within half the readability of the scale used for the return plus half that of the scale the piece was tagged on (`compareReturnWeight`, `withinCeiling`).

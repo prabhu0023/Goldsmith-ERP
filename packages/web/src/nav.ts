@@ -1,5 +1,6 @@
 import {
   Bell,
+  ClipboardCheck,
   Coins,
   Gem,
   Hammer,
@@ -52,6 +53,7 @@ const parcelsItem: NavItem = {
 };
 const jobsItem: NavItem = { id: 'job-tracker', label: 'Karigar jobs', icon: Hammer, also: ['order-copy'] };
 const stockItem: NavItem = { id: 'stock', label: 'Showroom stock', icon: Gem, badge: 'stock', also: ['edit-propose', 'edit-apply', 'scrap-decision'] };
+const onApprovalItem: NavItem = { id: 'on-approval', label: 'On approval', icon: ClipboardCheck, also: ['approval-new', 'approval-memo', 'approval-print'] };
 const customersItem: NavItem = { id: 'customers', label: 'Customers', icon: Users, also: ['customer-new'] };
 
 const outreach: NavSection = {
@@ -71,6 +73,7 @@ const staffNav: NavSection[] = [
       leadsItem,
       stockItem,
       { id: 'stock-out', label: 'Stock-out', icon: ReceiptText },
+      onApprovalItem,
       parcelsItem,
       jobsItem,
       customersItem,
@@ -88,6 +91,7 @@ const ownerNav: NavSection[] = [
       parcelsItem,
       jobsItem,
       stockItem,
+      onApprovalItem,
       { id: 'metal-pool', label: 'Metal pool', icon: Coins },
       { id: 'karigars', label: 'Karigars', icon: Hammer, also: ['karigar-new'] },
       customersItem,
@@ -152,6 +156,10 @@ export const routeTitles: Record<RouteId, string> = {
   broadcast: 'Broadcast',
   catalogue: 'Catalogue',
   'k-jobs': 'My jobs',
+  'on-approval': 'On approval',
+  'approval-new': 'Send jewellery on approval',
+  'approval-memo': 'Approval memo',
+  'approval-print': 'Print the memo',
 };
 
 

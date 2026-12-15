@@ -12,14 +12,18 @@ import { insertScoped } from '../../src/db/shop-context.js';
 import { fileRetentionJob } from '../../src/files/file-retention.js';
 import { MemoryStorage } from '../../src/files/memory-storage.js';
 import { editTokenExpiryJob } from '../../src/jobs/handlers/edit-token-expiry.js';
+import { approvalOverdueJob } from '../../src/jobs/handlers/approval-overdue.js';
+import { approvalReturnReminderJob } from '../../src/approvals/return-reminder-job.js';
 import { karigarOverdueJob } from '../../src/jobs/handlers/karigar-overdue.js';
 import { leadSlaBreachJob, leadSlaTimersJob } from '../../src/jobs/handlers/lead-sla.js';
 import { wishesJob } from '../../src/jobs/handlers/wishes-9am.js';
+import { scheduleJob } from '../../src/jobs/job-store.js';
 import { productionJobs } from '../../src/jobs/production-jobs.js';
 import { deletionRunJob } from '../../src/privacy/deletion-run.js';
 import { rateCounterCleanupJob } from '../../src/security/rate-counter-cleanup.js';
 import { accessReviewReminderJob } from '../../src/users/access-review-reminder.js';
 import { addCustomer } from '../customers/customer-test-helpers.js';
+import { addScale } from '../scales/scale-test-helpers.js';
 import { addKarigar, addPiece, addStoredFile, describeDb, newShop, testPool } from '../db/db-test-helpers.js';
 import {
   addKarigarJob,
@@ -280,6 +284,28 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-9204');
     const request = await h.call('requestScrap', { tagNo: 'TAG-9204', reason: '108 days unsold.' }, { session: h.session });
     return () => h.asOwner('ownerDeclineScrap', { requestId: request.body.id as string });
+  },
+  async createApproval(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9210');
+    const { code } = await addCustomer(h, { name: 'Meera Iyer', phone: phone() });
+    return () => h.call('createApproval', { customerId: code, dueDate: '2026-12-20', tagNos: ['TAG-9210'] }, { session: h.session });
+  },
+  async returnApprovalPiece(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9211');
+    await addScale(h, 'SC-AUD1', 'Audit balance', 1, 6_000_000);
+    const { code } = await addCustomer(h, { name: 'Meera Iyer', phone: phone() });
+    const memo = await h.call('createApproval', { customerId: code, dueDate: '2026-12-20', tagNos: ['TAG-9211'] }, { session: h.session });
+    const gross = (await h.pool.query<{ gross_units: string }>('select gross_units::text from pieces where shop_id = $1 and tag_no = $2', [h.shop.shopId, 'TAG-9211'])).rows[0].gross_units;
+    const grossG = `${Math.trunc(Number(gross) / 10000)}.${String(Number(gross) % 10000).padStart(4, '0')}`;
+    return () => h.call('returnApprovalPiece', { approvalId: memo.body.id as string, tagNo: 'TAG-9211', grossG, scaleId: 'SC-AUD1' }, { session: h.session });
+  },
+  async ownerDecideApprovalReturn(h) {
+    await addPiece(h.pool, h.shop, 'TAG-9212');
+    await addScale(h, 'SC-AUD2', 'Audit balance two', 1, 6_000_000);
+    const { code } = await addCustomer(h, { name: 'Meera Iyer', phone: phone() });
+    const memo = await h.call('createApproval', { customerId: code, dueDate: '2026-12-20', tagNos: ['TAG-9212'] }, { session: h.session });
+    await h.call('returnApprovalPiece', { approvalId: memo.body.id as string, tagNo: 'TAG-9212', grossG: '1.0000', scaleId: 'SC-AUD2' }, { session: h.session });
+    return () => h.asOwner('ownerDecideApprovalReturn', { approvalId: memo.body.id as string, tagNo: 'TAG-9212', decision: 'accept', note: 'Checked on the scale' });
   },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
@@ -820,6 +846,8 @@ const JOB_AUDIT: Record<string, { kinds: readonly string[] } | { exempt: string 
   'wishes-9am': { kinds: ['wish_sent', 'wish_resent'] },
   'file-retention': { kinds: ['file_removed_by_retention'] },
   'whatsapp-lead-backfill': { kinds: ['lead_created', 'po_attachment_stored'] },
+  'approval-return-reminder': { kinds: ['approval_return_reminded'] },
+  'approval-overdue': { kinds: ['approval_overdue'] },
   'lead-escalation': { exempt: 'creates notifications only; notifications are not audited (EP-11 epic section 13)' },
   'rate-counter-cleanup': { exempt: 'deletes expired rate-limit counters only' },
   'deletion-run': { kinds: ['customer_erased', 'deletion_run_done'] },
@@ -881,6 +909,49 @@ describeDb('production jobs audit their changes (EP-06-S6, EP-10-S12)', () => {
     for (const kind of kinds) expect(declaredKinds('karigar-overdue')).toContain(kind);
   });
 
+  /** A memo of one line on a fresh shop with an owner; `held` makes the line a held return. */
+  const memoOnApproval = async (held: boolean) => {
+    const shop = await newJobsShop(pool);
+    const ownerId = await newUser(pool, shop, { name: 'Sanjay Seth', role: 'owner' });
+    const pieceId = await addPiece(pool, shop, 'TAG-9601');
+    await pool.query(`update pieces set status = 'on_approval' where shop_id = $1 and id = $2`, [shop.shopId, pieceId]);
+    const customer = await pool.query<{ id: string }>(
+      `insert into customers (shop_id, code, name, phone, customer_group, opted_in) values ($1, 'CU-9601', 'Meera Iyer', '+91 98840 21107', 'Regular', false) returning id`,
+      [shop.shopId],
+    );
+    const memo = await pool.query<{ id: string }>(
+      `insert into approvals (shop_id, code, customer_id, due_date, created_by, created_at) values ($1, 'APR-2026-901', $2, '2026-11-01', $3, '2026-10-30T10:00:00Z') returning id`,
+      [shop.shopId, customer.rows[0].id, ownerId],
+    );
+    const line = await pool.query<{ id: string }>(
+      `insert into approval_pieces (shop_id, approval_id, piece_id, position, status, gross_units, stone_units, held_at, held_gross_units, held_gap_units)
+       values ($1, $2, $3, 0, $4, 486500, 70600, $5, $6, $7) returning id`,
+      [shop.shopId, memo.rows[0].id, pieceId, held ? 'held' : 'out', held ? new Date('2026-11-01T10:00:00Z') : null, held ? 486000 : null, held ? -500 : null],
+    );
+    return { shop, lineId: line.rows[0].id };
+  };
+  it('approval-return-reminder', async () => {
+    const { shop, lineId } = await memoOnApproval(true);
+    await scheduleJob(pool, shop, {
+      jobName: 'approval-return-reminder',
+      runKey: lineId,
+      dueAt: new Date('2026-11-01T11:00:00Z'),
+      maxAttempts: 3,
+      now: new Date('2026-11-01T10:00:00Z'),
+      payload: { approvalPieceId: lineId },
+    });
+    await makeScheduler(pool, manualClock('2026-11-01T11:00:00Z'), shop, [approvalReturnReminderJob]).tick();
+    const kinds = await kindsIn(shop.shopId);
+    expect(kinds.length).toBeGreaterThan(0);
+    for (const kind of kinds) expect(declaredKinds('approval-return-reminder')).toContain(kind);
+  });
+  it('approval-overdue', async () => {
+    const { shop } = await memoOnApproval(false);
+    await makeScheduler(pool, manualClock('2026-11-02T03:35:00Z'), shop, [approvalOverdueJob]).tick();
+    const kinds = await kindsIn(shop.shopId);
+    expect(kinds.length).toBeGreaterThan(0);
+    for (const kind of kinds) expect(declaredKinds('approval-overdue')).toContain(kind);
+  });
   it('edit-token-expiry', async () => {
     const shop = await newJobsShop(pool);
     const now = Date.parse('2026-11-01T10:00:00Z');

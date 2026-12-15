@@ -178,3 +178,46 @@ export async function readOpenEdits(client: Queryable, shop: ShopContext): Promi
     }),
   };
 }
+export interface HeldApproval {
+  code: string;
+  heldCount: number;
+  /** When the oldest held line was weighed. */
+  oldestHeldAt: Date;
+  /** Tag numbers of the held lines, oldest held first. */
+  tags: string[];
+}
+/** Memos on approval with at least one held line (a return at a different weight), oldest held first, then code. */
+export async function listHeldApprovals(client: Queryable, shop: ShopContext): Promise<HeldApproval[]> {
+  const { rows } = await client.query<{ code: string; held_count: number; oldest_held_at: Date; tags: string[] }>(
+    `select a.code, count(*)::int as held_count, min(ap.held_at) as oldest_held_at,
+            array_agg(p.tag_no order by ap.held_at, ap.position) as tags
+       from approvals a
+       join approval_pieces ap on ap.shop_id = a.shop_id and ap.approval_id = a.id and ap.status = 'held'
+       join pieces p on p.shop_id = ap.shop_id and p.id = ap.piece_id
+      where a.shop_id = $1
+      group by a.id, a.code
+      order by min(ap.held_at), a.code`,
+    [shop.shopId],
+  );
+  return rows.map((r) => ({ code: r.code, heldCount: r.held_count, oldestHeldAt: r.oldest_held_at, tags: r.tags }));
+}
+export interface OverdueApproval {
+  code: string;
+  /** Shop date YYYY-MM-DD. */
+  dueDate: string;
+  /** Lines still out or held. */
+  openLines: number;
+}
+/** Open memos past their due date (before `today`, a shop date) with a line out or held, most overdue first, then code. */
+export async function listOverdueApprovals(client: Queryable, shop: ShopContext, today: string): Promise<OverdueApproval[]> {
+  const { rows } = await client.query<{ code: string; due_date: string; open_lines: number }>(
+    `select a.code, a.due_date::text as due_date, count(*)::int as open_lines
+       from approvals a
+       join approval_pieces ap on ap.shop_id = a.shop_id and ap.approval_id = a.id and ap.status in ('out', 'held')
+      where a.shop_id = $1 and a.status = 'open' and a.due_date < $2::date
+      group by a.id, a.code, a.due_date
+      order by a.due_date, a.code`,
+    [shop.shopId, today],
+  );
+  return rows.map((r) => ({ code: r.code, dueDate: r.due_date, openLines: r.open_lines }));
+}

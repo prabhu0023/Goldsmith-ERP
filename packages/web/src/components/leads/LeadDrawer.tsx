@@ -12,6 +12,7 @@ import { formatCustomerPhone } from '../people/customer-rows';
 import { canConvert, canMarkLost, convertLabel, slaLine, weightLabel } from './lead-rows';
 import type { LeadDetail } from './lead-rows';
 import { sourceLabel } from './util';
+import { LeadApprovalsSection } from './LeadApprovals';
 import { LeadWorkOrders } from './WorkOrderInfo';
 /** Starting or losing a lead changes the inbox, the drawer, the rail badge, the late-lead list and the convert screen. */
 const affectsReads = () => [{ op: 'listLeads' }, { op: 'readLead' }, { op: 'readRailBadges' }, { op: 'readLateLeads' }, { op: 'readLeadRouting' }];
@@ -81,6 +82,7 @@ export function LeadBody({ lead }: { lead: LeadDetail }) {
         </DrawerSection>
       )}
       {canConvert(lead.state) && <LeadWorkOrders leadId={lead.leadId} />}
+      <LeadApprovalsSection leadId={lead.leadId} />
       <LeadActions lead={lead} />
     </>
   );
@@ -116,6 +118,11 @@ function LeadActions({ lead }: { lead: LeadDetail }) {
       {canConvert(lead.state) && can('readLeadRouting') && (
         <Button variant={lead.state === 'converted' || lead.state === 'opened' ? 'secondary' : 'primary'} onClick={() => go('lead-convert', { leadId: lead.leadId })}>
           {convertLabel(lead.state)}
+        </Button>
+      )}
+      {canConvert(lead.state) && can('createApproval') && (
+        <Button variant="secondary" onClick={() => go('approval-new', { leadId: lead.leadId })}>
+          Send on approval
         </Button>
       )}
       {canMarkLost(lead.state) && can('markLeadLost') && <MarkLost leadId={lead.leadId} />}

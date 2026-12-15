@@ -33,6 +33,25 @@ describe('karigar jobs on the rail (EP-19-S8)', () => {
     expect(routeTitles['job-tracker']).toBe('Karigar jobs');
   });
 });
+describe('On approval on the rail', () => {
+  it('is on both rails, after Stock-out for staff and after Showroom stock for the owner, keeps its three screens highlighted and is not owner-only', () => {
+    for (const [role, before] of [
+      ['staff', 'stock-out'],
+      ['owner', 'stock'],
+    ] as const) {
+      const items = navFor(role).flatMap((s) => s.items);
+      const at = items.findIndex((i) => i.id === 'on-approval');
+      expect(at, role).toBeGreaterThan(-1);
+      expect(items[at - 1].id, role).toBe(before);
+      expect(items[at]).toMatchObject({ label: 'On approval', also: ['approval-new', 'approval-memo', 'approval-print'] });
+    }
+    for (const id of ['on-approval', 'approval-new', 'approval-memo', 'approval-print'] as const) {
+      expect(ownerOnlyRoutes.has(id), id).toBe(false);
+      expect(canOpenRoute('staff', id), id).toBe(true);
+      expect(canOpenRoute('karigar', id), id).toBe(false);
+    }
+  });
+});
 describe('route guard (EP-08 D-E, S13)', () => {
   const allIds = Object.keys(routeTitles) as RouteId[];
   it('owner-only routes are the owner rail minus the staff rail', () => {

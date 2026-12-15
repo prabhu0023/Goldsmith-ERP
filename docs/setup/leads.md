@@ -198,3 +198,6 @@ Paths are under `packages/api/test/` unless named.
 | S9 audit | AC1, AC4, AC5 `leads/link-line.test.ts`; AC2 `karigar-jobs/create-order-copy-lead.test.ts`; AC3 `leads/unlink-line.test.ts`; kinds `packages/shared/test/audit-log.test.ts`, `audit/every-operation-audits.test.ts` |
 ## Open items
 FU-EP28-01 to FU-EP28-07 (FU-EP28-04 closed by EP-29), FU-EP29-01, FU-EP29-03 and FU-EP29-04 (FU-EP29-02 closed) in [../followups.md](../followups.md). EP-30: FU-EP30-01 to FU-EP30-03. Reading choices without a product rule: the drawer "Open" replaces the prototype `lead-review` link and "Convert this lead" replaces the `lead-convert` one; an unsure `needs_glance` row shows "Fields to confirm"; the form allows one photo; phone match fires on blur with 10+ digits and fills only an empty name.
+
+## Memo on a lead (EP-46)
+A memo can carry `lead_id`. The lead drawer and convert screen list the lead's memos with their steps and a "Send on approval" button. A memo sale does not convert the lead and does not link the piece to a lead line. See [on-approval.md](on-approval.md).

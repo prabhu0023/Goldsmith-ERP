@@ -6,7 +6,8 @@
  * takes it as a parameter, so the transport needs no change. The four accepted EP-22 G26 events
  * (parcel.released, piece.scrapped, problem.raised, problem.cleared) are emitted only by the piece
  * transition module (packages/api/src/stock/update-piece-state.ts). The two scrap events
- * (scrap.requested, scrap.declined, EP-27-S10) are emitted by the scrap handlers.
+ * (scrap.requested, scrap.declined, EP-27-S10) are emitted by the scrap handlers. approval.moved is
+ * emitted by the on-approval handlers for each piece they move or hold.
  *
  * After routing, every receiver is still filtered by its permissions (EP-07-S5): the entity
  * type's read permissions below are operation names from the one permission list.
@@ -194,6 +195,15 @@ export const LIVE_CATALOGUE = {
   'scrap.declined': entry<NoParams>({
     topic: 'scrap.declined',
     name: 'Scrap request declined',
+    entityType: 'piece',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: true,
+  }),
+  // On approval: emitted for each piece a memo sends out, takes back, holds for a weight difference or
+  // sells. The entity id is the tag number and the version the piece's after the move.
+  'approval.moved': entry<NoParams>({
+    topic: 'approval.moved',
+    name: 'Jewellery moved on or off approval',
     entityType: 'piece',
     audience: () => ({ channels: [STAFF, OWNER] }),
     refreshesBadges: true,

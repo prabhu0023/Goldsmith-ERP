@@ -24,11 +24,14 @@ const ALLOWED: ReadonlyArray<[PieceState, PieceState]> = [
   ['in_stock', 'scrapped'],
   ['in_stock', 'stopped'],
   ['in_stock', 'with_owner'],
+  ['in_stock', 'on_approval'],
+  ['on_approval', 'in_stock'],
+  ['on_approval', 'billed'],
 ];
 
 describe('piece lifecycle (EP-22-S2)', () => {
   it('S2 AC1: the shared table allows exactly the moves of the story, and nothing out of billed or scrapped', () => {
-    expect(PIECE_STATES).toEqual(['draft', 'with_owner', 'stopped', 'in_stock', 'billed', 'scrapped']);
+    expect(PIECE_STATES).toEqual(['draft', 'with_owner', 'stopped', 'in_stock', 'on_approval', 'billed', 'scrapped']);
     const allowed = new Set(ALLOWED.map(([f, t]) => `${f}>${t}`));
     for (const from of PIECE_STATES) {
       if (from === 'stopped') continue;
@@ -70,6 +73,14 @@ describe('piece lifecycle (EP-22-S2)', () => {
     expect(PIECE_MESSAGES.billedLocked('TAG-7914')).toBe('TAG-7914 is billed. Its weights are locked.');
   });
 
+  it('on approval: a piece out with a customer comes back or is sold, and is never stopped, scrapped or edited', () => {
+    expect(PIECE_TRANSITIONS.on_approval).toEqual(['in_stock', 'billed']);
+    expect(PIECE_TRANSITIONS.in_stock).toContain('on_approval');
+    expect(checkPieceTransition('TAG-8841', 'on_approval', null, 'stopped')).toBe('TAG-8841 cannot go from On approval to Stopped.');
+    expect(checkPieceTransition('TAG-8841', 'on_approval', null, 'scrapped')).toBe('TAG-8841 cannot go from On approval to Scrapped.');
+    expect(checkPieceTransition('TAG-8841', 'draft', null, 'on_approval')).toBe('TAG-8841 cannot go from Draft to On approval.');
+    expect(PIECE_STATE_WORDS.on_approval).toBe('On approval');
+  });
   it('names every state in words, and With QC holds draft, with the owner and stopped (FU-EP22-01)', () => {
     expect(Object.keys(PIECE_STATE_WORDS)).toEqual([...PIECE_STATES]);
     expect(PIECE_STATE_WORDS.with_owner).toBe('With the owner');

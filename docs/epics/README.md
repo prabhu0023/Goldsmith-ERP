@@ -74,9 +74,10 @@ as gap G10. Money appears only in EP-42; other epics mention the nullable value 
 | EP-43 | [Staff gamification](EP-43-staff-gamification.md) | F | None (later) | EP-26, EP-08 | Partial |
 | EP-44 | [Localisation](EP-44-localisation.md) | F | None (later) | EP-08, EP-20, EP-12 | Not built |
 | EP-45 | [Shop setup wizard](EP-45-shop-setup-wizard.md) | B | M2 Masters | EP-04, EP-05, EP-08, EP-09, EP-11, EP-13, EP-14 | Not built |
+| EP-46 | [On approval](EP-46-on-approval.md) | C | None | EP-11, EP-14, EP-22, EP-26, EP-28, EP-30 | Partial |
 
 Layers: A Platform foundation, B Master data, C Core gold pipeline, D Experience, E Hardware, scale and operations,
-F Later. Totals by status: Built 3, Partial 25, Not built 14, N/A 3 (45 epics). EP-45 is numbered 45 to avoid
+F Later. Totals by status: Built 3, Partial 26, Not built 14, N/A 3 (46 epics). EP-45 is numbered 45 to avoid
 renumbering; it belongs to Layer B and milestone M2 and depends only on lower-numbered epics.
 
 ## Coverage matrix

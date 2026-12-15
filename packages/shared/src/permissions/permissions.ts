@@ -113,6 +113,12 @@ export const OPERATION_RULES = {
   readEditProposal: shopFloor,
   listPieceEditHistory: shopFloor,
   stockOut: shopFloor,
+  // On approval: the memo, its reads and the weighing of a returned piece; the owner decides a weight difference.
+  createApproval: shopFloor,
+  listApprovals: shopFloor,
+  readApproval: shopFloor,
+  returnApprovalPiece: shopFloor,
+  ownerDecideApprovalReturn: ownerOnly('Only the owner can decide on a piece that came back with a different weight.'),
   // A permission-checked read of one piece, for the web's live entity cache (EP-08, FU-013).
   readPiece: shopFloor,
   // Stock (EP-22-S3, S4, S10): the stock list with its counts, and the pure gold on the floor.

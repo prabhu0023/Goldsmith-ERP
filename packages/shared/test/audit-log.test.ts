@@ -80,9 +80,19 @@ describe('audit action list', () => {
     expect(AUDIT_ACTION_ENTITY.line_linked_stock).toBe('lead');
     expect(TRANSITION_AUDIT_KINDS.routeLeadItemToStock).toBe('line_linked_stock');
   });
+  it('on approval: the eight memo kinds are about an approval, and the On approval group holds exactly them', () => {
+    const kinds = ['approval_created', 'approval_piece_returned', 'approval_return_mismatch', 'approval_return_decided', 'approval_piece_sold', 'approval_closed', 'approval_return_reminded', 'approval_overdue'] as const;
+    for (const kind of kinds) {
+      expect(AUDIT_ACTIONS).toContain(kind);
+      expect(AUDIT_ACTION_ENTITY[kind]).toBe('approval');
+    }
+    expect(AUDIT_ENTITY_TYPES).toContain('approval');
+    expect(AUDIT_GROUPS.find((g) => g.id === 'approvals')?.label).toBe('On approval');
+    expect(kindsOfGroup('approvals')).toEqual([...kinds]);
+  });
   it('kinds are unique, use only a-z and _, and each has a label and an entity type', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
-    expect(AUDIT_ACTIONS).toHaveLength(124);
+    expect(AUDIT_ACTIONS).toHaveLength(132);
     for (const kind of AUDIT_ACTIONS) {
       expect(kind).toMatch(/^[a-z_]+$/);
       expect(AUDIT_ACTION_LABELS[kind]).toBeTruthy();

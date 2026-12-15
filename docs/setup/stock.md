@@ -101,3 +101,6 @@ Run of 2 Dec 2026 (UTC), Chrome through chrome-devtools, times from the same mac
 | Order another from Mahesh | The wired order copy opened with "Reorder of design DS-001. Weights are typed fresh, never copied." | |
 
 Deepak's own browser kept TAG-8841 and "Can sell · 42": the event is not sent to the person who caused it (EP-07-S11 AC4), and a sale made in his browser takes its result from the API answer. The curl billing was outside his browser, so nothing refetched there. The DevTools offline switch also sets `navigator.onLine` to false, so the banner said "You are offline" rather than "Reconnecting…"; the automated test covers the "Reconnecting…" path with a cut stream.
+
+## On approval (EP-46)
+A seventh state, `on_approval`, sits between `in_stock` and `billed`. Allowed moves: `in_stock -> on_approval`, `on_approval -> in_stock` (a return) and `on_approval -> billed` (a memo sale). Every other path refuses the piece through the transition table or its `in_stock` filter, and `assertPieceWritable` locks the weights. A design is not sold out while one of its pieces is on approval. See [on-approval.md](on-approval.md).

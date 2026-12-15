@@ -33,7 +33,7 @@ const envelope = {
 };
 
 describe('live-event catalogue (EP-07-S11)', () => {
-  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26), the four EP-22 G26 events, parcel.problem_cleared (EP-24) and the two EP-27 scrap events', () => {
+  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26), the four EP-22 G26 events, parcel.problem_cleared (EP-24) and the two EP-27 scrap events and approval.moved', () => {
     const audiences = Object.values(LIVE_CATALOGUE).map((e) => [
       e.name,
       e.audience({
@@ -66,6 +66,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
       ['Problem cleared on a parcel', { channels: [STAFF, OWNER] }],
       ['Scrap requested', { channels: [STAFF, OWNER] }],
       ['Scrap request declined', { channels: [STAFF, OWNER] }],
+      ['Jewellery moved on or off approval', { channels: [STAFF, OWNER] }],
     ]);
     // Each entry is keyed by its own topic.
     for (const [topic, e] of Object.entries(LIVE_CATALOGUE)) expect(e.topic).toBe(topic);
@@ -153,6 +154,9 @@ describe('live-event catalogue (EP-07-S11)', () => {
       expect(liveAudienceFor(topic, {})).toEqual({ channels: [STAFF, OWNER] });
     }
     expect([LIVE_CATALOGUE['scrap.requested'].name, LIVE_CATALOGUE['scrap.declined'].name]).toEqual(['Scrap requested', 'Scrap request declined']);
+    // On approval: a piece moved on or off approval is a piece event for staff and the owner, and refreshes badges.
+    expect(LIVE_CATALOGUE['approval.moved']).toMatchObject({ name: 'Jewellery moved on or off approval', entityType: 'piece', refreshesBadges: true });
+    expect(liveAudienceFor('approval.moved', {})).toEqual({ channels: [STAFF, OWNER] });
     // EP-22-S7, S10 AC2: a billing reaches staff and the owner, except the seller.
     expect(liveAudienceFor('piece.billed', { actorUserId: 'u-deepak' })).toEqual({ channels: [STAFF, OWNER], exceptUserId: 'u-deepak' });
   });

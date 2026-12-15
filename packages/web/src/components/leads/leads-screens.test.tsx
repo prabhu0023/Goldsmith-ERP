@@ -5,7 +5,10 @@ import { createQueryClient, defineQuery } from '../../query/query-client';
 import type { QueryDef } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
+import { line, record, row as memoRow } from '../approvals/approval-test-support';
+import { approvalQuery } from '../approvals/approval-queries';
 import { blankRow } from './ItemsEditor';
+import { leadApprovalsQuery } from './LeadApprovals';
 import { createLead, KnownCustomer, LeadCreate, LeadCreateView } from './LeadCreate';
 import type { LeadCreateViewProps } from './LeadCreate';
 import { LeadBody, LeadDrawer, MarkLostForm, markLeadLost, startWorkingLead } from './LeadDrawer';
@@ -350,5 +353,55 @@ describe('add a lead by hand (EP-28-S2 to S5)', () => {
     await flush();
     expect(fake.callsOf('listLeads')).toHaveLength(2);
     expect(fake.callsOf('createLead')[0]?.opts).toMatchObject({ idempotencyKey: 'k1' });
+  });
+});
+
+describe('lead drawer: On approval (FEAT-005)', () => {
+  const LEAD = 'LD-2026-214';
+  const drawer = (queries: Awaited<ReturnType<typeof cacheWith>>['queries'], role: 'staff' | 'owner' = 'staff') =>
+    renderAs('Rajesh Verma', role, <LeadDrawer leadId={LEAD} onClose={() => {}} />, { queries });
+  const closedMemo = memoRow('APR-2026-004', { leadId: LEAD, status: 'closed', state: 'closed', label: 'Closed', daysLeft: 0, pieceCount: 3, settledCount: 3 });
+  const closedRecord = record({
+    id: 'APR-2026-004',
+    leadId: LEAD,
+    status: 'closed',
+    state: 'closed',
+    lines: [
+      line(1, { status: 'returned', returnedAt: '2026-10-05T05:00:00.000Z' }),
+      line(2, { status: 'returned', returnedAt: '2026-10-06T05:00:00.000Z' }),
+      line(3, { status: 'sold', soldOn: 'SO-2026-020' }),
+    ],
+  });
+  it('an opened lead offers Send on approval; one that needs a glance or is lost does not', () => {
+    expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'opened' })} />)).toContain('Send on approval');
+    expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state: 'being_worked' })} />)).toContain('Send on approval');
+    for (const state of ['needs_glance', 'lost'] as const) {
+      expect(renderAs('Rajesh Verma', 'staff', <LeadBody lead={detail({ state })} />), state).not.toContain('Send on approval');
+    }
+  });
+  it('a lead with no memo has no On approval section', async () => {
+    const { queries } = await cacheWith([
+      [readLead(), ok({ ok: true, lead: detail() })],
+      [leadApprovalsQuery(LEAD), ok({ ok: true, items: [], nextCursor: null, pageSize: 25 })],
+    ]);
+    expect(drawer(queries)).not.toContain('On approval');
+  });
+  it('a memo shows its code, due date, status, steps and the outcome counts', async () => {
+    const { queries } = await cacheWith([
+      [readLead(), ok({ ok: true, lead: detail() })],
+      [leadApprovalsQuery(LEAD), ok({ ok: true, items: [closedMemo, memoRow('APR-2026-005', { leadId: LEAD, pieceCount: 2, settledCount: 1 })], nextCursor: null, pageSize: 25 })],
+      [approvalQuery('APR-2026-004'), ok({ ok: true, approval: closedRecord })],
+    ]);
+    const html = drawer(queries);
+    expect(html).toContain('On approval');
+    expect(html).toContain('APR-2026-004');
+    expect(html).toContain('Due 8 Oct 2026');
+    expect(html).toContain('Closed');
+    expect(html).toContain('Sent on approval');
+    expect(html).toContain('Pieces coming back (3 of 3 settled)');
+    expect(html).toContain('Returned 2 · Sold 1');
+    expect(html).toContain('APR-2026-005');
+    expect(html).toContain('Pieces coming back (1 of 2 settled)');
+    expect(html).toContain('Out · 7 days left');
   });
 });

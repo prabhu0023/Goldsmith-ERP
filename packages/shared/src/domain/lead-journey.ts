@@ -95,7 +95,7 @@ export function workOrderSteps(f: WorkOrderFacts): JourneyStep[] {
 export interface StockLineFacts {
   routedAt: string | null;
   tagNo: string;
-  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'billed' | 'scrapped';
+  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'on_approval' | 'billed' | 'scrapped';
   soldAt: string | null;
 }
 

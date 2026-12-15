@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ageingDetail,
+  approvalOverdueCard,
+  approvalReturnCard,
   ageingTitle,
   averageGapMg,
   EDITS_CARD_NAMED,
@@ -222,6 +224,29 @@ describe('ageing card (S11)', () => {
   });
 });
 
+describe('on approval cards', () => {
+  it('the return card names the memo, the pieces and the wait, and never a customer', () => {
+    const card = approvalReturnCard({ code: 'APR-2026-001', tags: ['TAG-8841'], daysHeld: 0 });
+    expect(card.title).toBe('APR-2026-001 · 1 piece came back at a different weight');
+    expect(card.detail).toBe('TAG-8841 · waiting since today');
+    expect(card.note).toBe('Accept it to put the piece back in stock, or reject it to keep it out with the customer.');
+    const many = approvalReturnCard({ code: 'APR-2026-002', tags: ['TAG-1', 'TAG-2', 'TAG-3', 'TAG-4', 'TAG-5'], daysHeld: 2 });
+    expect(many.title).toBe('APR-2026-002 · 5 pieces came back at a different weight');
+    expect(many.detail).toBe('TAG-1, TAG-2, TAG-3 and 2 more · waiting 2 days');
+    expect(approvalReturnCard({ code: 'APR-2026-003', tags: ['TAG-9'], daysHeld: 1 }).detail).toBe('TAG-9 · waiting 1 day');
+  });
+  it('the overdue card counts the memos and names the most overdue ones with their due date and days over', () => {
+    const one = approvalOverdueCard(1, [{ code: 'APR-2026-001', pieceCount: 2, dueDate: '2026-12-12', daysOver: 2 }]);
+    expect(one.title).toBe('1 memo on approval is past its due date');
+    expect(one.detail).toBe('APR-2026-001 · 2 pieces still out · due 12 Dec 2026 · 2 days over');
+    const items = [1, 2, 3, 4].map((n) => ({ code: `APR-2026-00${n}`, pieceCount: 1, dueDate: '2026-12-13', daysOver: 1 }));
+    const four = approvalOverdueCard(4, items);
+    expect(four.title).toBe('4 memos on approval are past their due date');
+    expect(four.detail).toBe(
+      [1, 2, 3].map((n) => `APR-2026-00${n} · 1 piece still out · due 13 Dec 2026 · 1 day over`).join(' | ') + ' | and 1 more',
+    );
+  });
+});
 describe('grouping grams', () => {
   it('adds thousands separators to the whole part', () => {
     expect(groupGrams('1847.2000')).toBe('1,847.2000');

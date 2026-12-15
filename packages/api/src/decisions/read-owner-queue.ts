@@ -2,12 +2,16 @@
  * Read Owner exception queue (EP-32-S1): the cards that wait on the owner, in one call. Blocking
  * ("nothing moves until you answer"): one card per mismatched parcel (stop time, then code), one
  * per open problem (raised time, then code), one for all open edits and one for all pending scrap.
- * Running late: one card for late leads and one for overdue jobs, taken from readLateLeads and
- * readOverdueJobs in the same transaction so the figures match their own screens. The counts follow
- * ownerDecisionCount (each mismatch and problem 1, each of the other four cards 1), so the rail
- * badge and `total` agree. Owner only (permission list); every query is scoped by the shop.
+ * One more blocking card per memo on approval with a held line (a piece that came back at a different
+ * weight), oldest held first, opening the memo. Running late: one card for late leads and one for
+ * overdue jobs, taken from readLateLeads and readOverdueJobs in the same transaction so the figures
+ * match their own screens, and one card for all memos on approval past their due date. The counts
+ * follow ownerDecisionCount (each mismatch, problem and held memo 1, each of the other cards 1), so
+ * the rail badge and `total` agree. Owner only (permission list); every query is scoped by the shop.
  */
 import {
+  approvalOverdueCard,
+  approvalReturnCard,
   type contract,
   editsCard,
   lateLeadsDetail,
@@ -18,11 +22,18 @@ import {
   problemCard,
   scrapCard,
   shopDate,
+  shopDateTime,
+  shopDaysBetween,
 } from '@goldsmith/shared';
 import { readLateLeads } from '../leads/read-late-leads.js';
 import { readOverdueJobs } from '../karigar-jobs/read-overdue-jobs.js';
 import type { Handler } from '../pipeline/registry.js';
-import { listMismatchedParcels, listOpenProblemRows, type OpenProblem, readOpenEdits, recentGapsByKarigar } from './queue-queries.js';
+import {
+  listHeldApprovals,
+  listMismatchedParcels,
+  listOpenProblemRows,
+  listOverdueApprovals, type OpenProblem, readOpenEdits, recentGapsByKarigar,
+} from './queue-queries.js';
 import { listPendingScrap } from './scrap-seam.js';
 import { isMetalPoolEnabled } from '../settings/settings-store.js';
 
@@ -47,6 +58,8 @@ export const readOwnerQueue: Handler<typeof contract.readOwnerQueue> = async (tx
   const scrap = await listPendingScrap(client, ctx.shop, ctx.at);
   const lateLeads = await readLateLeads(tx, ctx, {});
   const overdueJobs = await readOverdueJobs(tx, ctx, {});
+  const heldApprovals = await listHeldApprovals(client, ctx.shop);
+  const overdueApprovals = await listOverdueApprovals(client, ctx.shop, today);
 
   const blocking: Card[] = [];
   for (const p of mismatched) {
@@ -103,6 +116,21 @@ export const readOwnerQueue: Handler<typeof contract.readOwnerQueue> = async (tx
     });
   }
 
+  for (const a of heldApprovals) {
+    const text = approvalReturnCard({
+      code: a.code,
+      tags: a.tags,
+      daysHeld: Math.max(0, shopDaysBetween(now, a.oldestHeldAt.getTime())),
+    });
+    blocking.push({
+      key: a.code,
+      kind: 'approval_return',
+      block: 'blocking',
+      ...text,
+      action: { label: 'Decide', route: 'approval-memo', params: { approvalId: a.code } },
+      problemId: null,
+    });
+  }
   const late: Card[] = [];
   if (lateLeads.count > 0) {
     late.push({
@@ -129,5 +157,23 @@ export const readOwnerQueue: Handler<typeof contract.readOwnerQueue> = async (tx
     });
   }
 
+  if (overdueApprovals.length > 0) {
+    late.push({
+      key: 'approval_overdue',
+      kind: 'approval_overdue',
+      block: 'late',
+      ...approvalOverdueCard(
+        overdueApprovals.length,
+        overdueApprovals.map((a) => ({
+          code: a.code,
+          pieceCount: a.openLines,
+          dueDate: a.dueDate,
+          daysOver: Math.max(0, shopDaysBetween(shopDateTime(today, 12, 0), shopDateTime(a.dueDate, 12, 0))),
+        })),
+      ),
+      action: { label: 'See memos', route: 'on-approval', params: {} },
+      problemId: null,
+    });
+  }
   return { ok: true, cards: [...blocking, ...late], blockingCount: blocking.length, lateCount: late.length, total: blocking.length + late.length };
 };

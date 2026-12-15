@@ -25,6 +25,9 @@ describeDb('EP-11 notification schema', () => {
     expect(rows.map((r) => r.kind)).toEqual([
       'access_review_due',
       'account_activation',
+      'approval_overdue',
+      'approval_return_mismatch',
+      'approval_return_reminder',
       'deletion_request_open',
       'edit_proposed',
       'job_overdue',

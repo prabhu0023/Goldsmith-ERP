@@ -38,6 +38,7 @@ interface ListRow {
 function routeOf(entityType: string | null, role: RoleId): string | null {
   if (entityType === 'piece_edit') return role === 'karigar' ? null : 'edit-apply';
   if (entityType === 'lead') return role === 'karigar' ? null : 'leads';
+  if (entityType === 'approval') return role === 'karigar' ? null : 'approval-memo';
   if (entityType === 'karigar_job') return role === 'karigar' ? 'k-jobs' : null;
   return null;
 }

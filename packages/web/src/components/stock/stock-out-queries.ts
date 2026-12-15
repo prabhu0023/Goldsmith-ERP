@@ -1,4 +1,4 @@
-import { gramsToUnits, type OperationResult, scannedTagNumber, unitsToGrams } from '@goldsmith/shared';
+import { APPROVAL_MESSAGES, gramsToUnits, type OperationResult, scannedTagNumber, unitsToGrams } from '@goldsmith/shared';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { defineAction } from '../../query/action-controller';
 import { defineQuery, type QueryError, type QuerySnapshot } from '../../query/query-client';
@@ -38,8 +38,34 @@ export const stockOutAction = defineAction({
     { op: 'readRailBadges' },
     ...(input.leadId ? [{ op: 'readLeadRouting' as const }, { op: 'listLeadLineMatches' as const }, { op: 'readLead' as const }, { op: 'listLeads' as const }] : []),
     ...(input.leadId || input.customerId ? [{ op: 'listCustomers' as const }] : []),
+    // A sale from a memo settles its lines: the memo reads, the figures and the owner's queue follow.
+    ...(input.approvalId
+      ? [{ op: 'listApprovals' as const }, { op: 'readApproval' as const }, { op: 'readPiece' as const }, { op: 'readShowcaseFigures' as const }, { op: 'readOwnerQueue' as const }]
+      : []),
   ],
 });
+/**
+ * What the stock-out action sends. A memo sale sends the memo code and nothing about a customer or
+ * lead (the server takes the customer from the memo); any other sale sends its lead and customer.
+ */
+export function saleInput(a: {
+  tagNos: readonly string[];
+  sellerId: string;
+  reference: string;
+  invoiceNo: string;
+  leadId: string;
+  approvalId: string;
+  customerId: string | null;
+}) {
+  const { tagNos, sellerId, reference, invoiceNo } = a;
+  return {
+    tagNos: [...tagNos],
+    sellerId,
+    reference,
+    invoiceNo,
+    ...(a.approvalId ? { approvalId: a.approvalId } : { ...(a.leadId ? { leadId: a.leadId } : {}), ...(a.customerId ? { customerId: a.customerId } : {}) }),
+  };
+}
 /** The tags a lead sale opens with: the `tags` route param, comma separated. */
 export const tagsParam = (tags: string | undefined): string[] =>
   (tags ?? '')
@@ -86,12 +112,27 @@ export function footerLine(args: { count: number; pureGoldG: string; sellerName:
 /** The line under the scan field when a tag cannot be added (EP-26-S4 AC3). */
 export const NOT_FOUND_LINE = 'No piece with that tag.';
 export const notInStockLine = (tagNo: string): string => `${tagNo} is not in stock.`;
+/** A piece that is out on a memo cannot be sold on its own; it is sold from its memo. */
+export const onApprovalLine = (tagNo: string): string => `${tagNo} is on approval. Sell it from its memo.`;
+/** Why a piece cannot join the list: on approval (sold from its memo), not out on this memo, or not in stock. */
+export const cannotJoinLine = (piece: Pick<PieceFacts, 'tagNo' | 'status'>, memo: boolean): string =>
+  memo
+    ? piece.status === 'in_stock'
+      ? APPROVAL_MESSAGES.notOnMemo(piece.tagNo)
+      : notInStockLine(piece.tagNo)
+    : piece.status === 'on_approval'
+      ? onApprovalLine(piece.tagNo)
+      : notInStockLine(piece.tagNo);
 type TagRead = { data?: { piece: PieceFacts }; error?: Pick<QueryError, 'code' | 'message'> };
-/** Whether a tag that was just read can join the list: found and `in_stock`, else the line to show. */
-export function checkTag(read: TagRead): { ok: true; tagNo: string } | { ok: false; line: string } {
+/**
+ * Whether a tag that was just read can join the list: found and `in_stock`, else the line to show.
+ * Opened from a memo (`memo`), the pieces that can join are the ones out on approval instead.
+ */
+export function checkTag(read: TagRead, memo = false): { ok: true; tagNo: string } | { ok: false; line: string } {
   if (read.data) {
     const { piece } = read.data;
-    return piece.status === 'in_stock' ? { ok: true, tagNo: piece.tagNo } : { ok: false, line: notInStockLine(piece.tagNo) };
+    if (piece.status === (memo ? 'on_approval' : 'in_stock')) return { ok: true, tagNo: piece.tagNo };
+    return { ok: false, line: cannotJoinLine(piece, memo) };
   }
   if (read.error?.code === 'not_found') return { ok: false, line: NOT_FOUND_LINE };
   return { ok: false, line: read.error?.message ?? 'Could not look that tag up. Try again.' };
@@ -107,7 +148,7 @@ export function soldElsewhereLine(piece: Pick<PieceFacts, 'tagNo' | 'soldBy' | '
  * Every row of the draft list, read by tag. Pieces no longer in stock come out in `gone` (a billed
  * one names who sold it); a tag whose read failed comes out in `problems` with its line.
  */
-export function splitRows(tags: readonly string[], reads: Readonly<Record<string, TagRead | undefined>>) {
+export function splitRows(tags: readonly string[], reads: Readonly<Record<string, TagRead | undefined>>, memo = false) {
   const listed: PieceFacts[] = [];
   const loading: string[] = [];
   const gone: PieceFacts[] = [];
@@ -115,9 +156,9 @@ export function splitRows(tags: readonly string[], reads: Readonly<Record<string
   for (const tag of tags) {
     const read = reads[tag];
     const piece = read?.data?.piece;
-    if (piece) (piece.status === 'in_stock' ? listed : gone).push(piece);
+    if (piece) (piece.status === (memo ? 'on_approval' : 'in_stock') ? listed : gone).push(piece);
     else if (read?.error) {
-      const verdict = checkTag(read);
+      const verdict = checkTag(read, memo);
       problems.push({ tagNo: tag, line: verdict.ok ? '' : verdict.line });
     }
     else loading.push(tag);

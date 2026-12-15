@@ -118,3 +118,6 @@ Run of 2 Dec 2026 (UTC), Chrome through chrome-devtools, two isolated contexts, 
 | Deepak opened TAG-8728 in the stock drawer and pressed "Add to a sale" | `stock-out` opened with TAG-8728 on the list, 119.5785 g | |
 The seed has no race between two real people, so the refused sale used a stale row made by a second request of the same session; the server refusal and the screen's reaction are the real ones. The automated test `stock/stock-out-concurrency.test.ts` covers two different sellers racing for one piece.
 Afterwards the dev server was stopped with `kill $(cat /tmp/ep26-dev.pid)`; `lsof -iTCP:3006 -iTCP:4006 -sTCP:LISTEN` printed nothing and no vite, tsx or concurrently process was left.
+
+## Sell from a memo (EP-46)
+`stockOut` takes an optional `approvalId` (the memo code). With it, the memo is locked, the customer is the memo's (a `customerId` must equal it), each tag must be an `out` line of the memo, and after billing the lines become `sold` and the memo closes when settled. `approvalId` with `leadId` is refused. Without it, an on-approval piece is refused. See [on-approval.md](on-approval.md).

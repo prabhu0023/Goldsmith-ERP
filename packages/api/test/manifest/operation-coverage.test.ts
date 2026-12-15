@@ -170,6 +170,12 @@ const MANIFEST: Record<string, Row> = {
   ownerScrap: row('scrap/owner-scrap.test.ts', MATRIX_VALIDATION, 'scrap/owner-scrap.test.ts', 'scrap/owner-scrap.test.ts'),
   ownerDeclineScrap: row('scrap/decline-scrap.test.ts', MATRIX_VALIDATION, 'scrap/decline-scrap.test.ts', 'scrap/decline-scrap.test.ts'),
   listAgedPieces: row('scrap/aged-pieces.test.ts', { na: ok }, { na: 'no business rule; an empty threshold or no old piece answers an empty page (scrap/aged-pieces.test.ts)' }, 'scrap/aged-pieces.test.ts'),
+  // On approval
+  createApproval: row('approvals/create-approval.test.ts', 'approvals/create-approval.test.ts', 'approvals/create-approval.test.ts'),
+  listApprovals: row('approvals/read-and-list.test.ts', 'approvals/read-and-list.test.ts', { na: 'no business rule; a filter that matches nothing answers an empty page (approvals/read-and-list.test.ts)' }),
+  readApproval: row('approvals/read-and-list.test.ts', MATRIX_VALIDATION, 'approvals/read-and-list.test.ts'),
+  returnApprovalPiece: row('approvals/return-approval-piece.test.ts', 'approvals/return-approval-piece.test.ts', 'approvals/return-approval-piece.test.ts'),
+  ownerDecideApprovalReturn: row('approvals/owner-decision.test.ts', MATRIX_VALIDATION, 'approvals/owner-decision.test.ts', 'approvals/owner-decision.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),

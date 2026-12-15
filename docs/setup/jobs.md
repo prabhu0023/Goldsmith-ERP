@@ -165,3 +165,6 @@ Test paths are under `packages/api/test/jobs/` unless they start with `shared/` 
 | S13 | 5 retry audited with the Owner | `writeUserAudit` | `services/job-runs.test.ts` "S13 AC3 / AC5" |
 
 "Deployed to staging" in every definition of done waits on D1a / EP-01-S12.
+
+## On approval jobs (EP-46)
+`approval-overdue` runs daily at 09:05 Asia/Kolkata and sends one notice per overdue memo (guarded by `approvals.overdue_notified_at` and a claim key). `approval-return-reminder` is a delayed job scheduled 60 minutes after a held return; it sends one more notice if the line is still held and does not repeat.

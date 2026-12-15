@@ -26,6 +26,7 @@ const vocab = {
     with_owner: { label: 'With the owner', tone: 'wait' },
     stopped: { label: 'Stopped', tone: 'stop' },
     in_stock: { label: 'In stock', tone: 'live' },
+    on_approval: { label: 'On approval', tone: 'wait' },
     billed: { label: 'Billed', tone: 'closed' },
     scrapped: { label: 'Scrapped', tone: 'closed' },
     held: { label: 'Held for a customer', tone: 'wait' },

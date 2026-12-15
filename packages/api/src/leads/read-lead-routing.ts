@@ -37,7 +37,7 @@ interface LineRow {
   piece_kind: string | null;
   gross_units: string | null;
   stone_units: string | null;
-  piece_status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'billed' | 'scrapped' | null;
+  piece_status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'on_approval' | 'billed' | 'scrapped' | null;
   job_code: string | null;
   job_status: string | null;
   karigar_name: string | null;
@@ -60,7 +60,7 @@ interface LinkedRow {
   kind: string | null;
   gross_units: string;
   stone_units: string;
-  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'billed' | 'scrapped';
+  status: 'draft' | 'with_owner' | 'stopped' | 'in_stock' | 'on_approval' | 'billed' | 'scrapped';
   sold_on: string | null;
 }
 /** The work order's own facts that the step list needs: audit times, its parcel and its pieces. */

@@ -62,7 +62,8 @@ One register of every open question found in the repository, answered and unansw
 | [EP-43 Staff gamification](#ep43) | 0 | 7 | 7 |
 | [EP-44 Localisation](#ep44) | 0 | 6 | 6 |
 | [EP-45 Shop setup wizard](#ep45) | 0 | 5 | 5 |
-| **Total** | **81** | **175** | **256** |
+| [EP-46 On approval](#ep46) | 0 | 11 | 11 |
+| **Total** | **81** | **186** | **267** |
 
 ## Unanswered index
 
@@ -242,6 +243,17 @@ One register of every open question found in the repository, answered and unansw
 | [OQ-EP45-03](#oq-ep45-03) | Opening hours: are they used by the lead timer (A2: shop hours or clock hours), or only stored for display until A2 is answered? | 45 |
 | [OQ-EP45-04](#oq-ep45-04) | Can the owner change the shop details (name, address, GSTIN, logo) after setup, and on which screen? (Proposed: on the shop settings page, EP-13; not… | 45 |
 | [OQ-EP45-05](#oq-ep45-05) | Should step 5 also create the karigar master record (specialty, allowance), or only the karigar's user account? (Proposed: account only; the record… | 45 |
+| [OQ-EP46-01](#oq-ep46-01) | Does "within 1 hour the owner needs to approve" mean one extra notice after 60 minutes, or a repeating one? | 46 |
+| [OQ-EP46-02](#oq-ep46-02) | Which owner actions on a held return are allowed? | 46 |
+| [OQ-EP46-03](#oq-ep46-03) | What tolerance makes a returned weight match the tag? | 46 |
+| [OQ-EP46-04](#oq-ep46-04) | Should the HUID print on the memo? | 46 |
+| [OQ-EP46-05](#oq-ep46-05) | Should the customer be told on WhatsApp about a memo? | 46 |
+| [OQ-EP46-06](#oq-ep46-06) | How often is the overdue notice sent? | 46 |
+| [OQ-EP46-07](#oq-ep46-07) | Are past due dates accepted on a new memo? | 46 |
+| [OQ-EP46-08](#oq-ep46-08) | Does a memo sale convert a lead or link the piece to a lead line? | 46 |
+| [OQ-EP46-09](#oq-ep46-09) | Where do the shop address and phone on the memo come from? | 46 |
+| [OQ-EP46-10](#oq-ep46-10) | Is gold on approval counted in the custody and gold-location reads? | 46 |
+| [OQ-EP46-11](#oq-ep46-11) | Must the lead on a memo belong to the memo customer? | 46 |
 
 ## X
 
@@ -3191,6 +3203,74 @@ One register of every open question found in the repository, answered and unansw
   - docs/epics/EP-45-shop-setup-wizard.md §17; docs/stories/EP-45-stories.md "Open questions affecting these stories" (EP-45-S7)
 - **Note:** EP-45 not built. The epic marks each with a proposed answer (optional GSTIN, shop settings page after setup, account only for karigars).
 
+## EP46
+### EP-46 On approval
+#### OQ-EP46-01
+- **Question:** Does "within 1 hour the owner needs to approve" mean one extra notice after 60 minutes, or a repeating one?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S6)
+- **Note:** Built as one extra notice 60 minutes after a held return, once per line, not repeating. FU-EP46-06 if the owner wants repeats. A built default is not an answer.
+#### OQ-EP46-02
+- **Question:** Which owner actions on a held return are allowed?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S6)
+- **Note:** Built: accept the piece into stock, or do not accept it (the customer keeps it and staff weigh again). No weight edit and no scrap from here. A built default is not an answer.
+#### OQ-EP46-03
+- **Question:** What tolerance makes a returned weight match the tag?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S5)
+- **Note:** Built: half the readability of the return scale plus half that of the scale the piece was tagged on (the parcel gate rule); a gap of zero always matches. A built default is not an answer.
+#### OQ-EP46-04
+- **Question:** Should the HUID print on the memo?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S3)
+- **Note:** Built: it prints under the item name when the piece has one. A built default is not an answer.
+#### OQ-EP46-05
+- **Question:** Should the customer be told on WhatsApp about a memo?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S12)
+- **Note:** Built: no. Customers are not notified (FU-EP46-04; no approved template). A built default is not an answer.
+#### OQ-EP46-06
+- **Question:** How often is the overdue notice sent?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S9)
+- **Note:** Built: once per memo (`overdue_notified_at`); the Decisions card stays red every day it is overdue. A memo due today is overdue from the next shop day. A built default is not an answer.
+#### OQ-EP46-07
+- **Question:** Are past due dates accepted on a new memo?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S1)
+- **Note:** Built: any valid date is accepted, including a past one (the user said the due date is flexible). A built default is not an answer.
+#### OQ-EP46-08
+- **Question:** Does a memo sale convert a lead or link the piece to a lead line?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S7, S10)
+- **Note:** Built: no. The lead state is unchanged and no lead line is linked. A built default is not an answer.
+#### OQ-EP46-09
+- **Question:** Where do the shop address and phone on the memo come from?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S3)
+- **Note:** Built: address and GSTIN print from the `shops` row. No phone is stored, so the memo has no shop phone line (FU-EP46-03). EP-45 owns shop details. A built default is not an answer.
+#### OQ-EP46-10
+- **Question:** Is gold on approval counted in the custody and gold-location reads?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S13)
+- **Note:** Built: no, those reads do not include pieces on approval yet (FU-EP46-01). A built default is not an answer.
+#### OQ-EP46-11
+- **Question:** Must the lead on a memo belong to the memo customer?
+- **Status:** Unanswered
+- **Sources:**
+  - docs/epics/EP-46-on-approval.md §17; docs/stories/EP-46-stories.md (EP-46-S10)
+- **Note:** Built: the lead only has to be open for routing. It is not compared with the memo customer, so the printout can show a lead code beside a different customer. A built default is not an answer.
 ## Source coverage
 
 Every file matched by the "open question" scan, with the entries that cite it. Files with no direct citation carry a note.
@@ -3298,10 +3378,11 @@ Every file matched by the "open question" scan, with the entries that cite it. F
 | `docs/stories/EP-43-stories.md` | 8 entries (OQ-X-33, OQ-EP43-01, OQ-EP43-02, OQ-EP43-03, OQ-EP43-04, OQ-EP43-05, …) |
 | `docs/stories/EP-44-stories.md` | OQ-EP44-01, OQ-EP44-02, OQ-EP44-03, OQ-EP44-04, OQ-EP44-05, OQ-EP44-06 |
 | `docs/stories/EP-45-stories.md` | 7 entries (OQ-X-09, OQ-X-21, OQ-EP45-01, OQ-EP45-02, OQ-EP45-03, OQ-EP45-04, …) |
+| `docs/stories/EP-46-stories.md` | OQ-EP46-01, OQ-EP46-02, OQ-EP46-03, OQ-EP46-04, OQ-EP46-05, OQ-EP46-06, … |
 | `docs/ux/mockups/README.md` | Points to UX-REDESIGN-SPEC section 7; see area S. |
 | `docs/ux/stitch_ux_design_system_builder/ux_design_90b98e.md` | OQ-S-11 |
 | `docs/ux/UX-DESIGN.md` | 10 entries (OQ-X-29, OQ-X-33, OQ-X-48, OQ-X-50, OQ-S-07, OQ-S-11, …) |
 | `docs/ux/UX-REDESIGN-SPEC.md` | OQ-X-59, OQ-X-60, OQ-X-61, OQ-S-09, OQ-S-10 |
 | `packages/api/src/auth/password-reset.ts` | OQ-EP04-02 |
 
-Files scanned: 106.
+Files scanned: 107.

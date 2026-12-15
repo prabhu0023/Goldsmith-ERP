@@ -1,17 +1,18 @@
 /**
- * The piece lifecycle (EP-22-S2, S8): the six states, their words, the one transition table and
+ * The piece lifecycle (EP-22-S2, S8): the seven states, their words, the one transition table and
  * the refusal sentences. The api's transition module (packages/api/src/stock) is the authority
  * and the only writer of a piece's status; web uses the same table for instant feedback.
  *
  * Table (proposed from the prototype transitions, to confirm with EP-23, EP-24 and EP-27):
  *   draft      -> with_owner, in_stock, stopped
  *   with_owner -> in_stock, draft, scrapped, stopped (EP-24-S4: a raised problem)
- *   in_stock   -> billed, scrapped, stopped, with_owner (EP-27-S4: a scrap request parks the piece)
+ *   in_stock   -> billed, scrapped, stopped, with_owner (EP-27-S4: a scrap request parks the piece), on_approval
+ *   on_approval -> in_stock (it came back), billed (sold from the memo); nothing else, so it is never stopped, scrapped or edited
  *   stopped    -> its prevStatus only (the owner's clear, EP-24); any other move is refused
  *   billed, scrapped -> nothing
  * v1 has no holds, so no state reserves a piece. The sentences are proposed wording (FU-EP22-02).
  */
-export const PIECE_STATES = ['draft', 'with_owner', 'stopped', 'in_stock', 'billed', 'scrapped'] as const;
+export const PIECE_STATES = ['draft', 'with_owner', 'stopped', 'in_stock', 'on_approval', 'billed', 'scrapped'] as const;
 export type PieceState = (typeof PIECE_STATES)[number];
 
 export const isPieceState = (value: string): value is PieceState => (PIECE_STATES as readonly string[]).includes(value);
@@ -22,6 +23,7 @@ export const PIECE_STATE_WORDS: Record<PieceState, string> = {
   with_owner: 'With the owner',
   stopped: 'Stopped',
   in_stock: 'In stock',
+  on_approval: 'On approval',
   billed: 'Billed',
   scrapped: 'Scrapped',
 };
@@ -30,7 +32,8 @@ export const PIECE_STATE_WORDS: Record<PieceState, string> = {
 export const PIECE_TRANSITIONS: Readonly<Record<PieceState, readonly PieceState[]>> = {
   draft: ['with_owner', 'in_stock', 'stopped'],
   with_owner: ['in_stock', 'draft', 'scrapped', 'stopped'],
-  in_stock: ['billed', 'scrapped', 'stopped', 'with_owner'],
+  in_stock: ['billed', 'scrapped', 'stopped', 'with_owner', 'on_approval'],
+  on_approval: ['in_stock', 'billed'],
   stopped: [],
   billed: [],
   scrapped: [],

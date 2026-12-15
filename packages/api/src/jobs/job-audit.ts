@@ -14,7 +14,9 @@ export type JobAuditKind =
   | 'job_marked_overdue'
   | 'job_reminder_sent'
   | 'edit_token_expired'
-  | 'job_run_retried';
+  | 'job_run_retried'
+  | 'approval_return_reminded'
+  | 'approval_overdue';
 
 export interface JobAuditEntry {
   kind: JobAuditKind;

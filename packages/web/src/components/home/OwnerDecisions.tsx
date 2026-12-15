@@ -31,6 +31,8 @@ import {
   wentThroughQuery,
 } from './decisions-queries';
 
+/** The card kinds that stop work or need the owner now: they are red. */
+const STOP_KINDS: readonly OwnerQueueCard['kind'][] = ['parcel_mismatch', 'problem', 'approval_return', 'approval_overdue'];
 /** FR-32-15: what each of the two queue blocks says when it holds no card. */
 const NOTHING_STOPPED = 'Nothing is stopped. Every parcel, job and tag is moving.';
 
@@ -59,7 +61,7 @@ function QueueCard({ card, clear }: { card: OwnerQueueCard; clear: ClearHandle }
   return (
     <div>
       <AttentionCard
-        tone={card.kind === 'parcel_mismatch' || card.kind === 'problem' ? 'stop' : 'wait'}
+        tone={STOP_KINDS.includes(card.kind) ? 'stop' : 'wait'}
         title={card.title}
         detail={
           <>
