@@ -15,7 +15,7 @@ describeDb('approval return mismatch notice', () => {
       await h.pool.query<{ recipient: string; role: string; channel: string; source_key: string; entity_type: string; entity_id: string; variables: Record<string, unknown> }>(
         `select n.recipient_user_id as recipient, u.role, n.channel, n.source_key, n.entity_type, n.entity_id, n.variables
            from notifications n join users u on u.shop_id = n.shop_id and u.id = n.recipient_user_id
-          where n.shop_id = $1 and n.kind = $2 order by n.created_at, n.channel`,
+          where n.shop_id = $1 and n.kind = $2 order by n.created_at, n.channel, n.variables->>'tagNo'`,
         [h.shop.shopId, kind],
       )
     ).rows;

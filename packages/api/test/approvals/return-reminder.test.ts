@@ -79,4 +79,21 @@ describeDb('approval return reminder job', () => {
     expect(await remindedAt('TAG-V4')).toBeNull();
     expect(await reminders()).toHaveLength(1);
   });
+  it('a line the owner rejected and that is held again gets a new notice and its own reminder', async () => {
+    await stockTags(h, 'TAG-V5');
+    const memo = (await sendOut(h, ['TAG-V5'])).body.id as string;
+    const notices = async () =>
+      (
+        await h.pool.query(`select 1 from notifications where shop_id = $1 and kind = 'approval_return_mismatch' and channel = 'app' and variables->>'memoId' = $2`, [h.shop.shopId, memo])
+      ).rows.length;
+    await giveBack(h, memo, 'TAG-V5', '48.6000');
+    await h.asOwner('ownerDecideApprovalReturn', { approvalId: memo, tagNo: 'TAG-V5', decision: 'reject', note: 'Weigh it again' });
+    await giveBack(h, memo, 'TAG-V5', '48.7000');
+    expect(await notices()).toBe(2);
+    const before = (await reminders()).length;
+    await scheduler(manualClock(new Date(SERVER_NOW.getTime() + 300 * MIN))).tick();
+    expect((await reminders()).filter((r) => r.variables.memoId === memo)).toHaveLength(1);
+    expect((await reminders()).length).toBe(before + 1);
+    expect(await remindedAt('TAG-V5')).not.toBeNull();
+  });
 });

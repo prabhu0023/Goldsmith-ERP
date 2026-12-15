@@ -8,7 +8,7 @@
  * A match puts the piece back in stock (approval_returned) and records the line returned; a
  * difference holds the line, leaves the piece on approval and records the weighing for the owner,
  * who decides with ownerDecideApprovalReturn. Both close the memo when no line is left out or held.
- * A weighing after the owner rejected a held return clears that decision. A hold tells the owners
+ * A weighing after the owner rejected a held return clears that decision and the reminder mark, so a second hold is told and reminded again. A hold tells the owners
  * (approval_return_mismatch, no customer name) and schedules one reminder APPROVAL_RETURN_REMINDER_MINUTES
  * later (return-reminder-job.ts) in the same transaction.
  */
@@ -78,10 +78,17 @@ export const returnApprovalPiece: Handler<typeof contract.returnApprovalPiece> =
     await tx.client.query(
       `update approval_pieces
           set status = 'held', held_at = $3, held_gross_units = $4, held_gap_units = $5, held_scale_id = $6, held_by = $7,
-              decision = null, decided_by = null, decided_at = null, decision_note = null
+              reminded_at = null, decision = null, decided_by = null, decided_at = null, decision_note = null
         where shop_id = $1 and id = $2`,
       [shopId, line.id, ctx.at, weighed, outcome.gapUnits, scale.scaleUuid, ctx.by.id],
     );
+    // A line the owner rejected can be held again: each hold gets its own notice and reminder.
+    const { rows: earlier } = await tx.client.query<{ n: number }>(
+      `select count(distinct source_key)::int as n from notifications where shop_id = $1 and source_key like $2`,
+      [shopId, `approval:${line.id}:mismatch%`],
+    );
+    const hold = earlier[0]?.n ?? 0;
+    const suffix = hold === 0 ? '' : `:${hold}`;
     await appendAudit(tx.client, {
       shopId,
       at: ctx.at,
@@ -94,7 +101,7 @@ export const returnApprovalPiece: Handler<typeof contract.returnApprovalPiece> =
       after: { lineStatus: 'held', grossG: weighed, gapG: outcome.gapUnits, scale: input.scaleId },
     });
     await createNotifications(tx, ctx.shop, {
-      sourceKey: `approval:${line.id}:mismatch`,
+      sourceKey: `approval:${line.id}:mismatch${suffix}`,
       sourceEventName: 'Piece came back on approval with a different weight',
       kind: 'approval_return_mismatch',
       entityType: 'approval',
@@ -110,12 +117,12 @@ export const returnApprovalPiece: Handler<typeof contract.returnApprovalPiece> =
     });
     await scheduleJob(tx.client, ctx.shop, {
       jobName: APPROVAL_RETURN_REMINDER_JOB,
-      runKey: line.id,
+      runKey: `${line.id}${suffix}`,
       dueAt: new Date(ctx.at.getTime() + APPROVAL_RETURN_REMINDER_MINUTES * 60_000),
       maxAttempts: APPROVAL_RETURN_REMINDER_MAX_ATTEMPTS,
       now: ctx.at,
-      payload: { approvalPieceId: line.id },
-      idempotencyKey: `${memo.code}:${line.tag_no}:remind`,
+      payload: { approvalPieceId: line.id, heldAt: ctx.at.getTime(), hold },
+      idempotencyKey: `${memo.code}:${line.tag_no}:remind${suffix}`,
     });
   }
   const closed = await closeIfSettled(tx, ctx, memo);

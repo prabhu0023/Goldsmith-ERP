@@ -4,7 +4,7 @@
  * later (run key: the line id, idempotency key '<memo code>:<tag>:remind'). When it runs it locks the
  * line in the job's transaction: still held and not yet reminded gives the owners one more notice
  * (approval_return_reminder) and sets reminded_at; any other line (the owner accepted or rejected, or
- * it was reminded already) is left alone. It happens once and never repeats (assumption, see
+ * it was reminded already, or the job belongs to an earlier hold) is left alone. It happens once and never repeats (assumption, see
  * docs/OPEN-QUESTIONS.md).
  */
 import { usersWithRoles } from '../notifications/event-rules.js';
@@ -24,8 +24,10 @@ export const approvalReturnReminderJob: JobDefinition = {
   async handler(tx, ctx) {
     const lineId = typeof ctx.payload.approvalPieceId === 'string' ? ctx.payload.approvalPieceId : null;
     if (lineId === null) return;
-    const { rows } = await tx.client.query<{ id: string; status: string; reminded_at: Date | null; tag_no: string; code: string }>(
-      `select ap.id, ap.status, ap.reminded_at, p.tag_no, a.code
+    const heldAt = typeof ctx.payload.heldAt === 'number' ? ctx.payload.heldAt : null;
+    const hold = typeof ctx.payload.hold === 'number' ? ctx.payload.hold : 0;
+    const { rows } = await tx.client.query<{ id: string; status: string; held_at: Date | null; reminded_at: Date | null; tag_no: string; code: string }>(
+      `select ap.id, ap.status, ap.held_at, ap.reminded_at, p.tag_no, a.code
          from approval_pieces ap
          join approvals a on a.shop_id = ap.shop_id and a.id = ap.approval_id
          join pieces p on p.shop_id = ap.shop_id and p.id = ap.piece_id
@@ -35,8 +37,10 @@ export const approvalReturnReminderJob: JobDefinition = {
     );
     const line = rows[0];
     if (line?.status !== 'held' || line.reminded_at !== null) return;
+    // A reminder left over from an earlier hold of the same line does not speak for the current one.
+    if (heldAt !== null && line.held_at?.getTime() !== heldAt) return;
     await createNotifications(tx, ctx.shop, {
-      sourceKey: `approval:${line.id}:reminder`,
+      sourceKey: `approval:${line.id}:reminder${hold === 0 ? '' : `:${hold}`}`,
       sourceEventName: 'Held return on approval still waiting for the owner',
       kind: 'approval_return_reminder',
       entityType: 'approval',
