@@ -3,15 +3,17 @@
  * the dev seed loads, and the sentences a refused list value gets. A list entry crosses the
  * contract by its per-shop code ("PUR-002"), never by its words (EP-15-S4 AC5).
  */
-export const REFERENCE_LISTS = ['categories', 'styles', 'purities', 'inclusionTypes', 'specialties'] as const;
+export const REFERENCE_LISTS = ['categories', 'styles', 'purities', 'inclusionTypes', 'specialties', 'setTypes'] as const;
 export type ReferenceList = (typeof REFERENCE_LISTS)[number];
-/** The code prefix of each list's entries: CAT-001, STY-001, PUR-001, INC-001, SPC-001. */
+/** The code prefix of each list's entries: CAT-001, STY-001, PUR-001, INC-001, SPC-001, SET-T-001. */
 export const REFERENCE_CODE_PREFIX = {
   categories: 'CAT',
   styles: 'STY',
   purities: 'PUR',
   inclusionTypes: 'INC',
   specialties: 'SPC',
+  // Not "SET": that is the prefix of a piece set's own code (SET-001).
+  setTypes: 'SET-T',
 } as const satisfies Record<ReferenceList, string>;
 /** What one entry of each list is called in a sentence. */
 export const REFERENCE_NOUN = {
@@ -20,6 +22,7 @@ export const REFERENCE_NOUN = {
   purities: 'purity',
   inclusionTypes: 'inclusion type',
   specialties: 'specialty',
+  setTypes: 'set type',
 } as const satisfies Record<ReferenceList, string>;
 /**
  * The categories every shop starts with, in order, and the sub-types each one has (owner decision,
@@ -41,6 +44,8 @@ export const PROTOTYPE_PURITIES = [
   { label: '18K', fineness: 750 },
   { label: '14K', fineness: 585 },
 ] as const;
+/** The set types every shop starts with, in order; the owner renames, adds and retires them afterwards. */
+export const DEFAULT_SET_TYPES = ['Bridal', 'Festival', 'Daily wear', 'Gift'] as const;
 /** The prototype styles, also the specialties (OnboardKarigar.tsx SPECIALTIES). */
 export const PROTOTYPE_STYLES = ['Chettinad', 'Temple', 'Kundan', 'Polki', 'Antique', 'Jadau', 'Meenakari'] as const;
 /**

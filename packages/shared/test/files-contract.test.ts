@@ -28,7 +28,7 @@ describe('files contract (EP-09)', () => {
   });
   it('lists the sizes, owners, roles and types', () => {
     expect([...FILE_SIZES]).toEqual(['thumbnail', 'display', 'original']);
-    expect([...FILE_OWNER_TYPES]).toEqual(['piece', 'order_copy', 'job', 'lead']);
+    expect([...FILE_OWNER_TYPES]).toEqual(['piece', 'order_copy', 'job', 'lead', 'piece_set']);
     expect([...FILE_ROLES]).toEqual(['photo', 'reference', 'po', 'bench']);
     expect([...IMAGE_TYPES]).toEqual(['image/jpeg', 'image/png', 'image/webp']);
     expect([...PO_TYPES]).toEqual([...IMAGE_TYPES, 'application/pdf']);

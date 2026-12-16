@@ -14,6 +14,7 @@ export const CLIENT_ROUTE_IDS = [
   'stock',
   'metal-pool',
   'stock-out',
+  'sets',
   'edit-propose',
   'edit-apply',
   'scrap-decision',

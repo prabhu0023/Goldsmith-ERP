@@ -35,6 +35,9 @@ export function drawerSubtitle(p: Pick<PieceFacts, 'collection' | 'style' | 'kin
   const lead = p.subType ? [p.collection || p.style, p.kind, p.subType] : [p.collection || p.style || p.kind];
   return [...lead, p.size].filter(Boolean).join(' · ') || undefined;
 }
+/** "In set SET-001 · Bridal necklace" (or "In sold set …" once the set is sold): the set the drawer's piece belongs to. */
+export const drawerSetLine = (set: { id: string; name: string; status: 'open' | 'sold' }): string =>
+  `In ${set.status === 'sold' ? 'sold ' : ''}set ${set.id} · ${set.name}`;
 /** "Sold by Deepak Rao just now" within a minute of the sale (server time), else with the shop time. */
 export function soldLine(p: Pick<PieceFacts, 'soldBy' | 'soldAt'>, serverNow: number): string | null {
   if (p.soldAt === null) return null;
@@ -112,6 +115,16 @@ function PieceBody({ piece }: { piece: PieceFacts }) {
           </Notice>
         )}
         {piece.status === 'on_approval' && <Notice tone="wait">{APPROVAL_MESSAGES.weightsLocked(piece.tagNo)}</Notice>}
+        {piece.set && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+            <span>{drawerSetLine(piece.set)}</span>
+            {can('readSet') && (
+              <Button variant="quiet" size="sm" aria-label={`Open set ${piece.set.id}`} onClick={() => go('sets', { setId: piece.set?.id ?? '' })}>
+                Open the set
+              </Button>
+            )}
+          </p>
+        )}
         {piece.status === 'stopped' && <Notice tone="stop">{PIECE_MESSAGES.stopped}</Notice>}
         {piece.status === 'scrapped' && <Notice tone="stop">{piece.tagNo} is scrapped. Its weights are locked.</Notice>}
         {piece.status === 'with_owner' && piece.scrapRequest && <ScrapWaiting request={piece.scrapRequest} />}

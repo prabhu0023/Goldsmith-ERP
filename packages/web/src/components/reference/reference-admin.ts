@@ -8,6 +8,7 @@ export const LIST_TITLES: Record<ReferenceList, string> = {
   purities: 'Purities',
   inclusionTypes: 'Inclusion types',
   specialties: 'Specialties',
+  setTypes: 'Set types',
 };
 export const UNIT_LABELS = { g: 'grams', ct: 'carats' } as const;
 /** An entry added by the owner. Every picker and the security log read the lists again. */

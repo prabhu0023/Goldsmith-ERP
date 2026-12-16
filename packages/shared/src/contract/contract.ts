@@ -24,6 +24,7 @@ import { pieceOperations } from './pieces-contract.js';
 import { approvalOperations } from './approvals-contract.js';
 import { scrapOperations } from './scrap-contract.js';
 import { stockOutOperations } from './stock-out-contract.js';
+import { setOperations } from './set-contract.js';
 import { poolOperations } from './pool-contract.js';
 import { karigarOperations } from './karigars-contract.js';
 import { scaleOperations } from './scales-contract.js';
@@ -100,6 +101,7 @@ export const contract = {
   ...editOperations,
   ...stockOutOperations,
   ...approvalOperations,
+  ...setOperations,
   ...scrapOperations,
   ...poolOperations,
   ...scaleOperations,

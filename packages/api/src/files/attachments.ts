@@ -7,9 +7,10 @@
  * Who may attach is decided in file-roles.ts, not here. Attaching a file in role `po` gives it
  * retention class `po` (EP-09-S12).
  */
-import type { FileOwnerType, FileRole } from '@goldsmith/shared';
+import { DomainError, type FileOwnerType, type FileRole } from '@goldsmith/shared';
 import type pg from 'pg';
 import { nextCode } from '../db/codes.js';
+import { emitLiveEvent } from '../live/emit-live-event.js';
 import type { ShopContext } from '../db/shop-context.js';
 import { ApiError, NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
@@ -23,6 +24,7 @@ export const OWNER_ROLES: Record<FileOwnerType, readonly FileRole[]> = {
   order_copy: ['reference'],
   job: ['bench', 'reference'],
   lead: ['po', 'reference'],
+  piece_set: ['photo'],
 };
 export const ROLE_LABELS: Record<FileRole, string> = {
   photo: 'Photo',
@@ -36,6 +38,7 @@ export const OWNER_TABLES: Record<FileOwnerType, { table: string; code: string; 
   order_copy: { table: 'order_copies', code: 'code', column: 'order_copy_id' },
   job: { table: 'karigar_jobs', code: 'code', column: 'job_id' },
   lead: { table: 'leads', code: 'code', column: 'lead_id' },
+  piece_set: { table: 'piece_sets', code: 'code', column: 'piece_set_id' },
 };
 export interface Owner {
   type: FileOwnerType;
@@ -50,6 +53,24 @@ export function checkOwnerRole(ownerType: FileOwnerType, role: FileRole): void {
   if (!OWNER_ROLES[ownerType].includes(role)) {
     throw new ValidationError('role', `A ${noun(ownerType)} takes only ${OWNER_ROLES[ownerType].join(' or ')} attachments.`);
   }
+}
+/**
+ * A set's pictures changed: raise the set's version and tell open screens, as any other change to
+ * the set does (set.changed). Other owners have no event of their own here.
+ */
+/** A sold set stays as it was sold: no picture is added to it or taken off it. */
+async function assertSetOpen(tx: Tx, shop: ShopContext, owner: Owner): Promise<void> {
+  if (owner.type !== 'piece_set') return;
+  const { rows } = await tx.client.query<{ status: string }>('select status from piece_sets where shop_id = $1 and id = $2', [shop.shopId, owner.id]);
+  if (rows[0]?.status === 'sold') throw new DomainError(`${owner.code} is sold, so it cannot be changed.`);
+}
+async function announceSet(tx: Tx, shop: ShopContext, at: Date, owner: Owner): Promise<void> {
+  if (owner.type !== 'piece_set') return;
+  const { rows } = await tx.client.query<{ version: number }>(
+    'update piece_sets set name = name where shop_id = $1 and id = $2 returning version',
+    [shop.shopId, owner.id],
+  );
+  await emitLiveEvent(tx, shop, 'set.changed', { entityId: owner.code, entityVersion: rows[0].version, at, payload: { tags: [] } });
 }
 /** The owner with this code in the shop, optionally locked for update; else not_found. */
 export async function findOwner(
@@ -98,6 +119,7 @@ export async function attach(
 ): Promise<{ code: string }> {
   checkOwnerRole(input.ownerType, input.role);
   const owner = await findOwner(tx.client, shop, input.ownerType, input.ownerId, true);
+  await assertSetOpen(tx, shop, owner);
   const before = await fileCodesOf(tx.client, shop, owner, input.role);
   if (before.includes(input.file.code)) {
     throw new ApiError('conflict', `File ${input.file.code} is already attached to ${noun(owner.type)} ${owner.code}.`);
@@ -128,13 +150,14 @@ export async function attach(
     before,
     after: [...before, input.file.code],
   });
+  await announceSet(tx, shop, at, owner);
   return { code };
 }
 /** Remove the attachment with this code (the file stays), with the `file_detached` audit entry. */
 export async function detach(tx: Tx, shop: ShopContext, by: FileActor, at: Date, attachmentCode: string): Promise<void> {
   const missing = new NotFoundError('Attachment', attachmentCode);
   const { rows } = await tx.client.query<{ owner_type: FileOwnerType; owner_id: string; role: FileRole; file_code: string }>(
-    `select a.owner_type, coalesce(a.piece_id, a.order_copy_id, a.job_id, a.lead_id) as owner_id, a.role,
+    `select a.owner_type, coalesce(a.piece_id, a.order_copy_id, a.job_id, a.lead_id, a.piece_set_id) as owner_id, a.role,
             f.code as file_code
        from attachments a join stored_files f on f.shop_id = a.shop_id and f.id = a.file_id
       where a.shop_id = $1 and a.code = $2`,
@@ -148,6 +171,7 @@ export async function detach(tx: Tx, shop: ShopContext, by: FileActor, at: Date,
     [shop.shopId, found.owner_id],
   );
   const owner: Owner = { type: found.owner_type, id: found.owner_id, code: locked.rows[0].code };
+  await assertSetOpen(tx, shop, owner);
   const before = await fileCodesOf(tx.client, shop, owner, found.role);
   const deleted = await tx.client.query('delete from attachments where shop_id = $1 and code = $2', [
     shop.shopId,
@@ -164,4 +188,5 @@ export async function detach(tx: Tx, shop: ShopContext, by: FileActor, at: Date,
     before,
     after: before.filter((c) => c !== found.file_code),
   });
+  await announceSet(tx, shop, at, owner);
 }

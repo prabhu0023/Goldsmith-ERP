@@ -6,7 +6,8 @@
  * days, how often the design was reordered, photo file codes, applied edits, the state history
  * and who billed it (EP-22-S6 AC4: the seller's name reaches other browsers through this read;
  * EP-26-S4, S10, S11: the tag matches ignoring case, and the barcode's digits-only form (05260001) finds TAG-0526-0001, a sold piece names its stock-out's seller and
- * gives the stock-out code and tax invoice number, never an amount; EP-27: the pending scrap request).
+ * gives the stock-out code and tax invoice number, never an amount; EP-27: the pending scrap request; the set it
+ * belongs to, open or sold, by code and name).
  */
 import { type contract, type PieceState, scannedTagNumber, shopDaysBetween, unitsToGrams } from '@goldsmith/shared';
 import { NotFoundError } from '../pipeline/api-errors.js';
@@ -41,6 +42,9 @@ interface PieceRow {
   stock_out_code: string | null;
   stock_out_invoice_no: string | null;
   seller_name: string | null;
+  set_code: string | null;
+  set_name: string | null;
+  set_status: 'open' | 'sold' | null;
 }
 interface EditRow {
   field: string;
@@ -73,6 +77,7 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
                  else (select count(*)::int from order_copies oc where oc.shop_id = p.shop_id and oc.design_id = p.design_id)
             end as reorder_count,
             so.code as stock_out_code, so.invoice_no as stock_out_invoice_no, seller.name as seller_name,
+            pset.code as set_code, pset.name as set_name, pset.status as set_status,
             array(select f.code from attachments a
                     join stored_files f on f.shop_id = a.shop_id and f.id = a.file_id
                    where a.shop_id = p.shop_id and a.piece_id = p.id and a.owner_type = 'piece' and a.role = 'photo'
@@ -86,6 +91,8 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
        left join designs d on d.shop_id = p.shop_id and d.id = p.design_id
        left join stock_outs so on so.shop_id = p.shop_id and so.id = p.stock_out_id
        left join users seller on seller.shop_id = so.shop_id and seller.id = so.seller_user_id
+       left join piece_set_pieces psp on psp.shop_id = p.shop_id and psp.piece_id = p.id
+       left join piece_sets pset on pset.shop_id = psp.shop_id and pset.id = psp.set_id
       where p.shop_id = $1 and p.tag_no = $2`,
     [shopId, scannedTagNumber(input.tagNo)],
   );
@@ -151,6 +158,7 @@ export const readPiece: Handler<typeof contract.readPiece> = async (tx, ctx, inp
         row.status === 'billed' && row.stock_out_code !== null && row.stock_out_invoice_no !== null
           ? { id: row.stock_out_code, invoiceNo: row.stock_out_invoice_no }
           : null,
+      set: row.set_code === null || row.set_name === null || row.set_status === null ? null : { id: row.set_code, name: row.set_name, status: row.set_status },
       scrapRequest:
         request?.requested_at
           ? { id: request.code, requestedBy: request.requested_by_name ?? '', requestedAt: request.requested_at.toISOString() }

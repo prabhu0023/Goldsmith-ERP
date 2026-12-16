@@ -49,6 +49,8 @@ export const piece = z.object({
   soldBy: z.string().nullable(),
   /** The stock-out that billed it, with its tax invoice number (no amount); null unless billed. */
   stockOut: z.object({ id: z.string(), invoiceNo: z.string() }).nullable(),
+  /** The set the piece belongs to (open, or sold with it); null or absent when it is in no set. */
+  set: z.object({ id: z.string(), name: z.string(), status: z.enum(['open', 'sold']) }).nullable().optional(),
   /** The pending scrap request on a parked piece (EP-27); null when there is none. */
   scrapRequest: z.object({ id: z.string(), requestedBy: z.string(), requestedAt: z.iso.datetime() }).nullable(),
   /** Photo file codes in order. */
@@ -86,6 +88,8 @@ export const pieceCard = z.object({
   soldAt: z.iso.datetime().nullable(),
   /** The first photo's file code. */
   photoFileId: z.string().nullable(),
+  /** The set the piece is in, so a picker can say so; null or absent when it is in none. */
+  set: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 });
 /** The chips on the stock screen; "Sold out" lists designs (listSoldOutDesigns). */
 export const STOCK_FILTERS = ['can_sell', 'with_qc', 'billed'] as const;
@@ -109,6 +113,8 @@ export const pieceOperations = {
       ...pageInput,
       filter: z.enum(STOCK_FILTERS).default('can_sell'),
       q: z.string().trim().max(60).optional(),
+      /** Match the tag or HUID anywhere in it, not only by its end: for a picker that suggests while the person types. */
+      anywhere: z.boolean().optional(),
     }),
     result: pageResult(pieceCard).extend({
       counts: z.object({

@@ -60,6 +60,8 @@ describe('event to query map (S8 AC2)', () => {
   it('S8 AC3: piece billed refetches the piece, stock lists, stock totals, sold-out designs, Today, sale lists, suggestions, the edit reads and the badges', () => {
     expect(opsOf('piece.billed')).toEqual([
       'readPiece',
+      'listSets',
+      'readSet',
       'listPieces',
       'readStockTotals',
       'listSoldOutDesigns',
@@ -87,6 +89,13 @@ describe('event to query map (S8 AC2)', () => {
       'readRailBadges',
     ]);
     expect(queriesForEvent(envelope('piece.billed'), me)[0]).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
+  });
+  it('a set change refetches the sets and every open piece read; a piece event refetches the sets so a member shows its status', () => {
+    for (const op of ['listSets', 'readSet'] as const) expect(REAL_READS).toContain(op);
+    expect(opsOf('set.changed', { entityId: 'SET-001' })).toEqual(['listSets', 'readSet', 'readPiece']);
+    for (const topic of ['piece.billed', 'piece.scrapped', 'problem.raised', 'problem.cleared', 'scrap.requested', 'scrap.declined'] as const) {
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listSets', 'readSet']));
+    }
   });
   it('EP-22-S7, S8, S9, S10: the stock reads are real and every stock event refetches the list, the totals and the sold-out designs', () => {
     for (const op of ['listPieces', 'readStockTotals', 'listSoldOutDesigns'] as const) expect(REAL_READS).toContain(op);

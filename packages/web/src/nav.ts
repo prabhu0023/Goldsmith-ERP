@@ -5,6 +5,7 @@ import {
   Gem,
   Hammer,
   Inbox,
+  Layers,
   LayoutDashboard,
   Megaphone,
   PackageOpen,
@@ -54,6 +55,7 @@ const parcelsItem: NavItem = {
 const jobsItem: NavItem = { id: 'job-tracker', label: 'Karigar jobs', icon: Hammer, also: ['order-copy'] };
 const stockItem: NavItem = { id: 'stock', label: 'Showroom stock', icon: Gem, badge: 'stock', also: ['edit-propose', 'edit-apply', 'scrap-decision'] };
 const onApprovalItem: NavItem = { id: 'on-approval', label: 'On approval', icon: ClipboardCheck, also: ['approval-new', 'approval-memo', 'approval-print'] };
+const setsItem: NavItem = { id: 'sets', label: 'Sets', icon: Layers };
 const customersItem: NavItem = { id: 'customers', label: 'Customers', icon: Users, also: ['customer-new'] };
 
 const outreach: NavSection = {
@@ -74,6 +76,7 @@ const staffNav: NavSection[] = [
       stockItem,
       { id: 'stock-out', label: 'Stock-out', icon: ReceiptText },
       onApprovalItem,
+      setsItem,
       parcelsItem,
       jobsItem,
       customersItem,
@@ -92,6 +95,7 @@ const ownerNav: NavSection[] = [
       jobsItem,
       stockItem,
       onApprovalItem,
+      setsItem,
       { id: 'metal-pool', label: 'Metal pool', icon: Coins },
       { id: 'karigars', label: 'Karigars', icon: Hammer, also: ['karigar-new'] },
       customersItem,
@@ -133,6 +137,7 @@ export const routeTitles: Record<RouteId, string> = {
   stock: 'Showroom stock',
   'metal-pool': 'Metal pool',
   'stock-out': 'Stock-out',
+  sets: 'Sets',
   'edit-propose': 'Propose a change to a tag',
   'edit-apply': 'Apply a proposed change',
   'scrap-decision': 'Scrap request',

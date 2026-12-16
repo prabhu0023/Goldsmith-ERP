@@ -51,6 +51,21 @@ interface Ctx extends UsersHarness {
   installation: { shopId: string };
 }
 
+/** An open set of its own with `tags` (in-stock pieces) in it; returns its code. */
+const auditSet = async (h: Ctx, tags: string[]): Promise<string> => {
+  await h.pool.query(
+    `insert into set_types (shop_id, code, name, sort_order) values ($1, 'SET-T-001', 'Bridal', 1) on conflict (shop_id, code) do nothing`,
+    [h.shop.shopId],
+  );
+  const made = await h.call('createSet', { name: 'Audit set', setTypeId: 'SET-T-001' }, { session: h.session });
+  const code = made.body.id as string;
+  for (const tag of tags) {
+    await addPiece(h.pool, h.shop, tag);
+    await h.pool.query(`update pieces set status = 'in_stock' where shop_id = $1 and tag_no = $2`, [h.shop.shopId, tag]);
+    expect((await h.call('addPieceToSet', { setId: code, tagNo: tag }, { session: h.session })).status).toBe(200);
+  }
+  return code;
+};
 type Answer = { status: number; body: Record<string, unknown> };
 /** Prepare what the call needs, then return the call itself (only the call is measured). */
 type AuditCase = (h: Ctx) => Promise<() => Promise<Answer>>;
@@ -270,6 +285,33 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await addPiece(h.pool, h.shop, 'TAG-9201');
     return () =>
       h.call('stockOut', { tagNos: ['TAG-9201'], reference: 'REF-1', invoiceNo: 'INV-2026-0901' }, { session: h.session });
+  },
+  async createSet(h) {
+    await h.pool.query(
+      `insert into set_types (shop_id, code, name, sort_order) values ($1, 'SET-T-001', 'Bridal', 1) on conflict (shop_id, code) do nothing`,
+      [h.shop.shopId],
+    );
+    return () => h.call('createSet', { name: 'Audit set', setTypeId: 'SET-T-001' }, { session: h.session });
+  },
+  async addPieceToSet(h) {
+    const set = await auditSet(h, []);
+    await addPiece(h.pool, h.shop, 'TAG-ST-A9211');
+    await h.pool.query(`update pieces set status = 'in_stock' where shop_id = $1 and tag_no = 'TAG-ST-A9211'`, [h.shop.shopId]);
+    return () => h.call('addPieceToSet', { setId: set, tagNo: 'TAG-ST-A9211' }, { session: h.session });
+  },
+  async removePieceFromSet(h) {
+    const set = await auditSet(h, ['TAG-ST-A9212']);
+    return () => h.call('removePieceFromSet', { setId: set, tagNo: 'TAG-ST-A9212' }, { session: h.session });
+  },
+  async swapSetPiece(h) {
+    const set = await auditSet(h, ['TAG-ST-A9213']);
+    await addPiece(h.pool, h.shop, 'TAG-ST-A9214');
+    await h.pool.query(`update pieces set status = 'in_stock' where shop_id = $1 and tag_no = 'TAG-ST-A9214'`, [h.shop.shopId]);
+    return () => h.call('swapSetPiece', { setId: set, removeTagNo: 'TAG-ST-A9213', addTagNo: 'TAG-ST-A9214' }, { session: h.session });
+  },
+  async sellSet(h) {
+    const set = await auditSet(h, ['TAG-ST-A9215', 'TAG-ST-A9216']);
+    return () => h.call('sellSet', { setId: set, reference: 'REF-1', invoiceNo: 'INV-2026-0902' }, { session: h.session });
   },
   async requestScrap(h) {
     await addPiece(h.pool, h.shop, 'TAG-9202');

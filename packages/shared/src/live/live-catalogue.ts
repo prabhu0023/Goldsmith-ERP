@@ -208,6 +208,16 @@ export const LIVE_CATALOGUE = {
     audience: () => ({ channels: [STAFF, OWNER] }),
     refreshesBadges: true,
   }),
+  // A piece set was made, changed or sold. The entity id is the set code and the version the set's.
+  // Piece changes (a piece added, removed, swapped or sold with its set) are told through it: its
+  // payload names the tags, and the web refetches the sets and every open piece read.
+  'set.changed': entry<NoParams>({
+    topic: 'set.changed',
+    name: 'Piece set changed',
+    entityType: 'piece_set',
+    audience: () => ({ channels: [STAFF, OWNER] }),
+    refreshesBadges: false,
+  }),
 } as const satisfies LiveCatalogue;
 
 export type LiveTopic = keyof typeof LIVE_CATALOGUE;
@@ -249,4 +259,5 @@ export const ENTITY_READ_PERMISSIONS = {
   user: ['listUsers'],
   notification: ['listMyNotifications'],
   setting: ['readSettings'],
+  piece_set: ['readSet'],
 } as const satisfies Record<LiveEntityType, readonly PermissionName[]>;

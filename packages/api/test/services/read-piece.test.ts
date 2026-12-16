@@ -59,6 +59,7 @@ describeDb('readPiece (EP-08, FU-013)', () => {
         soldBy: null,
         stockOut: null,
         scrapRequest: null,
+        set: null,
         photoFileIds: [],
         edits: [],
         history: [],

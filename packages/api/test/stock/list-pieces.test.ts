@@ -24,6 +24,7 @@ const CARD_KEYS = [
   'inStockAt',
   'soldAt',
   'photoFileId',
+  'set',
 ];
 const TOTALS = { canSell: 42, withQc: 5, soldOut: 9, billed: 23 };
 describeDb('listPieces (EP-22-S3, S4)', () => {
@@ -118,6 +119,7 @@ describeDb('listPieces (EP-22-S3, S4)', () => {
         inStockAt: '2026-11-20T05:00:00.000Z',
         soldAt: null,
         photoFileId: null,
+        set: null,
       });
       const times = cards.map((c) => c.inStockAt as string);
       expect(times).toEqual([...times].sort().reverse());

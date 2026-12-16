@@ -17,6 +17,7 @@ export const LIST_TABLES = {
   purities: { table: 'purities', prefix: REFERENCE_CODE_PREFIX.purities, noun: REFERENCE_NOUN.purities },
   inclusionTypes: { table: 'inclusion_types', prefix: REFERENCE_CODE_PREFIX.inclusionTypes, noun: REFERENCE_NOUN.inclusionTypes },
   specialties: { table: 'specialties', prefix: REFERENCE_CODE_PREFIX.specialties, noun: REFERENCE_NOUN.specialties },
+  setTypes: { table: 'set_types', prefix: REFERENCE_CODE_PREFIX.setTypes, noun: REFERENCE_NOUN.setTypes },
 } as const satisfies Record<ReferenceList, { table: string; prefix: string; noun: string }>;
 export interface ResolveOptions {
   /** The input field the code came in, named in the refusal. */

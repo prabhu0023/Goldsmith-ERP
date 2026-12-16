@@ -29,6 +29,8 @@ const KARIGAR_SCOPE: Record<ReferenceList, string | null> = {
   purities: 'e.id in (select purity_id from order_copies where shop_id = $1 and karigar_id = $2)',
   specialties: 'e.id in (select specialty_id from karigar_specialties where shop_id = $1 and karigar_id = $2)',
   inclusionTypes: null,
+  // A set type is on a set, which a karigar never sees.
+  setTypes: null,
 };
 const EXTRA_COLUMNS: Record<ReferenceList, string> = {
   categories: '',
@@ -36,6 +38,7 @@ const EXTRA_COLUMNS: Record<ReferenceList, string> = {
   purities: ', e.label, e.fineness',
   inclusionTypes: ', e.unit, e.kundan_only',
   specialties: '',
+  setTypes: '',
 };
 export const listReference: Handler<typeof contract.listReference> = async (tx, ctx, input) => {
   const { table } = LIST_TABLES[input.list];

@@ -26,6 +26,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import {
   AUDIT_ACTION_ENTITY,
   DEFAULT_PIECE_CATEGORIES,
+  DEFAULT_SET_TYPES,
   DEMO_BASE,
   type FileOwnerType,
   type FileRole,
@@ -67,6 +68,7 @@ export const SEEDED_TABLES = [
   'purities',
   'inclusion_types',
   'specialties',
+  'set_types',
   'karigars',
   'karigar_specialties',
   'staff_members',
@@ -141,6 +143,7 @@ const OWNER_COLUMNS: Record<FileOwnerType, string> = {
   order_copy: 'order_copy_id',
   job: 'job_id',
   lead: 'lead_id',
+  piece_set: 'piece_set_id',
 };
 
 interface SeedImage {
@@ -169,13 +172,14 @@ function splitSpecialties(text: string | null): string[] {
     .filter((n) => n !== '');
   return [...new Set(names)];
 }
-type ListTable = 'categories' | 'styles' | 'purities' | 'inclusion_types' | 'specialties';
+type ListTable = 'categories' | 'styles' | 'purities' | 'inclusion_types' | 'specialties' | 'set_types';
 const LIST_PREFIX: Record<ListTable, string> = {
   categories: REFERENCE_CODE_PREFIX.categories,
   styles: REFERENCE_CODE_PREFIX.styles,
   purities: REFERENCE_CODE_PREFIX.purities,
   inclusion_types: REFERENCE_CODE_PREFIX.inclusionTypes,
   specialties: REFERENCE_CODE_PREFIX.specialties,
+  set_types: REFERENCE_CODE_PREFIX.setTypes,
 };
 /** The match key of a list entry name: trimmed and lower-cased. */
 const nameKey = (name: string): string => name.trim().toLowerCase();
@@ -263,8 +267,9 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
       purities: new Map(),
       inclusion_types: new Map(),
       specialties: new Map(),
+      set_types: new Map(),
     };
-    const addedFromSeed: Record<ListTable, string[]> = { categories: [], styles: [], purities: [], inclusion_types: [], specialties: [] };
+    const addedFromSeed: Record<ListTable, string[]> = { categories: [], styles: [], purities: [], inclusion_types: [], specialties: [], set_types: [] };
     const addEntry = async (table: ListTable, name: string, extra: Record<string, unknown> = {}, fromSeed = false) => {
       const key = nameKey(name);
       const found = listEntries[table].get(key);
@@ -287,6 +292,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
     for (const p of PROTOTYPE_PURITIES) await addEntry('purities', p.label, { label: p.label, fineness: p.fineness });
     for (const name of PROTOTYPE_STYLES) await addEntry('styles', name);
     for (const name of PROTOTYPE_STYLES) await addEntry('specialties', name);
+    for (const name of DEFAULT_SET_TYPES) await addEntry('set_types', name);
     for (const it of PROTOTYPE_INCLUSION_TYPES) await addEntry('inclusion_types', it.name, { unit: it.unit, kundan_only: it.kundanOnly });
     for (const p of state.pieces) await entryFor('styles', p.style);
     const subTypeIds = new Map<string, string>();

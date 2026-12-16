@@ -163,6 +163,14 @@ const MANIFEST: Record<string, Row> = {
   readStockOut: row('stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts', 'stock/stock-out-reads.test.ts'),
   readStockOutToday: row('stock/stock-out-reads.test.ts', { na: ok }, { na: 'no business rule; a day with no sales answers 0 pieces and 0.0000 g (stock/stock-out-reads.test.ts)' }, 'stock/stock-out-reads.test.ts'),
   listSellers: row('stock/list-sellers.test.ts', MATRIX_VALIDATION, { na: 'no business rule; an empty shop answers an empty page (stock/list-sellers.test.ts)' }, 'stock/list-sellers.test.ts'),
+  // Piece sets
+  createSet: row('sets/sets.test.ts', 'sets/sets.test.ts', 'sets/sets.test.ts', 'sets/sets.test.ts'),
+  listSets: row('sets/sets.test.ts', 'sets/sets.test.ts', { na: 'no business rule; a shop with no sets answers an empty page, and a bad filter or cursor is a validation refusal (sets/sets.test.ts)' }, 'sets/sets.test.ts'),
+  readSet: row('sets/sets.test.ts', 'sets/sets.test.ts', 'sets/sets.test.ts', 'sets/sets.test.ts'),
+  addPieceToSet: row('sets/sets.test.ts', MATRIX_VALIDATION, 'sets/sets.test.ts', 'sets/sets.test.ts'),
+  removePieceFromSet: row('sets/sets.test.ts', MATRIX_VALIDATION, 'sets/sets.test.ts', 'sets/sets.test.ts'),
+  swapSetPiece: row('sets/sets.test.ts', MATRIX_VALIDATION, 'sets/sets.test.ts', 'sets/sets.test.ts'),
+  sellSet: row('sets/sell-set.test.ts', 'sets/sell-set.test.ts', 'sets/sell-set.test.ts', 'sets/sets.test.ts'),
   // Scrap requests (EP-27)
   requestScrap: row('scrap/request-scrap.test.ts', MATRIX_VALIDATION, 'scrap/request-scrap.test.ts', 'scrap/request-scrap.test.ts'),
   readScrapRequest: row('scrap/scrap-reads.test.ts', MATRIX_VALIDATION, 'scrap/scrap-reads.test.ts', 'scrap/scrap-reads.test.ts'),
