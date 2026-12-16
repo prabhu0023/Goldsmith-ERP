@@ -113,7 +113,8 @@ export async function applyRetention(
            (select tag_no from pieces where shop_id = a.shop_id and id = a.piece_id),
            (select code from order_copies where shop_id = a.shop_id and id = a.order_copy_id),
            (select code from karigar_jobs where shop_id = a.shop_id and id = a.job_id),
-           (select code from leads where shop_id = a.shop_id and id = a.lead_id)) as owner_code`,
+           (select code from leads where shop_id = a.shop_id and id = a.lead_id),
+           (select code from piece_sets where shop_id = a.shop_id and id = a.piece_set_id)) as owner_code`,
       [shop.shopId, file.id],
     );
     await tx.client.query('update stored_files set removed_at = $3 where shop_id = $1 and id = $2', [

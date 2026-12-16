@@ -31,6 +31,7 @@ export const OWNER_NOUNS: Record<FileOwnerType, string> = {
   order_copy: 'Order copy',
   job: 'Job',
   lead: 'Lead',
+  piece_set: 'Set',
 };
 
 export const isKarigar = (actor: Actor): boolean => actor.role === 'karigar';

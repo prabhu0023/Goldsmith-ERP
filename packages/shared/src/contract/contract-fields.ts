@@ -105,4 +105,5 @@ export const purityCode = codeOf('PUR');
 export const inclusionTypeCode = codeOf('INC');
 export const specialtyCode = codeOf('SPC');
 export const subTypeCode = codeOf('SUB');
+export const setTypeCode = codeOf('SET-T');
 export const designCode = codeOf('DS');

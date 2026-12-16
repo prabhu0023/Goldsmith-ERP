@@ -35,6 +35,7 @@ import { EditPropose } from './stock/EditPropose';
 import { ScrapDecision } from './stock/ScrapDecision';
 import { ShowroomStock } from './stock/ShowroomStock';
 import { StockOut } from './stock/StockOut';
+import { Sets } from './sets/Sets';
 import { PieceCategories } from './reference/PieceCategories';
 import { ScalesRules } from './settings/ScalesRules';
 import { SecurityLog } from './settings/SecurityLog';
@@ -69,6 +70,7 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'approval-new': ApprovalNew,
   'approval-memo': ApprovalMemo,
   'approval-print': ApprovalPrint,
+  sets: Sets,
   parcels: ParcelsList,
   'parcel-arrival': ParcelArrival,
   'parcel-tag': TagItem,

@@ -2,7 +2,7 @@
  * Files (EP-09). Bytes are uploaded with `POST /api/files?<uploadQuery>` (raw body, not JSON) and
  * read through signed links from `readFileLinks`; the operations below are served by the generic
  * operation router. Ids are human codes: files `FILE-2026-00001`, attachments `AT-2026-00001`,
- * owners by their own code (piece tag, order copy, job `MO-…`, lead `LD-…`).
+ * owners by their own code (piece tag, order copy, job `MO-…`, lead `LD-…`, piece set `SET-…`).
  */
 import { z } from 'zod';
 import { createdResult, okResult } from './contract-fields.js';
@@ -12,7 +12,7 @@ import { ERROR_CODES } from './error-codes.js';
 export const FILE_SIZES = ['thumbnail', 'display', 'original'] as const;
 export type FileSize = (typeof FILE_SIZES)[number];
 /** What a file can be attached to. */
-export const FILE_OWNER_TYPES = ['piece', 'order_copy', 'job', 'lead'] as const;
+export const FILE_OWNER_TYPES = ['piece', 'order_copy', 'job', 'lead', 'piece_set'] as const;
 export type FileOwnerType = (typeof FILE_OWNER_TYPES)[number];
 /** Why it is attached (allowed per owner: piece photo, order copy reference, job bench or reference, lead po or reference). */
 export const FILE_ROLES = ['photo', 'reference', 'po', 'bench'] as const;

@@ -136,6 +136,14 @@ export const OPERATION_RULES = {
   readStockOut: shopFloor,
   readStockOutToday: shopFloor,
   listKarigarPicker: shopFloor,
+  // Piece sets: staff and the owner make, read, change and sell them; the set types are an owner list.
+  createSet: shopFloor,
+  listSets: shopFloor,
+  readSet: shopFloor,
+  addPieceToSet: shopFloor,
+  removePieceFromSet: shopFloor,
+  swapSetPiece: shopFloor,
+  sellSet: shopFloor,
   requestScrap: shopFloor,
   // EP-27: the request is read by the owner or the person who asked (the handler checks which).
   readScrapRequest: shopFloor,

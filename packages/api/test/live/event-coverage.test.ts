@@ -45,6 +45,7 @@ const MANIFEST: Record<keyof typeof LIVE_CATALOGUE, Row> = {
   'problem.raised': row('problems/clear-live.test.ts'),
   'problem.cleared': row('problems/clear-live.test.ts'),
   'parcel.problem_cleared': row('problems/clear-live.test.ts'),
+  'set.changed': row('sets/set-live.test.ts'),
 };
 const TEST_FILE = /^[a-z0-9-]+\/[a-z0-9-]+\.test\.ts$/;
 const catalogueTopics = (): string[] => Object.keys(LIVE_CATALOGUE);

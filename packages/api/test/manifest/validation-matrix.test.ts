@@ -47,6 +47,7 @@ it('lists the operations with no required input, so a new required field joins t
     'listScales',
     'listSellers',
     'listSentWishes',
+    'listSets',
     'listSettingChanges',
     'listShareablePieces',
     'listSoldOutDesigns',

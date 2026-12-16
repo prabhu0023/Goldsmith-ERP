@@ -163,6 +163,12 @@ export const AUDIT_ACTIONS = [
   'access_review_done',
   // EP-23 exact-match gate.
   'parcel_stopped',
+  // Piece sets: a set made, its pieces changed, and the set sold as one stock-out.
+  'set_created',
+  'set_piece_added',
+  'set_piece_removed',
+  'set_piece_swapped',
+  'set_sold',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -308,6 +314,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   deletion_run_done: 'Deletion carried out',
   access_review_done: 'Access review done',
   parcel_stopped: 'Parcel stopped',
+  set_created: 'Set created',
+  set_piece_added: 'Piece added to set',
+  set_piece_removed: 'Piece removed from set',
+  set_piece_swapped: 'Piece swapped in set',
+  set_sold: 'Set sold',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -340,6 +351,7 @@ export const AUDIT_ENTITY_TYPES = [
   'access_review',
   'showcase',
   'approval',
+  'piece_set',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -479,6 +491,11 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   deletion_run_done: 'deletion_request',
   access_review_done: 'access_review',
   parcel_stopped: 'parcel',
+  set_created: 'piece_set',
+  set_piece_added: 'piece_set',
+  set_piece_removed: 'piece_set',
+  set_piece_swapped: 'piece_set',
+  set_sold: 'piece_set',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */

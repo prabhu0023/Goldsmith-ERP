@@ -33,7 +33,7 @@ const envelope = {
 };
 
 describe('live-event catalogue (EP-07-S11)', () => {
-  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26), the four EP-22 G26 events, parcel.problem_cleared (EP-24) and the two EP-27 scrap events and approval.moved', () => {
+  it('S11 AC1: exactly the 10 names and audiences of PRODUCTION-SCOPE §1 plus user.list_changed (EP-08), settings.changed (EP-13, G26), the four EP-22 G26 events, parcel.problem_cleared (EP-24) and the two EP-27 scrap events, approval.moved and set.changed', () => {
     const audiences = Object.values(LIVE_CATALOGUE).map((e) => [
       e.name,
       e.audience({
@@ -67,6 +67,7 @@ describe('live-event catalogue (EP-07-S11)', () => {
       ['Scrap requested', { channels: [STAFF, OWNER] }],
       ['Scrap request declined', { channels: [STAFF, OWNER] }],
       ['Jewellery moved on or off approval', { channels: [STAFF, OWNER] }],
+      ['Piece set changed', { channels: [STAFF, OWNER] }],
     ]);
     // Each entry is keyed by its own topic.
     for (const [topic, e] of Object.entries(LIVE_CATALOGUE)) expect(e.topic).toBe(topic);

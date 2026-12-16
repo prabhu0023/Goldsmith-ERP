@@ -26,6 +26,8 @@ interface CardRow {
   in_stock_at: Date | null;
   sold_at: Date | null;
   photo_file_id: string | null;
+  set_code: string | null;
+  set_name: string | null;
   page_sort: string;
 }
 /** Per chip: the states it shows, and the time it is ordered by (never null, for the cursor). */
@@ -52,7 +54,8 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
       params.push(scanned);
       scannedTag = ` or p.tag_no = $${params.length}::text`;
     }
-    where.push(`(upper(p.tag_no) like '%' || upper(${t}) or lower(p.huid) like '%' || lower(${t})
+    const tail = input.anywhere ? `'%'` : `''`;
+    where.push(`(upper(p.tag_no) like '%' || upper(${t}) || ${tail} or lower(p.huid) like '%' || lower(${t}) || ${tail}
                  or p.name ilike '%' || ${t} || '%' or p.collection ilike '%' || ${t} || '%'${scannedTag})`);
   }
   if (input.cursor !== undefined) {
@@ -69,8 +72,11 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
                 where a.shop_id = p.shop_id and a.piece_id = p.id and a.owner_type = 'piece' and a.role = 'photo'
                   and f.removed_at is null
                 order by a.position limit 1) as photo_file_id,
+              pset.code as set_code, pset.name as set_name,
               (${chip.sort})::text as page_sort
          from pieces p
+         left join piece_set_pieces psp on psp.shop_id = p.shop_id and psp.piece_id = p.id
+         left join piece_sets pset on pset.shop_id = psp.shop_id and pset.id = psp.set_id
         where ${where.join(' and ')}
         order by ${chip.sort} desc, p.id desc
         limit $${params.length}`,
@@ -117,6 +123,7 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
         inStockAt: r.in_stock_at?.toISOString() ?? null,
         soldAt: r.sold_at?.toISOString() ?? null,
         photoFileId: r.photo_file_id,
+        set: r.set_code === null || r.set_name === null ? null : { id: r.set_code, name: r.set_name },
       };
     }),
     nextCursor: rows.length > pageSize && last ? encodeCursor([last.page_sort, last.id]) : null,

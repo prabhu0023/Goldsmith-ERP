@@ -163,6 +163,15 @@ export const OPERATION_AUDIT_KINDS = {
   listStockOuts: null,
   readStockOut: null,
   readStockOutToday: null,
+  // Piece sets: a create, an add, a remove and a swap write one set entry each; a sale writes set_sold
+  // beside everything stockOut writes. Adding a piece already in the set writes none.
+  createSet: ['set_created'],
+  listSets: null,
+  readSet: null,
+  addPieceToSet: ['set_piece_added'],
+  removePieceFromSet: ['set_piece_removed'],
+  swapSetPiece: ['set_piece_swapped'],
+  sellSet: ['set_sold', 'stock_out', 'piece_state_changed', 'edit_voided', 'lead_sold_from_stock', 'approval_piece_sold', 'approval_closed'],
   readPoolBalance: null,
   listPoolEntries: null,
   createOpeningEntry: ['pool_opening_recorded'],

@@ -91,6 +91,7 @@ const OWNER_COLUMN: Record<FileOwnerType, string> = {
   order_copy: 'order_copy_id',
   job: 'job_id',
   lead: 'lead_id',
+  piece_set: 'piece_set_id',
 };
 
 export async function startFilesHarness(options: FilesHarnessOptions = {}): Promise<FilesHarness> {

@@ -24,6 +24,8 @@ const EP24 = ['Problem cleared on a parcel'];
 const EP27 = ['Scrap requested', 'Scrap request declined'];
 /** On approval: a piece moved on or off approval, to staff and the owner. */
 const ON_APPROVAL = ['Jewellery moved on or off approval'];
+/** Piece sets: a set was made, changed or sold; to staff and the owner. */
+const SETS = ['Piece set changed'];
 
 describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notification.changed (EP-11), settings.changed (EP-13) the four EP-22 events and the two EP-27 events', () => {
   let h: LiveHarness;
@@ -74,6 +76,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
     await h.emit('scrap.requested', { entityId: 'TAG-7701', entityVersion: 7 });
     await h.emit('scrap.declined', { entityId: 'TAG-7701', entityVersion: 8 });
     await h.emit('approval.moved', { entityId: 'TAG-7702', entityVersion: 2 });
+    await h.emit('set.changed', { entityId: 'SET-001', entityVersion: 3 });
     await h.emit('settings.changed', { entityId: 'leadSlaHours', entityVersion: 2 });
     await streams.mahesh.ended;
     await streams.rajesh.waitFor((m) => m.type === 'event' && m.event.name === 'Setting changed');
@@ -93,6 +96,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       ...EP24,
       ...EP27,
       ...ON_APPROVAL,
+      ...SETS,
       'Setting changed',
     ]);
     expect(got('deepak')).toEqual([
@@ -106,6 +110,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       ...EP24,
       ...EP27,
       ...ON_APPROVAL,
+      ...SETS,
       'Setting changed',
     ]);
     // EP-22-S7, S10: a billing reaches the owner too, never the seller.
@@ -121,6 +126,7 @@ describeDb('EP-07-S11 AC2 the 10 catalogue events plus user.list_changed, notifi
       ...EP24,
       ...EP27,
       ...ON_APPROVAL,
+      ...SETS,
       'Setting changed',
     ]);
     expect(got('lakshmi')).toEqual(['Karigar job status changed']);

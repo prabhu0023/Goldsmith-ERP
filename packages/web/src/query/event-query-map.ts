@@ -54,6 +54,8 @@ export const REAL_READS = [
   'listStockOuts',
   'readStockOut',
   'readStockOutToday',
+  'listSets',
+  'readSet',
   'listOpenProblems',
   'readProblemsOn',
   'readOwnerQueue',
@@ -98,6 +100,8 @@ const thePiece = (e: LiveEnvelope): QueryRef => ({ op: 'readPiece', input: { tag
 /** A scrap request or its decline (EP-27-S10): the piece, the stock reads, the scrap reads and the badges. */
 const scrapMove = (e: LiveEnvelope): QueryRef[] => [
   thePiece(e),
+  R.listSets,
+  R.readSet,
   R.listPieces,
   R.readStockTotals,
   R.listSoldOutDesigns,
@@ -117,6 +121,8 @@ export interface EventMe {
 export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => QueryRef[]> = {
   'piece.billed': (e) => [
     thePiece(e),
+    R.listSets,
+    R.readSet,
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
@@ -209,6 +215,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'notification.changed': () => [R.listMyNotifications],
   // Lead lateness depends on the lead timer (EP-13-S14 AC1); the wishes consent line on the auto-send switch (EP-33-S3).
   'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads, R.listWishesQueue, R.readTodayCards, R.readOwnerQueue, R.readAgeingAlert, R.readRailBadges],
+  // A set was made, changed or sold: the sets, and every open piece read, so a drawer names its set at once.
+  'set.changed': () => [R.listSets, R.readSet, R.readPiece],
   // EP-22 G26 events (Q2): a release adds pieces and can take a design off Sold out; a scrap, a
   // stop and a clear move a piece between the chips and change the pure gold on the floor.
   'parcel.released': () => [
@@ -232,6 +240,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   // closes the scrap request and puts the gold back in the pool (EP-27-S10).
   'piece.scrapped': (e) => [
     thePiece(e),
+    R.listSets,
+    R.readSet,
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
@@ -271,6 +281,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   ],
   'problem.raised': (e) => [
     thePiece(e),
+    R.listSets,
+    R.readSet,
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,
@@ -303,6 +315,8 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   ],
   'problem.cleared': (e) => [
     thePiece(e),
+    R.listSets,
+    R.readSet,
     R.listPieces,
     R.readStockTotals,
     R.listSoldOutDesigns,

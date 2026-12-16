@@ -106,6 +106,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
       purities: 4,
       inclusion_types: 12,
       specialties: 7,
+      set_types: 4,
       staff_members: 3,
       users: 6,
       seller_sales_counts: 3,
