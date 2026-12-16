@@ -41,7 +41,6 @@ export const REAL_READS = [
   'readKarigarRecentGaps',
   'listPieces',
   'readStockTotals',
-  'listSoldOutDesigns',
   'listWishesQueue',
   'listLeads',
   'readLead',
@@ -104,7 +103,6 @@ const scrapMove = (e: LiveEnvelope): QueryRef[] => [
   R.readSet,
   R.listPieces,
   R.readStockTotals,
-  R.listSoldOutDesigns,
   R.readOwnerQueue,
   R.readScrapRequest,
   R.listPendingScrapRequests,
@@ -125,7 +123,6 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readSet,
     R.listPieces,
     R.readStockTotals,
-    R.listSoldOutDesigns,
     R.readTodayCards,
     R.readShowcaseFigures,
     R.listStockOuts,
@@ -217,12 +214,11 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
   'settings.changed': () => [R.readSettings, R.listSettingChanges, R.listLeads, R.listWishesQueue, R.readTodayCards, R.readOwnerQueue, R.readAgeingAlert, R.readRailBadges],
   // A set was made, changed or sold: the sets, and every open piece read, so a drawer names its set at once.
   'set.changed': () => [R.listSets, R.readSet, R.readPiece],
-  // EP-22 G26 events (Q2): a release adds pieces and can take a design off Sold out; a scrap, a
+  // EP-22 G26 events (Q2): a release adds pieces; a scrap, a
   // stop and a clear move a piece between the chips and change the pure gold on the floor.
   'parcel.released': () => [
     R.listPieces,
     R.readStockTotals,
-    R.listSoldOutDesigns,
     R.listParcels,
     R.readParcel,
     R.readTodayCards,
@@ -244,7 +240,6 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readSet,
     R.listPieces,
     R.readStockTotals,
-    R.listSoldOutDesigns,
     R.readOwnerQueue,
     R.readGoldLocations,
     R.readAgeingAlert,
@@ -285,7 +280,6 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readSet,
     R.listPieces,
     R.readStockTotals,
-    R.listSoldOutDesigns,
     R.readProblemsOn,
     R.listOpenProblems,
     R.readOwnerQueue,
@@ -319,7 +313,6 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readSet,
     R.listPieces,
     R.readStockTotals,
-    R.listSoldOutDesigns,
     R.readProblemsOn,
     R.listOpenProblems,
     R.readOwnerQueue,

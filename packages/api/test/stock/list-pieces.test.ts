@@ -1,12 +1,11 @@
 /**
  * List Pieces (EP-22-S3, S4): the stock list under one chip with every chip's count from the
  * server, newest first, cursor paging, and search by tag, HUID, name or collection. The shop holds
- * 42 pieces in stock, 5 With QC (2 draft, 2 with the owner, 1 stopped), 23 billed (9 of them the
- * only piece of a sold-out design) and 1 scrapped.
+ * 42 pieces in stock, 5 With QC (2 draft, 2 with the owner, 1 stopped), 23 billed and 1 scrapped.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeDb } from '../db/db-test-helpers.js';
-import { addDesign, type DesignHarness, startDesignHarness } from '../designs/design-test-helpers.js';
+import { type DesignHarness, startDesignHarness } from '../designs/design-test-helpers.js';
 import { addStockPiece } from './stock-test-helpers.js';
 type Card = Record<string, unknown> & { tagNo: string; status: string; inStockAt: string | null; name: string; collection: string | null };
 const CARD_KEYS = [
@@ -26,7 +25,7 @@ const CARD_KEYS = [
   'photoFileId',
   'set',
 ];
-const TOTALS = { canSell: 42, withQc: 5, soldOut: 9, billed: 23 };
+const TOTALS = { canSell: 42, withQc: 5, billed: 23 };
 describeDb('listPieces (EP-22-S3, S4)', () => {
   let h: DesignHarness;
   beforeAll(async () => {
@@ -60,20 +59,15 @@ describeDb('listPieces (EP-22-S3, S4)', () => {
       await add({ tagNo, status, taggedAt: new Date('2026-11-15T05:00:00Z'), inStockAt: status === 'stopped' ? new Date('2026-11-02T05:00:00Z') : null });
     }
     for (let n = 1; n <= 23; n += 1) {
-      const designId = n <= 9 ? await addDesign(h, { code: `DS-0${10 + n}`, name: `Sold design ${n}` }) : null;
       await add({
         tagNo: `TAG-6${String(100 + n)}`,
         name: n === 1 ? 'Bridal Necklace' : `Billed piece ${n}`,
         status: 'billed',
         inStockAt: new Date('2026-10-01T05:00:00Z'),
         soldAt: new Date(Date.parse('2026-11-10T05:00:00Z') + n * 60_000),
-        designId,
       });
     }
     await add({ tagNo: 'TAG-6200', status: 'scrapped' });
-    // A design with a piece in stock is not sold out.
-    const inStock = await addDesign(h, { code: 'DS-050', name: 'Antique Jhumka' });
-    await h.pool.query('update pieces set design_id = $2 where shop_id = $1 and tag_no = $3', [h.shop.shopId, inStock, 'TAG-7001']);
   });
   afterAll(async () => {
     await h?.close();

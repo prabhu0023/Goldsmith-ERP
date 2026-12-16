@@ -9,7 +9,7 @@ import { ApprovalNew } from './ApprovalNew';
 import { memoStrip } from './approval-queries';
 const card = { tagNo: 'TAG-8841', name: 'Antique Kundan Choker', purity: '22K', style: null, collection: null, huid: null, status: 'in_stock', version: 1, grossG: '48.6500', stoneG: '7.0600', pureGoldG: '41.5900', inStockAt: null, soldAt: null, photoFileId: null };
 const stockDef = defineQuery({ op: 'listPieces', input: stockListInput('can_sell', '') });
-const stockAnswer = { ok: true, items: [card], nextCursor: null, pageSize: 24, counts: { canSell: 1, withQc: 0, soldOut: 0, billed: 0 } };
+const stockAnswer = { ok: true, items: [card], nextCursor: null, pageSize: 24, counts: { canSell: 1, withQc: 0, billed: 0 } };
 const LEAD = { ok: true, lead: { id: 'LD-2026-208', title: 'Bridal set for Meera', customerId: CUSTOMER.id, customerName: CUSTOMER.name } };
 describe('send jewellery on approval', () => {
   it('shows the three numbered sections, the totals strip and both save buttons, with no way to add a customer', async () => {

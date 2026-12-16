@@ -57,14 +57,13 @@ describe('event to query map (S8 AC2)', () => {
     for (const topic of topics) for (const op of opsOf(topic)) expect(known.has(op)).toBe(true);
   });
 
-  it('S8 AC3: piece billed refetches the piece, stock lists, stock totals, sold-out designs, Today, sale lists, suggestions, the edit reads and the badges', () => {
+  it('S8 AC3: piece billed refetches the piece, stock lists, stock totals, Today, sale lists, suggestions, the edit reads and the badges', () => {
     expect(opsOf('piece.billed')).toEqual([
       'readPiece',
       'listSets',
       'readSet',
       'listPieces',
       'readStockTotals',
-      'listSoldOutDesigns',
       'readTodayCards',
       'readShowcaseFigures',
       'listStockOuts',
@@ -97,11 +96,11 @@ describe('event to query map (S8 AC2)', () => {
       expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listSets', 'readSet']));
     }
   });
-  it('EP-22-S7, S8, S9, S10: the stock reads are real and every stock event refetches the list, the totals and the sold-out designs', () => {
-    for (const op of ['listPieces', 'readStockTotals', 'listSoldOutDesigns'] as const) expect(REAL_READS).toContain(op);
+  it('EP-22-S7, S8, S9, S10: the stock reads are real and every stock event refetches the list and the totals', () => {
+    for (const op of ['listPieces', 'readStockTotals'] as const) expect(REAL_READS).toContain(op);
     expect(PLANNED_READS as readonly string[]).not.toContain('listInStockPieces');
     for (const topic of ['piece.billed', 'parcel.released', 'piece.scrapped', 'problem.raised', 'problem.cleared'] as const) {
-      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listPieces', 'readStockTotals', 'listSoldOutDesigns', 'readRailBadges']));
+      expect(opsOf(topic), topic).toEqual(expect.arrayContaining(['listPieces', 'readStockTotals', 'readRailBadges']));
     }
     for (const topic of ['piece.scrapped', 'problem.raised', 'problem.cleared'] as const) {
       expect(queriesForEvent(envelope(topic), me)[0], topic).toEqual({ op: 'readPiece', input: { tagNo: 'TAG-8841' } });
@@ -161,7 +160,6 @@ describe('event to query map (S8 AC2)', () => {
         expect.arrayContaining([
           'listPieces',
           'readStockTotals',
-          'listSoldOutDesigns',
           'readOwnerQueue',
           'readScrapRequest',
           'listPendingScrapRequests',

@@ -243,7 +243,7 @@ Data: baseline pieces.
 | Step | Action | Expected |
 | --- | --- | --- |
 | 1 | Open Stock | Totals: 42 in stock, pure gold `1847.2000` g |
-| 2 | Lists: **Can sell** 42, **With QC** 27, **Billed** 23 | Each count matches the totals above. "Sold out" shows the designs that have run out ("No design is sold out." on the baseline) |
+| 2 | Lists: **Can sell** 42, **With QC** 27, **Billed** 23 | Each count matches the totals above. |
 | 3 | Search `TAG-7702` | One piece |
 | 4 | Search `TS4F5T` (HUID) | The same piece |
 | 5 | Search `haram` | Five pieces (TAG-8728, 8743, 8707, 7704, 7702) |

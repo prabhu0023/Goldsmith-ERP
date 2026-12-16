@@ -7746,7 +7746,7 @@ Role note: stories where the server stores, checks, locks or pushes on its own u
 ## EP-22-S9: Staff can see sold-out designs with a reorder pointer (G3)
 
 - **Story ID:** EP-22-S9
-- **Status:** Not started
+- **Status:** Removed. The user decided the Sold out list on `stock` would only duplicate the Billed list, so the chip, `listSoldOutDesigns` and the `soldOut` count of `listPieces` were taken out. The criteria below record what was built. A design's `soldOut` fact (EP-15-S11) and Read Reorder draft (EP-19-S13) stay.
 - **Title:** Staff can see sold-out designs with a reorder pointer (G3)
 - **As a:** Staff
 - **I want:** the "Sold out" chip on `stock` to list designs with no piece in stock, each card showing the design name, last tag, purity and style, "Asked for N times since <month>" and "Order another from <karigar>"

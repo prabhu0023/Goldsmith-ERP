@@ -91,9 +91,36 @@ export const pieceCard = z.object({
   /** The set the piece is in, so a picker can say so; null or absent when it is in none. */
   set: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 });
-/** The chips on the stock screen; "Sold out" lists designs (listSoldOutDesigns). */
+/** The chips on the stock screen. */
 export const STOCK_FILTERS = ['can_sell', 'with_qc', 'billed'] as const;
 export type StockFilter = (typeof STOCK_FILTERS)[number];
+/** Pure gold weight bands of the stock filter, in grams: the lower bound is included, the upper one is not. */
+export const WEIGHT_BANDS = [
+  { id: 'under_5', label: 'Under 5 g', minG: 0, maxG: 5 },
+  { id: '5_10', label: '5 to 10 g', minG: 5, maxG: 10 },
+  { id: '10_25', label: '10 to 25 g', minG: 10, maxG: 25 },
+  { id: '25_50', label: '25 to 50 g', minG: 25, maxG: 50 },
+  { id: '50_100', label: '50 to 100 g', minG: 50, maxG: 100 },
+  { id: '100_200', label: '100 to 200 g', minG: 100, maxG: 200 },
+  { id: '200_300', label: '200 to 300 g', minG: 200, maxG: 300 },
+  { id: '300_400', label: '300 to 400 g', minG: 300, maxG: 400 },
+  { id: 'over_400', label: '400 g and over', minG: 400, maxG: null },
+] as const;
+export type WeightBand = (typeof WEIGHT_BANDS)[number]['id'];
+/** How recent a piece's list time must be ("Added within"), in days. */
+export const ADDED_WITHIN = [
+  { id: '7d', label: 'Last 7 days', days: 7 },
+  { id: '30d', label: 'Last 30 days', days: 30 },
+  { id: '90d', label: 'Last 90 days', days: 90 },
+] as const;
+export type AddedWithin = (typeof ADDED_WITHIN)[number]['id'];
+/** The HUID filter: pieces that have one, or have none. */
+export const HUID_FILTERS = [
+  { id: 'with', label: 'Has HUID' },
+  { id: 'without', label: 'No HUID' },
+] as const;
+export type HuidFilter = (typeof HUID_FILTERS)[number]['id'];
+const ids = <T extends readonly { id: string }[]>(list: T) => list.map((x) => x.id) as [T[number]['id'], ...T[number]['id'][]];
 export const pieceOperations = {
   readPiece: defineOperation({
     name: 'readPiece',
@@ -104,7 +131,9 @@ export const pieceOperations = {
   }),
   /**
    * Pieces under one chip, newest first, with every chip's count for the whole shop. `q` matches
-   * the tag or HUID by its end (ignoring case), or part of the name or collection.
+   * the tag or HUID by its end (ignoring case), or part of the name or collection. `category`,
+   * `purity`, `collection`, `weight`, `within` and `huid` narrow the list further (all must hold);
+   * `counts` and `facets` (the distinct values the three text filters can offer) ignore them and `q`.
    */
   listPieces: defineOperation({
     name: 'listPieces',
@@ -115,12 +144,28 @@ export const pieceOperations = {
       q: z.string().trim().max(60).optional(),
       /** Match the tag or HUID anywhere in it, not only by its end: for a picker that suggests while the person types. */
       anywhere: z.boolean().optional(),
+      /** The category name (or the piece's kind when it has no category), matched exactly. */
+      category: z.string().trim().min(1).max(80).optional(),
+      /** The purity text the card shows ("22K"), matched exactly. */
+      purity: z.string().trim().min(1).max(80).optional(),
+      /** The collection name, matched exactly (`q` still matches part of it). */
+      collection: z.string().trim().min(1).max(80).optional(),
+      /** A pure gold weight band (gross minus stones). */
+      weight: z.enum(ids(WEIGHT_BANDS)).optional(),
+      /** Only pieces whose list time (in stock, tagged or sold, by chip) is within this many days. */
+      within: z.enum(ids(ADDED_WITHIN)).optional(),
+      /** Only pieces with, or without, a HUID. */
+      huid: z.enum(ids(HUID_FILTERS)).optional(),
     }),
     result: pageResult(pieceCard).extend({
+      facets: z.object({
+        categories: z.array(z.string()),
+        purities: z.array(z.string()),
+        collections: z.array(z.string()),
+      }),
       counts: z.object({
         canSell: z.number().int(),
         withQc: z.number().int(),
-        soldOut: z.number().int(),
         billed: z.number().int(),
       }),
     }),
