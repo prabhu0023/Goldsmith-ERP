@@ -17,7 +17,7 @@ test('lead-create, link two pieces from stock, sell them, and the lead is conver
   await page.getByLabel('How many').fill('2');
   await page.getByLabel(/^About, each/).fill('45.0000');
   await page.getByRole('button', { name: 'Create the lead' }).click();
-  await page.getByRole('tab', { name: /^All/ }).click();
+  await page.getByLabel('Show').selectOption('all');
   await page.getByRole('listitem').filter({ hasText: 'Polki Kada' }).filter({ hasText: 'Meera Iyer' }).getByRole('button', { name: 'Open' }).click();
   await page.getByRole('button', { name: 'Convert this lead' }).click();
   await page.getByRole('button', { name: /^Link TAG-\d+ to this line/ }).click();

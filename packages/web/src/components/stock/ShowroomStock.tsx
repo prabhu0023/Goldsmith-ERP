@@ -1,43 +1,39 @@
 import { Plus, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '../../query/use-query';
 import { pagedBoundaryQuery, usePagedQuery } from '../../query/use-paged-query';
 import { defineQuery } from '../../query/query-client';
 import { useNavigation } from '../../shell/navigation';
 import { useMetalPoolEnabled } from '../../shell/pricing';
 import { useSession } from '../../shell/session-context';
-import { Button, Card, Input, PageHeader, QueryBoundary, ReadError, StatusChip, cn } from '../ui';
+import { Button, Card, Input, PageHeader, QueryBoundary, ReadError, Select, StatusChip } from '../ui';
 import { MetalPool } from './MetalPool';
 import { PieceDrawer } from './PieceDrawer';
 import { PrintTagButton } from './print/PrintTagButton';
+import { FilterToggle, StockFilterPanel } from './StockFilterBar';
 import {
-  askedLine,
+  activeFilterCount,
   linksById,
-  orderAnotherLabel,
   photoLinksQuery,
-  SOLD_OUT_PAGE_SIZE,
   stateWord,
   stockListInput,
   stockTotalsQuery,
   tagLine,
   totalsLine,
   LINKS_PER_CALL,
+  NO_FILTERS,
   type PieceCard,
-  type SoldOutCard,
-  type StockChip,
   type StockCounts,
+  type StockFilters,
 } from './stock-queries';
 import type { StockFilter } from '@goldsmith/shared';
 /** Requests go out only after the typing stops this long (EP-22-S4 AC4). */
 export const SEARCH_DEBOUNCE_MS = 300;
-const CHIPS: { id: StockChip; label: string; count: (c: StockCounts) => number }[] = [
+const CHIPS: { id: StockFilter; label: string; count: (c: StockCounts) => number }[] = [
   { id: 'can_sell', label: 'Can sell', count: (c) => c.canSell },
   { id: 'with_qc', label: 'With QC', count: (c) => c.withQc },
-  { id: 'sold_out', label: 'Sold out', count: (c) => c.soldOut },
   { id: 'billed', label: 'Billed', count: (c) => c.billed },
 ];
-/** Where "Order another" goes: the wired order copy for the design, no weight filled in (EP-19-S13). */
-export const reorderRoute = (designId: string): ['order-copy', { designId: string }] => ['order-copy', { designId }];
 /** The ticked cards of the stock list: the set of tag numbers, in the order they were ticked, and the toggle for one card. */
 export interface PieceSelection {
   picked: ReadonlySet<string>;
@@ -54,17 +50,22 @@ function useDebounced<T>(value: T, ms: number): T {
   }, [value, ms]);
   return settled;
 }
+/** `value` while it is defined, else the last defined one: a changed filter is a new query with no data until it answers, and the dropdown options and counts should not blank meanwhile. */
+function useLastDefined<T>(value: T | undefined): T | undefined {
+  const last = useRef<T | undefined>(undefined);
+  if (value !== undefined) last.current = value;
+  return last.current;
+}
 /**
- * Showroom stock (EP-22-S3 to S10), read from the server: the header totals, the four chips with
- * the shop's counts, the newest pieces first page by page, search, the sold-out designs and the
+ * Showroom stock (EP-22-S3 to S10), read from the server: the header totals, the three chips with
+ * the shop's counts, the newest pieces first page by page, search, a Filters panel with five dropdowns (category,
+ * purity, weight, added within, HUID; the server applies them) and a removable tag for each one set, and the
  * piece drawer. Live events refetch these reads through the event map (EP-22-S7).
  */
 export function ShowroomStock() {
   const { route, go } = useNavigation();
   const { role } = useSession();
-  // The last piece chip stays read while Sold out is shown, so the counts stay live there too.
-  const [pieceChip, setPieceChip] = useState<StockFilter>('can_sell');
-  const [chip, setChip] = useState<StockChip>('can_sell');
+  const [chip, setChip] = useState<StockFilter>('can_sell');
   const [text, setText] = useState('');
   const term = useDebounced(text.trim(), SEARCH_DEBOUNCE_MS);
   const [selected, setSelected] = useState<string | null>(route.params?.pieceId ?? null);
@@ -78,15 +79,16 @@ export function ShowroomStock() {
       return next;
     });
   const metalPool = useMetalPoolEnabled();
-  const input = stockListInput(pieceChip, term);
+  const [filters, setFilters] = useState<StockFilters>(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = activeFilterCount(filters);
+  const input = stockListInput(chip, term, filters);
   // The first page's answer, for the counts (the same cache entry as the list's first page).
   const first = useQuery(defineQuery({ op: 'listPieces', input }));
-  const counts = first.data?.counts;
+  // Kept from the last answer while a changed filter or search loads, so the open panel's options and the Stock list counts do not vanish.
+  const counts = useLastDefined(first.data?.counts);
+  const facets = useLastDefined(first.data?.facets);
   const totals = useQuery(stockTotalsQuery);
-  const choose = (id: StockChip) => {
-    setChip(id);
-    if (id !== 'sold_out') setPieceChip(id);
-  };
   return (
     <div>
       <PageHeader
@@ -116,40 +118,41 @@ export function ShowroomStock() {
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        {chip !== 'sold_out' && (
-          <div className="relative min-w-[16rem] flex-1">
-            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-4" aria-hidden />
-            <Input
-              aria-label="Search tag, HUID, name or collection"
-              placeholder="Search tag, HUID, name or collection"
-              className="pl-10"
-              maxLength={60}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </div>
-        )}
-        <div role="tablist" aria-label="Stock lists" className="flex flex-wrap gap-2">
-          {CHIPS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              aria-selected={chip === c.id}
-              onClick={() => choose(c.id)}
-              className={cn(
-                'min-h-11 rounded-full border px-4 text-sm font-semibold',
-                chip === c.id ? 'border-gold bg-gold-soft text-gold-ink' : 'border-line-2 bg-surface text-ink-2 hover:bg-paper',
-              )}
-            >
-              {c.label}
-              {counts && <> · {c.count(counts)}</>}
-            </button>
-          ))}
+        <div className="relative min-w-[16rem] flex-1">
+          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-4" aria-hidden />
+          <Input
+            aria-label="Search tag, HUID, name or collection"
+            placeholder="Search tag, HUID, name or collection"
+            className="pl-10"
+            maxLength={60}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
         </div>
+        <Select
+          aria-label="Stock list"
+          className="w-auto min-w-[12rem]"
+          value={chip}
+          onChange={(e) => setChip(e.target.value as StockFilter)}
+        >
+          {CHIPS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {counts ? `${c.label} · ${c.count(counts)}` : c.label}
+            </option>
+          ))}
+        </Select>
+        <FilterToggle count={filterCount} open={filtersOpen} onToggle={() => setFiltersOpen(!filtersOpen)} />
         <span className="text-sm text-ink-3">Newest first</span>
       </div>
-      {chip !== 'sold_out' && picked.size > 0 && (
+      <StockFilterPanel
+        filters={filters}
+        facets={facets}
+        open={filtersOpen}
+        onChange={setFilters}
+        onClear={() => setFilters(NO_FILTERS)}
+        onClose={() => setFiltersOpen(false)}
+      />
+      {picked.size > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <span className="text-sm font-semibold text-ink-2">{selectedLine(picked.size)}</span>
           <PrintTagButton tagNos={[...picked]} label="Print Selected Tags" />
@@ -158,24 +161,26 @@ export function ShowroomStock() {
           </Button>
         </div>
       )}
-      {chip === 'sold_out' ? (
-        <SoldOutList onOrder={(designId) => go(...reorderRoute(designId))} />
-      ) : (
-        <PieceList input={input} term={term} onOpen={setSelected} selection={role === 'karigar' ? undefined : { picked, onToggle: toggle }} />
-      )}
+      <PieceList input={input} term={term} filtered={filterCount > 0} onOpen={setSelected} selection={role === 'karigar' ? undefined : { picked, onToggle: toggle }} />
       {selected && <PieceDrawer tagNo={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
-/** One chip's pieces, newest first, page by page. A changed chip or term is a new input, so a new chain of pages. */
+/** The empty list's sentence: the search term first, then the filters, else the plain one. */
+export const emptyLine = (term: string, filtered: boolean): string =>
+  term ? `No piece matches "${term}".` : filtered ? 'No piece matches these filters.' : 'Nothing in this list.';
+/** One chip's pieces, newest first, page by page. A changed chip, term or filter is a new input, so a new chain of pages. */
 export function PieceList({
   input,
   term,
+  filtered = false,
   onOpen,
   selection,
 }: {
   input: ReturnType<typeof stockListInput>;
   term: string;
+  /** True when a filter dropdown is set, so an empty list says the filters match nothing. */
+  filtered?: boolean;
   onOpen: (tagNo: string) => void;
   selection?: PieceSelection;
 }) {
@@ -185,7 +190,7 @@ export function PieceList({
       <QueryBoundary label="showroom stock" query={pagedBoundaryQuery(list)}>
         {list.items.length === 0 ? (
           <Card>
-            <p className="text-[15px] text-ink-2">{term ? `No piece matches "${term}".` : 'Nothing in this list.'}</p>
+            <p className="text-[15px] text-ink-2">{emptyLine(term, filtered)}</p>
           </Card>
         ) : (
           <PieceCards items={list.items} onOpen={onOpen} selection={selection} />
@@ -273,52 +278,5 @@ function StockCard({ piece: p, photoUrl, onOpen }: { piece: PieceCard; photoUrl:
         </div>
       </div>
     </button>
-  );
-}
-/** The Sold out chip (EP-22-S9): designs with none in stock, each with its reorder button. */
-export function SoldOutList({ onOrder }: { onOrder: (designId: string) => void }) {
-  const list = usePagedQuery({ op: 'listSoldOutDesigns', input: { pageSize: SOLD_OUT_PAGE_SIZE } });
-  return (
-    <>
-      <QueryBoundary label="sold-out designs" query={pagedBoundaryQuery(list)}>
-        {list.items.length === 0 ? (
-          <Card>
-            <p className="text-[15px] text-ink-2">No design is sold out.</p>
-          </Card>
-        ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {list.items.map((d) => (
-              <li key={d.designId}>
-                <SoldOutDesignCard design={d} onOrder={() => onOrder(d.designId)} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </QueryBoundary>
-      {list.loadMoreError && (
-        <div className="mt-3">
-          <ReadError label="sold-out designs" message={list.loadMoreError.message} code={list.loadMoreError.code} onRetry={list.loadMore} />
-        </div>
-      )}
-      {list.hasMore && !list.loadingMore && !list.loadMoreError && (
-        <div className="mt-5 text-center">
-          <Button onClick={list.loadMore}>Show more</Button>
-        </div>
-      )}
-    </>
-  );
-}
-function SoldOutDesignCard({ design: d, onOrder }: { design: SoldOutCard; onOrder: () => void }) {
-  const asked = askedLine(d.askedCount, d.firstAskedAt);
-  return (
-    <Card className="flex h-full flex-col gap-2">
-      <StatusChip tone="closed" label="Sold out" className="self-start" />
-      <h2 className="truncate text-[15px] font-semibold text-ink">{d.name}</h2>
-      <p className="truncate font-mono text-sm text-ink-3">{tagLine(d.lastTagNo, d.purity, d.style)}</p>
-      {asked && <p className="text-sm text-ink-2">{asked}</p>}
-      <div className="mt-auto pt-2">
-        <Button onClick={onOrder}>{orderAnotherLabel(d.reorderFrom)}</Button>
-      </div>
-    </Card>
   );
 }

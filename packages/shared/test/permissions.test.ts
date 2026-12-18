@@ -164,7 +164,7 @@ describe('permission list (EP-05-S1)', () => {
   });
   it('EP-15: everyone reads the lists, the shop floor reserves tags, checks HUIDs and keeps designs, the owner alone changes one', () => {
     for (const role of ROLE_IDS) expect(roleMay(role, 'listReference'), role).toBe(true);
-    for (const op of ['reserveTagNumber', 'checkHuid', 'createDesign', 'setPieceDesign', 'readDesign', 'listDesigns', 'countSoldOutDesigns', 'listSoldOutDesigns']) {
+    for (const op of ['reserveTagNumber', 'checkHuid', 'createDesign', 'setPieceDesign', 'readDesign', 'listDesigns', 'countSoldOutDesigns']) {
       expect(roleMay('owner', op), op).toBe(true);
       expect(roleMay('staff', op), op).toBe(true);
       expect(roleMay('karigar', op), op).toBe(false);

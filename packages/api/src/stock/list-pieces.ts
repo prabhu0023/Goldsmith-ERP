@@ -1,13 +1,24 @@
 /**
  * List Pieces (EP-22-S3, S4): the stock screen's pieces under one chip, newest first, with every
  * chip's count for the whole shop. "Can sell" is `in_stock` by `inStockAt`; "With QC" is
- * WITH_QC_STATES by when the piece was tagged; "Billed" by sale time; "Sold out" counts designs
- * (EP-15-S11, listed by listSoldOutDesigns). The search term is always a parameter: the tag or
+ * WITH_QC_STATES by when the piece was tagged; "Billed" by sale time. The search term is always a parameter: the tag or
  * HUID matches by its end ignoring case ("8841" finds TAG-8841), the name or collection by part.
- * Counts ignore the search. Keyset paging on (sort time desc, id desc). No value field.
+ * Optional filters narrow the list by AND: category, purity, collection (exact), pure gold weight
+ * band, how recently the chip's sort time falls, and HUID or none. Counts and facets (the distinct
+ * categories, purities and collections the dropdowns offer) ignore the search and the filters.
+ * Keyset paging on (sort time desc, id desc). No value field.
  */
-import { type contract, normaliseTagNumber, scannedTagNumber, type StockFilter, unitsToGrams, WITH_QC_STATES } from '@goldsmith/shared';
-import { SOLD_OUT_SQL } from '../designs/design-store.js';
+import {
+  ADDED_WITHIN,
+  type contract,
+  normaliseTagNumber,
+  scannedTagNumber,
+  STORED_UNITS_PER_G,
+  type StockFilter,
+  unitsToGrams,
+  WEIGHT_BANDS,
+  WITH_QC_STATES,
+} from '@goldsmith/shared';
 import { clampPageSize, decodeCursor, encodeCursor, INVALID_CURSOR_MESSAGE } from '../pipeline/paging.js';
 import { ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
@@ -36,6 +47,8 @@ const CHIPS: Record<StockFilter, { states: readonly string[]; sort: string }> = 
   with_qc: { states: WITH_QC_STATES, sort: `coalesce(p.tagged_at, p.in_stock_at, '1970-01-01Z')` },
   billed: { states: ['billed'], sort: `coalesce(p.sold_at, '1970-01-01Z')` },
 };
+/** The category the card groups by: its name, or the piece's own kind when it has no category row. */
+const CATEGORY = 'coalesce(c.name, p.kind)';
 /** The term for a LIKE pattern, with its wildcards taken literally. */
 const likeEscape = (term: string) => term.replace(/[\\%_]/g, (c) => `\\${c}`);
 export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, input) => {
@@ -58,6 +71,34 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
     where.push(`(upper(p.tag_no) like '%' || upper(${t}) || ${tail} or lower(p.huid) like '%' || lower(${t}) || ${tail}
                  or p.name ilike '%' || ${t} || '%' or p.collection ilike '%' || ${t} || '%'${scannedTag})`);
   }
+  if (input.category !== undefined) {
+    params.push(input.category);
+    where.push(`${CATEGORY} = $${params.length}::text`);
+  }
+  if (input.purity !== undefined) {
+    params.push(input.purity);
+    where.push(`p.purity = $${params.length}::text`);
+  }
+  if (input.collection !== undefined) {
+    params.push(input.collection);
+    where.push(`p.collection = $${params.length}::text`);
+  }
+  const band = WEIGHT_BANDS.find((b) => b.id === input.weight);
+  if (band) {
+    params.push(band.minG * STORED_UNITS_PER_G);
+    where.push(`(p.gross_units - p.stone_units) >= $${params.length}::bigint`);
+    if (band.maxG !== null) {
+      params.push(band.maxG * STORED_UNITS_PER_G);
+      where.push(`(p.gross_units - p.stone_units) < $${params.length}::bigint`);
+    }
+  }
+  const within = ADDED_WITHIN.find((w) => w.id === input.within);
+  if (within) {
+    params.push(new Date(ctx.at.getTime() - within.days * 86_400_000));
+    where.push(`${chip.sort} >= $${params.length}::timestamptz`);
+  }
+  if (input.huid === 'with') where.push('p.huid is not null');
+  if (input.huid === 'without') where.push('p.huid is null');
   if (input.cursor !== undefined) {
     const [sortText, id] = decodeCursor(input.cursor);
     params.push(sortText, id);
@@ -77,6 +118,7 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
          from pieces p
          left join piece_set_pieces psp on psp.shop_id = p.shop_id and psp.piece_id = p.id
          left join piece_sets pset on pset.shop_id = psp.shop_id and pset.id = psp.set_id
+         left join categories c on c.shop_id = p.shop_id and c.id = p.category_id
         where ${where.join(' and ')}
         order by ${chip.sort} desc, p.id desc
         limit $${params.length}`,
@@ -92,14 +134,28 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
         throw err;
       },
     );
-  const counts = await tx.client.query<{ can_sell: number; with_qc: number; billed: number; sold_out: number }>(
+  const counts = await tx.client.query<{ can_sell: number; with_qc: number; billed: number }>(
     `select count(*) filter (where p.status = 'in_stock')::int as can_sell,
             count(*) filter (where p.status = any($2::text[]))::int as with_qc,
-            count(*) filter (where p.status = 'billed')::int as billed,
-            (select count(*)::int from designs d where d.shop_id = $1 and d.status = 'active' and ${SOLD_OUT_SQL}) as sold_out
+            count(*) filter (where p.status = 'billed')::int as billed
        from pieces p where p.shop_id = $1`,
     [ctx.shop.shopId, [...WITH_QC_STATES]],
   );
+  const facetRows = await tx.client.query<{ f: 'category' | 'purity' | 'collection'; v: string }>(
+    `select f, v from (
+       select 'category' as f, ${CATEGORY} as v from pieces p
+         left join categories c on c.shop_id = p.shop_id and c.id = p.category_id
+        where p.shop_id = $1 and p.status = any($2::text[])
+       union
+       select 'purity', p.purity from pieces p where p.shop_id = $1 and p.status = any($2::text[])
+       union
+       select 'collection', p.collection from pieces p where p.shop_id = $1 and p.status = any($2::text[])
+     ) x
+      where nullif(btrim(v), '') is not null
+      order by lower(v), v`,
+    [ctx.shop.shopId, [...chip.states]],
+  );
+  const facetOf = (f: 'category' | 'purity' | 'collection') => facetRows.rows.filter((r) => r.f === f).map((r) => r.v);
   const page = rows.slice(0, pageSize);
   const last = page.at(-1);
   const c = counts.rows[0];
@@ -128,6 +184,7 @@ export const listPieces: Handler<typeof contract.listPieces> = async (tx, ctx, i
     }),
     nextCursor: rows.length > pageSize && last ? encodeCursor([last.page_sort, last.id]) : null,
     pageSize,
-    counts: { canSell: c.can_sell, withQc: c.with_qc, soldOut: c.sold_out, billed: c.billed },
+    facets: { categories: facetOf('category'), purities: facetOf('purity'), collections: facetOf('collection') },
+    counts: { canSell: c.can_sell, withQc: c.with_qc, billed: c.billed },
   };
 };

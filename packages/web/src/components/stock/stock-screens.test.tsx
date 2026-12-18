@@ -14,8 +14,19 @@ import { pieceEditHistoryQuery } from './edit-queries';
 import { problemsOnQuery } from '../problems/problem-queries';
 import { problem } from '../problems/problem-test-support';
 import { drawerSubtitle, EditHistory, PieceDrawer, StateHistory } from './PieceDrawer';
-import { PieceList, reorderRoute, selectedLine, ShowroomStock, SoldOutList } from './ShowroomStock';
-import { askedLine, groupGrams, orderAnotherLabel, pieceQuery, SOLD_OUT_PAGE_SIZE, stockListInput, stockTotalsQuery, totalsLine } from './stock-queries';
+import { PieceList, selectedLine, ShowroomStock } from './ShowroomStock';
+import { FilterToggle, StockFilterPanel } from './StockFilterBar';
+import {
+  activeFilterCount,
+  activeFilters,
+  facetOptions,
+  groupGrams,
+  NO_FILTERS,
+  pieceQuery,
+  stockListInput,
+  stockTotalsQuery,
+  totalsLine,
+} from './stock-queries';
 const card = (over: Record<string, unknown> = {}) => ({
   tagNo: 'TAG-8841',
   name: 'Antique Kundan Choker',
@@ -33,9 +44,10 @@ const card = (over: Record<string, unknown> = {}) => ({
   photoFileId: null,
   ...over,
 });
-const COUNTS = { canSell: 42, withQc: 5, soldOut: 9, billed: 23 };
-const piecePage = (items: unknown[], counts = COUNTS, nextCursor: string | null = null) =>
-  ok({ ok: true, items, nextCursor, pageSize: 24, counts });
+const COUNTS = { canSell: 42, withQc: 5, billed: 23 };
+const NO_FACETS: { categories: string[]; purities: string[]; collections: string[] } = { categories: [], purities: [], collections: [] };
+const piecePage = (items: unknown[], counts = COUNTS, nextCursor: string | null = null, facets = NO_FACETS) =>
+  ok({ ok: true, items, nextCursor, pageSize: 24, counts, facets });
 const facts = (over: Record<string, unknown> = {}) => ({
   ok: true,
   piece: {
@@ -76,18 +88,6 @@ const facts = (over: Record<string, unknown> = {}) => ({
     ...over,
   },
 });
-const soldOut = (over: Record<string, unknown> = {}) => ({
-  designId: 'DS-001',
-  name: 'Peacock Ruby Pendant',
-  lastTagNo: 'TAG-7914',
-  purity: '22K',
-  style: 'Antique',
-  askedCount: 4,
-  firstAskedAt: '2026-07-04T05:00:00.000Z',
-  reorderFrom: { id: 'KG-04', name: 'Vijay Kumar' },
-  version: 1,
-  ...over,
-});
 type Answers = Record<string, (input: unknown, callNo: number) => ReturnType<typeof ok>>;
 /** A cache whose reads have answered before the screen renders; every def given is observed. */
 async function cacheWith(answers: Answers, defs: ReturnType<typeof defineQuery>[]) {
@@ -122,7 +122,8 @@ describe('stock screen (EP-22-S3, S4, S10)', () => {
   it('S3 AC1, AC2, AC3, S10 AC1: chips with the server counts, the header total and the TAG-8841 card with no price and no held word', async () => {
     const { queries } = await screenCache(() => piecePage([card()], COUNTS, 'c1'));
     const html = asRajesh(<ShowroomStock />, queries);
-    for (const text of ['Can sell · 42', 'With QC · 5', 'Sold out · 9', 'Billed · 23', 'Newest first']) expect(html).toContain(text);
+    for (const text of ['Can sell · 42', 'With QC · 5', 'Billed · 23', 'Newest first']) expect(html).toContain(text);
+    expect(html).not.toContain('Sold out');
     expect(html).toContain('42 pieces you can sell · 1,847.2000 g pure gold on the floor');
     for (const text of ['Antique Kundan Choker', 'TAG-8841 · 22K · Kundan', 'Pure gold', '41.5900 g', 'Gross · stones', '48.6500 g · 7.0600 g', 'In showcase']) {
       expect(html).toContain(text);
@@ -141,7 +142,7 @@ describe('stock screen (EP-22-S3, S4, S10)', () => {
     expect(totalsLine(1, '41.5900')).toBe('1 piece you can sell · 41.5900 g pure gold on the floor');
   });
   it('S3: the counts come from the server answer, not the loaded page', async () => {
-    const { queries } = await screenCache(() => piecePage([card()], { canSell: 4200, withQc: 0, soldOut: 0, billed: 1 }));
+    const { queries } = await screenCache(() => piecePage([card()], { canSell: 4200, withQc: 0, billed: 1 }));
     const html = asRajesh(<ShowroomStock />, queries);
     expect(html).toContain('Can sell · 4200');
     expect(html).toContain('Billed · 1');
@@ -154,6 +155,107 @@ describe('stock screen (EP-22-S3, S4, S10)', () => {
     const html = asRajesh(<PieceList input={input} term="zz" onOpen={() => {}} />, queries);
     expect(html).toContain('No piece matches &quot;zz&quot;.');
   });
+  it('filters: the input carries the set filters beside the term and the stock list, and leaves unset ones out', () => {
+    const set = { ...NO_FILTERS, purity: '22K', huid: 'with' };
+    expect(stockListInput('can_sell', 'zz', set)).toEqual({ filter: 'can_sell', pageSize: 24, q: 'zz', purity: '22K', huid: 'with' });
+    expect(stockListInput('can_sell', 'zz', NO_FILTERS)).toEqual(stockListInput('can_sell', 'zz'));
+    expect(stockListInput('can_sell', '', NO_FILTERS)).toEqual({ filter: 'can_sell', pageSize: 24 });
+    expect(stockListInput('billed', '', { ...NO_FILTERS, within: '7d' })).toEqual({ filter: 'billed', pageSize: 24, within: '7d' });
+    expect(stockListInput('with_qc', 'a', { category: 'Ring', purity: '18K', weight: '50_100', within: '90d', huid: 'with' })).toEqual({
+      filter: 'with_qc',
+      pageSize: 24,
+      q: 'a',
+      category: 'Ring',
+      purity: '18K',
+      weight: '50_100',
+      within: '90d',
+      huid: 'with',
+    });
+    // A changed filter is a new input, so a new chain of pages from the first.
+    expect(stockListInput('can_sell', '', set)).not.toEqual(stockListInput('can_sell', ''));
+  });
+  it('filters: counting the set ones, and keeping a selected value the facets lack', () => {
+    expect(activeFilterCount(NO_FILTERS)).toBe(0);
+    expect(activeFilterCount({ ...NO_FILTERS, purity: '22K', huid: 'without' })).toBe(2);
+    expect(facetOptions(['18K', '22K'], '')).toEqual(['18K', '22K']);
+    expect(facetOptions(['18K', '22K'], '22K')).toEqual(['18K', '22K']);
+    expect(facetOptions(['18K'], '22K')).toEqual(['18K', '22K']);
+    expect(facetOptions(undefined, '22K')).toEqual(['22K']);
+    expect(facetOptions(undefined, '')).toEqual([]);
+  });
+  it('filters: the page keeps the search and stock list, adds a Filters button, and opens no panel until asked', async () => {
+    const { queries } = await screenCache(() => piecePage([card()]));
+    const html = asRajesh(<ShowroomStock />, queries);
+    expect(html).toContain('aria-label="Stock list"');
+    expect(html).toContain('aria-label="Search tag, HUID, name or collection"');
+    expect(html).toMatch(/<button[^>]*id="stock-filter-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="stock-filter-panel"/);
+    expect(html).not.toContain('id="stock-filter-panel"');
+    expect(html).not.toContain('Clear all');
+  });
+  it('filters: the toggle shows how many are set, in words for a screen reader', () => {
+    expect(renderAs('Rajesh Verma', 'staff', <FilterToggle count={0} open={false} onToggle={() => {}} />)).not.toContain('sr-only');
+    const html = renderAs('Rajesh Verma', 'staff', <FilterToggle count={2} open onToggle={() => {}} />);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toMatch(/2<span class="sr-only"> set<\/span>/);
+  });
+  it('filters: the open panel labels each dropdown and offers the shop values', () => {
+    const facets = { categories: ['Necklace', 'Ring'], purities: ['18K', '22K'], collections: ['Festive Bridal 2026'] };
+    const html = renderAs('Rajesh Verma', 'staff', <StockFilterPanel filters={NO_FILTERS} facets={facets} open onChange={() => {}} onClear={() => {}} onClose={() => {}} />);
+    expect(html).toContain('id="stock-filter-panel"');
+    for (const label of ['Category', 'Purity', 'Pure gold weight', 'Added within', 'HUID']) expect(html).toMatch(new RegExp(`<label[^>]*><span[^>]*>${label}</span><select`));
+    for (const text of ['Necklace', 'Ring', '18K', 'Under 5 g', '400 g and over', 'Last 30 days', 'Has HUID', 'No HUID', 'Any category']) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('Done');
+    expect(html).not.toContain('Clear all');
+    expect(html).not.toContain('aria-label="Filters set"');
+  });
+  it('filters: the open panel shows the selection and Clear all once one is set; a selected value the facets lack stays an option', () => {
+    const facets = { categories: ['Ring'], purities: ['18K', '22K'], collections: [] };
+    const html = renderAs(
+      'Rajesh Verma',
+      'staff',
+      <StockFilterPanel filters={{ ...NO_FILTERS, purity: '22K', within: '30d', category: 'Bangle' }} facets={facets} open onChange={() => {}} onClear={() => {}} onClose={() => {}} />,
+    );
+    expect(html).toContain('Clear all');
+    expect(html).toMatch(/<option value="22K" selected="">22K<\/option>/);
+    expect(html).toMatch(/<option value="30d" selected="">Last 30 days<\/option>/);
+    expect(html).toMatch(/<option value="Bangle" selected="">Bangle<\/option>/);
+  });
+  it('filters: closed, the panel shows a removable tag for each one set and Clear all, and nothing when none is set', () => {
+    const closed = (filters: typeof NO_FILTERS) =>
+      renderAs('Rajesh Verma', 'staff', <StockFilterPanel filters={filters} facets={undefined} open={false} onChange={() => {}} onClear={() => {}} onClose={() => {}} />);
+    expect(closed(NO_FILTERS)).toBe('');
+    const html = closed({ ...NO_FILTERS, purity: '22K', within: '7d', huid: 'without' });
+    expect(html).toContain('aria-label="Filters set"');
+    for (const text of ['Purity: 22K', 'Added: Last 7 days', 'No HUID']) {
+      expect(html).toContain(`aria-label="Remove filter ${text}"`);
+    }
+    expect(html).toContain('Clear all');
+    expect(html).not.toContain('id="stock-filter-panel"');
+  });
+  it('filters: the tag phrases follow a fixed order and name the band, the period and the HUID choice', () => {
+    expect(activeFilters(NO_FILTERS)).toEqual([]);
+    expect(activeFilters({ category: 'Ring', purity: '18K', weight: '50_100', within: '90d', huid: 'with' }).map((f) => f.text)).toEqual([
+      'Category: Ring',
+      'Purity: 18K',
+      'Pure gold: 50 to 100 g',
+      'Added: Last 90 days',
+      'Has HUID',
+    ]);
+    expect(activeFilters({ ...NO_FILTERS, within: '7d', category: 'Bangle' }).map((f) => f.key)).toEqual(['category', 'within']);
+  });
+  it('filters: an empty filtered list names the filters; a search term still names the term', async () => {
+    const input = stockListInput('can_sell', '', { ...NO_FILTERS, purity: '22K' });
+    const { queries } = await cacheWith({ listPieces: () => piecePage([]) }, [defineQuery({ op: 'listPieces', input })]);
+    expect(asRajesh(<PieceList input={input} term="" filtered onOpen={() => {}} />, queries)).toContain('No piece matches these filters.');
+    const withTerm = stockListInput('can_sell', 'zz', { ...NO_FILTERS, purity: '22K' });
+    const cached = await cacheWith({ listPieces: () => piecePage([]) }, [defineQuery({ op: 'listPieces', input: withTerm })]);
+    expect(asRajesh(<PieceList input={withTerm} term="zz" filtered onOpen={() => {}} />, cached.queries)).toContain('No piece matches &quot;zz&quot;.');
+    const plain = stockListInput('can_sell', '');
+    const none = await cacheWith({ listPieces: () => piecePage([]) }, [defineQuery({ op: 'listPieces', input: plain })]);
+    expect(asRajesh(<PieceList input={plain} term="" onOpen={() => {}} />, none.queries)).toContain('Nothing in this list.');
+  });
   it('while the first page is pending the list shows loading, not an empty sentence', () => {
     const html = renderAs('Rajesh Verma', 'staff', <ShowroomStock />);
     expect(html).toContain('Loading the showroom stock…');
@@ -164,31 +266,6 @@ describe('stock screen (EP-22-S3, S4, S10)', () => {
     expect(canOpenRoute('staff', 'stock')).toBe(true);
     expect(screenFor('stock')).toBe(ShowroomStock);
     expect(isPrototypeRoute('stock')).toBe(false);
-  });
-});
-describe('sold-out designs (EP-22-S9)', () => {
-  const SOLD_OUT = defineQuery({ op: 'listSoldOutDesigns', input: { pageSize: SOLD_OUT_PAGE_SIZE } });
-  it('AC1, AC5: the Peacock Ruby Pendant card and a card whose maker is not named', async () => {
-    const items = [soldOut(), soldOut({ designId: 'DS-002', name: 'Temple Haram', lastTagNo: 'TAG-7920', askedCount: 0, firstAskedAt: null, reorderFrom: null })];
-    const { queries } = await cacheWith({ listSoldOutDesigns: () => ok({ ok: true, items, nextCursor: null, pageSize: 24 }) }, [SOLD_OUT]);
-    const html = asRajesh(<SoldOutList onOrder={() => {}} />, queries);
-    for (const text of ['Peacock Ruby Pendant', 'TAG-7914 · 22K · Antique', 'Sold out', 'Asked for 4 times since July', 'Order another from Vijay']) {
-      expect(html).toContain(text);
-    }
-    expect(html).toContain('Temple Haram');
-    expect(html).toContain('>Order another</button>');
-    expect(html).not.toContain('Asked for 0');
-  });
-  it('AC3: "Order another" opens the wired order copy with the design id and no weight', () => {
-    expect(reorderRoute('DS-001')).toEqual(['order-copy', { designId: 'DS-001' }]);
-    expect(isPrototypeRoute('order-copy')).toBe(false);
-  });
-  it('the asked line and the button words', () => {
-    expect(askedLine(4, '2026-07-04T05:00:00.000Z')).toBe('Asked for 4 times since July');
-    expect(askedLine(1, '2026-06-30T20:00:00.000Z')).toBe('Asked for 1 time since July');
-    expect(askedLine(0, null)).toBeNull();
-    expect(orderAnotherLabel({ id: 'KG-04', name: 'Vijay Kumar' })).toBe('Order another from Vijay');
-    expect(orderAnotherLabel(null)).toBe('Order another');
   });
 });
 describe('piece drawer (EP-22-S5, S7, S8)', () => {

@@ -24,15 +24,14 @@ All are `rule_refused` (422). Proposed wording, for owner review (FU-EP22-02):
 - "<tag> is billed. Its weights are locked."
 - "<tag> is scrapped."
 ## Operations
-- `listPieces` `{ cursor?, pageSize?, filter: 'can_sell' | 'with_qc' | 'billed', q? }`: piece cards and the shop-wide chip counts (`canSell`, `withQc`, `soldOut`, `billed`; they ignore `q`). Search: tag number and HUID by their end ignoring case, name and collection by `ilike` contains (`%` and `_` literal). No trigram index (FU-EP22-06).
+- `listPieces` `{ cursor?, pageSize?, filter: 'can_sell' | 'with_qc' | 'billed', q?, category?, purity?, collection?, weight?, within?, huid? }`: piece cards, the shop-wide chip counts (`canSell`, `withQc`, `billed`) and `facets` (`categories`, `purities`, `collections`: the distinct non-empty values of the chip's pieces, sorted, for the filter dropdowns). The filters: `category` (category name, or the piece's own kind when it has none), `purity` and `collection` match exactly; `weight` is a pure gold band (`under_5`, `5_10`, `10_25`, `25_50`, `50_100`, `100_200`, `200_300`, `300_400`, `over_400`; lower bound included, upper excluded); `within` (`7d`, `30d`, `90d`) keeps pieces whose chip time (in-stock, tagged or sale time) is that recent by the server clock; `huid` (`with`, `without`). They combine with `filter` and `q` by AND, are bound parameters, and `counts` and `facets` ignore them and `q`. Search: tag number and HUID by their end ignoring case, name and collection by `ilike` contains (`%` and `_` literal). No trigram index (FU-EP22-06).
 - `readStockTotals` `{}`: in-stock count and pure gold (gross minus stones, integer units summed, shown with 4 decimals).
-- `listSoldOutDesigns` `{ cursor?, pageSize? }`: designs that have been in stock and have none in stock now (`SOLD_OUT_SQL` of EP-15), with the last tag, asks and the maker of the latest piece for "Order another from <name>".
 - `readPiece` gains the drawer facts: pure gold, days in stock (Asia/Kolkata days; to the sale for a billed piece), maker, parcel, design, reorder count, seller, photos, applied edits and the state history.
-All four are staff and owner (`shopFloor`), not audited.
+All three are staff and owner (`shopFloor`), not audited.
 ## Live events
 `piece.billed` (now to `role:staff` + `role:owner` except the actor), and the four G26 events accepted by the user (Q2): `parcel.released` (once per parcel per transition, entity the parcel), `piece.scrapped`, `problem.raised` (entering `stopped`) and `problem.cleared` (leaving it), all to `role:staff` + `role:owner`. Only `updatePieceState` emits them; EP-23 adds no release event of its own. A piece entering stock with no parcel emits no `parcel.released`; an EP-27 scrap declined for a parcel piece does emit it, and a decline of a piece with no parcel emits no `parcel.released`; EP-27's own `scrap.requested` and `scrap.declined` announce a request and a decline (FU-EP27-04). The envelope carries ids and versions only; the seller's name reaches the other browser through the `readPiece` refetch (FU-EP22-04). The web event map is `packages/web/src/query/event-query-map.ts`.
 ## Web
-`stock` (`ShowroomStock.tsx`) and its drawer (`PieceDrawer.tsx`) read the server through `stock-queries.ts`: header from `readStockTotals`, chips Can sell, With QC, Sold out and Billed with server counts, 300 ms debounced search, "Show more" paging, the Sold out list with "Order another" opening the wired order copy. The drawer's "Edit tag" opens `edit-propose` (EP-25, [edits.md](edits.md)) and its Edit history reads `listPieceEditHistory`. "Add to a sale" is shown for an in-stock piece and opens `stock-out` (EP-26, [stock-out.md](stock-out.md)); a billed piece shows "Billed · locked" and its tax invoice number. "Ask to scrap" is shown for an in-stock piece to staff and the owner and opens a dialog (EP-27, [scrap.md](scrap.md)); a parked piece shows who asked and that it cannot be sold. Buttons for flows of later epics are not shown.
+`stock` (`ShowroomStock.tsx`) and its drawer (`PieceDrawer.tsx`) read the server through `stock-queries.ts`: header from `readStockTotals`, chips Can sell, With QC and Billed with server counts, 300 ms debounced search, "Show more" paging. The drawer's "Edit tag" opens `edit-propose` (EP-25, [edits.md](edits.md)) and its Edit history reads `listPieceEditHistory`. "Add to a sale" is shown for an in-stock piece and opens `stock-out` (EP-26, [stock-out.md](stock-out.md)); a billed piece shows "Billed · locked" and its tax invoice number. "Ask to scrap" is shown for an in-stock piece to staff and the owner and opens a dialog (EP-27, [scrap.md](scrap.md)); a parked piece shows who asked and that it cannot be sold. Buttons for flows of later epics are not shown.
 ## Decisions
 - "With QC" counts `draft`, `with_owner` and `stopped` (`WITH_QC_STATES`, Q1: the planner's recommendation, reversible; FU-EP22-01 asks the owner to confirm).
 - A piece stays sellable while an edit proposal is open (A4, BR-22-6).
@@ -51,7 +50,6 @@ api tests are in `packages/api/test/`, shared in `packages/shared/test/`, web in
 | S6 already taken | `stock/double-sell.test.ts` (AC1–AC5; AC4 the seller's name through the `readPiece` refetch, FU-EP22-04), `piece-lifecycle.test.ts` (shared), `stock/live-stock.test.ts` (second sale) |
 | S7 live billing | `stock/live-stock.test.ts` (AC1, AC3, AC4), `stock-screens.test.tsx` (AC1, AC2, AC5), lane-a run below |
 | S8 freeze | `stock/freeze.test.ts` (AC1–AC3), `stock/transition-table.test.ts` (AC4), `stock/live-stock.test.ts` (AC3, AC4), `stock-screens.test.tsx` (AC3) |
-| S9 sold out | `stock/sold-out-list.test.ts` (AC1, AC2, AC4, AC5), `stock/live-stock.test.ts` (AC2, AC4), `stock-screens.test.tsx` (AC3) |
 | S10 pure gold | `stock/stock-totals.test.ts` (AC1–AC5), `stock/live-stock.test.ts` (AC2), `stock-screens.test.tsx` (AC1, AC2) |
 | S11 audit | `stock/transition-audit.test.ts` (AC1–AC5), `stock-screens.test.tsx` (AC4) |
 | EP-07-S2 AC5, S11 AC4, S12 AC1 | `stock-screens.test.tsx`, `stock/live-stock.test.ts`, `live/two-clients.test.ts` |
@@ -90,15 +88,13 @@ Run of 2 Dec 2026 (UTC), Chrome through chrome-devtools, times from the same mac
 
 | Step | What Rajesh's browser showed | Time |
 | --- | --- | --- |
-| Opened `stock` | "42 pieces you can sell · 1,847.2000 g pure gold on the floor"; chips "Can sell · 42", "With QC · 27", "Sold out · 1", "Billed · 23"; no prototype notice | |
+| Opened `stock` | "42 pieces you can sell · 1,847.2000 g pure gold on the floor"; chips "Can sell · 42", "With QC · 27", "Billed · 23"; no prototype notice | |
 | Opened TAG-8841 | "PURE GOLD IN THIS PIECE 41.5900 g", "48.6500 g on the scale, minus 7.0600 g of stones, pearls and lac", "In showcase · 13 days old", "BIS hallmark 9X82K1", "Made by Mahesh Soni (KG-02)", "Came in with BATCH-2026-041", "Days in stock 13 days" | |
 | Deepak billed TAG-8841 (curl sent 20:03:40.410, answered 20:03:40.475) | TAG-8841 left the Can sell list; chips "Can sell · 41", "Billed · 24" | 404 ms after the request was sent |
 | Same | The open drawer read "Billed · locked" and "Sold by Deepak Rao just now" | 420 ms |
 | Same, a moment later | Header "41 pieces you can sell · 1,805.6100 g pure gold on the floor" | under 1 s |
 | Rajesh's page set offline (DevTools network "Offline"); Deepak billed TAG-8797 and TAG-8728 | Banner "You are offline. What you see may be out of date. Changes need the server."; both cards still shown | |
 | Network back | Banner cleared at 20:08:29.370; both cards gone 36 ms later; "Can sell · 39", "Billed · 26", "39 pieces you can sell · 1,659.0591 g pure gold on the floor" | |
-| Sold out chip | "Peacock Ruby Pendant", "TAG-7914 · 22K · Antique", "Sold out", "Order another from Mahesh" (no "Asked for": the seed has no lead for DS-001) | |
-| Order another from Mahesh | The wired order copy opened with "Reorder of design DS-001. Weights are typed fresh, never copied." | |
 
 Deepak's own browser kept TAG-8841 and "Can sell · 42": the event is not sent to the person who caused it (EP-07-S11 AC4), and a sale made in his browser takes its result from the API answer. The curl billing was outside his browser, so nothing refetched there. The DevTools offline switch also sets `navigator.onLine` to false, so the banner said "You are offline" rather than "Reconnecting…"; the automated test covers the "Reconnecting…" path with a cut stream.
 

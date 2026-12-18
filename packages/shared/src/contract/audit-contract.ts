@@ -218,7 +218,6 @@ export const OPERATION_AUDIT_KINDS = {
   readDesign: null,
   listDesigns: null,
   countSoldOutDesigns: null,
-  listSoldOutDesigns: null,
   // Notifications (EP-11): not audited (epic section 13); marking read is exempt with a reason.
   listMyNotifications: null,
   markNotificationRead: null,

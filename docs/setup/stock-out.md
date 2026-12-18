@@ -59,7 +59,7 @@ The seller is a `users` row (`seller_user_id`), not a `staff_members` row: sessi
 - The staff and owner homes read `readStockOutToday` for "Gold out today" and "Pieces out today"; the server's four-decimal string is shown as sent. The rest of those two screens is still the prototype store (EP-31, EP-32).
 The web tests render static markup, so a typed refusal is covered in two parts: the action's refusal and retry in the action controller, and the rows read again after it. Keeping the typed text and the typed-tag flow were also checked by hand in the lane-f run below.
 ## Live behaviour
-`piece.billed` now also comes from `stockOut` (one per piece, to `role:staff` + `role:owner` except the actor, none to a karigar). The envelope has ids and versions only, so the other browser reads the piece again and gets `soldBy`. The event map sends `piece.billed` to `readPiece` (the named tag), `listPieces`, `readStockTotals`, `listSoldOutDesigns`, `listStockOuts`, `readStockOut`, `readStockOutToday` and `readRailBadges`.
+`piece.billed` now also comes from `stockOut` (one per piece, to `role:staff` + `role:owner` except the actor, none to a karigar). The envelope has ids and versions only, so the other browser reads the piece again and gets `soldBy`. The event map sends `piece.billed` to `readPiece` (the named tag), `listPieces`, `readStockTotals`, `listStockOuts`, `readStockOut`, `readStockOutToday` and `readRailBadges`.
 ## Acceptance map
 api tests are in `packages/api/test/`, web in `packages/web/src/`.
 | Story | AC | Test file |

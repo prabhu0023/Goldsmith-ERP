@@ -79,9 +79,11 @@ export const leadOperations = {
       tab: z.enum(LEAD_TABS),
       /** Only the leads that answer this broadcast, by its code (EP-34-S9); the tab counts stay the inbox's. */
       broadcastId: z.string().trim().min(1).max(40).optional(),
+      /** Page order by arrival: `newest` or `oldest`; absent means oldest. */
+      order: z.enum(['newest', 'oldest']).optional(),
       ...pageInput,
     }),
-    /** Oldest first; `counts` are the three tabs' totals from the same read. */
+    /** Oldest first unless `order` is `newest`; `counts` are the three tabs' totals from the same read. */
     result: pageResult(leadRow).extend({ counts: tabCounts }),
     errors: ERROR_CODES,
   }),

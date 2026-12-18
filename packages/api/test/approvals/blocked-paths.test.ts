@@ -81,17 +81,17 @@ describeDb('a design with a piece out on approval', () => {
     const design = await addDesign(h, { code: 'DS-801', name: 'Peacock Pendant' });
     await addDesignPiece(h, { tagNo: 'TAG-DS1', designId: design });
     const customer = await addCustomer(h, { name: 'Meera Iyer', phone: null });
-    const soldOut = async () => ((await h.call('listSoldOutDesigns', {}, { session: h.session })).body.items as Array<{ designId: string }>).map((d) => d.designId);
-    expect(await soldOut()).toEqual([]);
+    const soldOut = async () => ((await h.call('readDesign', { designId: 'DS-801' }, { session: h.session })).body.design as { soldOut: boolean }).soldOut;
+    expect(await soldOut()).toBe(false);
     const memo = await h.call('createApproval', { customerId: customer.code, dueDate: '2026-12-20', tagNos: ['TAG-DS1'] }, { session: h.session });
     expect(memo.status).toBe(200);
-    expect(await soldOut()).toEqual([]);
+    expect(await soldOut()).toBe(false);
     const sale = await h.call(
       'stockOut',
       { tagNos: ['TAG-DS1'], reference: 'REF-1', invoiceNo: 'INV-1', approvalId: memo.body.id },
       { session: h.session },
     );
     expect(sale.status).toBe(200);
-    expect(await soldOut()).toEqual(['DS-801']);
+    expect(await soldOut()).toBe(true);
   });
 });

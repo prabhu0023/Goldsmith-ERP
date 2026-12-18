@@ -34,7 +34,7 @@ test('the five main screens load in under 2 s', async ({ browser }, testInfo) =>
     { name: 'decisions (prototype screen)', page: owner, path: '/decisions', ready: (p: Page) => p.getByRole('heading', { level: 1 }) },
     { name: 'stock', page: staff, path: '/stock', ready: (p: Page) => p.locator('h2') },
     { name: 'parcels', page: staff, path: '/parcels', ready: (p: Page) => p.getByText(/^Open parcels · \d+/) },
-    { name: 'leads', page: staff, path: '/leads', ready: (p: Page) => p.getByRole('tab', { name: /^Needs a glance · \d+/ }) },
+    { name: 'leads', page: staff, path: '/leads', ready: (p: Page) => p.getByLabel('Show') },
   ];
   for (const s of screens) await measure(s.page, s.path, s.ready);
 

@@ -162,6 +162,8 @@ describe('lead contract (EP-28)', () => {
     expect(contract.listLeads.input.safeParse({ tab: 'glance' }).success).toBe(true);
     expect(contract.listLeads.input.safeParse({ tab: 'late' }).success).toBe(false);
     expect(contract.listLeads.input.safeParse({}).success).toBe(false);
+    for (const order of ['newest', 'oldest']) expect(contract.listLeads.input.safeParse({ tab: 'glance', order }).success).toBe(true);
+    expect(contract.listLeads.input.safeParse({ tab: 'glance', order: 'latest' }).success).toBe(false);
   });
 });
 describe('automatic intake rules (EP-29)', () => {

@@ -143,7 +143,7 @@ Check: `select status, count(*) from pieces group by 1;` gives billed 23, draft 
 Data: baseline.
 | Step | Action | Expected |
 | --- | --- | --- |
-| 1 | Open Leads | Three lists with counts: Needs a glance 3, Being worked 4, All 11. "Oldest first" |
+| 1 | Open Leads | Three lists with counts: Needs a glance 3, Being worked 4, All 11. Newest first by default; a Sort choice puts the longest-waiting first |
 | 2 | Needs a glance | LD-2026-207 "A photo we could not read · +91 90037 44120", LD-2026-208 "Sharma wedding · 2 harams, 1 choker · read automatically", LD-2026-209 "Bulk chain order · Erode wholesaler · 40 pieces". Each says "8 h limit passed · owner told" |
 | 3 | Being worked | LD-2026-210 (Mrs Nair, counter), 211 (Kavitha Jewellers, email), 212 (Dr Fathima Beevi, WhatsApp) being worked; LD-2026-213 (Mrs Lakshmi Narayanan, counter) opened |
 | 4 | All | Also LD-2026-201 and 202 converted, 203 and 204 lost |
@@ -243,7 +243,7 @@ Data: baseline pieces.
 | Step | Action | Expected |
 | --- | --- | --- |
 | 1 | Open Stock | Totals: 42 in stock, pure gold `1847.2000` g |
-| 2 | Lists: **Can sell** 42, **With QC** 27, **Billed** 23 | Each count matches the totals above. "Sold out" shows the designs that have run out ("No design is sold out." on the baseline) |
+| 2 | Lists: **Can sell** 42, **With QC** 27, **Billed** 23 | Each count matches the totals above. |
 | 3 | Search `TAG-7702` | One piece |
 | 4 | Search `TS4F5T` (HUID) | The same piece |
 | 5 | Search `haram` | Five pieces (TAG-8728, 8743, 8707, 7704, 7702) |

@@ -69,6 +69,8 @@ export interface StockPiece {
   purity?: string | null;
   style?: string | null;
   collection?: string | null;
+  /** The piece's own kind, which the stock filters call its category when no category row is set. */
+  kind?: string | null;
   huid?: string | null;
   grossUnits?: number;
   stoneUnits?: number;
@@ -91,6 +93,7 @@ export async function addStockPiece(pool: Harness['pool'], shop: TestShop, piece
     purity: piece.purity ?? null,
     style: piece.style ?? null,
     collection: piece.collection ?? null,
+    kind: piece.kind ?? null,
     huid: piece.huid ?? null,
     gross_units: piece.grossUnits ?? 486_500,
     stone_units: piece.stoneUnits ?? 70_600,

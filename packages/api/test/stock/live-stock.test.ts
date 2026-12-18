@@ -3,7 +3,7 @@
  * within about a second, through the real app on port 0. Each browser is the shared LiveClient
  * (the code the web app runs) on a Node Server-Sent Events stream, signed in through the real
  * POST /api/auth/signIn. Its stock screen holds what the web screen reads (List Pieces, Read Stock
- * totals, List Sold-out designs and the open drawer's Read Piece) and reads them again when an
+ * totals and the open drawer's Read Piece) and reads them again when an
  * event arrives, as the web event map does. Until EP-26 (sale), EP-27 (scrap) and EP-24 (stop and
  * clear) exist, the changes go through the dev route POST /api/dev/stock/transition, which runs
  * Update Piece state. Release is EP-23's; here released pieces are moved from draft by the same route.
@@ -22,9 +22,7 @@ import { DEV_STOCK_PATH } from '../../src/stock/dev-stock-router.js';
 import { addKarigar, describeDb } from '../db/db-test-helpers.js';
 import { addParcel, type LiveHarness, sleep, startLiveHarness } from '../live/live-test-helpers.js';
 import { type NodeLiveStream, nodeLiveStream } from '../live/node-live-stream.js';
-import { addEntry } from '../reference/reference-test-helpers.js';
 import { sessionCookie, tokenFrom } from '../support/api-harness.js';
-import { insertScoped } from '../../src/db/shop-context.js';
 import { addStockPiece } from './stock-test-helpers.js';
 const PASSWORD = 'counter-2026!';
 const STOCK_EVENTS = ['piece.billed', 'piece.scrapped', 'problem.raised', 'problem.cleared', 'parcel.released'] as const;
@@ -45,7 +43,6 @@ interface Browser {
 interface Counts {
   canSell: number;
   withQc: number;
-  soldOut: number;
   billed: number;
 }
 interface OpenPiece {
@@ -62,7 +59,6 @@ interface StockScreen {
   counts: Counts;
   inStockCount: number;
   pureGoldUnits: number;
-  soldOut: string[];
   piece: OpenPiece | null;
 }
 /** Poll until `check` holds; returns the time it took. */
@@ -138,11 +134,10 @@ describeDb('EP-22 live stock: two browsers on stock', () => {
   /** Every read of the stock screen, as Rajesh's browser sends them. */
   async function readScreen(b: Browser): Promise<StockScreen> {
     const tags = (body: Record<string, unknown>) => (body.items as Array<{ tagNo: string }>).map((p) => p.tagNo);
-    const [canSell, withQc, totals, soldOut, piece] = await Promise.all([
+    const [canSell, withQc, totals, piece] = await Promise.all([
       read('listPieces', { filter: 'can_sell', pageSize: 200 }, b),
       read('listPieces', { filter: 'with_qc', pageSize: 200 }, b),
       read('readStockTotals', {}, b),
-      read('listSoldOutDesigns', { pageSize: 200 }, b),
       read('readPiece', { tagNo: openTag }, b),
     ]);
     return {
@@ -151,7 +146,6 @@ describeDb('EP-22 live stock: two browsers on stock', () => {
       counts: canSell.counts as Counts,
       inStockCount: totals.inStockCount as number,
       pureGoldUnits: units(totals.pureGoldG as string),
-      soldOut: (soldOut.items as Array<{ designId: string }>).map((d) => d.designId),
       piece: piece.piece as OpenPiece,
     };
   }
@@ -183,29 +177,22 @@ describeDb('EP-22 live stock: two browsers on stock', () => {
     deepak = await browser('Deepak Rao', 'staff');
     sanjay = await browser('Sanjay Seth', 'owner');
     lakshmi = await browser('Lakshmi Devi', 'karigar');
-    const category = await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-001', name: 'Pendant' });
-    const style = await addEntry(h.pool, h.shop, 'styles', { code: 'STY-001', name: 'Antique' });
-    const design = async (code: string, name: string) =>
-      (await insertScoped<{ id: string }>(h.pool, h.shop, 'designs', { code, name, category_id: category, style_id: style })).id;
-    const peacock = await design('DS-001', 'Peacock Ruby Pendant');
-    const jhumka = await design('DS-002', 'Antique Jhumka');
-    // Can sell 42: TAG-8841 (41.5900 g pure), TAG-8802 (57.4900 g), TAG-8803, TAG-7950 (the last of
-    // DS-002) and 38 more, entering stock a minute apart so "newest first" is fixed.
+    // Can sell 42: TAG-8841 (41.5900 g pure), TAG-8802 (57.4900 g), TAG-8803, TAG-7950 and 38 more, entering stock a minute apart so "newest first" is fixed.
     const at = (i: number) => new Date(Date.UTC(2026, 9, 1, 5, i));
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-8841', name: 'Antique Kundan Choker', inStockAt: at(50) });
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-8802', name: 'Floral Polki Bangles', grossUnits: 640_000, stoneUnits: 65_100, inStockAt: at(49) });
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-8803', inStockAt: at(48) });
-    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7950', designId: jhumka, inStockAt: at(47) });
+    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7950', inStockAt: at(47) });
     for (let i = 1; i <= 38; i += 1) await addStockPiece(h.pool, h.shop, { tagNo: `TAG-60${String(i).padStart(2, '0')}`, inStockAt: at(i) });
-    // With QC 5: a parcel of two drafts (one of DS-001) waiting for release, and three more.
+    // With QC 5: a parcel of two drafts waiting for release, and three more.
     const parcel = await addParcel(h.pool, h.shop, 'BATCH-2026-050', await addKarigar(h.pool, h.shop, 'KG-04'));
-    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-9001', status: 'draft', parcelId: parcel, designId: peacock });
+    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-9001', status: 'draft', parcelId: parcel });
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-9002', status: 'draft', parcelId: parcel });
     for (const tagNo of ['TAG-9101', 'TAG-9102']) await addStockPiece(h.pool, h.shop, { tagNo, status: 'with_owner' });
     await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-9103', status: 'draft' });
-    // Billed 23: TAG-7914 (the only piece of DS-001, so DS-001 is sold out) and 22 more.
+    // Billed 23: TAG-7914 and 22 more.
     const sold = { status: 'billed' as const, inStockAt: at(0), soldAt: new Date('2026-10-01T08:00:00Z') };
-    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7914', designId: peacock, ...sold });
+    await addStockPiece(h.pool, h.shop, { tagNo: 'TAG-7914', ...sold });
     for (let i = 1; i <= 22; i += 1) await addStockPiece(h.pool, h.shop, { tagNo: `TAG-50${String(i).padStart(2, '0')}`, ...sold });
     screen = await readScreen(rajesh);
     rajesh.client.onEvent(() => void refresh());
@@ -214,11 +201,10 @@ describeDb('EP-22 live stock: two browsers on stock', () => {
     for (const b of browsers) b.client.stop();
     await h?.close();
   });
-  it('the screen opens on the server counts: Can sell 42, With QC 5, Sold out 1, Billed 23', () => {
-    expect(screen.counts).toEqual({ canSell: 42, withQc: 5, soldOut: 1, billed: 23 });
+  it('the screen opens on the server counts: Can sell 42, With QC 5, Billed 23', () => {
+    expect(screen.counts).toEqual({ canSell: 42, withQc: 5, billed: 23 });
     expect(screen.canSell.slice(0, 2)).toEqual(['TAG-8841', 'TAG-8802']);
     expect(screen.inStockCount).toBe(42);
-    expect(screen.soldOut).toEqual(['DS-001']);
     expect(screen.piece).toMatchObject({ tagNo: 'TAG-8841', status: 'in_stock', soldBy: null });
   });
   it('S7 AC1, AC2, S10 AC2, EP-07-S11 AC4: Deepak bills TAG-8841; within 1 s it leaves Rajesh\'s Can sell, the counts and the gold move, and the drawer says who sold it', async () => {
@@ -273,22 +259,16 @@ describeDb('EP-22 live stock: two browsers on stock', () => {
     expect(screen.piece).toMatchObject({ status: 'in_stock', inStockAt });
     expect(screen.counts).toEqual(before);
   });
-  it('S9 AC2: the 2-piece parcel BATCH-2026-050 is released; "Parcel released into stock" adds both and DS-001 leaves Sold out', async () => {
+  it('S9 AC2: the 2-piece parcel BATCH-2026-050 is released; "Parcel released into stock" adds both', async () => {
     const before = screen.counts;
     const from = rajesh.events.length;
     await move(sanjay, 'TAG-9001', 'in_stock');
     await move(sanjay, 'TAG-9002', 'in_stock');
-    await until(() => screen.canSell.includes('TAG-9001') && screen.canSell.includes('TAG-9002') && !screen.soldOut.includes('DS-001'), 1_000, 'the parcel arriving in Can sell');
+    await until(() => screen.canSell.includes('TAG-9001') && screen.canSell.includes('TAG-9002'), 1_000, 'the parcel arriving in Can sell');
     // The first event's refetch can already show both pieces; wait for the second event too.
     await until(() => namesFor(rajesh, from, 'BATCH-2026-050').length >= 2, 1_000, 'both release events reaching Rajesh');
     expect(namesFor(rajesh, from, 'BATCH-2026-050')).toEqual(['Parcel released into stock', 'Parcel released into stock']);
-    expect(screen.counts).toMatchObject({ canSell: before.canSell + 2, withQc: before.withQc - 2, soldOut: before.soldOut - 1 });
-  });
-  it('S9 AC4: the last in-stock piece of DS-002 is billed; the design appears under Sold out without a reload', async () => {
-    const before = screen.counts.soldOut;
-    await move(deepak, 'TAG-7950', 'billed');
-    await until(() => screen.soldOut.includes('DS-002'), 1_000, 'DS-002 appearing under Sold out');
-    expect(screen.counts.soldOut).toBe(before + 1);
+    expect(screen.counts).toMatchObject({ canSell: before.canSell + 2, withQc: before.withQc - 2 });
   });
   it('S7 AC4: Rajesh is cut off while two pieces are billed; after reconnect both events arrive and both pieces are gone', async () => {
     const from = rajesh.events.length;

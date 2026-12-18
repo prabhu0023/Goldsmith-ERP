@@ -1,7 +1,7 @@
 import { prototypeScreens } from '@prototype';
-import { approvalOverdueCard, approvalReturnCard, railBadgeCounts, SETTING_DEFAULTS, SETTING_MESSAGES } from '@goldsmith/shared';
+import { approvalOverdueCard, approvalReturnCard, OWNER_QUEUE_KINDS, railBadgeCounts, SETTING_DEFAULTS, SETTING_MESSAGES } from '@goldsmith/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { landingRoute } from '../../nav';
+import { canOpenRoute, isRouteId, landingRoute } from '../../nav';
 import { createActionController } from '../../query/action-controller';
 import { createConnectionStore } from '../../query/connection';
 import { connectLiveBridge } from '../../query/live-bridge';
@@ -13,15 +13,22 @@ import { clearProblemAction } from '../problems/problem-queries';
 import { settingsQuery, setSettingAction } from '../settings/settings-queries';
 import { ChannelsField, LeadHoursField } from '../settings/ShopRules';
 import type { SaveHandle } from '../settings/ShopRules';
+import { jobTrackerQuery } from '../jobs/job-queries';
 import {
   ageingAlertQuery,
   goldLocationsQuery,
   karigarsWorstFirstQuery,
+  lateLeadsQuery,
+  leadsWeekQuery,
+  openLeadsQuery,
   ownerQueueQuery,
   type OwnerQueueCard,
+  salesQuery,
   wentThroughQuery,
 } from './decisions-queries';
+import { shopWeek } from './decision-figures';
 import { OwnerDecisions } from './OwnerDecisions';
+import { TILE_TARGETS } from './OwnerSnapshot';
 
 /** A route is "wired" for the Push and Melt buttons only when a test says so (S11 AC3). */
 const wiring = vi.hoisted(() => ({ wired: new Set<string>() }));
@@ -163,6 +170,90 @@ const alert = ok({
   },
 });
 const noAlert = ok({ ok: true, alert: null });
+/** The tile tests' server clock: Wednesday 7 October 2026, 10:00 in Asia/Kolkata. The week is Monday 5 to Sunday 11. */
+const TILE_NOW = '2026-10-07T04:30:00.000Z';
+const TILE_WEEK = shopWeek(Date.parse(TILE_NOW));
+const sale = (id: string, at: string, pieceCount: number) => ({
+  id,
+  at,
+  sellerName: 'Rajesh',
+  actorName: 'Rajesh',
+  reference: id,
+  invoiceNo: `INV-${id}`,
+  pieceCount,
+  pureGoldG: '10.0000',
+  leadId: null,
+  customerId: null,
+});
+/** Three pieces and two pieces this week (the newest first), then nine pieces the week before. */
+const stockOuts = (items = [sale('S3', '2026-10-06T06:00:00.000Z', 3), sale('S2', '2026-10-05T05:00:00.000Z', 2), sale('S1', '2026-10-02T05:00:00.000Z', 9)], nextCursor: string | null = null) =>
+  ok({ ok: true, items, nextCursor, pageSize: 200 });
+const leadRow = (leadId: string, state: string) => ({
+  leadId,
+  title: `Lead ${leadId}`,
+  source: 'whatsapp',
+  state,
+  confidence: 'clean',
+  arrivedAt: '2026-10-06T05:00:00.000Z',
+  takenByName: null,
+  takenAt: null,
+  ageLabel: 'arrived 1 day ago',
+  sla: null,
+  version: 1,
+});
+/** Two leads nobody has looked at, one opened and two being worked: three wait for a reply. */
+const leadsWorked = (over: Record<string, unknown> = {}) =>
+  ok({
+    ok: true,
+    items: [leadRow('LD-10', 'opened'), leadRow('LD-11', 'being_worked'), leadRow('LD-12', 'being_worked')],
+    nextCursor: null,
+    pageSize: 200,
+    counts: { glance: 2, worked: 3, all: 40 },
+    ...over,
+  });
+const lateLeadsRead = (count = 1) => ok({ ok: true, count, sentence: count ? `${count} late` : null, items: [] });
+const entry = (kind: string, entityId: string | null) => ({
+  id: `${kind}-${entityId}`,
+  at: '2026-10-06T06:00:00.000Z',
+  atLocal: '2026-10-06T11:30:00.000+05:30',
+  kind,
+  entityType: 'lead',
+  entityId,
+  ref: entityId,
+  actorId: null,
+  actorName: 'Rajesh',
+  actorRole: 'staff',
+  summary: null,
+  tokenUsed: false,
+});
+/** Two leads won (one sold, one sent to a karigar), one lost, and one that was not an order. */
+const auditEntries = (items = [entry('lead_lost', 'LD-3'), entry('lead_not_an_order', 'LD-4'), entry('line_routed_make', 'LD-2'), entry('lead_sold_from_stock', 'LD-1')], nextCursor: string | null = null) =>
+  ok({ ok: true, items, nextCursor, pageSize: 200 });
+const job = (id: string, agreedDate: string | null, overdueDays = 0) => ({
+  id,
+  title: `Job ${id}`,
+  karigar: { id: 'KG-02', name: 'Mahesh Soni' },
+  qty: 1,
+  status: 'on_bench',
+  agreedDate,
+  overdueDays,
+  stopped: false,
+  version: 1,
+  leadId: null,
+});
+const emptyLanes = { sent: [], accepted: [], on_bench: [], ready: [] };
+/** Jobs due Tue 6 (1 day late), Wed 7 (today) and Fri 9, and one due Thu 1 (6 days late, before the week). */
+const tracker = (over: Record<string, unknown> = {}) => {
+  const lateTue = job('MO-1', '2026-10-06', 1);
+  const lateOld = job('MO-2', '2026-10-01', 6);
+  return ok({
+    ok: true,
+    lanes: { ...emptyLanes, on_bench: [lateTue, job('MO-3', '2026-10-07')], accepted: [lateOld, job('MO-4', '2026-10-09')] },
+    overdue: [lateOld, lateTue],
+    total: 4,
+    ...over,
+  });
+};
 const settingsRead = (over: Partial<typeof SETTING_DEFAULTS> = {}, version = 1) =>
   ok({
     ok: true,
@@ -181,6 +272,11 @@ interface Answers {
   gold?: Answer;
   karigars?: Answer;
   ageing?: Answer;
+  sales?: Answer;
+  openLeads?: Answer;
+  lateLeads?: Answer;
+  audit?: Answer;
+  jobs?: Answer;
   settings?: Answer;
   badges?: Answer;
 }
@@ -191,6 +287,11 @@ const full = (over: Answers = {}): Answers => ({
   gold: gold(),
   karigars: karigars(),
   ageing: noAlert,
+  sales: stockOuts(),
+  openLeads: leadsWorked(),
+  lateLeads: lateLeadsRead(),
+  audit: auditEntries(),
+  jobs: tracker(),
   settings: settingsRead(),
   ...over,
 });
@@ -206,6 +307,11 @@ async function seeded(answers: Answers) {
     ['readGoldLocations', answers.gold, goldLocationsQuery],
     ['listKarigarsWorstFirst', answers.karigars, karigarsWorstFirstQuery],
     ['readAgeingAlert', answers.ageing, ageingAlertQuery],
+    ['listStockOuts', answers.sales, salesQuery],
+    ['listLeads', answers.openLeads, openLeadsQuery],
+    ['readLateLeads', answers.lateLeads, lateLeadsQuery],
+    ['listAuditEntries', answers.audit, leadsWeekQuery(TILE_WEEK.start, TILE_WEEK.end)],
+    ['readJobTracker', answers.jobs, jobTrackerQuery()],
     ['readSettings', answers.settings, settingsQuery],
     ['readRailBadges', answers.badges, defineQuery({ op: 'readRailBadges', input: {} })],
   ];
@@ -448,7 +554,7 @@ describe('EP-32-S7 went through without you', () => {
     expect(html).toContain('no buttons here');
     expect(html).toContain('3 parcels went live this morning without you');
     expect(html).toContain('35 pieces · 1,284.0000 g pure gold · all three matched, so the staff who tagged them released them');
-    const block = html.slice(html.indexOf('Went through without you today'), html.indexOf('The rules behind these alerts'));
+    const block = html.slice(html.indexOf('Went through without you today'), html.indexOf('Karigars, worst first'));
     expect(block).not.toContain('<button');
     expect(block).not.toContain('BATCH-2026-046');
   });
@@ -809,5 +915,270 @@ describe('On approval cards', () => {
       leadsNeedingGlance: 0,
     };
     expect(railBadgeCounts('owner', tallies).decisions).toBe([heldReturn, overdueMemos].length);
+  });
+});
+
+describe('the redesigned layout: less by default, one clear action', () => {
+  /** The first `<details>` whose markup holds `text`, or null. */
+  const detailsWith = (html: string, text: string): string | null => {
+    for (const m of html.matchAll(/<details[^>]*>[\s\S]*?<\/details>/g)) if (m[0].includes(text)) return m[0];
+    return null;
+  };
+  it('a card note sits in a closed "Why this needs you" disclosure; a card without a note has none', async () => {
+    const withNote = screen((await seeded(full({ queue: queueOf([mismatch]) }))).queries);
+    const box = detailsWith(withNote, 'His last six parcels averaged 31 mg');
+    expect(box).not.toBeNull();
+    expect(box).toContain('Why this needs you');
+    expect(box?.match(/^<details[^>]*>/)?.[0]).not.toMatch(/\sopen/);
+    const without = screen((await seeded(full({ queue: queueOf([{ ...mismatch, note: null }]) }))).queries);
+    expect(without).not.toContain('Why this needs you');
+  });
+  it('the problem card has Open it as its primary button and the clear button as secondary', async () => {
+    const html = screen((await seeded(full({ queue: queueOf([problem]) }))).queries);
+    const buttonOf = (label: string) => html.match(new RegExp(`<button[^>]*class="([^"]*)"[^>]*>${label}<`))?.[1] ?? '';
+    expect(buttonOf('Open it')).toContain('bg-gold');
+    expect(buttonOf('Clear it and start again')).toContain('bg-surface');
+    expect(buttonOf('Clear it and start again')).not.toContain('bg-gold');
+  });
+  it('the late cards use the secondary button, so red cards hold the only gold buttons of the queue', async () => {
+    const html = screen((await seeded(full({ queue: queueOf([lateLeads]) }))).queries);
+    expect(html.match(/<button[^>]*class="([^"]*)"[^>]*>See leads</)?.[1]).not.toContain('bg-gold');
+  });
+  it('with four karigars over their allowance, three show and the fourth is behind "Show 1 more"', async () => {
+    const more = ['KG-05', 'KG-06', 'KG-07'].map((id, i) => ({ ...over1, id, name: `Over Karigar ${i + 1}`, metalLossBp: 130 - i }));
+    const html = screen((await seeded(full({ karigars: karigars({ over: [over1, ...more] }) }))).queries);
+    const box = detailsWith(html, 'Show 1 more');
+    expect(box).not.toBeNull();
+    expect(box).toContain('Over Karigar 3');
+    expect(box).not.toContain('Over Karigar 2');
+    expect(box).not.toContain('Mahesh Soni');
+    expect(html.indexOf('Over Karigar 2')).toBeLessThan(html.indexOf('Show 1 more'));
+  });
+  it('the rules panel is last on the page, inside a closed disclosure', async () => {
+    const html = screen((await seeded(full())).queries);
+    expect(html.indexOf('The rules behind these alerts')).toBeGreaterThan(html.indexOf('Karigars, worst first'));
+    const box = detailsWith(html, 'The rules behind these alerts');
+    expect(box?.match(/^<details[^>]*>/)?.[0]).not.toMatch(/\sopen/);
+    expect(box).toContain('A parcel comes to me when');
+    expect(html.indexOf('A parcel comes to me when')).toBeGreaterThan(html.indexOf('Karigars, worst first'));
+  });
+  it('the details of "went through" are closed, the headline is not', async () => {
+    const html = screen((await seeded(full())).queries, { nowFn: clockAt('2026-11-01T03:05:00.000Z') });
+    const box = detailsWith(html, 'Details');
+    expect(box).toContain('35 pieces');
+    expect(box).not.toContain('3 parcels went live');
+    expect(box?.match(/^<details[^>]*>/)?.[0]).not.toMatch(/\sopen/);
+  });
+  it('the order is the queue, the ageing alert, then the glance blocks', async () => {
+    wiring.wired.add('broadcast');
+    try {
+      const html = screen((await seeded(full({ ageing: alert }))).queries);
+      const at = (t: string) => html.indexOf(t);
+      expect(at('Nothing moves until you answer')).toBeLessThan(at('Running late'));
+      expect(at('Running late')).toBeLessThan(at('Gold sitting too long'));
+      expect(at('Gold sitting too long')).toBeLessThan(at('Where the gold is right now'));
+      expect(at('Where the gold is right now')).toBeLessThan(at('Went through without you today'));
+      expect(at('Went through without you today')).toBeLessThan(at('Karigars, worst first'));
+    } finally {
+      wiring.wired.clear();
+    }
+  });
+});
+describe('the pictorial dashboard', () => {
+  /** The at-a-glance section, or '' when it is not drawn. */
+  const glance = (html: string): string => html.match(/<section aria-label="At a glance"[\s\S]*?<\/section>/)?.[0] ?? '';
+  const render = async (answers: Answers, extra: Parameters<typeof renderAs>[3] = {}) => screen((await seeded(full(answers))).queries, extra);
+  it('the snapshot shows the queue total in a donut that says it in words', async () => {
+    const html = glance(await render({}));
+    expect(html).toContain('Needs you');
+    expect(html).toContain('aria-label="4 cards stopped, 2 cards late"');
+    expect(html).toContain('>6<');
+    expect(html).toContain('4 stopped');
+    expect(html).toContain('2 late');
+  });
+  it('an empty queue reads All clear in green', async () => {
+    const html = glance(await render({ queue: queueOf([]) }));
+    expect(html).toContain('All clear');
+    expect(html).toContain('stroke-live');
+    expect(html).not.toContain('stroke-stop');
+  });
+  /** The snapshot at the tile tests' clock, so the week (Monday 5 to Sunday 11 October) is fixed. */
+  const tiles = async (answers: Answers = {}) => glance(await render(answers, { nowFn: clockAt(TILE_NOW) }));
+  /** One tile's markup, found by its label. */
+  const tileOf = (html: string, label: string): string => html.split('<div class="group relative').find((t) => t.includes(`>${label}<`)) ?? '';
+  it('the stock tile shows pure gold in grams split into showroom, aged and with karigars, and no pool', async () => {
+    const html = await tiles({ ageing: alert });
+    expect(html).toContain('Stock on hand');
+    expect(html).toContain('2,459.2');
+    expect(html).toContain('Pure gold in grams');
+    expect(html).toContain('aria-label="Showroom 67%, aged 8%, with karigars 25%"');
+    expect(html).toContain('1,650.8 g</span> showroom');
+    expect(html).toContain('196.4 g</span> aged over 90 days');
+    expect(html).toContain('612 g</span> with karigars');
+    expect(html.match(/<li /g)).toHaveLength(3);
+    expect(html).not.toContain('pool');
+  });
+  it('the stock tile says "None over the limit" without an ageing alert, and leaves the aged row out until that read answers', async () => {
+    const none = await tiles({ ageing: noAlert });
+    expect(none).toContain('None over the limit');
+    expect(none).toContain('aria-label="Showroom 75%, aged 0%, with karigars 25%"');
+    const unanswered = await tiles({ ageing: undefined });
+    expect(unanswered).toContain('Stock on hand');
+    expect(unanswered).not.toContain('None over the limit');
+    expect(unanswered).toContain('aria-label="Showroom 75%, with karigars 25%"');
+  });
+  it('the sales tile counts pieces sold since Monday and the enquiries lost this week', async () => {
+    const html = await tiles();
+    expect(html).toContain('Sold and lost enquiries');
+    expect(html).toMatch(/>5<\/span><\/p><p[^>]*>pieces sold this week/);
+    expect(html).toMatch(/>1<\/span><\/p><p[^>]*>enquiry lost this week/);
+  });
+  it('the sales tile leaves the lost counter out when the audit read has no data, and marks a full page with a plus', async () => {
+    const noAudit = await tiles({ audit: networkFail() });
+    expect(noAudit).toContain('pieces sold this week');
+    expect(noAudit).not.toContain('lost this week');
+    const capped = await tiles({ sales: stockOuts([sale('S3', '2026-10-06T06:00:00.000Z', 3), sale('S2', '2026-10-05T05:00:00.000Z', 2)], 'more') });
+    expect(capped).toMatch(/>5\+<\/span>/);
+  });
+  it('the lead tile shows a donut of won against lost with the percent, and the leads waiting and late', async () => {
+    const html = await tiles();
+    expect(html).toContain('Lead conversion');
+    expect(html).toContain('aria-label="2 of 3 decided leads won, 1 lost"');
+    expect(html).toContain('>67%<');
+    expect(html).toContain('2 won');
+    expect(html).toContain('1 lost');
+    expect(html).toContain('3 waiting for a reply');
+    expect(html).toContain('1 late');
+  });
+  it('the lead tile says "No leads decided yet" with none, and drops the donut when the audit read fails', async () => {
+    const none = await tiles({ audit: auditEntries([]) });
+    expect(none).toContain('No leads decided yet');
+    expect(none).toContain('aria-label="No leads decided this week"');
+    expect(none).toContain('>–<');
+    const failed = tileOf(await tiles({ audit: networkFail(), lateLeads: networkFail() }), 'Lead conversion');
+    expect(failed).toContain('Lead conversion');
+    expect(failed).toContain('3 waiting for a reply');
+    expect(failed).not.toContain('decided');
+    expect(failed).not.toContain('late');
+  });
+  it('the lead tile shows counts without a percent when the audit page is full', async () => {
+    const html = await tiles({ audit: auditEntries(undefined, 'more') });
+    expect(html).toContain('2+ won');
+    expect(html).toContain('1+ lost');
+    expect(html).not.toContain('%<');
+  });
+  it('the job strip says the week in one sentence, reds the late days, rings today and counts overdue', async () => {
+    const html = await tiles();
+    expect(html).toContain('Jobs due this week');
+    expect(html).toContain('aria-label="3 jobs due this week, 2 overdue"');
+    expect(html).toContain('2 overdue');
+    const tile = tileOf(html, 'Jobs due this week');
+    const strip = tile.slice(tile.indexOf('role="img"'));
+    expect(strip.match(/ring-gold/g)).toHaveLength(1);
+    // The Earlier cell and Tuesday are late; Wednesday (today) and Friday are not.
+    expect(strip.match(/bg-stop-soft/g)).toHaveLength(2);
+    expect(strip).toContain('bg-wait-soft');
+    expect(strip.match(/flex-1/g)).toHaveLength(8);
+  });
+  it('the job strip reads None overdue when nothing is late, and a zero week is all dashes', async () => {
+    const html = tileOf(await tiles({ jobs: tracker({ lanes: { ...emptyLanes, ready: [job('MO-9', '2026-10-10')] }, overdue: [] }) }), 'Jobs due this week');
+    expect(html).toContain('None overdue');
+    expect(html).toContain('aria-label="1 job due this week, 0 overdue"');
+    expect(html).not.toContain('bg-stop-soft');
+    const empty = await tiles({ jobs: tracker({ lanes: emptyLanes, overdue: [] }) });
+    expect(empty).toContain('aria-label="0 jobs due this week, 0 overdue"');
+  });
+  it('the gold bar gives percentages, and the pool segment is absent when the pool is off', async () => {
+    const off = await render({});
+    expect(off).toMatch(/aria-label="On the floor 75%, With karigars 25%"/);
+    expect(off).not.toContain('In the pool');
+    const on = await render({ settings: settingsRead({ metalPoolEnabled: true }) });
+    expect(on).toMatch(/aria-label="On the floor 5\d%, With karigars 1\d%, In the pool 3\d%"/);
+  });
+  it('every card kind draws an aria-hidden icon badge', async () => {
+    const cards = OWNER_QUEUE_KINDS.map((kind) => card({ key: kind, kind, title: `Title of ${kind}` }));
+    const html = await render({ queue: queueOf(cards) });
+    for (const kind of OWNER_QUEUE_KINDS) {
+      const article = html.match(new RegExp(`<article[^>]*>(?:(?!</article>)[\\s\\S])*Title of ${kind}[\\s\\S]*?</article>`))?.[0];
+      expect(article, kind).toMatch(/<span aria-hidden="true"[^>]*rounded-full/);
+    }
+  });
+  it('the snapshot carries no rupee text and no rating', async () => {
+    const html = await tiles({ ageing: alert });
+    expect(html).not.toMatch(/₹|INR|Rs\./);
+    expect(html).not.toMatch(/Rating|rating|\/ 5/);
+  });
+  it('the snapshot repeats nothing the blocks below own: no Open ledger, no block heading', async () => {
+    const html = glance(await render({ ageing: alert }));
+    for (const text of ['Open ledger', 'Nothing moves until you answer', 'Running late', 'Gold sitting too long', 'Where the gold is right now', 'Karigars, worst first']) {
+      expect(html).not.toContain(text);
+    }
+  });
+  it('a failed read of one query leaves the other tiles and adds no Try again', async () => {
+    const html = await render({ gold: networkFail() });
+    const g = glance(html);
+    expect(g).toContain('Needs you');
+    expect(g).toContain('Lead conversion');
+    expect(g).toContain('Jobs due this week');
+    expect(g).not.toContain('Stock on hand');
+    expect(g).not.toContain('Try again');
+    expect(html.match(/Try again/g)).toHaveLength(1);
+  });
+  it('the karigar metal loss tile is gone from the snapshot, while its list stays below', async () => {
+    const html = await render({});
+    expect(glance(html)).not.toContain('Metal lost');
+    expect(glance(html)).not.toContain('Karigar metal loss');
+    expect(html).toContain('Karigars, worst first');
+  });
+  it('the snapshot draws nothing while no read has answered', () => {
+    expect(glance(renderAs('Sanjay Seth', 'owner', <OwnerDecisions />))).toBe('');
+  });
+  it('the icon counters of "went through" show the three numbers', async () => {
+    const html = await render({});
+    expect(html).toContain('>parcels<');
+    expect(html).toContain('>pieces out<');
+    expect(html).toContain('>wishes sent<');
+  });
+});
+describe('the clickable tiles', () => {
+  const glance = (html: string): string => html.match(/<section aria-label="At a glance"[\s\S]*?<\/section>/)?.[0] ?? '';
+  const render = async (answers: Answers, extra: Parameters<typeof renderAs>[3] = {}) => screen((await seeded(full(answers))).queries, extra);
+  const buttons = (html: string): string[] => html.match(/<button type="button"[\s\S]*?<\/button>/g) ?? [];
+  it('each of the five tiles is a real button that names where it opens', async () => {
+    const found = buttons(glance(await render({})));
+    expect(found).toHaveLength(5);
+    const opens = ['hide the cards below', 'open Showroom stock', 'open Stock-out', 'open Leads', 'open Karigar jobs'];
+    for (const [i, text] of opens.entries()) expect(found[i]).toContain(`<span class="sr-only">, ${text}</span>`);
+    expect(found[0]).toContain('aria-expanded="true"');
+    for (const other of found.slice(1)) expect(other).not.toContain('aria-expanded');
+  });
+  it('each button is at least 44px tall and hides its chevron from readers', async () => {
+    for (const b of buttons(glance(await render({})))) {
+      expect(b).toContain('min-h-[44px]');
+      expect(b).toMatch(/<svg[^>]*lucide-chevron-right[^>]*aria-hidden="true"/);
+    }
+  });
+  it('without the gold read the snapshot holds four buttons', async () => {
+    expect(buttons(glance(await render({ gold: undefined })))).toHaveLength(4);
+  });
+  it('only the jobs tile spans the full row', async () => {
+    const html = glance(await render({}));
+    expect(html.match(/lg:col-span-4/g)).toHaveLength(1);
+    expect(html).toContain('grid-cols-2');
+    expect(html).toContain('lg:grid-cols-4');
+  });
+  it('the queue section carries the id the Needs you tile jumps to', async () => {
+    expect(await render({})).toMatch(/<section id="decision-queue" tabindex="-1"[^>]*>\s*(<[^>]*>\s*)+Nothing moves until you answer/);
+  });
+  it('every tile target is a real route the owner can open and the app has wired', async () => {
+    const { isWiredRoute } = await realRegistry();
+    // The aged-pieces list is no longer a tile: it stays one click away from "Melt and remake" in the ageing alert.
+    for (const t of Object.values(TILE_TARGETS)) {
+      if (!('route' in t)) continue;
+      expect(isRouteId(t.route), t.route).toBe(true);
+      expect(canOpenRoute('owner', t.route), t.route).toBe(true);
+      expect(isWiredRoute(t.route), t.route).toBe(true);
+    }
+    expect(Object.values(TILE_TARGETS).flatMap((t) => ('route' in t ? [t.route] : []))).toEqual(['stock', 'stock-out', 'leads', 'job-tracker']);
   });
 });

@@ -19,7 +19,7 @@ test('lead-create, lead-convert and order-copy: issue gold and create a job', as
   await page.getByRole('button', { name: 'Create the lead' }).click();
 
   await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
-  await page.getByRole('tab', { name: /^All/ }).click();
+  await page.getByLabel('Show').selectOption('all');
   const card = page.getByRole('listitem').filter({ hasText: 'E2E Temple Haram' });
   await card.getByRole('button', { name: 'Open' }).click();
   await page.getByRole('button', { name: 'Convert this lead' }).click();

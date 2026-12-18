@@ -199,7 +199,6 @@ const MANIFEST: Record<string, Row> = {
   readDesign: row('designs/sold-out.test.ts', MATRIX_VALIDATION, 'designs/sold-out.test.ts', 'designs/sold-out.test.ts'),
   listDesigns: row('designs/sold-out.test.ts', MATRIX_VALIDATION, { na: 'no business rule; filters that match nothing answer an empty page (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
   countSoldOutDesigns: row('designs/sold-out.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (designs/sold-out.test.ts)' }, 'designs/sold-out.test.ts'),
-  listSoldOutDesigns: row('stock/sold-out-list.test.ts', 'stock/sold-out-list.test.ts', { na: 'no business rule; only sold-out designs are listed, the rest are left out (stock/sold-out-list.test.ts)' }, 'stock/sold-out-list.test.ts'),
   // Metal pool
   readPoolBalance: row('pool/pool-reads.test.ts', { na: ok }, { na: 'no business rule; a karigar refusal is the permission column (pool/pool-reads.test.ts)' }, 'pool/pool-reads.test.ts'),
   listPoolEntries: row('pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts', 'pool/pool-reads.test.ts'),

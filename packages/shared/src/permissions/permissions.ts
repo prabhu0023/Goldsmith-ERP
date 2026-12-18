@@ -223,7 +223,6 @@ export const OPERATION_RULES = {
   readDesign: shopFloor,
   listDesigns: shopFloor,
   countSoldOutDesigns: shopFloor,
-  listSoldOutDesigns: shopFloor,
   // Everyone.
   raiseProblem: everyone,
   // Everyone; the handler scopes them (EP-24-S8): the owner sees every problem, staff those on
