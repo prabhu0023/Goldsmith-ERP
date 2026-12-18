@@ -69,6 +69,7 @@ describe('event to query map (S8 AC2)', () => {
       'listStockOuts',
       'readStockOut',
       'readStockOutToday',
+      'listAuditEntries',
       'listSuggestions',
       'listEditProposals',
       'readEditProposal',
@@ -136,6 +137,10 @@ describe('event to query map (S8 AC2)', () => {
       expect(opsOf(topic), topic).toContain('readLeadRouting');
       expect(opsOf(topic), topic).not.toContain('listLeadLineMatches');
     }
+  });
+  it('the owner lead tiles: the audit read refetches on a sale, a lead alert and a job status change', () => {
+    expect(REAL_READS).toContain('listAuditEntries');
+    for (const topic of ['piece.billed', 'lead.alert', 'karigar_job.status_changed'] as const) expect(opsOf(topic), topic).toContain('listAuditEntries');
   });
   it('S16 AC2: exactly the topics that refresh badges name readRailBadges', () => {
     for (const topic of topics) {

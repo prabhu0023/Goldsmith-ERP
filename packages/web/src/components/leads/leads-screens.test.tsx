@@ -15,7 +15,7 @@ import { LeadBody, LeadDrawer, MarkLostForm, markLeadLost, startWorkingLead } fr
 import { Inbox, LeadInbox } from './LeadInbox';
 import { leadFormInput, leadRefusal } from './lead-rows';
 import type { LeadDetail, LeadRow } from './lead-rows';
-const glanceTab = defineQuery({ op: 'listLeads', input: { tab: 'glance' } });
+const glanceTab = defineQuery({ op: 'listLeads', input: { tab: 'all', order: 'newest' } });
 const counts = { glance: 3, worked: 4, all: 11 };
 const row = (over: Partial<LeadRow>): LeadRow => ({
   leadId: 'LD-2026-207',
@@ -81,22 +81,21 @@ describe('leads inbox (EP-28-S6, S7)', () => {
     expect(html).toContain('Add a lead by hand');
     expect(html).not.toContain('Nothing here.');
   });
-  it('S7 AC1: the tabs carry the server counts and "Needs a glance" is selected', async () => {
+  it('S7 AC1: one Show list carries the server counts and starts on All leads', async () => {
     const { queries } = await cacheWith([[glanceTab, page(seedGlance)]]);
     const html = renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries });
-    for (const text of ['Needs a glance · 3', 'Being worked · 4', 'All · 11']) expect(html).toContain(text);
-    expect(html).toMatch(/aria-selected="true"[^>]*>Needs a glance · 3</);
+    for (const text of ['Needs me now (3)', 'Being worked (4)', 'Done (4)', 'From WhatsApp', 'From email', 'At the counter']) expect(html).toContain(text);
+    expect(html).toMatch(/<option value="all" selected="">All leads \(11\)</);
+    expect(html).not.toContain('role="tab"');
   });
-  it('S6 AC1, AC3: rows in server order with source, age and SLA label exactly as the server sent them', async () => {
+  it('S6 AC1, AC3: rows in server order with the source and one label each', async () => {
     const { queries } = await cacheWith([[glanceTab, page(seedGlance)]]);
     const html = renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries });
-    for (const text of ['from WhatsApp', 'arrived 11 h ago', '8 h limit passed · owner told', 'arrived 9 h ago', 'by email', 'arrived 2 h ago', 'within time · 6 h left']) {
-      expect(html).toContain(text);
-    }
+    for (const text of ['WhatsApp', 'Email', '>Late<', 'title="8 h limit passed · owner told"']) expect(html).toContain(text);
     expect(html.indexOf('LD-2026-207')).toBeLessThan(html.indexOf('LD-2026-208'));
     expect(html.indexOf('LD-2026-208')).toBeLessThan(html.indexOf('LD-2026-209'));
   });
-  it('S6 AC2: a counter lead being worked shows "typed at the counter", who took it and "being worked", no SLA label', async () => {
+  it('S6 AC2: a counter lead being worked shows Counter, who took it and "Being worked"', async () => {
     const worked = row({
       leadId: 'LD-2026-210',
       source: 'counter',
@@ -107,17 +106,11 @@ describe('leads inbox (EP-28-S6, S7)', () => {
     });
     const { queries } = await cacheWith([[glanceTab, page([worked])]]);
     const html = renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries });
-    for (const text of ['typed at the counter', 'taken 40 min ago by Rajesh', 'being worked']) expect(html).toContain(text);
+    for (const text of ['Counter · Rajesh', '>Being worked<']) expect(html).toContain(text);
     expect(html).not.toContain('>met<');
   });
-  it('S7 AC5: an empty "Needs a glance" tab reads the sentence', async () => {
-    const { queries } = await cacheWith([[glanceTab, page([], { counts: { glance: 0, worked: 4, all: 8 } })]]);
-    const html = renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries });
-    expect(html).toContain('Nothing here. Every lead has been looked at.');
-    expect(html).toContain('Needs a glance · 0');
-  });
   it('EP-34-S9 AC5: opened with a broadcast, the inbox asks the server for that broadcast\'s leads and shows a removable chip', async () => {
-    const forBroadcast = defineQuery({ op: 'listLeads', input: { tab: 'glance', broadcastId: 'BC-2026-0001' } });
+    const forBroadcast = defineQuery({ op: 'listLeads', input: { tab: 'all', order: 'newest', broadcastId: 'BC-2026-0001' } });
     const { queries, fake } = await cacheWith([[forBroadcast, page([seedGlance[0]], { counts: { glance: 1, worked: 0, all: 1 } })]]);
     const html = renderAs('Rajesh Verma', 'staff', <Inbox broadcastId="BC-2026-0001" />, { queries });
     expect(html).toContain('Replies to BC-2026-0001');
@@ -143,6 +136,79 @@ describe('leads inbox (EP-28-S6, S7)', () => {
     expect(html).toContain('Your role cannot see the leads.');
     expect(html).not.toContain('Add a lead by hand');
     expect(html).not.toContain('Loading the leads');
+  });
+  describe('the simple newest-first page (UX revamp)', () => {
+    // The session clock reads 2026-10-01T18:40Z.
+    const clock = () => Date.parse('2026-10-01T18:40:00.000Z');
+    const at = (iso: string) => ({ arrivedAt: iso });
+    const render = async (items: LeadRow[], over: { counts?: typeof counts; nextCursor?: string | null } = {}) => {
+      const { queries, fake } = await cacheWith([[glanceTab, page(items, over)]]);
+      return { html: renderAs('Rajesh Verma', 'staff', <LeadInbox />, { queries, nowFn: clock }), fake };
+    };
+    const fresh = row({ leadId: 'LD-2026-301', title: 'Mrs Rao · 1 × Mango Mala', ...at('2026-10-01T18:35:00.000Z'), sla: { phase: 'running', leftH: 8, dueAt: '2026-10-02T02:35:00.000Z', label: 'within time · 8 h left' } });
+    const late = row({ leadId: 'LD-2026-302', title: 'Mr Shah · ring', ...at('2026-10-01T10:00:00.000Z'), sla: { phase: 'late', leftH: 0, dueAt: '2026-10-01T18:00:00.000Z', label: '8 h limit passed · owner told' } });
+    it('asks the server for every lead, newest first, for the page and the counts', async () => {
+      const { fake } = await render([fresh]);
+      const calls = fake.callsOf('listLeads');
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.every((c) => JSON.stringify(c.input).includes('"order":"newest"') && (c.input as { tab: string }).tab === 'all')).toBe(true);
+    });
+    it('a row shows its title, one label, a short age with the source, and one button', async () => {
+      const { html } = await render([fresh, late]);
+      expect(html).toContain('Mrs Rao · 1 × Mango Mala');
+      expect(html).toContain('>New<');
+      expect(html).toContain('5 min ago · WhatsApp');
+      expect(html).toContain('>Late<');
+      expect(html).toContain('8 h ago · WhatsApp');
+      expect(html).not.toContain('Next:');
+      expect(html).not.toContain('within time · 8 h left');
+      expect(html).not.toContain('>Details<');
+      expect(html.indexOf('LD-2026-301')).toBeLessThan(html.indexOf('LD-2026-302'));
+    });
+    it('each state shows its label and button word', async () => {
+      const cases: Array<[Partial<LeadRow>, string, string]> = [
+        [{ confidence: 'unreadable' }, '>Please check<', '>Read<'],
+        [{ confidence: 'unsure' }, '>Check fields<', '>Check<'],
+        [{ confidence: 'clean' }, '>New<', '>Open<'],
+        [{ state: 'opened' }, '>Opened<', '>Open<'],
+        [{ state: 'being_worked' }, '>Being worked<', '>Open<'],
+        [{ state: 'converted' }, '>Done<', '>View<'],
+        [{ state: 'lost' }, '>Lost<', '>View<'],
+      ];
+      for (const [over, chip, label] of cases) {
+        const { html } = await render([row({ sla: null, ...over, ...at('2026-10-01T18:35:00.000Z') })]);
+        expect(html, chip).toContain(chip);
+        expect(html, label).toContain(label);
+      }
+    });
+    it('the gold button is for leads that need a look or are late; the rest are quiet', async () => {
+      const quiet = row({ leadId: 'LD-2026-304', state: 'being_worked', sla: null, ...at('2026-10-01T18:35:00.000Z') });
+      const card = (h: string) => h.slice(h.indexOf('<article'), h.indexOf('</article>'));
+      expect(card((await render([quiet])).html)).not.toContain('bg-gold text-ink');
+      expect(card((await render([fresh])).html)).toContain('bg-gold text-ink');
+    });
+    it('a shop with no leads says so and offers the add button', async () => {
+      const { html } = await render([], { counts: { glance: 0, worked: 0, all: 0 } });
+      expect(html).toContain('No leads yet. Messages that arrive by WhatsApp or email appear here.');
+      expect(html.match(/Add a lead by hand/g)).toHaveLength(2);
+    });
+    it('has one search box and one Show drop-down, no tabs and no other filters', async () => {
+      const { html } = await render([fresh]);
+      expect(html).toContain('Search name or item');
+      expect(html.match(/<select/g)).toHaveLength(1);
+      expect(html).toContain('aria-label="Show"');
+      expect(html).not.toContain('Newest first</option>');
+    });
+    it('with more pages behind, Load more is offered', async () => {
+      expect((await render([fresh], { nextCursor: 'next' })).html).toContain('Load more');
+    });
+    it('"How leads arrive" is closed and keeps the explanation text', async () => {
+      const { html } = await render([fresh]);
+      const title = html.indexOf('How leads arrive');
+      expect(title).toBeGreaterThan(0);
+      expect(html.slice(html.lastIndexOf('<details', title), title)).not.toContain(' open');
+      expect(html).toContain('A message we cannot read still becomes a lead');
+    });
   });
 });
 describe('lead drawer (EP-28-S3 AC5, S4 AC4, S10, S11)', () => {

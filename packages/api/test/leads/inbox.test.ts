@@ -63,6 +63,11 @@ describeDb('the lead inbox on the seed (EP-28-S6, S7, S9 AC5)', () => {
     expect(codes(items)).toEqual(['LD-2026-207', 'LD-2026-208', 'LD-2026-209']);
     expect(items.every((r) => r.state === 'needs_glance')).toBe(true);
   });
+  it('order: newest returns the glance tab newest first; no order is still oldest first', async () => {
+    const newest = await app.call('listLeads', { tab: 'glance', order: 'newest' }, app.sessions.rajesh);
+    expect(codes((newest.body as { items: Row[] }).items)).toEqual(['LD-2026-209', 'LD-2026-208', 'LD-2026-207']);
+    expect(codes((await list('glance')).items)).toEqual(['LD-2026-207', 'LD-2026-208', 'LD-2026-209']);
+  });
   it('S7 AC3: "Being worked" holds the opened and being_worked leads LD-2026-210 to 213, oldest first', async () => {
     const { items } = await list('worked');
     expect([...codes(items)].sort()).toEqual(['LD-2026-210', 'LD-2026-211', 'LD-2026-212', 'LD-2026-213']);
@@ -184,6 +189,20 @@ describeDb('inbox paging and an empty tab (EP-28-S6 AC4, S7 AC5)', () => {
     const bad = await h.asStaff('listLeads', { tab: 'all', cursor: 'not-a-cursor' });
     expect(bad.status).toBe(400);
     expect(bad.body).toMatchObject({ code: 'validation', field: 'cursor' });
+  });
+  it('order: newest pages all 200 leads once, arrival time descending', async () => {
+    const seen: Row[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await h.asStaff('listLeads', { tab: 'all', order: 'newest', pageSize: 50, ...(cursor ? { cursor } : {}) });
+      expect(page.status).toBe(200);
+      seen.push(...(page.body.items as Row[]));
+      cursor = page.body.nextCursor as string | null;
+    } while (cursor !== null);
+    expect(seen).toHaveLength(200);
+    expect(new Set(seen.map((r) => r.leadId)).size).toBe(200);
+    const arrived = seen.map((r) => Date.parse(r.arrivedAt as string));
+    expect(arrived).toEqual([...arrived].sort((a, b) => b - a));
   });
   describe('another shop', () => {
     it("lists and reads only the caller's shop: another shop's lead is not_found", async () => {
