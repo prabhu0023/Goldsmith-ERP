@@ -75,6 +75,7 @@ export const REAL_READS = [
   'readShowcaseDraft',
   'listApprovals',
   'readApproval',
+  'listAuditEntries',
 ] as const satisfies readonly OperationName[];
 
 /**
@@ -128,6 +129,7 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.listStockOuts,
     R.readStockOut,
     R.readStockOutToday,
+    R.listAuditEntries,
     R.listSuggestions,
     R.listEditProposals,
     R.readEditProposal,
@@ -176,12 +178,22 @@ export const EVENT_QUERIES: Record<LiveTopic, (e: LiveEnvelope, me: EventMe) => 
     R.readShowcaseFigures,
     R.readRailBadges,
   ],
-  'lead.alert': () => [R.listLeads, R.readLead, R.readLeadRouting, R.readLateLeads, R.readTodayCards, R.readOwnerQueue, R.readRailBadges],
+  'lead.alert': () => [
+    R.listLeads,
+    R.readLead,
+    R.readLeadRouting,
+    R.readLateLeads,
+    R.listAuditEntries,
+    R.readTodayCards,
+    R.readOwnerQueue,
+    R.readRailBadges,
+  ],
   'karigar_job.status_changed': () => [
     R.readJob,
     R.readJobTracker,
     R.readOverdueJobs,
     R.readJobSettlement,
+    R.listAuditEntries,
     R.readMyBench,
     R.listMyJobs,
     R.readMyJob,

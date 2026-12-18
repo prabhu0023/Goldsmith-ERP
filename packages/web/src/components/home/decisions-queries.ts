@@ -17,3 +17,11 @@ export const goldLocationsQuery = defineQuery({ op: 'readGoldLocations', input: 
 export const karigarsWorstFirstQuery = defineQuery({ op: 'listKarigarsWorstFirst', input: {} });
 /** The gold sitting too long, or no alert (EP-32-S11). */
 export const ageingAlertQuery = defineQuery({ op: 'readAgeingAlert', input: {} });
+/** Stock-outs (sales), newest first: one page, for the pieces sold this week. */
+export const salesQuery = defineQuery({ op: 'listStockOuts', input: { pageSize: 200 } });
+/** The worked leads, one page: the opened ones are waiting for a reply. */
+export const openLeadsQuery = defineQuery({ op: 'listLeads', input: { tab: 'worked', pageSize: 200 } });
+/** The leads past their reply time. */
+export const lateLeadsQuery = defineQuery({ op: 'readLateLeads', input: {} });
+/** The lead entries of the owner's audit trail between two shop dates (inclusive), newest first: lost and sold or sent leads. */
+export const leadsWeekQuery = (from: string, to: string) => defineQuery({ op: 'listAuditEntries', input: { group: 'leads', from, to, pageSize: 200 } });
