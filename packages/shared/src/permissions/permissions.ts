@@ -413,7 +413,7 @@ export const ROLE_INFO: RoleInfo[] = [
       'Clear a mismatch or a raised problem',
       'Apply a proposed edit with a token',
       'Mark a piece as scrap',
-      'Add staff and karigars, change the rules and scales',
+      'Add staff, karigars and other owners, change the rules and scales',
     ],
     cannot: [],
   },

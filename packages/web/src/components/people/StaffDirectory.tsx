@@ -206,14 +206,12 @@ function ReviewRow({ user, onDeactivated }: { user: ReviewUser; onDeactivated: (
           {roleLabel(user.role)} · Last sign-in {user.lastSignInLocal ? consentTimeLabel(user.lastSignInLocal) : 'Never'} · Added {shopDateLabel(user.createdAt)}
         </p>
       </div>
-      {user.role !== 'owner' && (
-        <div className="flex flex-col items-start gap-1">
-          <ActionButton size="sm" variant="danger" busy={deactivate.busy} onClick={run}>
-            Deactivate
-          </ActionButton>
-          <ActionError refusal={deactivate.refusal} maybeNotSaved={deactivate.maybeNotSaved} onRetry={() => void deactivate.retry()} busy={deactivate.busy} />
-        </div>
-      )}
+      <div className="flex flex-col items-start gap-1">
+        <ActionButton size="sm" variant="danger" busy={deactivate.busy} onClick={run}>
+          Deactivate
+        </ActionButton>
+        <ActionError refusal={deactivate.refusal} maybeNotSaved={deactivate.maybeNotSaved} onRetry={() => void deactivate.retry()} busy={deactivate.busy} />
+      </div>
     </Card>
   );
 }

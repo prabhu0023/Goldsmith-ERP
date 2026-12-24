@@ -1,6 +1,6 @@
 /**
- * Update User role (EP-05-S6): staff to karigar or back. The owner keeps the owner role and no
- * one else gets it (S9). A karigar needs a karigar record (S13), and moving away from karigar
+ * Update User role (EP-05-S6): any role to any other, owner included (S9). An owner can only be
+ * moved to another role while another active owner remains. A karigar needs a karigar record (S13), and moving away from karigar
  * clears it. The versioned update, the session end, the `user.access_changed` outbox row
  * (S10) and the audit entry share one transaction. A user who is no longer staff loses QC.
  */
@@ -11,6 +11,7 @@ import { endUserAccess } from './end-access.js';
 import { writeUserLifecycleAudit } from './user-audit.js';
 import { emitUserListChanged } from './user-live.js';
 import {
+  assertAnotherActiveOwner,
   assertKarigarFree,
   type KarigarRef,
   loadUserForUpdate,
@@ -22,8 +23,7 @@ import {
 export const updateUserRole: Handler<typeof contract.updateUserRole> = async (tx, ctx, input) => {
   await lockShopForUsers(tx, ctx.shop);
   const user = await loadUserForUpdate(tx, ctx.shop, input.userId);
-  if (user.role === 'owner') throw new DomainError(USER_MESSAGES.shopNeedsOwner);
-  if (input.role === 'owner') throw new DomainError(USER_MESSAGES.shopHasOwner);
+  if (user.role === 'owner' && input.role !== 'owner') await assertAnotherActiveOwner(tx, ctx.shop, user.id);
   let karigar: KarigarRef | null = null;
   if (input.role === 'karigar') {
     if (input.karigarId) {

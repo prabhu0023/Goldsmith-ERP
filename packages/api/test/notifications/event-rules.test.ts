@@ -10,6 +10,7 @@ import { EVENT_RULES } from '../../src/notifications/event-rules.js';
 import { describeDb, testPool } from '../db/db-test-helpers.js';
 import { makeScheduler, manualClock } from '../jobs/job-test-helpers.js';
 import { startLiveHarness } from '../live/live-test-helpers.js';
+import { newUser } from '../support/api-harness.js';
 import {
   addKarigarJobFor,
   addMismatchParcel,
@@ -104,6 +105,15 @@ describeDb('EP-11 event consumer and recipient rules', () => {
   });
 
   describe('S4', () => {
+    it('several owners: a stopped parcel gives each active owner an app notice and nobody else', async () => {
+      const { shop, consumer, lastSource } = await setup();
+      const meera = await newUser(pool, shop, { name: 'Meera Iyer', role: 'owner' });
+      await addMismatchParcel(pool, shop, 'BATCH-2026-044', shop.mahesh.karigarId);
+      await emitLive(pool, shop, 'parcel.stopped', { entityId: 'BATCH-2026-044', parcelId: 'BATCH-2026-044', entityVersion: 3, at: new Date(NOW) });
+      await consumer.drain();
+      const app = (await lastSource()).filter((r) => r.channel === 'app');
+      expect(app.map((r) => r.recipient_user_id).sort()).toEqual([shop.sanjay.id, meera].sort());
+    });
     it('AC1: a mismatch stop gives Sanjay one signature notice per enabled channel, as on mockup 13', async () => {
       const { shop, consumer, lastSource } = await setup();
       await addMismatchParcel(pool, shop, 'BATCH-2026-044', shop.mahesh.karigarId);

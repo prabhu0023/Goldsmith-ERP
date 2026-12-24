@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { addKarigar, columnsOf, describeDb, expectPgError, newShop, testPool } from './db-test-helpers.js';
 
-/** The EP-05 migration: versioned users, deactivation time, prototype code, one owner, audit kinds. */
+/** The EP-05 migration: versioned users, deactivation time, prototype code, audit kinds (several live owners are allowed). */
 describeDb('users and roles schema (EP-05-S4 to S14)', () => {
   let pool: pg.Pool;
 
@@ -67,16 +67,16 @@ describeDb('users and roles schema (EP-05-S4 to S14)', () => {
     await expectPgError(addUser(a.shopId, '9003071148', { code: 'ST-01' }), '23505');
   });
 
-  it('allows one live owner per shop', async () => {
+  it('allows several live owners per shop', async () => {
     const { shopId } = await newShop(pool);
-    const owner = await addUser(shopId, '9003071145', { role: 'owner' });
-    await expectPgError(addUser(shopId, '9003071146', { role: 'owner' }), '23505');
-    await expectPgError(addUser(shopId, '9003071147', { role: 'owner', status: 'pending_activation' }), '23505');
+    await addUser(shopId, '9003071145', { role: 'owner' });
+    await addUser(shopId, '9003071146', { role: 'owner' });
+    await addUser(shopId, '9003071147', { role: 'owner', status: 'pending_activation' });
     await addUser(shopId, '9003071148', { role: 'owner', status: 'deactivated' });
     const staff = await addUser(shopId, '9003071149');
-    await expectPgError(pool.query(`update users set role = 'owner' where id = $1`, [staff.id]), '23505');
-    await pool.query(`update users set status = 'deactivated' where id = $1`, [owner.id]);
-    await addUser(shopId, '9003071150', { role: 'owner' });
+    await pool.query(`update users set role = 'owner' where id = $1`, [staff.id]);
+    const { rows } = await pool.query(`select count(*) from users where shop_id = $1 and role = 'owner'`, [shopId]);
+    expect(Number(rows[0].count)).toBe(5);
     const other = await newShop(pool);
     await addUser(other.shopId, '9003071145', { role: 'owner' });
   });

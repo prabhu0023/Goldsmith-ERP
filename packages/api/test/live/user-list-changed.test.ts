@@ -1,7 +1,7 @@
 /**
  * EP-08: every user write records `user.list_changed` for the owner channel, so a second browser
- * of the owner shows a new or changed user within about a second. The shop has one live owner, so
- * "a second owner stream" is the owner's second browser. Staff and karigar streams receive
+ * of the owner shows a new or changed user within about a second. "A second owner stream" here
+ * is the owner's second browser. Staff and karigar streams receive
  * nothing; a write that rolls back emits nothing; the affected user still gets only
  * `user.access_changed`.
  */

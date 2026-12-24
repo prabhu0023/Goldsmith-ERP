@@ -11,6 +11,7 @@ import {
   ROLE_PERMISSIONS,
   refusalFor,
   roleMay,
+  USER_MESSAGES,
 } from '../src/index.js';
 
 const OWNER_EXTRAS = [
@@ -367,6 +368,21 @@ describe('permission list (EP-05-S1)', () => {
     expect(AUTH_OPERATION_ACCESS.signIn).toBe('public');
   });
 
+  it('EP-05-S9: every owner may manage users; staff and karigar are refused with the owner-only sentence', () => {
+    for (const op of ['createUser', 'updateUserRole', 'deactivateUser', 'reactivateUser', 'listUsers']) {
+      expect(roleMay('owner', op), `owner ${op}`).toBe(true);
+      expect(roleMay('staff', op), `staff ${op}`).toBe(false);
+      expect(roleMay('karigar', op), `karigar ${op}`).toBe(false);
+    }
+    for (const op of ['createUser', 'updateUserRole', 'deactivateUser', 'reactivateUser']) {
+      expect(refusalFor(op), op).toBe(USER_MESSAGES.ownerOnlyUsers);
+    }
+  });
+  it('EP-05-S9: the shop may have several owners, so no "already has an owner" sentence exists', () => {
+    expect(USER_MESSAGES).not.toHaveProperty('shopHasOwner');
+    expect(USER_MESSAGES.shopNeedsOwner).toBe('The shop needs its owner.');
+    expect(ROLE_INFO.find((r) => r.id === 'owner')?.can).toContain('Add staff, karigars and other owners, change the rules and scales');
+  });
   it('describes each role once', () => {
     expect(ROLE_INFO.map((r) => r.id).sort()).toEqual(['karigar', 'owner', 'staff']);
   });

@@ -454,7 +454,7 @@ One register of every open question found in the repository, answered and unansw
   - docs/PRODUCTION-SCOPE.md §4 row D7
   - docs/epics/README.md "Open decisions" table
   - .agents/tasks/jgd-owner-decisions-d4-d7/review.md
-- **Answer:** One shop, no branches. Every business table carries a shop ID; uniqueness (tag number, HUID, phone) is scoped to the shop; the server sets the shop from the session. Multi-shop is deferred. One owner per shop.
+- **Answer:** One shop, no branches. Every business table carries a shop ID; uniqueness (tag number, HUID, phone) is scoped to the shop; the server sets the shop from the session. Multi-shop is deferred. Several owners per shop allowed; an owner belongs to one shop.
 - **Decided by / when:** Owner
 - **Decided in:** `docs/decisions/tenancy-and-branches.md`
 
@@ -1530,7 +1530,7 @@ One register of every open question found in the repository, answered and unansw
 - **Sources:**
   - docs/epics/EP-05-users-roles-and-permissions.md §17; docs/stories/EP-05-stories.md "Open questions affecting these stories" (EP-05-S6, S9)
   - docs/stories/EP-05-stories.md, inline note in EP-05-S9
-- **Note:** Not in v1. The one-owner guard refuses any change that removes the owner.
+- **Note:** Not in v1. The last-owner guard refuses any change that removes the last active owner.
 
 #### OQ-EP05-02
 

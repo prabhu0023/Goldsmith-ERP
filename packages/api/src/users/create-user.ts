@@ -1,7 +1,7 @@
 /**
  * Create User (EP-05-S4): the owner adds a staff or karigar user, who gets an activation email
  * (EP-04-S10) and sets their own password. Owner only, by the central permission check.
- *   - role owner is refused: the shop has exactly one owner (S9);
+ *   - role owner is allowed: a shop may have several owners (S9), all with the same rights;
  *   - a karigar user needs a karigar record that no live user has yet (S13); staff ignore it;
  *   - the phone must be free among users who are not deactivated;
  *   - the user, its audit entry and the activation link share one transaction, and the
@@ -25,7 +25,6 @@ import {
 export function createUserHandler(deps: UserHandlerDeps): Handler<typeof contract.createUser> {
   return async (tx, ctx, input) => {
     await lockShopForUsers(tx, ctx.shop);
-    if (input.role === 'owner') throw new DomainError(USER_MESSAGES.shopHasOwner);
     let karigar: KarigarRef | null = null;
     if (input.role === 'karigar') {
       if (!input.karigarId) throw new DomainError(USER_MESSAGES.linkFirst);

@@ -83,7 +83,7 @@ milestone M2, and it is built after EP-14. It depends only on lower-numbered epi
 - BR-45-1. The setup wizard runs once when the system is installed and is never shown again after completion. [owner decision, shop setup]
 - BR-45-2. The very first owner account is created through this wizard; there is no separate developer bootstrap command. [owner decision; D4]
 - BR-45-3. The steps are, in order: shop details; owner account and activation email; scales and their readability; basic settings; invite the first staff and karigars. [owner decision, shop setup]
-- BR-45-4. One shop, no branches; one shop has one owner. [D7; decisions/tenancy-and-branches.md]
+- BR-45-4. One shop, no branches; the wizard creates the first owner, and that owner may add more owners. [D7; decisions/tenancy-and-branches.md]
 - BR-45-5. The owner receives an activation link, never a password. [D4; decisions/D4-sign-in.md]
 - BR-45-6. Scales and their readability are needed by the exact-match rule, so at least one scale is registered before setup finishes. [owner decision; mockup 14; EP-14]
 - BR-45-7. The lead response time defaults to 8 hours and is at least 1 hour. [mockup 13; src/store/transitions.ts setSetting]

@@ -6,7 +6,7 @@ import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/t
 import { renderAs } from '../../test-support/render-as';
 import { createUser, OnboardStaff } from './OnboardStaff';
 import { setUserQc, StaffDirectory } from './StaffDirectory';
-import { addUserRefusal, type UserRow } from './user-rows';
+import { addUserRefusal, OWNER_ROLE_NOTICE, type UserRow } from './user-rows';
 const row = (over: Partial<UserRow>): UserRow => ({
   id: 'u1',
   name: 'Deepak Rao',
@@ -127,10 +127,27 @@ describe('people screens (EP-05-S4, S11, EP-08-S18)', () => {
     for (const text of ['Access review', 'Next review due 19 Feb 2027.', 'Last sign-in Never · Added 1 Nov 2026', 'Last sign-in 21 Nov 2026, 15:30', 'Mark review done']) {
       expect(html).toContain(text);
     }
-    // Deactivate shows for Deepak in the list and in the review, never for the owner.
-    expect(html.match(/>Deactivate</g)).toHaveLength(2);
+    // Deactivate shows for Deepak in the list and in the review, and for the owner in the review.
+    expect(html.match(/>Deactivate</g)).toHaveLength(3);
     const withoutReview = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { queries, permissions: ['listUsers'] });
     expect(withoutReview).not.toContain('Mark review done');
+  });
+  it('EP-05-S9: a second owner sees the staff list with both owners and the add form, with Deactivate on each owner row', async () => {
+    const sanjay = row({ id: 'u0', name: 'Sanjay Seth', role: 'owner', status: 'active' });
+    const meera = row({ id: 'u9', name: 'Meera Iyer', role: 'owner', status: 'active' });
+    const queries = await cacheAfter(ok({ ok: true, items: [sanjay, meera], nextCursor: null, pageSize: 50 }));
+    const list = renderAs('Meera Iyer', 'owner', <StaffDirectory />, { queries });
+    for (const text of ['Sanjay Seth', 'Meera Iyer', 'Add a staff member']) expect(list).toContain(text);
+    expect(list.match(/>Owner</g)).toHaveLength(2);
+    expect(list.match(/>Deactivate</g)).toHaveLength(2);
+    expect(list).not.toContain('Only the owner sees the staff list.');
+    const form = renderAs('Meera Iyer', 'owner', <OnboardStaff />);
+    expect(form).toContain('Add this staff member');
+    expect(form).toContain('Their role decides what they land on');
+  });
+  it('EP-05-S9: the add form tells the owner a new owner has the same rights, only once Owner is picked', () => {
+    expect(OWNER_ROLE_NOTICE).toBe('An owner has the same rights as you, including adding and removing other owners.');
+    expect(renderAs('Sanjay Seth', 'owner', <OnboardStaff />)).not.toContain(OWNER_ROLE_NOTICE);
   });
   it('the session permissions decide, not the role alone', () => {
     const html = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { permissions: [] });

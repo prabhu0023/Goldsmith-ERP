@@ -12,7 +12,6 @@ import { ERROR_CODES } from './error-codes.js';
 /** The sentences the user operations answer with. */
 export const USER_MESSAGES = {
   ownerOnlyUsers: 'Only the owner can add staff or change a role.',
-  shopHasOwner: 'The shop already has an owner.',
   shopNeedsOwner: 'The shop needs its owner.',
   linkFirst: 'Link this user to a karigar record first.',
   karigarTaken: 'This karigar already has an account.',

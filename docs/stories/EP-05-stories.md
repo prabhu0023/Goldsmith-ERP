@@ -96,8 +96,8 @@ Role note: stories where the owner manages people use "Owner". Stories that desc
   4. Given Rajesh Verma signed in as Staff, when he calls the add-user operation directly, then the server returns `forbidden` with "Only the owner can add staff or change a role." (FR-05-6).
   5. Given an empty Name, an empty Email or a phone of "12345", when the form is submitted, then the field shows an error and the server, if reached, returns `validation` with the field name.
   6. Given Deepak is still `pending_activation`, when Sanjay taps "Resend activation email", then a new link is sent and the earlier link stops working; given Deepak is already active, the action is not offered and the server refuses it.
-  7. Given Sanjay picks Owner in the role picker, when he saves, then the server refuses with "The shop already has an owner." (EP-05-S9).
-- **Rules enforced on the server:** Only role `owner` may call Create User and Resend activation. Name and email are required; email must be a valid address. Phone is normalised to E.164 and must be unique within the shop among users who are not deactivated (D4). Role must be `staff` or `karigar`; `owner` is refused because the shop has exactly one owner (EP-05-S9). The shop ID is taken from the owner's session, never from the request (D7). No password is set or emailed; the activation link is issued through EP-04-S10. The create runs in one transaction with its audit entry and uses an idempotency key so a double tap creates one user (EP-03-S8).
+  7. Given Sanjay picks Owner in the role picker, when he saves, then a new owner is added with status `pending_activation` and gets an activation email; the new owner has the same rights as Sanjay, and the audit entry names Sanjay as the actor (EP-05-S9).
+- **Rules enforced on the server:** Only role `owner` may call Create User and Resend activation. Name and email are required; email must be a valid address. Phone is normalised to E.164 and must be unique within the shop among users who are not deactivated (D4). Role must be `staff`, `karigar` or `owner`; a shop may have several owners with equal rights (EP-05-S9). The shop ID is taken from the owner's session, never from the request (D7). No password is set or emailed; the activation link is issued through EP-04-S10. The create runs in one transaction with its audit entry and uses an idempotency key so a double tap creates one user (EP-03-S8).
 - **Live events emitted / consumed:** None
 - **Audit entry written:** Yes (through EP-05-S14): actor, time, entity user (new id), action `user_added`, after (name, masked phone, masked email, role); on resend, action `activation_link_sent`.
 - **Data changes:** Inserts into `users` with shop ID, email and status `pending_activation`; inserts into `password_links` through EP-04-S10. Prototype `StaffMember` rows for owner and staff merge into `users`; prototype ids such as `ST-01` are kept as a reference column (epic section 16 risk). Migration adds `created at`, `deactivated at` and `version` to `users` if EP-02-S3 did not.
@@ -146,13 +146,13 @@ Role note: stories where the owner manages people use "Owner". Stories that desc
   2. Given that change, when Deepak's next request arrives with his old session, then it is refused as `unauthenticated` and his next sign-in lands on route `k-jobs` (EP-04-S13).
   3. Given a staff user changed to `karigar`, when the change is saved without a linked Karigar record, then the server refuses with "Link this user to a karigar record first." (FR-05-15).
   4. Given a Staff session, when it calls Update User role, then the server returns `forbidden` with "Only the owner can add staff or change a role.".
-  5. Given a change of any user to `owner`, or of the owner to another role, when it is saved, then it is refused by EP-05-S9, because the shop has exactly one owner.
+  5. Given a change of any user to `owner`, when it is saved, then it succeeds; given a change of an owner to another role, when another active owner remains, then it succeeds, and otherwise it is refused by EP-05-S9 with "The shop needs its owner."
 - **Rules enforced on the server:** Only role `owner` may call Update User role. The new role must be `staff` or `karigar`. The role update, the one-owner guard, the session end (EP-04-S13) and the audit entry run in one transaction. A role change to `karigar` needs a `karigarId`; a change away from `karigar` clears it.
 - **Live events emitted / consumed:** emitted: "User deactivated or role changed" (through EP-05-S10).
 - **Audit entry written:** Yes (through EP-05-S14): actor, time, entity user, action `role_changed`, before role, after role.
 - **Data changes:** Updates `users.role`, `users.karigarId` where needed, `users.version`; ends rows in `sessions`.
 - **UI reference:** Role picker on `docs/ux/mockups/25-onboard-staff.svg` ("WHAT ROLE · THIS SETS EVERYTHING ELSE"). The edit-role screen is not yet designed.
-- **Non-functional checks:** Security: the old role's access ends at once. Concurrency: version check plus the one-owner guard in the same transaction. D7: one shop has exactly one owner, so no role change involves the owner role.
+- **Non-functional checks:** Security: the old role's access ends at once. Concurrency: version check plus the last-owner guard in the same transaction. D7: a shop may have several owners; an owner belongs to one shop.
 - **Depends on:** EP-05-S4, EP-05-S9, EP-05-S10, EP-05-S13, EP-04-S13
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 
@@ -214,19 +214,19 @@ Role note: stories where the owner manages people use "Owner". Stories that desc
 - **Status:** Done
 - **Title:** System can refuse to remove the last active owner
 - **As a:** System
-- **I want:** a guard that keeps exactly one active owner per shop, checked inside the same transaction as any add, deactivation or role change, refusing a change that would leave the shop with no owner or with two
-- **So that:** the shop is never left with nobody who can manage users or clear mismatches, and the rule "one shop has one owner" holds (FR-05-11, BR-05-13)
+- **I want:** a guard that keeps at least one active owner per shop, checked inside the same transaction as any deactivation or role change, refusing a change that would leave the shop with no active owner
+- **So that:** the shop is never left with nobody who can manage users or clear mismatches, and the rule "a shop always has an active owner" holds (FR-05-11, BR-05-13)
 - **Acceptance criteria (Given / When / Then):**
   1. Given Sanjay Seth is the shop's owner, when he changes his own role to `staff`, then the server refuses with "The shop needs its owner." and his role stays `owner` (epic acceptance criterion 5).
   2. Given the same, when he deactivates himself, then the same refusal is returned and nothing changes.
-  3. Given the shop has an owner, when Sanjay adds a user with role `owner` or changes Deepak Rao's role to `owner`, then the server refuses with "The shop already has an owner." and nothing changes (epic acceptance criterion 5).
-  4. Given two requests at the same moment that would each make a user `owner`, when both are handled, then both are refused and the shop still has exactly one owner.
-- **Rules enforced on the server:** The count of active owners in the shop and the update run in one transaction with a row lock or serialisable isolation, so two parallel changes cannot both pass; a unique constraint on (shop ID) for active owners backs it up. The guard runs on Create User, Update User role and Update User status. The first owner is created only by EP-04-S1 through the setup wizard (EP-45).
+  3. Given the shop has an owner, when Sanjay adds a user with role `owner` or changes Deepak Rao's role to `owner`, then it succeeds and the new owner has the same rights (epic acceptance criterion 5). Given two active owners, when one deactivates the other, then it succeeds and the remaining owner cannot then be deactivated or demoted. A second owner who has not yet activated does not count as active.
+  4. Given two active owners who deactivate each other at the same moment, when both are handled, then exactly one succeeds, the other is refused or has its session ended, and the shop still has one active owner.
+- **Rules enforced on the server:** The check for another active owner and the update run in one transaction under the shop row lock, so two parallel changes cannot both pass. The guard runs on Update User role and Deactivate User. Only an owner may create, promote, demote or deactivate an owner. The first owner is created only by EP-04-S1 through the setup wizard (EP-45).
 - **Live events emitted / consumed:** None. A refused change emits nothing.
 - **Audit entry written:** No. A refused change writes nothing.
 - **Data changes:** None in the product database.
 - **UI reference:** No screen. The refusal sentence shows on the edit-user screen, which is not yet designed.
-- **Non-functional checks:** Concurrency: the one-owner guard runs inside the same transaction (epic section 13). D7 is decided: one shop has exactly one owner and an owner has exactly one shop. Open question: how ownership is handed over if the owner changes (not in v1).
+- **Non-functional checks:** Concurrency: the last-owner guard runs inside the same transaction (epic section 13). D7: a shop may have several owners and an owner belongs to one shop.
 - **Depends on:** EP-03-S4, EP-03-S6, EP-02-S3
 - **Definition of done:** code reviewed · tests pass · deployed to staging · acceptance criteria demoed
 
@@ -365,7 +365,7 @@ Copied from the epic's section 17. Not answered here.
 
 - D4 is decided: the owner enters name, phone, email and role; the activation email follows (EP-05-S4, S5).
 - D7 is decided: one shop, no branches; users are not assigned to a branch (EP-05-S4, S11).
-- One shop has exactly one owner. How is ownership handed over if the owner changes (not in v1)? (EP-05-S6, S9)
+- Resolved: a shop may have several owners with equal rights; handing over ownership is adding a second owner and then removing the first. (EP-05-S6, S9)
 - How is a karigar user linked to a Karigar record when the karigar is onboarded in EP-16: one step or two? (EP-05-S13)
 - G12: who may change which setting, given `setSetting` has no owner check today? (EP-05-S1)
 - Should staff ids be kept on sales for attribution (EP-43 and SCOPE-ANALYSIS Q10)? (EP-05-S4)

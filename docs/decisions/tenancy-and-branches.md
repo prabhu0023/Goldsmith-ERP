@@ -7,7 +7,7 @@ Status: **Decided: one shop, no branches, in v1.** Every business table carries 
 **D7 Branches: one shop, no branches.** v1 runs a single shop. There are no branch records, no branch picker and no branch key on any table.
 
 **Tenancy: single shop.**
-- One shop has one owner, and an owner has exactly one shop.
+- One shop may have several owners with equal rights, and an owner belongs to one shop.
 - The shop has its staff and its karigars.
 - Every user and every record belongs to that one shop.
 
@@ -26,7 +26,7 @@ The shop record itself is created by the first-run setup wizard (EP-45), togethe
 
 ## Why one shop, no branches
 
-The owner described the business as it is today: one shop with one owner, its staff and its karigars, everything linked to that one shop, and no branches. The mockups print "All branches" on owner screens and "Main showroom" on staff screens; in v1 these are labels only and become the shop name.
+The owner described the business as it is today: one shop with its owner or owners, its staff and its karigars, everything linked to that one shop, and no branches. The mockups print "All branches" on owner screens and "Main showroom" on staff screens; in v1 these are labels only and become the shop name.
 
 Leaving D7 open was the risk: adding branches after launch means migrating every table. Deciding "one shop" closes that question for v1.
 
@@ -53,7 +53,7 @@ Scoping uniqueness to the shop now (tag number, HUID, phone) means two shops can
 - **EP-02 Database and data model:** a `shops` table; a shop ID on every business table; shop-scoped unique constraints; a `locations` table with one default row "Main shop"; a location ID on pieces, parcels, parcel weighings (trays), pool entries and scales; no `branches` table and no branch key.
 - **EP-14 Scale registry, EP-18 Metal pool ledger, EP-21 Parcel intake, EP-22 Stock and piece lifecycle:** their records carry the location ID, set by the server to "Main shop".
 - **EP-13 Shop settings** (was "Branches and shop settings"): branch scope removed. The branch story keeps its ID and is marked "Deferred: no branches in v1 (D7)". Settings read the single default location "Main shop"; there is no way to add another.
-- **EP-05 Users, roles and permissions:** one owner per shop; every user belongs to the one shop; no branch field when adding a user.
+- **EP-05 Users, roles and permissions:** several owners per shop allowed; every user belongs to the one shop; no branch field when adding a user.
 - **EP-16 Karigar master, EP-17 Customer master:** records are shop-scoped.
 - **EP-39 Security and data protection:** a check that no operation reads or writes outside the caller's shop, and that the shop ID is never taken from the client.
 - **EP-40 Automated testing:** shop-scoping tests.
