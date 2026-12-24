@@ -84,11 +84,20 @@ describeDb("change a user's role (EP-05-S6, S10 AC3)", () => {
     expect(res).toEqual({ status: 403, body: OWNER_ONLY });
   });
 
-  it('AC5: no one becomes owner, and the owner keeps the role', async () => {
-    const { version } = await userRow(h, deepak);
-    expect(await h.asOwner('updateUserRole', { userId: deepak, version, role: 'owner' })).toEqual(
-      refused(USER_MESSAGES.shopHasOwner),
-    );
+  it('AC5: a user can become owner, and the sole owner keeps the role', async () => {
+    const vijay = await newUserWithPassword(h.pool, h.shop, {
+      name: 'Vijay Kumar',
+      phone: '+91 90030 71147',
+      email: 'vijay.kumar@example.com',
+      password: PASSWORD,
+    });
+    const { version } = await userRow(h, vijay);
+    expect(await h.asOwner('updateUserRole', { userId: vijay, version, role: 'owner' })).toEqual({
+      status: 200,
+      body: { ok: true },
+    });
+    expect(await userRow(h, vijay)).toMatchObject({ role: 'owner', status: 'active' });
+    await h.pool.query(`update users set status = 'deactivated' where id = $1`, [vijay]);
     const owner = await userRow(h, h.ownerId);
     expect(await h.asOwner('updateUserRole', { userId: h.ownerId, version: owner.version, role: 'staff' })).toEqual(
       refused(USER_MESSAGES.shopNeedsOwner),

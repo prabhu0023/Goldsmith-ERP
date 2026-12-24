@@ -7,9 +7,9 @@ import { defineAction } from '../../query/action-controller';
 import { useAction } from '../../query/use-action';
 import { useNavigation } from '../../shell/navigation';
 import { useSession } from '../../shell/session-context';
-import { ActionButton, ActionError, Button, Card, Field, Input, PageHeader, SectionLabel, cn } from '../ui';
+import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, SectionLabel, cn } from '../ui';
 import { firstName } from './util';
-import { addUserFieldErrors, addUserRefusal } from './user-rows';
+import { addUserFieldErrors, addUserRefusal, OWNER_ROLE_NOTICE } from './user-rows';
 import type { AddUserField } from './user-rows';
 type FieldName = AddUserField;
 /** The new person shows in the staff list, which is read again once they are saved (S7, S18 AC2). */
@@ -105,6 +105,7 @@ function AddUserForm() {
             Does the QC check (they stay staff and can still tag)
           </label>
         )}
+        {role === 'owner' && <Notice tone="wait">{OWNER_ROLE_NOTICE}</Notice>}
         {role === 'karigar' && (
           <Field label="Karigar code · the karigar record they are" hint="For example KG-04." error={fieldError('karigarId')}>
             <Input value={karigarId} onChange={(e) => setKarigarId(e.target.value)} autoComplete="off" />

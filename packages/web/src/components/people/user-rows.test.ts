@@ -34,9 +34,9 @@ describe('rowActions', () => {
   it('offers only reactivate for a deactivated user', () => {
     expect(rowActions(row({ status: 'deactivated' }))).toEqual(['reactivate']);
   });
-  it('never offers to deactivate the owner', () => {
-    expect(rowActions(row({ role: 'owner' }))).toEqual([]);
-    expect(rowActions(row({ role: 'owner', lockedUntilLocal: '15:45' }))).toEqual(['unlock']);
+  it('offers deactivate for an owner, and unlock when locked', () => {
+    expect(rowActions(row({ role: 'owner' }))).toEqual(['deactivate']);
+    expect(rowActions(row({ role: 'owner', lockedUntilLocal: '15:45' }))).toEqual(['deactivate', 'unlock']);
   });
 });
 

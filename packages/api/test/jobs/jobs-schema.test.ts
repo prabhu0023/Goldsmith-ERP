@@ -29,7 +29,7 @@ describeDb('EP-10 background jobs schema', () => {
        values ($1, $2, 'System (SLA breach job)', $3, $4, 'Lead marked late', 'LD-2026-001', $5, 'lead', 'LD-2026-001')`,
       [shop.shopId, values.actorId, values.actorRole, values.kind ?? 'lead_marked_late', now],
     );
-  // One shop has one live owner (EP-05-S9), so the owner is created once and reused.
+  // The owner is created once and reused.
   let ownerId: Promise<string> | undefined;
   const addOwner = () => {
     ownerId ??= newUser(pool, shop, { name: 'Sanjay Seth', role: 'owner' });

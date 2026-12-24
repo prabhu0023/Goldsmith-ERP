@@ -170,7 +170,7 @@ Numbering note: this epic is EP-45 so that nothing else is renumbered. It belong
   1. Given Sanjay Seth on step 5, when he adds Rajesh Verma, phone "+91 98410 11111", email "rajesh.verma@example.com", role Staff, then EP-05-S4 creates the user with status `pending_activation` and an activation email goes to that address.
   2. Given he adds Lakshmi Devi, phone "+91 98400 10101", email "lakshmi.devi@example.com", role Karigar, then her user account is created the same way, and the step says her karigar details (specialty, allowance) are added later on `karigars` (EP-16).
   3. Given he enters a phone already used by Rajesh, or leaves the email empty, when he saves, then the server returns `validation` on that field and no user is written.
-  4. Given he picks Owner as a role, when he saves, then the server refuses with "The shop already has an owner." (EP-05-S9).
+  4. Given he picks Owner as a role, when he saves, then a new owner is added with the same rights as he has (EP-05-S9).
   5. Given he taps "Skip for now", when the step closes, then step 5 is marked done with the skipped flag and no user is created.
 - **Rules enforced on the server:** Owner session only, while setup is not complete. Users are created only through EP-05 Create User, with its validation (phone unique within the shop, email required), the one-owner guard and audit. Roles offered are Staff and Karigar. Activation links go through EP-04-S10; no password is emailed.
 - **Live events emitted / consumed:** None

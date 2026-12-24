@@ -154,7 +154,7 @@ npm run db:dev-password -- "Sanjay Seth" "counter-2026"
 LANE=a npm run dev
 ```
 
-1. Open http://localhost:3001 in two isolated browser profiles and sign in as Sanjay Seth (phone 98410 33333) in both. A shop has one owner, so both sessions are the same owner.
+1. Open http://localhost:3001 in two isolated browser profiles and sign in as Sanjay Seth (phone 98410 33333) in both. A shop may have several owners; both sessions here are Sanjay Seth.
 2. Open Staff in both. In the first, press "Add a staff member", fill a name, a phone and an email, and submit. The second profile shows the new row without any action.
 3. In the first, add a person with an existing phone number. The phone field shows "Another user already signs in with this phone number." and the name, email and role stay as typed.
 4. Cut the network in the second profile (DevTools, Network, Offline). The banner says "You are offline. What you see may be out of date. Changes need the server." and every action button is disabled with the reason. Restore it: "Connected again." is announced and the banner clears.

@@ -7,7 +7,7 @@ operation. The user asked for this directly: "We don't need role switching at al
 all the roles. There should be a user management mechanism as well." The shop has three roles with fixed
 permission lists: Owner, Staff and Karigar. The owner adds, edits, deactivates and reactivates users and assigns one
 of the three roles. Under D4 the owner adds a user with name, phone, email and role, and the system emails a
-single-use activation link so the user sets their own password. The shop has exactly one owner (D7, one shop).
+single-use activation link so the user sets their own password. A shop may have several owners with equal rights (D7: one shop).
 The demo role switcher is replaced by an account menu. Without server-side checks, anyone who can
 call the API could clear a mismatch or scrap a piece, so this epic is what makes the owner's signature mean something.
 
@@ -33,12 +33,12 @@ call the API could clear a mismatch or scrap a piece, so this epic is what makes
 - Owner resends the activation link while the user has not activated; a resend replaces the earlier link.
 - Owner unlocks an account locked after 5 wrong passwords, before the 15 minutes end (EP-04-S8).
 - Owner edits a user's name, phone and email.
-- Owner changes a user's role between staff and karigar. The shop has exactly one owner, so no change makes a second owner and the owner cannot be demoted.
+- Owner changes a user's role between staff, karigar and owner. An owner can be demoted only while another active owner remains.
 - Owner deactivates and reactivates a user.
 - Deactivation or role change ends the user's sessions at once (through EP-04) and emits the live event.
 - An account menu (who am I, sign out) replacing the `RoleChip` identity switcher.
 - A user directory listing users with role and status.
-- A guard that keeps exactly one active owner per shop: the owner cannot be deactivated or demoted, and no second owner can be added or promoted (D7: one shop, one owner; an owner has exactly one shop).
+- A guard that keeps at least one active owner per shop: an owner cannot be deactivated or demoted when no other active owner remains. Owners can add and promote other owners (D7: one shop, several owners; an owner belongs to one shop).
 - Every user belongs to the one shop; the server sets the shop ID from the owner's session, never from the request (D7).
 - Linking a karigar user account to a Karigar record (account side; the karigar record itself is EP-16).
 
@@ -101,7 +101,7 @@ call the API could clear a mismatch or scrap a piece, so this epic is what makes
 - BR-05-10. The QC manager role is removed; checking is a stage inside the staff flow. [SCOPE-ANALYSIS §6 Q1, App. A; mockup 11]
 - BR-05-11. Staff land on Today, owner on Decisions, karigar on My jobs. [mockup 25; src/nav.ts landingRoute]
 - BR-05-12. Every user has an email address, karigars included; no temporary password is ever emailed. [D4]
-- BR-05-13. One shop has one owner, and an owner has exactly one shop; every user belongs to that shop. [D7; decisions/tenancy-and-branches.md]
+- BR-05-13. A shop may have several owners with equal rights, and always keeps at least one active owner; an owner belongs to one shop, and every user belongs to that shop. [D7; decisions/tenancy-and-branches.md]
 
 ## 9. Data
 
@@ -159,7 +159,7 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 2. Given the owner, when they add Deepak Rao with phone +91 90030 71145, email deepak.rao@example.com and role Staff, then an activation email goes to that address, and after Deepak sets his password he can sign in and lands on `today`.
 3. Given a signed-in karigar KG-04, when they request a job assigned to KG-01, then the server returns not-found.
 4. Given a signed-in staff member on two devices, when the owner deactivates them, then both devices return to sign-in within about a second.
-5. Given the shop's one owner, when that owner tries to demote or deactivate themselves, or to add a second owner, then the server refuses.
+5. Given the shop's only active owner, when that owner tries to demote or deactivate themselves, then the server refuses; when an owner adds a second owner, then it succeeds.
 6. Done when no screen offers an identity switch and the account menu shows only the signed-in user.
 
 ## 16. Risks
@@ -167,7 +167,7 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 - Risk: an operation added in a later epic forgets its permission entry and is open to all. Mitigation: the server denies any operation not in the matrix by default, and EP-40 tests every operation for every role.
 - Risk: unguarded prototype operations (`setSetting`, `onboardCustomer`, `sendWishes`, `sendBroadcast`) keep their open behaviour. Mitigation: list them as open questions (G12) and decide before EP-13 and EP-33.
 - Risk: karigar data leaks through shared lists such as parcels or stock. Mitigation: karigar role has no list operation except own jobs.
-- Risk: the only owner loses access and nobody can manage users. Mitigation: the one-owner guard, the password reset by email (EP-04-S7) and the owner recovery question in EP-04.
+- Risk: the only owner loses access and nobody can manage users. Mitigation: the last-owner guard, several owners, the password reset by email (EP-04-S7) and the owner recovery question in EP-04.
 - Risk: a user's email is wrong, so the activation email never arrives. Mitigation: the owner can correct the email and resend the link.
 - Risk: merging StaffMember and Karigar into one user table breaks prototype ids (`ST-01`, `KG-04`). Mitigation: keep those as references on the user and karigar records.
 
@@ -175,7 +175,7 @@ Per D1 (decided: Option C), each operation is an endpoint on the team's own Node
 
 - D4 is decided: the owner enters name, phone, email and role; the activation email follows ([decision record](../decisions/D4-sign-in.md)).
 - D7 is decided: one shop, no branches; users are not assigned to a branch ([decision record](../decisions/tenancy-and-branches.md)).
-- One shop has exactly one owner. How is ownership handed over if the owner changes (not in v1 scope)?
+- Resolved: a shop may have several owners; handing over ownership is adding a second owner and then removing the first.
 - How is a karigar user linked to a Karigar record when the karigar is onboarded in EP-16: one step or two?
 - G12: who may change which setting, given `setSetting` has no owner check today?
 - Should staff ids be kept on sales for attribution (EP-43 and SCOPE-ANALYSIS Q10)?

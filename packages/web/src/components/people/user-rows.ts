@@ -9,16 +9,18 @@ export function statusLabel(user: Pick<UserRow, 'status' | 'lockedUntilLocal'>):
   if (user.lockedUntilLocal) return `Locked until ${user.lockedUntilLocal}`;
   return user.status === 'pending_activation' ? 'Awaiting activation' : 'Active';
 }
-/** The buttons a row offers the owner. The owner's own row can never be deactivated (S9). */
+/** The buttons a row offers the owner. An owner row offers Deactivate too; the server refuses the last active owner (S9). */
 export function rowActions(user: Pick<UserRow, 'status' | 'role' | 'lockedUntilLocal'>): RowAction[] {
   const actions: RowAction[] = [];
   if (user.status === 'pending_activation') actions.push('resend');
-  if (user.status !== 'deactivated' && user.role !== 'owner') actions.push('deactivate');
+  if (user.status !== 'deactivated') actions.push('deactivate');
   if (user.status === 'deactivated') actions.push('reactivate');
   if (user.status !== 'deactivated' && user.lockedUntilLocal) actions.push('unlock');
   return actions;
 }
 
+/** The sentence the add form shows when the Owner role is picked. */
+export const OWNER_ROLE_NOTICE = 'An owner has the same rights as you, including adding and removing other owners.';
 /** The sentence over a drawer whose person was changed by someone else since it was opened (EP-08-S9 AC3). */
 export const DRAWER_CHANGED_NOTICE = 'This person was changed by someone else. Your edits are kept.';
 /** The drawer keeps what was typed and the version it was opened with; a newer row version shows the notice. */

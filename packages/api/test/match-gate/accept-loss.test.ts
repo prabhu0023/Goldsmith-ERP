@@ -123,7 +123,7 @@ describeDb('EP-23-S11 the owner accepts the loss with a reason', () => {
     for (let run = 0; run < raceRuns(); run++) {
       const s = await newParcelShop(h);
       const parcelId = await stoppedParcel(h, s);
-      // A shop has one live owner (users_one_live_owner), so the second call is the owner's second session.
+      // The second call is the owner's second session.
       const { rows } = await h.pool.query<{ id: string }>(`select id from users where shop_id = $1 and role = 'owner'`, [s.shop.shopId]);
       const secondOwner = await newSession(h.pool, s.shop, rows[0].id);
       const version = (await storedParcel(h, s)).version;

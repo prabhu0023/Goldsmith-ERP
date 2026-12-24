@@ -121,10 +121,11 @@ describeDb('add a user (EP-05-S4)', () => {
     expect(await h.asOwner('resendActivation', { userId: meera })).toEqual(refused(USER_MESSAGES.resendDeactivated));
     expect(h.mailer.messages()).toHaveLength(sent);
   });
-  it('AC7: the role owner is refused because the shop already has an owner', async () => {
+  it('AC7: the role owner is accepted: a shop may have several owners', async () => {
     const res = await h.asOwner('createUser', { ...DEEPAK, phone: '+91 90030 71151', role: 'owner' });
-    expect(res).toEqual(refused(USER_MESSAGES.shopHasOwner));
-    expect(await usersWithPhone('+919003071151')).toBe(0);
+    expect(res.status).toBe(200);
+    expect(await userRow(h, res.body.id as string)).toMatchObject({ role: 'owner', status: 'pending_activation' });
+    expect(await usersWithPhone('+919003071151')).toBe(1);
   });
 
   it('a karigar user needs a free karigar record', async () => {

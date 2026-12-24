@@ -1,0 +1,11 @@
+-- 20261223T1115 Several owners per shop.
+--
+--   * Drops users_one_live_owner, the partial unique index that allowed one live owner per shop.
+--     No row is read or changed, so this is safe on any existing data.
+--   * The shop still always keeps an owner who can sign in: the user handlers (deactivate and
+--     role change) refuse to remove the last active owner, under the shop row lock every user
+--     write already takes.
+--   * Undo (by hand; this repo has no down migrations): create unique index users_one_live_owner
+--     on users (shop_id) where role = 'owner' and status <> 'deactivated'; it works only while
+--     every shop has at most one live owner.
+drop index if exists users_one_live_owner;

@@ -1,9 +1,9 @@
 /**
  * Reads and guards shared by the user operations (EP-05-S4 to S13). Every user write first
- * locks the shop row, which serialises user changes per shop, so the one-owner rule (S9), phone
+ * locks the shop row, which serialises user changes per shop, so the last-owner rule (S9), phone
  * uniqueness (S4) and the one-user-per-karigar rule (S13) cannot be beaten by two parallel
- * requests. The partial unique indexes back the same rules up; withUniqueViolations turns
- * their violations into the same answers.
+ * requests. The partial unique indexes on phone and karigar back their rules up;
+ * withUniqueViolations turns their violations into the same answers.
  */
 import { DomainError, type RoleId, USER_MESSAGES } from '@goldsmith/shared';
 import type { ShopContext } from '../db/shop-context.js';
@@ -80,6 +80,21 @@ export async function assertPhoneFree(
   if (rows.length > 0) throw new ValidationError('phone', USER_MESSAGES.phoneTaken);
 }
 
+/**
+ * Refuse removing an owner (deactivating or demoting) when no other owner is active, so the shop
+ * always keeps someone who can sign in. An owner who has not activated yet does not count. Call
+ * it after `lockShopForUsers`, so two owners removing each other cannot both pass.
+ */
+export async function assertAnotherActiveOwner(tx: Tx, shop: ShopContext, excludeUserId: string): Promise<void> {
+  const { rows } = await tx.client.query(
+    `select 1 from users
+      where shop_id = $1 and role = 'owner' and status = 'active' and id <> $2
+      limit 1`,
+    [shop.shopId, excludeUserId],
+  );
+  if (rows.length === 0) throw new DomainError(USER_MESSAGES.shopNeedsOwner);
+}
+
 /** The karigar record with this code; a miss is not_found. */
 export async function resolveKarigar(tx: Tx, shop: ShopContext, code: string): Promise<KarigarRef> {
   const { rows } = await tx.client.query<KarigarRef>('select id, code from karigars where shop_id = $1 and code = $2', [
@@ -117,7 +132,6 @@ export async function withUniqueViolations<T>(fn: () => Promise<T>): Promise<T> 
       if (constraint === 'users_shop_phone_e164_live' || constraint === 'users_shop_phone_live') {
         throw new ValidationError('phone', USER_MESSAGES.phoneTaken);
       }
-      if (constraint === 'users_one_live_owner') throw new DomainError(USER_MESSAGES.shopHasOwner);
       if (constraint === 'users_karigar_live') throw new DomainError(USER_MESSAGES.karigarTaken);
     }
     throw err;
