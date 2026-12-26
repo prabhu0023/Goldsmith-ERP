@@ -2,7 +2,7 @@
  * Static renders of a screen as a signed-in person: a session fixture, the query cache with a fake
  * api (a static render never fetches), the connection store and navigation. Tests only.
  */
-import type { RoleId } from '@goldsmith/shared';
+import type { RoleId, TeamId } from '@goldsmith/shared';
 import { permissionsFor } from '@goldsmith/shared';
 import type { ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -17,10 +17,16 @@ import { NavigationProvider } from '../shell/navigation';
 import { SessionProvider } from '../shell/session-context';
 export const SHOP_NAME = 'Jai Gulab Dev, Main showroom';
 /** The answer of `readCurrentSession` for a person. */
-export function sessionFor(name: string, role: RoleId, over: Partial<CurrentSession> = {}, canQc = role === 'owner'): CurrentSession {
+export function sessionFor(
+  name: string,
+  role: RoleId,
+  over: Partial<CurrentSession> = {},
+  canQc = role === 'owner',
+  teams: TeamId[] = role === 'staff' ? ['sales', 'finance'] : [],
+): CurrentSession {
   return {
     ok: true,
-    user: { userId: `u-${role}`, name, role, canQc },
+    user: { userId: `u-${role}`, name, role, canQc, teams },
     landingRoute: landingRoute[role] as CurrentSession['landingRoute'],
     permissions: [...permissionsFor(role)],
     shopName: SHOP_NAME,
@@ -39,10 +45,12 @@ export interface RenderAsOptions {
   nowFn?: () => number;
   /** Whether the person has QC switched on; default: the owner does, staff and karigars do not. */
   canQc?: boolean;
+  /** The staff member's teams; default: staff are in sales and finance, the owner and karigars in none. */
+  teams?: TeamId[];
 }
 /** The providers of the signed-in shell around `node`. */
 export function asSignedIn(name: string, role: RoleId, node: ReactNode, opts: RenderAsOptions = {}): ReactElement {
-  const session = sessionFor(name, role, opts.permissions ? { permissions: [...opts.permissions] } : {}, opts.canQc ?? role === 'owner');
+  const session = sessionFor(name, role, opts.permissions ? { permissions: [...opts.permissions] } : {}, opts.canQc ?? role === 'owner', opts.teams);
   const clock = fakeTimers();
   const queries = opts.queries ?? createQueryClient({ api: fakeApi().api, now: clock.now, timers: clock.timers });
   let tree = (

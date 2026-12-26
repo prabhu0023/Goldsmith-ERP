@@ -12,7 +12,9 @@ import { findCustomerByPhoneHandler } from './find-customer-by-phone.js';
 import { listConsentHistory } from './list-consent-history.js';
 import { listCustomers } from './list-customers.js';
 import { readCustomer } from './read-customer.js';
+import { readCustomerTerms } from './read-customer-terms.js';
 import { recordConsent } from './record-consent.js';
+import { setCustomerTerms } from './set-customer-terms.js';
 import { updateCustomer } from './update-customer.js';
 
 export { type ConsentAtSend, consentAtSend } from './consent-at-send.js';
@@ -25,6 +27,8 @@ export const customerHandlers: Handlers<typeof contract> = {
   updateCustomer,
   listCustomers,
   readCustomer,
+  readCustomerTerms,
+  setCustomerTerms,
   findCustomerByPhone: findCustomerByPhoneHandler,
   recordConsent,
   listConsentHistory,

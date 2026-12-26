@@ -57,7 +57,7 @@ describeDb('read current session and sign out (EP-04-S6 AC4, S11)', () => {
         status: 200,
         body: {
           ok: true,
-          user: { userId: ids[name], name, role, canQc: role === 'owner' },
+          user: { userId: ids[name], name, role, canQc: role === 'owner', teams: [] },
           landingRoute,
           permissions: [...permissionsFor(role as RoleId)],
           shopName: 'Test shop',

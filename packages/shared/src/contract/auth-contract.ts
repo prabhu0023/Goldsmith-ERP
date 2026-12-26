@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { normaliseIndianMobile } from '../domain/sign-in-rules.js';
+import { TEAM_IDS } from '../domain/teams.js';
 import { okResult } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
 import { ERROR_CODES } from './error-codes.js';
@@ -26,6 +27,8 @@ export const sessionResult = z.object({
     role: z.enum(['owner', 'staff', 'karigar']),
     /** Whether this person may do the QC check: the owner, and staff with QC switched on. */
     canQc: z.boolean(),
+    /** The teams this person is in (staff only; empty for the owner and karigars, the owner counts as in every team). */
+    teams: z.array(z.enum(TEAM_IDS)),
   }),
   landingRoute: z.enum(['today', 'decisions', 'k-jobs']),
   /** The role's permission list (EP-05-S12 AC5); the web hides what the role may not do. */

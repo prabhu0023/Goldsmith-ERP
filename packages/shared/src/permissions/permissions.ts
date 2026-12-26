@@ -119,6 +119,11 @@ export const OPERATION_RULES = {
   readApproval: shopFloor,
   returnApprovalPiece: shopFloor,
   ownerDecideApprovalReturn: ownerOnly('Only the owner can decide on a piece that came back with a different weight.'),
+  // Touch estimates: any shop-floor user reaches them; the sales-team check on create and the second-person check on approve are in the handlers.
+  createEstimate: shopFloor,
+  approveEstimate: shopFloor,
+  listEstimates: shopFloor,
+  readEstimate: shopFloor,
   // A permission-checked read of one piece, for the web's live entity cache (EP-08, FU-013).
   readPiece: shopFloor,
   // Stock (EP-22-S3, S4, S10): the stock list with its counts, and the pure gold on the floor.
@@ -162,6 +167,9 @@ export const OPERATION_RULES = {
   updateCustomer: shopFloor,
   listCustomers: shopFloor,
   readCustomer: shopFloor,
+  // Customer terms (touch estimates): any shop-floor user reads; the finance team or the owner sets (checked in the handler).
+  readCustomerTerms: shopFloor,
+  setCustomerTerms: shopFloor,
   findCustomerByPhone: shopFloor,
   recordConsent: shopFloor,
   listConsentHistory: shopFloor,
@@ -326,6 +334,7 @@ export const OPERATION_RULES = {
   updateUserProfile: usersRule,
   updateUserRole: usersRule,
   setUserQc: usersRule,
+  setUserTeams: usersRule,
   deactivateUser: usersRule,
   reactivateUser: usersRule,
   unlockUser: usersRule,
@@ -397,7 +406,7 @@ export const ROLE_INFO: RoleInfo[] = [
       'Work leads and convert them',
       'Tag pieces and run the checks',
       'Release a parcel that matches',
-      'Sell from stock and stock-out',
+      'Sell from stock (stock-out is for the finance team)',
       'Propose edits and request scrap',
       'Raise a problem to stop the line',
     ],

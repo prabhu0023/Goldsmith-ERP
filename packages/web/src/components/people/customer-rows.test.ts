@@ -21,6 +21,8 @@ const blank: CustomerForm = {
   address: '',
   group: 'Regular',
   notes: '',
+  businessName: '',
+  gstin: '',
   birthdayDay: '',
   birthdayMonth: '',
   anniversaryDay: '',
@@ -70,6 +72,11 @@ describe('customerFormErrors (EP-17-S3 AC4, S5)', () => {
       phone: 'Add a phone number with at least 10 digits. It is also the WhatsApp number.',
     });
   });
+  it('refuses a GSTIN over 15 characters with the shared sentence, and allows a blank one', () => {
+    expect(customerFormErrors({ ...blank, gstin: '1234567890123456' })).toEqual({ gstin: 'A GSTIN has at most 15 characters.' });
+    expect(customerFormErrors({ ...blank, gstin: '33AABCU9603R1ZX' })).toEqual({});
+    expect(customerFormErrors({ ...blank, gstin: '   ' })).toEqual({});
+  });
   it('asks for both the day and the month, or neither', () => {
     expect(customerFormErrors({ ...blank, birthdayDay: '4' }).dob).toBe('Give both the day and the month of the birthday, or neither.');
     expect(customerFormErrors({ ...blank, anniversaryMonth: '2' }).anniversary).toBe('Give both the day and the month of the anniversary, or neither.');
@@ -88,8 +95,16 @@ describe('customerFormInput', () => {
       address: null,
       group: 'Regular',
       notes: null,
+      businessName: null,
+      gstin: null,
       dob: { day: 14, month: 3 },
       anniversary: null,
+    });
+  });
+  it('sends the business name and GSTIN trimmed', () => {
+    expect(customerFormInput({ ...blank, businessName: ' Iyer Jewels ', gstin: ' 33AABCU9603R1ZX ' })).toMatchObject({
+      businessName: 'Iyer Jewels',
+      gstin: '33AABCU9603R1ZX',
     });
   });
 });
@@ -105,6 +120,8 @@ describe('formFromCustomer', () => {
       dob: { day: 14, month: 3 },
       anniversary: null,
       notes: null,
+      businessName: 'Iyer Jewels',
+      gstin: null,
     } as CustomerDetail;
     expect(formFromCustomer(customer)).toEqual({
       name: 'Meera Nair',
@@ -113,6 +130,8 @@ describe('formFromCustomer', () => {
       address: '',
       group: 'VIP Bridal',
       notes: '',
+      businessName: 'Iyer Jewels',
+      gstin: '',
       birthdayDay: '14',
       birthdayMonth: '3',
       anniversaryDay: '',
@@ -142,6 +161,13 @@ describe('customerRefusal', () => {
     });
     expect(customerRefusal({ code: 'validation', field: 'version', message: 'Bad.' })).toEqual({ notice: 'Bad.' });
     expect(customerRefusal(null)).toBeNull();
+  });
+  it('puts a refusal of the GSTIN or the business name on its field', () => {
+    expect(customerRefusal({ code: 'validation', field: 'gstin', message: 'A GSTIN has at most 15 characters.' })).toEqual({
+      field: 'gstin',
+      message: 'A GSTIN has at most 15 characters.',
+    });
+    expect(customerRefusal({ code: 'validation', field: 'businessName', message: 'Bad.' })).toEqual({ field: 'businessName', message: 'Bad.' });
   });
 });
 describe('customerDrawerNotice (EP-08-S9 AC3)', () => {

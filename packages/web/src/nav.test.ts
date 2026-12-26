@@ -18,6 +18,16 @@ describe('navFor (EP-05-S11 AC2)', () => {
     expect(ids('owner')).toContain('security');
   });
 });
+describe('Stock-out on the staff rail', () => {
+  it('is hidden from staff outside the finance team and shown to finance staff and to a rail built with no teams given', () => {
+    const has = (role: 'staff', teams?: Parameters<typeof navFor>[1]) =>
+      navFor(role, teams).flatMap((s) => s.items.map((i) => i.id)).includes('stock-out');
+    expect(has('staff', [])).toBe(false);
+    expect(has('staff', ['sales', 'order_tagging'])).toBe(false);
+    expect(has('staff', ['finance'])).toBe(true);
+    expect(has('staff')).toBe(true);
+  });
+});
 describe('karigar jobs on the rail (EP-19-S8)', () => {
   it('job-tracker is on both rails after Parcels in, keeps order-copy highlighted and is not owner-only', () => {
     for (const role of ['staff', 'owner'] as const) {
@@ -82,5 +92,24 @@ describe('route guard (EP-08 D-E, S13)', () => {
     expect(isRouteId('security')).toBe(true);
     expect(isRouteId('toString')).toBe(false);
     expect(isRouteId('')).toBe(false);
+  });
+});
+describe('Estimates on the rail', () => {
+  it('is on both rails after On approval, keeps its three screens highlighted, and is not owner-only', () => {
+    for (const role of ['staff', 'owner'] as const) {
+      const items = navFor(role).flatMap((s) => s.items);
+      const at = items.findIndex((i) => i.id === 'estimates');
+      expect(at, role).toBeGreaterThan(-1);
+      expect(items[at - 1].id, role).toBe('on-approval');
+      expect(items[at]).toMatchObject({ label: 'Estimates', also: ['estimate-new', 'estimate-view', 'estimate-print'] });
+    }
+    // Staff outside the finance team lose Stock-out only: they keep Estimates.
+    expect(navFor('staff', ['sales']).flatMap((s) => s.items).map((i) => i.id)).toContain('estimates');
+    for (const id of ['estimates', 'estimate-new', 'estimate-view', 'estimate-print'] as const) {
+      expect(ownerOnlyRoutes.has(id), id).toBe(false);
+      expect(canOpenRoute('staff', id), id).toBe(true);
+      expect(canOpenRoute('karigar', id), id).toBe(false);
+      expect(routeTitles[id]).toBeTruthy();
+    }
   });
 });

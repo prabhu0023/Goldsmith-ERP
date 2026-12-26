@@ -31,13 +31,15 @@ export interface CustomerRow {
   dob: string | null;
   anniversary: string | null;
   notes: string | null;
+  business_name: string | null;
+  gstin: string | null;
   opted_in: boolean;
   status: 'active' | 'erased';
   version: number;
 }
 
 const CUSTOMER_COLUMNS = `c.id, c.code, c.name, c.phone, c.city, c.address, c.customer_group,
-  c.dob::text as dob, c.anniversary::text as anniversary, c.notes, c.opted_in, c.status, c.version`;
+  c.dob::text as dob, c.anniversary::text as anniversary, c.notes, c.business_name, c.gstin, c.opted_in, c.status, c.version`;
 
 /** The active customer with this code, locked for this transaction; a miss, an erased one or another shop's is not_found. */
 export async function loadCustomerForUpdate(tx: Tx, shop: ShopContext, code: string): Promise<CustomerRow> {
@@ -155,4 +157,10 @@ export function dateToStore(input: DayMonthInput | null | undefined, stored: str
 export function optionalText(text: string | null | undefined): string | null {
   const trimmed = text?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
+}
+/** A typed GSTIN: trimmed and upper-cased, empty is null, more than 15 characters is refused. */
+export function gstinToStore(text: string | null | undefined): string | null {
+  const gstin = optionalText(text)?.toUpperCase() ?? null;
+  if (gstin !== null && gstin.length > 15) throw new ValidationError('gstin', CUSTOMER_MESSAGES.gstin);
+  return gstin;
 }

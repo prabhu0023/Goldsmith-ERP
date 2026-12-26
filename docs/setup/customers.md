@@ -1,11 +1,12 @@
 # Customer master (EP-17)
-The shop's customers: who they are, when to wish them, whether they agreed to WhatsApp messages, and what they have taken home by weight. One shop, English only, no prices (budget and spend are empty sockets until EP-42). Epic: [EP-17](../epics/EP-17-customer-master.md). Stories and their status: [EP-17-stories.md](../stories/EP-17-stories.md).
+The shop's customers: who they are, when to wish them, whether they agreed to WhatsApp messages, and what they have taken home by weight. One shop, English only. Stock carries no prices (budget and spend are empty sockets until EP-42). Customer terms (touch add-ons and stone rates) and touch estimates carry money; stock does not. Epic: [EP-17](../epics/EP-17-customer-master.md). Stories and their status: [EP-17-stories.md](../stories/EP-17-stories.md).
 Code:
 - Shared rules: `packages/shared/src/domain/customer-rules.ts` (groups, consent vocabulary, `normaliseCustomerPhone`, `dayMonthProblem`, every refusal sentence in `CUSTOMER_MESSAGES`).
 - Contract: `packages/shared/src/contract/customers-contract.ts`.
 - Server: `packages/api/src/customers/` (one file per operation, `customer-store.ts`, `customer-audit.ts`, `index.ts` for what other epics import).
-- Storage: `packages/api/migrations/20261128T1132_ep17_customer_master.sql`.
-- Web: `packages/web/src/components/people/Customers.tsx`, `OnboardCustomer.tsx`, `CustomerDrawer.tsx`, `customer-fields.tsx`, `customer-rows.ts`.
+- Storage: `packages/api/migrations/20261128T1132_ep17_customer_master.sql`, and `20261225T1711_customer_terms.sql` for business name, GSTIN and the terms.
+- Terms rules: `packages/shared/src/domain/touch-rules.ts`.
+- Web: `packages/web/src/components/people/Customers.tsx`, `OnboardCustomer.tsx`, `CustomerDrawer.tsx`, `customer-fields.tsx`, `customer-rows.ts`, `CustomerTermsSection.tsx`, `customer-terms-queries.ts`.
 ## Operations and roles
 | Operation | Kind | Who | What it does |
 | --- | --- | --- | --- |
@@ -13,6 +14,8 @@ Code:
 | `updateCustomer` | command | Staff, Owner | Edits the fields staff type. Sends the `version` it read; an older one is a `conflict`. A text field or date sent as `null` is cleared. |
 | `listCustomers` | list | Staff, Owner | Name order, keyset paging. `search` matches name and city, or the phone when the text is only digits and phone punctuation; `group` filters. Erased customers are not listed. |
 | `readCustomer` | read | Staff, Owner | One customer with consent history (newest first), piece history by tag and grams, piece count and total grams (summed from integers). `budgetINR` and `spentINR` are always `null`. |
+| `readCustomerTerms` | read | Staff, Owner | The customer's touch add-on per category (touch points as text, "7.4") and rate per stone type (rupees per gram as text, "500.00"), `null` where none is set. Every active category and stone type is listed; a retired one only while the customer holds a figure for it (`retired: true`). |
+| `setCustomerTerms` | command | Owner, finance team | Replaces the customer's terms with the lists sent (below). Refused for any other staff member with "Only the finance team or the owner can change a customer's touch figures and stone rates." |
 | `findCustomerByPhone` | read | Staff, Owner | `{ id, name, city, group }` of the customer who holds the phone, or `null`. Nothing else is returned. |
 | `recordConsent` | command | Staff, Owner | Writes an `opt_in` or `opt_out` event with source `counter` or `form`. Repeating the current state writes nothing. |
 | `eraseCustomer` | command | Owner only | Carries out an approved deletion request (below). |
@@ -25,7 +28,16 @@ A karigar is refused every one of them with "A karigar can only work on their ow
 5. `createCustomer` and `updateCustomer` are `.strict()`: a stray `optedIn`, `status`, `budgetINR`, `spentINR` or `id` is a `validation` refusal.
 6. The add form's WhatsApp box starts unticked. Consent is on the customer's word (BR-17-2), so staff tick it. The earlier prototype ticked it.
 7. No live events. A write refetches the reads it affects (`affects` on each web action).
-8. Pricing stays dark until the owner switches it on. `usePricingEnabled` reads `pricingEnabled` from `readSettings` (EP-13-S9). The screens show budget and spend only through `ValueSlot`, which stays empty ("not set") until EP-42 fills it.
+8. Pricing stays dark until the owner switches it on, for budget and spend. The terms below are not behind that switch: they are rates the shop sets per customer, and the screen shows them as touch points and rupees per gram without a currency sign. `usePricingEnabled` reads `pricingEnabled` from `readSettings` (EP-13-S9). The screens show budget and spend only through `ValueSlot`, which stays empty ("not set") until EP-42 fills it.
+9. Business name and GSTIN are optional text on the customer, on add and edit, and shown in the drawer. The handler trims both, upper-cases the GSTIN and refuses more than 15 characters ("A GSTIN has at most 15 characters.", `validation` on `gstin`); there is no pattern check. Both are in the `customer_added` and `customer_edited` values. `eraseCustomer` does not clear them.
+## Touch and stone terms
+Two kinds of figure per customer, kept in `customer_category_addons` and `customer_stone_rates` (composite foreign keys to the customer and the list entry, one row per customer and entry).
+- **Touch add-on per category.** Signed basis points of a percent, -10000 to 10000 (7.4 touch points is 740). People type touch points with at most two decimals ("7.4", "-2.5"). A piece's charged touch is its purity's touch plus the add-on of its category: 22K (916, 9160) plus 7.4 is 99 (9900); 18K (750) plus 7.4 is 82.4 (8240).
+- **Rate per stone type.** Paise per gram, stored as an integer, 0 or more. People type rupees per gram ("500", "1250.50"). A rate of 0 counts as entered.
+- **Rules in code.** `packages/shared/src/domain/touch-rules.ts` has `parseTouchPoints`, `touchText`, `parseRupees`, `rupeesText`, `touchBpOfFineness`, `chargedTouchBp`, `fineGoldUnits`, `stoneAmountPaise`, `FINE_GOLD_DECIMALS` (4), `HALLMARK_CHARGE_PAISE` (2500) and `TOUCH_MESSAGES`. All arithmetic is integer and half-up; a non-integer throws. Fine gold units are `floor((net_units * charged_bp + 5000) / 10000)` (70.8200 g at 99 is 70.1118 g); a stone amount is `floor((weight_units * rate_paise + 5000) / 10000)` paise (7.3500 g at 500 plus 2.4600 g at 700 is 5397.00). The figure is called `fineGold`, never `pureGold`: `pureGoldG` in this app means gross minus stones with no touch applied.
+- **`setCustomerTerms { customerId, addOns: [{ categoryId, addOn }], stoneRates: [{ inclusionTypeId, ratePerGram }] }`** (strict). Only the owner and the finance team (`mayActAs(..., 'finance')`) may call it; the check is in the handler, the role rule is shop floor. The customer row is locked. Categories and stone types are given by list code (`CAT-006`, `INC-002`) and resolved with `resolveReference`: an unknown one is refused, and so is a retired one unless the customer already holds a figure for it. The lists sent replace what the customer had: a category or stone type left out loses its figure, and no other customer is touched. A figure that is not a figure, out of range, or sent twice for one entry is a `validation` refusal on `addOns` or `stoneRates`. Sending the figures the customer already has changes nothing and writes no entry.
+- **Audit.** One `customer_terms_changed` entry (entity type `customer`) with the figures before and after as text, by list name (`{ category, addOn }`, `{ stoneType, ratePerGram }`); no customer name or phone. Only the list that changed is kept.
+- **Not set.** A customer with no figure for a category has no add-on there. How an estimate treats that is in the estimate documentation.
 ## Consent
 Consent is a list of events in `consent_events` (kind, source, time, recorder), append-only by trigger (`reject_consent_change()`, "consent_events is append-only"). `customers.opted_in` is a copy of the latest event, written in the same transaction. It is the value EP-12, EP-33 and EP-34 read at send time, not at queue time.
 Server code writes consent through `recordConsentEvent(client, shop, { customerId, customerCode, kind, source, actor, at })` from `packages/api/src/customers/index.ts`. It writes the event, the copy and the audit entry, and does nothing when the customer is already in that state. The WhatsApp STOP handler of EP-12-S10 must call it with source `whatsapp_reply` and a System actor (recorded by null). Staff can name only `counter` and `form`; `whatsapp_reply` and `import` are `validation` refusals from a session.
@@ -40,6 +52,7 @@ The audit entry (`customer_erased`) lists the field names in `detail` and holds 
 | --- | --- | --- |
 | `customer_added` | `createCustomer` | after = stored fields; phone masked. With `optInSource` the entry's after has `optedIn: true`; there is no separate consent entry. |
 | `customer_edited` | `updateCustomer` | only changed fields. An edit that changes nothing writes nothing (`auditNoChange`). |
+| `customer_terms_changed` | `setCustomerTerms` | before and after `{ addOns, stoneRates }` as text; only the list that changed. A save that changes nothing writes nothing. |
 | `customer_consent_recorded` | `recordConsent`, `recordConsentEvent` | before `{ optedIn }`, after `{ optedIn, consentSource }`. |
 | `customer_opted_out` | same | same shape. |
 | `customer_erased` | `eraseCustomer` | field names, request reference, reason; no before or after. |
@@ -47,7 +60,7 @@ Summaries use the customer code ("Customer CU-001 added"), never the name or pho
 ## Screens
 - `customers`: search (sent 250 ms after typing stops), group chips, "Load more", a customer drawer for the clicked row or for `route.params.customerId`.
 - `customer-new`: the add form. A duplicate phone shows on the phone field with a card for the existing customer.
-- Drawer (`CustomerDrawer.tsx`): history by tag, name, grams and month; consent state and history with times in Asia/Kolkata; "Record consent" and "Record opt-out"; an edit form that keeps what was typed and the version it was opened with; the owner-only erase form.
+- Drawer (`CustomerDrawer.tsx`): history by tag, name, grams and month; consent state and history with times in Asia/Kolkata; "Record consent" and "Record opt-out"; an edit form that keeps what was typed and the version it was opened with; a Business section when the customer has a business name or GSTIN; "Touch and stone terms" (`CustomerTermsSection.tsx`: add-on per category in touch points, rate per stone type in rupees per gram, no currency sign), editable only for the owner and the finance team (`session.inTeam('finance')`) and read-only for everyone else; the owner-only erase form.
 All three read through `usePagedQuery` or `useQuery` and write through `defineAction`, as described in [web-data.md](web-data.md). None imports the prototype store.
 ## Acceptance map
 | Story | AC | Where it is met | Test |

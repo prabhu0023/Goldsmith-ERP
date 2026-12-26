@@ -7,8 +7,10 @@ import { createQueryClient, type QueryClient } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { isPrototypeRoute, screenFor } from '../registry';
+import { approvedEstimatesQuery, estimateQuery } from '../estimates/estimate-queries';
+import { APPROVED, record as estimateRecord, row as estimateRow } from '../estimates/estimate-test-support';
 import { RecentStockOuts, StockOut, StockOutRecordView } from './StockOut';
-import { saleLeadQuery, tagsParam } from './stock-out-queries';
+import { saleInput, saleLeadQuery, tagsParam } from './stock-out-queries';
 import {
   checkTag,
   doneLine,
@@ -76,6 +78,7 @@ const RECORD = {
   pureGoldG: '54.1900',
   leadId: null,
   customerId: null,
+  estimateId: null,
   pieces: [
     { tagNo: 'TAG-8841', name: 'Antique Kundan Choker', purity: '22K', huid: '9X82K1', pureGoldG: '41.5900' },
     { tagNo: 'TAG-9040', name: 'Floral Polki Bangles', purity: '22K', huid: '4B71C9', pureGoldG: '12.6000' },
@@ -118,6 +121,14 @@ async function deliver(queries: QueryClient, clock: ReturnType<typeof fakeTimers
   await flush();
 }
 const BILLED_BY_DEEPAK = piece({ ...TAG_9040, status: 'billed', version: 4, soldAt: '2026-10-01T18:39:50.000Z', soldBy: 'Deepak Rao' });
+describe('stock-out screen for staff outside the finance team', () => {
+  it('shows the finance sentence and no form', () => {
+    const html = renderAs('Rajesh Verma', 'staff', <StockOut />, { teams: ['sales'] });
+    expect(html).toContain('Only the finance team or the owner can take pieces out of stock.');
+    expect(html).not.toContain('Take them out of stock');
+    expect(renderAs('Rajesh Verma', 'staff', <StockOut />, { teams: [] })).toContain('Only the finance team');
+  });
+});
 describe('stock-out screen is wired to the server (EP-26)', () => {
   it('the route opens the wired screen, not the prototype; a karigar cannot open it', () => {
     expect(screenFor('stock-out')).toBe(StockOut);
@@ -438,5 +449,64 @@ describe('a sale for a lead (EP-30)', () => {
   it('a sale record names its lead and customer codes', () => {
     const html = renderAs('Rajesh Verma', 'staff', <StockOutRecordView record={{ ...RECORD, leadId: 'LD-2026-208', customerId: 'CU-009' }} />);
     expect(html).toContain('For lead <span class="font-mono">LD-2026-208</span> · customer <span class="font-mono">CU-009</span>');
+  });
+});
+describe('stock-out from an approved estimate', () => {
+  const approved = estimateRecord({ ...APPROVED });
+  async function estimateCache(estimate = approved, answers: Record<string, Answer> = {}) {
+    const { queries, fake } = await cacheWith(['TAG-8841', 'TAG-9040'], answers);
+    fake.on('listEstimates', () => ok({ ok: true, items: [estimateRow('EST-2026-001', { status: 'approved' })], nextCursor: null, pageSize: 25 }));
+    fake.on('readEstimate', () => ok({ ok: true, estimate }));
+    for (const def of [approvedEstimatesQuery, estimateQuery('EST-2026-001')]) queries.subscribe(def, () => {});
+    await flush();
+    return { queries, fake };
+  }
+  it('offers the approved estimates as a picker with no estimate chosen', async () => {
+    const { queries } = await estimateCache();
+    const html = renderAs('Rajesh Verma', 'staff', <StockOut />, { queries });
+    expect(html).toContain('From an approved estimate');
+    expect(html).toContain('EST-2026-001 · Meera Nair · 2 pieces');
+    expect(html).toContain('Scan another tag');
+  });
+  it('a chosen estimate fills and locks the list, shows both IDs and the estimate customer', async () => {
+    const { queries } = await estimateCache();
+    const html = renderAs('Rajesh Verma', 'staff', <StockOut initialEstimateId="EST-2026-001" />, { queries });
+    expect(html).toContain('Estimate ID');
+    expect(html).toContain('Approval ID');
+    expect(html).toContain('EA-2026-001');
+    expect(html).toContain('Antique Kundan Choker');
+    expect(html).toContain('Floral Polki Bangles');
+    expect(html).toContain('the customer on the estimate');
+    expect(html).toContain('They cannot be changed here.');
+    expect(html).not.toContain('Scan another tag');
+    expect(html).not.toContain('aria-label="Remove TAG-8841"');
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Take them out of stock/);
+    expect(html).not.toMatch(/₹|INR|Amount/);
+  });
+  it('the sale waits while a piece of the estimate is no longer in stock', async () => {
+    const { queries } = await estimateCache(approved, { 'TAG-9040': () => ok(BILLED_BY_DEEPAK) });
+    const html = renderAs('Rajesh Verma', 'staff', <StockOut initialEstimateId="EST-2026-001" />, { queries });
+    expect(html).toContain('TAG-9040 was sold by Deepak Rao');
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Take them out of stock/);
+  });
+  it('the request carries the estimate code and no customer or lead', async () => {
+    expect(saleInput({ tagNos: ['TAG-8841'], sellerId: 'u-staff', reference: 'R', invoiceNo: 'I', leadId: '', approvalId: '', customerId: 'CU-001', estimateId: 'EST-2026-001' })).toEqual({
+      tagNos: ['TAG-8841'],
+      sellerId: 'u-staff',
+      reference: 'R',
+      invoiceNo: 'I',
+      estimateId: 'EST-2026-001',
+    });
+  });
+  it('the action refreshes the estimate reads for an estimate sale only', () => {
+    const input = { tagNos: ['TAG-8841'], sellerId: 'u-staff', reference: 'R', invoiceNo: 'I' };
+    const ops = (i: object) => stockOutAction.affects?.(i as never, undefined).map((r) => r.op);
+    expect(ops({ ...input, estimateId: 'EST-2026-001' })).toEqual(expect.arrayContaining(['listEstimates', 'readEstimate', 'listStockOuts']));
+    expect(ops(input)).not.toContain('listEstimates');
+  });
+  it('the owner and finance staff see the screen; staff outside finance do not and get no Stock-out in the rail', () => {
+    expect(renderAs('Sanjay Seth', 'owner', <StockOut />)).toContain('From an approved estimate');
+    expect(renderAs('Rajesh Verma', 'staff', <StockOut />, { teams: ['finance'] })).toContain('From an approved estimate');
+    expect(renderAs('Rajesh Verma', 'staff', <StockOut />, { teams: ['sales'] })).not.toContain('From an approved estimate');
   });
 });

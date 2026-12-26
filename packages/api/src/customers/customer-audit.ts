@@ -11,7 +11,7 @@ import type { ShopContext } from '../db/shop-context.js';
 import type { CustomerRow } from './customer-store.js';
 
 /** The stored fields of a customer as an audit value. */
-export function customerAuditValues(row: Pick<CustomerRow, 'name' | 'phone' | 'city' | 'address' | 'customer_group' | 'dob' | 'anniversary' | 'notes'>): Record<string, unknown> {
+export function customerAuditValues(row: Pick<CustomerRow, 'name' | 'phone' | 'city' | 'address' | 'customer_group' | 'dob' | 'anniversary' | 'notes' | 'business_name' | 'gstin'>): Record<string, unknown> {
   return {
     name: row.name,
     phone: row.phone,
@@ -21,6 +21,8 @@ export function customerAuditValues(row: Pick<CustomerRow, 'name' | 'phone' | 'c
     dob: row.dob,
     anniversary: row.anniversary,
     notes: row.notes,
+    businessName: row.business_name,
+    gstin: row.gstin,
   };
 }
 

@@ -1,4 +1,4 @@
-import type { RoleId } from '@goldsmith/shared';
+import type { RoleId, TeamId } from '@goldsmith/shared';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import type { SignOut } from '../auth/AuthGate';
 import type { CurrentSession } from '../auth/gate-state';
@@ -9,6 +9,10 @@ export interface Session {
   role: RoleId;
   /** Whether this person may do the QC check: the owner, and staff the owner switched QC on for. */
   canQc: boolean;
+  /** The teams this person is in (staff only; the owner counts as in every team, see inTeam). */
+  teams: readonly TeamId[];
+  /** Whether this person is in the team: the owner always is, staff when the owner put them in it. */
+  inTeam(team: TeamId): boolean;
   shopName: string;
   landingRoute: RouteId;
   permissions: readonly string[];
@@ -29,6 +33,8 @@ export function buildSession(session: CurrentSession, signOut: SignOut, nowFn?: 
     user: session.user,
     role: session.user.role,
     canQc: session.user.canQc,
+    teams: session.user.teams,
+    inTeam: (team) => session.user.role === 'owner' || session.user.teams.includes(team),
     shopName: session.shopName,
     landingRoute: session.landingRoute,
     permissions: session.permissions,

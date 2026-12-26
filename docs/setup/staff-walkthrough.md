@@ -4,7 +4,7 @@ A guided, step-by-step way to understand what the staff role can do and to find 
 2. The shop asks a karigar (goldsmith) to make it (job).
 3. The karigar finishes it and sends it back (parcel).
 4. Staff weigh it, tag each piece, check each piece, and release it (stock).
-5. A customer buys a piece (stock-out).
+5. A customer buys a piece (stock-out). For a wholesale customer priced by touch, the sale goes through an estimate: sales makes it, a second person approves it, finance sells it (see [estimates.md](estimates.md)).
 Then you break things on purpose: a parcel that does not add up, a wrong tag, a piece that must stop.
 Each stage tells you why it exists, what to click, what you should see, how to confirm it in the database, and what it means if it does not match. The exhaustive version, with every refusal sentence and negative case, is [e2e-test-cases-staff.md](e2e-test-cases-staff.md). Setup: [end-to-end-setup.md](end-to-end-setup.md).
 Every expected value below was produced by running the same chain through the api on a throwaway copy of the demo database (job, karigar steps, hand-over, weigh, tag, check, release, sale, and the owner clearing a short parcel), then dropping it. Screen wording comes from the web code. I did not run it in a browser. If a screen differs from this page, that difference is a finding, and the most useful thing you can note down.
@@ -56,7 +56,7 @@ select code from parcels order by code desc limit 1;             -- BATCH-2026-0
 2. Read the left menu, then the Today screen top to bottom.
 **You should see.**
 - A wrong password gives "Phone number or password is wrong." and nothing else.
-- Menu: Work (Today, Leads, Stock, Stock-out, Parcels, Karigar jobs, Customers) and Outreach (Broadcast, Catalogue). No owner screens.
+- Menu: Work (Today, Leads, Stock, Stock-out, On approval, Estimates, Sets, Parcels, Karigar jobs, Customers) and Outreach (Broadcast, Catalogue). No owner screens. Stock-out is in the menu only for staff in the finance team (the seeded staff are in sales and finance); Estimates is in the menu for every staff member.
 - Today cards in this order: three red late-lead cards (LD-2026-207, 208, 213), "1 more lead is close to or past the limit", a stopped parcel BATCH-2026-044 "138 mg short", a stopped job MO-2026-118 (Vijay Kumar), untagged cards for BATCH-2026-043 (9 pieces) and BATCH-2026-045 (5 pieces), and "BATCH-2026-046 is fully tagged and ready to match".
 - Figures: pure gold on the floor `1847.2000` g, sellable 42, held back 27, out today 0.
 **Understand it.** Today is a to-do list the server builds from the live data: late leads first (the owner decided leads come first), then parcels that need attention. The browser never sorts it. Each card's button takes you to the screen where you fix that item.
@@ -198,7 +198,7 @@ Also release the seeded parcel BATCH-2026-046 (exact, all four checked) and watc
 **Why it exists.** A sale takes pieces off the showroom floor for good and credits one seller.
 **Do.**
 1. Open **Stock**. Search the new tag, then search `WK11AA`. Open the piece: weights, purity, who made it (Lakshmi Devi), the parcel it came in, photos, edit history.
-2. Open **Stock-out**. Try, one at a time: no tags; a tag that does not exist; `TAG-9404` (a draft); `TAG-8320` (already sold); no reference; no invoice.
+2. Open **Stock-out** (finance team only; the seeded staff have it). To sell an approved estimate instead, pick it under "From an approved estimate": its pieces fill the list and lock, and both IDs show. Try, one at a time: no tags; a tag that does not exist; `TAG-9404` (a draft); `TAG-8320` (already sold); no reference; no invoice.
 3. Sell the piece: add its tag, seller yourself (or Rajesh), reference `REF-2026-1182`, invoice `INV-2026-0855`. Press record.
 4. Try to add the same tag again.
 **You should see.**

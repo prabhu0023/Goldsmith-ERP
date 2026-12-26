@@ -32,6 +32,8 @@ const detail = (over: Partial<CustomerDetail> = {}): CustomerDetail => ({
   dob: { day: 14, month: 3 },
   anniversary: null,
   notes: null,
+  businessName: null,
+  gstin: null,
   optedIn: true,
   consent: [
     { kind: 'opt_out', source: 'form', channel: 'whatsapp', at: '2026-10-02T05:00:00.000Z', atLocal: '2026-10-02T10:30:00.000+05:30', recordedBy: 'Rajesh Verma', evidenceRef: null },
@@ -110,7 +112,7 @@ describe('customer directory (EP-17-S8)', () => {
 describe('add a customer form (EP-17-S3)', () => {
   it('shows the fields, an unticked consent box and no currency sign while pricing is off', () => {
     const html = renderAs('Rajesh Verma', 'staff', <OnboardCustomer />);
-    for (const text of ['Name', 'Phone', 'City', 'Address', 'Birthday', 'Anniversary', 'Add this customer', 'They said yes to wishes on WhatsApp']) {
+    for (const text of ['Name', 'Phone', 'City', 'Address', 'Business name (optional)', 'GSTIN (optional)', 'Birthday', 'Anniversary', 'Add this customer', 'They said yes to wishes on WhatsApp']) {
       expect(html).toContain(text);
     }
     expect(html.match(/role="radio"/g)).toHaveLength(4);
@@ -189,6 +191,12 @@ describe('customer drawer (EP-17-S5, S6, S7, S11, S12, S13)', () => {
       expect(html).toContain(text);
     }
     expect(html).not.toContain('₹');
+  });
+  it('shows the business name and GSTIN when the customer has them, and the terms section', async () => {
+    const queries = await open(detail({ businessName: 'Iyer Jewels', gstin: '33AABCU9603R1ZX' }));
+    const html = renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries });
+    for (const text of ['Business name', 'Iyer Jewels', 'GSTIN', '33AABCU9603R1ZX', 'Touch and stone terms']) expect(html).toContain(text);
+    expect(renderAs('Rajesh Verma', 'staff', <CustomerDrawer customerId="CU-001" onClose={() => {}} />, { queries: await open(detail()) })).not.toContain('Iyer Jewels');
   });
   it('without history it says nothing has been taken home and shows no total', async () => {
     const queries = await open(detail({ history: [], pieceCount: 0, takenHomeG: '0.0000' }));

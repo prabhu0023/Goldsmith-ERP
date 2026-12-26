@@ -20,6 +20,8 @@ const EMPTY: CustomerForm = {
   address: '',
   group: 'Regular',
   notes: '',
+  businessName: '',
+  gstin: '',
   birthdayDay: '',
   birthdayMonth: '',
   anniversaryDay: '',

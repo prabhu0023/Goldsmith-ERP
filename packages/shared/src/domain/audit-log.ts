@@ -169,6 +169,12 @@ export const AUDIT_ACTIONS = [
   'set_piece_removed',
   'set_piece_swapped',
   'set_sold',
+  // Touch estimates: a customer's touch add-ons and stone rates changed.
+  'customer_terms_changed',
+  // Touch estimates: made, approved by a second person, sold through a stock-out.
+  'estimate_created',
+  'estimate_approved',
+  'estimate_sold',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -319,6 +325,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   set_piece_removed: 'Piece removed from set',
   set_piece_swapped: 'Piece swapped in set',
   set_sold: 'Set sold',
+  customer_terms_changed: 'Customer terms changed',
+  estimate_created: 'Estimate made',
+  estimate_approved: 'Estimate approved',
+  estimate_sold: 'Estimate sold',
 };
 
 /** What an entry can be about. "invoice" is not one: the app never holds invoices. */
@@ -352,6 +362,7 @@ export const AUDIT_ENTITY_TYPES = [
   'showcase',
   'approval',
   'piece_set',
+  'estimate',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
@@ -496,6 +507,10 @@ export const AUDIT_ACTION_ENTITY: Record<AuditAction, AuditEntityType> = {
   set_piece_removed: 'piece_set',
   set_piece_swapped: 'piece_set',
   set_sold: 'piece_set',
+  customer_terms_changed: 'customer',
+  estimate_created: 'estimate',
+  estimate_approved: 'estimate',
+  estimate_sold: 'estimate',
 };
 
 /** Who can be an entry's actor: a person by role, a System job or integration, or first-time setup. */

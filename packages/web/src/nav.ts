@@ -1,5 +1,6 @@
 import {
   Bell,
+  Calculator,
   ClipboardCheck,
   Coins,
   Gem,
@@ -20,8 +21,8 @@ import {
   UserCog,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { LANDING_ROUTES } from '@goldsmith/shared';
-import type { ClientRouteId, RailBadgeKey, RoleId } from '@goldsmith/shared';
+import { LANDING_ROUTES, TEAM_IDS } from '@goldsmith/shared';
+import type { ClientRouteId, RailBadgeKey, RoleId, TeamId } from '@goldsmith/shared';
 
 /**
  * Every screen has one id (the shared CLIENT_ROUTE_IDS, so the api can check the route a client
@@ -55,6 +56,7 @@ const parcelsItem: NavItem = {
 const jobsItem: NavItem = { id: 'job-tracker', label: 'Karigar jobs', icon: Hammer, also: ['order-copy'] };
 const stockItem: NavItem = { id: 'stock', label: 'Showroom stock', icon: Gem, badge: 'stock', also: ['edit-propose', 'edit-apply', 'scrap-decision'] };
 const onApprovalItem: NavItem = { id: 'on-approval', label: 'On approval', icon: ClipboardCheck, also: ['approval-new', 'approval-memo', 'approval-print'] };
+const estimatesItem: NavItem = { id: 'estimates', label: 'Estimates', icon: Calculator, also: ['estimate-new', 'estimate-view', 'estimate-print'] };
 const setsItem: NavItem = { id: 'sets', label: 'Sets', icon: Layers };
 const customersItem: NavItem = { id: 'customers', label: 'Customers', icon: Users, also: ['customer-new'] };
 
@@ -76,6 +78,7 @@ const staffNav: NavSection[] = [
       stockItem,
       { id: 'stock-out', label: 'Stock-out', icon: ReceiptText },
       onApprovalItem,
+      estimatesItem,
       setsItem,
       parcelsItem,
       jobsItem,
@@ -95,6 +98,7 @@ const ownerNav: NavSection[] = [
       jobsItem,
       stockItem,
       onApprovalItem,
+      estimatesItem,
       setsItem,
       { id: 'metal-pool', label: 'Metal pool', icon: Coins },
       { id: 'karigars', label: 'Karigars', icon: Hammer, also: ['karigar-new'] },
@@ -109,9 +113,17 @@ const ownerNav: NavSection[] = [
   outreach,
 ];
 
-/** The karigar has no rail: one phone screen with Jobs / Gold / Me tabs. */
-export function navFor(role: RoleId): NavSection[] {
-  if (role === 'staff') return staffNav;
+/** The staff rail without Stock-out: stock-out is for the finance team and the owner. */
+const staffNavWithoutStockOut: NavSection[] = staffNav.map((section) => ({
+  ...section,
+  items: section.items.filter((item) => item.id !== 'stock-out'),
+}));
+/**
+ * The karigar has no rail: one phone screen with Jobs / Gold / Me tabs. A staff member outside the
+ * finance team has no Stock-out item; `teams` is the staff member's teams (left out, the rail is the full one).
+ */
+export function navFor(role: RoleId, teams: readonly TeamId[] = TEAM_IDS): NavSection[] {
+  if (role === 'staff') return teams.includes('finance') ? staffNav : staffNavWithoutStockOut;
   if (role === 'owner') return ownerNav;
   return [];
 }
@@ -165,6 +177,10 @@ export const routeTitles: Record<RouteId, string> = {
   'approval-new': 'Send jewellery on approval',
   'approval-memo': 'Approval memo',
   'approval-print': 'Print the memo',
+  estimates: 'Estimates',
+  'estimate-new': 'Make an estimate',
+  'estimate-view': 'Estimate',
+  'estimate-print': 'Print the estimate',
 };
 
 

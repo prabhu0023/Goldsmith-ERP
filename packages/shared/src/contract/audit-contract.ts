@@ -100,6 +100,7 @@ export const OPERATION_AUDIT_KINDS = {
   updateUserProfile: ['user_edited'],
   updateUserRole: ['role_changed', 'sessions_ended'],
   setUserQc: ['user_edited'],
+  setUserTeams: ['user_edited'],
   deactivateUser: ['user_deactivated', 'sessions_ended'],
   reactivateUser: ['user_reactivated'],
   unlockUser: ['account_unlocked'],
@@ -118,6 +119,8 @@ export const OPERATION_AUDIT_KINDS = {
   updateCustomer: ['customer_edited'],
   listCustomers: null,
   readCustomer: null,
+  readCustomerTerms: null,
+  setCustomerTerms: ['customer_terms_changed'],
   findCustomerByPhone: null,
   recordConsent: ['customer_consent_recorded', 'customer_opted_out'],
   listConsentHistory: null,
@@ -142,7 +145,7 @@ export const OPERATION_AUDIT_KINDS = {
   refuseEdit: ['edit_refused'],
   // EP-26: one stock_out entry for the sale, plus one piece_state_changed per piece (EP-22) and one
   // edit_voided per open edit proposal on a piece sold (EP-25-S11, EP-26-S8).
-  stockOut: ['stock_out', 'piece_state_changed', 'edit_voided', 'lead_sold_from_stock', 'approval_piece_sold', 'approval_closed'],
+  stockOut: ['stock_out', 'piece_state_changed', 'edit_voided', 'lead_sold_from_stock', 'approval_piece_sold', 'approval_closed', 'estimate_sold'],
   // On approval: a memo writes approval_created and one piece_state_changed per piece; a return writes its own
   // entry (or the mismatch one), the piece's move back and approval_closed when it settles the last line; the
   // owner's decision writes its entry, the move back on accept and approval_closed when it settles the last line.
@@ -151,6 +154,11 @@ export const OPERATION_AUDIT_KINDS = {
   readApproval: null,
   returnApprovalPiece: ['approval_piece_returned', 'approval_return_mismatch', 'approval_closed', 'piece_state_changed'],
   ownerDecideApprovalReturn: ['approval_return_decided', 'approval_closed', 'piece_state_changed'],
+  // Touch estimates: a create and an approval write one entry each; the sale of an estimate is a stockOut that also writes estimate_sold.
+  createEstimate: ['estimate_created'],
+  approveEstimate: ['estimate_approved'],
+  listEstimates: null,
+  readEstimate: null,
   // EP-27: a request writes its own entry plus the piece's move to with_owner (EP-22); the reads write none.
   requestScrap: ['scrap_requested', 'piece_state_changed'],
   readScrapRequest: null,
@@ -171,7 +179,7 @@ export const OPERATION_AUDIT_KINDS = {
   addPieceToSet: ['set_piece_added'],
   removePieceFromSet: ['set_piece_removed'],
   swapSetPiece: ['set_piece_swapped'],
-  sellSet: ['set_sold', 'stock_out', 'piece_state_changed', 'edit_voided', 'lead_sold_from_stock', 'approval_piece_sold', 'approval_closed'],
+  sellSet: ['set_sold', 'stock_out', 'piece_state_changed', 'edit_voided', 'lead_sold_from_stock', 'approval_piece_sold', 'approval_closed', 'estimate_sold'],
   readPoolBalance: null,
   listPoolEntries: null,
   createOpeningEntry: ['pool_opening_recorded'],

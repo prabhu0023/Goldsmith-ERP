@@ -40,6 +40,11 @@ describe('session context (EP-08-S12 AC3, S14 AC5)', () => {
     expect(s.canQc).toBe(false);
     expect(buildSession(sessionFor('Rajesh Verma', 'staff', {}, true), signOut).canQc).toBe(true);
     expect(buildSession(sessionFor('Sanjay Seth', 'owner'), signOut).canQc).toBe(true);
+    expect(s.teams).toEqual(['sales', 'finance']);
+    expect(s.inTeam('finance')).toBe(true);
+    expect(s.inTeam('order_tagging')).toBe(false);
+    expect(buildSession(sessionFor('Rajesh Verma', 'staff', {}, false, []), signOut).inTeam('finance')).toBe(false);
+    expect(buildSession(sessionFor('Sanjay Seth', 'owner'), signOut).inTeam('finance')).toBe(true);
     expect(s.can('readPiece')).toBe(true);
     expect(s.can('listUsers')).toBe(false);
     expect(s.shopToday()).toBe('2026-10-02');

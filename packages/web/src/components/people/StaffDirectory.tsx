@@ -1,5 +1,5 @@
-import { formatShopTime, ROLE_INFO } from '@goldsmith/shared';
-import type { OperationResult, RoleId } from '@goldsmith/shared';
+import { formatShopTime, ROLE_INFO, TEAM_IDS, TEAM_LABELS } from '@goldsmith/shared';
+import type { OperationResult, RoleId, TeamId } from '@goldsmith/shared';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -34,6 +34,7 @@ const unlockUser = defineAction({ op: 'unlockUser', affects: affectsList });
 const updateUserProfile = defineAction({ op: 'updateUserProfile', affects: affectsList });
 const updateUserRole = defineAction({ op: 'updateUserRole', affects: affectsList });
 export const setUserQc = defineAction({ op: 'setUserQc', affects: affectsList });
+export const setUserTeams = defineAction({ op: 'setUserTeams', affects: affectsList });
 const linkKarigar = defineAction({ op: 'linkKarigar', affects: affectsList });
 const recordAccessReview = defineAction({ op: 'recordAccessReview', affects: () => [{ op: 'readAccessReview' }] });
 /** One row button with its own action, so a refusal shows under the button that caused it. */
@@ -115,6 +116,9 @@ function UserDirectory() {
                   </div>
                   <StatusChip tone={u.role === 'owner' ? 'closed' : 'live'} label={roleLabel(u.role)} />
                   {u.canQc && <StatusChip tone="live" label="QC" />}
+                  {u.teams.map((team) => (
+                    <StatusChip key={team} tone="live" label={TEAM_LABELS[team]} />
+                  ))}
                   <StatusChip tone={statusTone(u)} label={statusLabel(u)} />
                   <div className="flex flex-wrap items-start gap-2">
                     {rowActions(u).map((a) => (
@@ -237,6 +241,8 @@ function UserDrawer({ user, onClose }: { user: UserRow; onClose: () => void }) {
   const roleChange = useAction(updateUserRole);
   const qcChange = useAction(setUserQc);
   const [canQc, setCanQc] = useState(user.canQc);
+  const teamsChange = useAction(setUserTeams);
+  const [teams, setTeams] = useState<TeamId[]>([...user.teams]);
   const link = useAction(linkKarigar);
   const closeWhenSaved = (result: { ok: boolean }) => {
     if (result.ok) onClose();
@@ -253,6 +259,10 @@ function UserDrawer({ user, onClose }: { user: UserRow; onClose: () => void }) {
   const saveQc = (e: FormEvent) => {
     e.preventDefault();
     void qcChange.run({ userId: user.id, version: openedVersion, canQc }).then(closeWhenSaved);
+  };
+  const saveTeams = (e: FormEvent) => {
+    e.preventDefault();
+    void teamsChange.run({ userId: user.id, version: openedVersion, teams }).then(closeWhenSaved);
   };
   const saveLink = (e: FormEvent) => {
     e.preventDefault();
@@ -312,6 +322,29 @@ function UserDrawer({ user, onClose }: { user: UserRow; onClose: () => void }) {
             Save QC setting
           </ActionButton>
           <ActionError refusal={besideButton(qcChange.refusal)} maybeNotSaved={qcChange.maybeNotSaved} onRetry={() => void qcChange.retry().then(closeWhenSaved)} busy={qcChange.busy} />
+        </form>
+      )}
+      {user.role === 'staff' && (
+        <form onSubmit={saveTeams} className="mb-6 space-y-3">
+          <fieldset className="space-y-1">
+            <legend className="text-[15px] font-semibold text-ink">Teams</legend>
+            {TEAM_IDS.map((id) => (
+              <label key={id} className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={teams.includes(id)}
+                  onChange={(e) => setTeams((now) => (e.target.checked ? [...now, id] : now.filter((t) => t !== id)))}
+                />
+                {TEAM_LABELS[id]}
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-sm text-ink-3">Only the finance team takes pieces out of stock. They stay staff and keep everything else staff do. The owner is in every team.</p>
+          <ActionButton type="submit" busy={teamsChange.busy} disabled={TEAM_IDS.every((id) => teams.includes(id) === user.teams.includes(id))}>
+            Save teams
+          </ActionButton>
+          <ActionError refusal={besideButton(teamsChange.refusal)} maybeNotSaved={teamsChange.maybeNotSaved} onRetry={() => void teamsChange.retry().then(closeWhenSaved)} busy={teamsChange.busy} />
         </form>
       )}
       {user.role === 'karigar' && (

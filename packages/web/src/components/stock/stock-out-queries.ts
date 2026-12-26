@@ -42,11 +42,15 @@ export const stockOutAction = defineAction({
     ...(input.approvalId
       ? [{ op: 'listApprovals' as const }, { op: 'readApproval' as const }, { op: 'readPiece' as const }, { op: 'readShowcaseFigures' as const }, { op: 'readOwnerQueue' as const }]
       : []),
+    // A sale from an estimate marks it sold: the estimate lists and its sheet follow.
+    ...(input.estimateId ? [{ op: 'listEstimates' as const }, { op: 'readEstimate' as const }] : []),
   ],
 });
 /**
  * What the stock-out action sends. A memo sale sends the memo code and nothing about a customer or
- * lead (the server takes the customer from the memo); any other sale sends its lead and customer.
+ * lead (the server takes the customer from the memo); an estimate sale sends the estimate code and
+ * nothing about a customer or lead either (the customer is the estimate's); any other sale sends its
+ * lead and customer.
  */
 export function saleInput(a: {
   tagNos: readonly string[];
@@ -56,6 +60,7 @@ export function saleInput(a: {
   leadId: string;
   approvalId: string;
   customerId: string | null;
+  estimateId?: string;
 }) {
   const { tagNos, sellerId, reference, invoiceNo } = a;
   return {
@@ -63,7 +68,11 @@ export function saleInput(a: {
     sellerId,
     reference,
     invoiceNo,
-    ...(a.approvalId ? { approvalId: a.approvalId } : { ...(a.leadId ? { leadId: a.leadId } : {}), ...(a.customerId ? { customerId: a.customerId } : {}) }),
+    ...(a.estimateId
+      ? { estimateId: a.estimateId }
+      : a.approvalId
+        ? { approvalId: a.approvalId }
+        : { ...(a.leadId ? { leadId: a.leadId } : {}), ...(a.customerId ? { customerId: a.customerId } : {}) }),
   };
 }
 /** The tags a lead sale opens with: the `tags` route param, comma separated. */

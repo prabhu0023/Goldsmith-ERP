@@ -43,6 +43,7 @@ export const CUSTOMER_MESSAGES = {
   anniversaryPair: 'Give both the day and the month of the anniversary, or neither.',
   birthdayDate: 'That birthday is not a real date. Check the day and the month.',
   anniversaryDate: 'That anniversary is not a real date. Check the day and the month.',
+  gstin: 'A GSTIN has at most 15 characters.',
   deletionRequestRef: 'Add the deletion request reference.',
   deletionReason: 'Add the reason for erasing this customer.',
 } as const;

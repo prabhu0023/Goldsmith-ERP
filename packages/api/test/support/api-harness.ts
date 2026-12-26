@@ -7,7 +7,7 @@
 import { randomInt } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { RoleId } from '@goldsmith/shared';
+import type { RoleId, TeamId } from '@goldsmith/shared';
 import type pg from 'pg';
 import { createApp } from '../../src/app.js';
 import type { EditTokenSender } from '../../src/edits/index.js';
@@ -157,21 +157,23 @@ export interface NewUserOptions {
   karigarId?: string;
   /** A staff member with the QC check switched on. */
   canQc?: boolean;
+  /** The teams of a staff member (default none). */
+  teams?: TeamId[];
 }
 
 /** Insert a user in `shop`; returns its id. */
 export async function newUser(
   pool: pg.Pool,
   shop: TestShop,
-  { name, role = 'staff', phone, email, status = 'active', passwordHash = null, karigarId, canQc = false }: NewUserOptions,
+  { name, role = 'staff', phone, email, status = 'active', passwordHash = null, karigarId, canQc = false, teams = [] }: NewUserOptions,
 ): Promise<string> {
   const number = phone ?? `9${String(randomInt(0, 1_000_000_000)).padStart(9, '0')}`;
   const karigar =
     role === 'karigar' ? (karigarId ?? (await addKarigar(pool, shop, `KG-U-${randomInt(0, 1_000_000_000)}`))) : null;
   const { rows } = await pool.query<{ id: string }>(
-    `insert into users (shop_id, name, phone, email, role, status, password_hash, karigar_id, can_qc)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
-    [shop.shopId, name, number, email ?? `${number.replace(/[^0-9]/g, '')}@example.test`, role, status, passwordHash, karigar, canQc],
+    `insert into users (shop_id, name, phone, email, role, status, password_hash, karigar_id, can_qc, teams)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+    [shop.shopId, name, number, email ?? `${number.replace(/[^0-9]/g, '')}@example.test`, role, status, passwordHash, karigar, canQc, teams],
   );
   return rows[0].id;
 }
@@ -215,7 +217,7 @@ export async function newSession(
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
   const pool = testPool(options.poolSize ?? 10);
   const shop = await newShop(pool);
-  const userId = await newUser(pool, shop, { name: 'Rajesh Verma', role: 'staff' });
+  const userId = await newUser(pool, shop, { name: 'Rajesh Verma', role: 'staff', teams: ['sales', 'finance'] });
   const session = await newSession(pool, shop, userId);
 
   const captured: Captured[] = [];

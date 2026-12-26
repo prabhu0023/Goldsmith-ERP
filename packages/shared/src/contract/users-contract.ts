@@ -4,6 +4,7 @@
  * other operation. `userId` is the user's uuid; `karigarId` is the karigar code ("KG-04").
  */
 import { z } from 'zod';
+import { TEAM_IDS } from '../domain/teams.js';
 import { phoneField } from './auth-contract.js';
 import { createdResult, okResult, pageInput, pageResult } from './contract-fields.js';
 import { defineOperation } from './define-operation.js';
@@ -74,6 +75,8 @@ export const userOperations = {
       karigarId: karigarId.optional(),
       /** Switch QC on for a new staff member (staff only); off when left out. */
       canQc: z.boolean().optional(),
+      /** The teams of a new staff member (staff only); none when left out. */
+      teams: z.array(z.enum(TEAM_IDS)).optional(),
     }),
     result: createdResult,
     errors: ERROR_CODES,
@@ -104,6 +107,14 @@ export const userOperations = {
     name: 'setUserQc',
     kind: 'command',
     input: z.object({ userId, version, canQc: z.boolean() }),
+    result: okResult,
+    errors: ERROR_CODES,
+  }),
+  /** The owner sets the teams of a staff member (several allowed; not a role: they stay staff). */
+  setUserTeams: defineOperation({
+    name: 'setUserTeams',
+    kind: 'command',
+    input: z.object({ userId, version, teams: z.array(z.enum(TEAM_IDS)) }),
     result: okResult,
     errors: ERROR_CODES,
   }),
@@ -150,6 +161,8 @@ export const userOperations = {
         karigarId: z.string().nullable(),
         /** Whether this staff member does the QC check (always false for the owner and karigars). */
         canQc: z.boolean(),
+        /** The teams of this staff member (always empty for the owner and karigars). */
+        teams: z.array(z.enum(TEAM_IDS)),
         lockedUntil: z.string().nullable(),
         lockedUntilLocal: z.string().nullable(),
         version: z.number().int(),

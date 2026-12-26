@@ -11,7 +11,7 @@ export interface StockOutHarness extends UsersHarness {
 }
 export async function startStockOutHarness(options: HarnessOptions = {}): Promise<StockOutHarness> {
   const h = await startUsersHarness(options);
-  const deepakId = await newUser(h.pool, h.shop, { name: 'Deepak Rao', role: 'staff' });
+  const deepakId = await newUser(h.pool, h.shop, { name: 'Deepak Rao', role: 'staff', teams: ['sales', 'finance'] });
   const karigarId = await newUser(h.pool, h.shop, { name: 'Lakshmi Devi', role: 'karigar' });
   return Object.assign(h, {
     deepak: { id: deepakId, session: await newSession(h.pool, h.shop, deepakId) },

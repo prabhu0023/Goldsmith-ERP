@@ -89,6 +89,7 @@ describeDb('Stock-out reads (EP-26-S4, S11, S13)', () => {
           pureGoldG: '99.0800',
           leadId: null,
           customerId: null,
+          estimateId: null,
           pieces: [
             { tagNo: 'TAG-7202', name: 'Piece TAG-7202', purity: '22K', huid: 'HU7202', pureGoldG: '57.4900' },
             { tagNo: 'TAG-7201', name: 'Piece TAG-7201', purity: '22K', huid: 'HU7201', pureGoldG: '41.5900' },

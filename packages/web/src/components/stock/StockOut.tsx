@@ -1,4 +1,4 @@
-import { fmtAuditTime, journeyDateLabel, LEAD_ROUTE_MESSAGES } from '@goldsmith/shared';
+import { fmtAuditTime, journeyDateLabel, LEAD_ROUTE_MESSAGES, TEAM_MESSAGES } from '@goldsmith/shared';
 import { Lock, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useQueryClient } from '../../query/QueryProvider';
@@ -9,6 +9,7 @@ import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, Card, Field, Input, Notice, PageHeader, QueryBoundary, SectionLabel, Select } from '../ui';
 import { ValueSlot } from '../ui/ValueSlot';
 import { approvalQuery } from '../approvals/approval-queries';
+import { approvedEstimatesQuery, estimateQuery } from '../estimates/estimate-queries';
 import {
   cannotJoinLine,
   checkTag,
@@ -43,9 +44,36 @@ import { pieceQuery, type PieceFacts } from './stock-queries';
  * (`leadId` and `tags` route params, EP-30) it lists the lead's linked pieces, names the lead and
  * its customer, and sends both with the sale; a sale for a lead needs a customer. Opened from a
  * memo (`approvalId` and `tags`) it lists the memo's pieces that are out, takes the customer from
- * the memo (no picker) and sends only the memo code.
+ * the memo (no picker) and sends only the memo code. "From an approved estimate" lists the approved
+ * estimates; choosing one fills the list with its pieces and locks it, shows the estimate and approval
+ * IDs, takes the customer from the estimate and sends only the estimate code.
  */
-export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { initialTags?: readonly string[]; initialLeadId?: string; initialApprovalId?: string }) {
+export function StockOut(props: { initialTags?: readonly string[]; initialLeadId?: string; initialApprovalId?: string; initialEstimateId?: string }) {
+  const { inTeam } = useSession();
+  // The server refuses a sale from anyone outside the finance team; the screen says so before they fill it in.
+  if (!inTeam('finance')) {
+    return (
+      <div>
+        <PageHeader title="A piece is leaving · stock-out" />
+        <Card>
+          <p className="text-[15px] text-ink-2">{TEAM_MESSAGES.stockOutFinance}</p>
+        </Card>
+      </div>
+    );
+  }
+  return <StockOutForm {...props} />;
+}
+function StockOutForm({
+  initialTags,
+  initialLeadId,
+  initialApprovalId,
+  initialEstimateId,
+}: {
+  initialTags?: readonly string[];
+  initialLeadId?: string;
+  initialApprovalId?: string;
+  initialEstimateId?: string;
+}) {
   const { route, go } = useNavigation();
   const { user, serverNow } = useSession();
   const client = useQueryClient();
@@ -63,6 +91,7 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
   const [invoiceNo, setInvoiceNo] = useState('');
   const [doneId, setDoneId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [estimateId, setEstimateId] = useState(initialEstimateId ?? '');
   const sellers = useQuery(sellersQuery);
   const recent = useQuery(recentStockOutsQuery);
   const done = useQuery(stockOutQuery(doneId));
@@ -71,10 +100,20 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
   const leadCustomer = saleLead.data?.lead.customerId ? { id: saleLead.data.lead.customerId, name: saleLead.data.lead.customerName ?? saleLead.data.lead.customerId } : null;
   const memo = useQuery(approvalQuery(approvalId));
   const memoCustomer = memo.data?.approval.customer ? { id: memo.data.approval.customer.id, name: memo.data.approval.customer.name } : null;
-  const customer = approvalId ? memoCustomer : (customerPick ?? leadCustomer);
+  const approved = useQuery(approvedEstimatesQuery);
+  const estimateRead = useQuery(estimateQuery(estimateId));
+  const estimate = estimateRead.data?.estimate ?? null;
+  // An estimate sale is the estimate's pieces and its customer: the list is locked to them.
+  const estimateTags = estimate ? estimate.lines.map((l) => l.tagNo) : null;
+  const locked = estimateId !== '';
+  const shownTags = locked ? (estimateTags ?? []) : tags;
+  const estimateCustomer = estimate ? { id: estimate.customer.id, name: estimate.customer.name } : null;
+  const customer = locked ? estimateCustomer : approvalId ? memoCustomer : (customerPick ?? leadCustomer);
   const needsCustomer = (leadId !== '' || approvalId !== '') && customer === null;
-  const reads = usePieceReads(tags);
-  const { listed, loading, gone, problems } = splitRows(tags, reads, approvalId !== '');
+  const reads = usePieceReads(shownTags);
+  const { listed, loading, gone, problems } = splitRows(shownTags, reads, approvalId !== '');
+  // The sale must list exactly the estimate's pieces, so it waits for the estimate and for every piece to be in stock.
+  const estimateBlocked = locked && (estimateTags === null || listed.length !== estimateTags.length);
   const options: Pick<SellerOption, 'userId' | 'name'>[] = sellers.data?.items.length ? sellers.data.items : [{ userId: user.userId, name: user.name }];
   const sellerId = sellerPick ?? user.userId;
   const sellerName = options.find((o) => o.userId === sellerId)?.name ?? null;
@@ -97,11 +136,12 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
   const drop = (tagNo: string) => setTags((now) => now.filter((t) => t !== tagNo));
   const submit = async () => {
     const result = await action.run(
-      saleInput({ tagNos: listed.map((p) => p.tagNo), sellerId, reference, invoiceNo, leadId, approvalId, customerId: customer?.id ?? null }),
+      saleInput({ tagNos: listed.map((p) => p.tagNo), sellerId, reference, invoiceNo, leadId, approvalId, customerId: customer?.id ?? null, estimateId }),
     );
     if (result.ok) {
       setDoneId(result.data.id);
       setTags([]);
+      setEstimateId('');
       setReference('');
       setInvoiceNo('');
       setScanLine(null);
@@ -109,7 +149,8 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
     }
     // A refusal keeps what was typed; every row is read again so a piece someone else took drops out (EP-26-S3 AC3).
     if (result.code === 'rule_refused' || result.code === 'not_found' || result.code === 'conflict') {
-      await Promise.all(tags.map((t) => client.refetch(pieceQuery(t))));
+      await Promise.all(shownTags.map((t) => client.refetch(pieceQuery(t))));
+      if (locked) await Promise.all([client.refetch(estimateQuery(estimateId)), client.refetch(approvedEstimatesQuery)]);
     }
   };
   return (
@@ -133,6 +174,43 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
               Back to memo {approvalId}
             </Button>
           )}
+          {done.data?.stockOut.estimateId && (
+            <>
+              <p className="mt-2 text-sm text-ink-2">
+                Estimate <span className="font-mono">{done.data.stockOut.estimateId}</span> is sold on <span className="font-mono">{done.data.stockOut.id}</span>.
+              </p>
+              <Button variant="quiet" className="-ml-3 mt-1" onClick={() => go('estimate-view', { estimateId: done.data?.stockOut.estimateId ?? '' })}>
+                Open estimate {done.data.stockOut.estimateId}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {!leadId && !approvalId && (
+        <div className="mb-5">
+          <Card>
+            <SectionLabel className="mb-2">From an approved estimate</SectionLabel>
+            <Field label="Approved estimate" hint="Pick one to sell its pieces to its customer. Leave it empty to sell pieces by tag.">
+              <Select value={estimateId} onChange={(e) => setEstimateId(e.target.value)}>
+                <option value="">No estimate · pick pieces by tag</option>
+                {(approved.data?.items ?? []).map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.id} · {e.customer.name} · {pieceWord(e.pieceCount)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {locked && (
+              <QueryBoundary label="estimate" query={estimateRead}>
+                {estimate && (
+                  <p className="mt-3 text-[15px] text-ink-2">
+                    Estimate ID <span className="font-mono font-semibold text-ink">{estimate.id}</span> · Approval ID{' '}
+                    <span className="font-mono font-semibold text-ink">{estimate.approval?.code ?? '–'}</span> · {estimate.customer.name}
+                  </p>
+                )}
+              </QueryBoundary>
+            )}
+          </Card>
         </div>
       )}
       {approvalId && (
@@ -176,7 +254,7 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
                 ].map((n) => (
                   <li key={n.tagNo} className="flex items-start justify-between gap-3">
                     <Notice tone="wait">{n.line}</Notice>
-                    <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Dismiss ${n.tagNo}`} onClick={() => drop(n.tagNo)} />
+                    {!locked && <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Dismiss ${n.tagNo}`} onClick={() => drop(n.tagNo)} />}
                   </li>
                 ))}
               </ul>
@@ -184,34 +262,37 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
             {listed.length > 0 ? (
               <ul className="divide-y divide-line">
                 {listed.map((p) => (
-                  <PieceRow key={p.tagNo} piece={p} onRemove={() => drop(p.tagNo)} />
+                  <PieceRow key={p.tagNo} piece={p} onRemove={locked ? undefined : () => drop(p.tagNo)} />
                 ))}
               </ul>
             ) : loading.length > 0 ? (
               <p className="text-[15px] text-ink-2">Reading {loading.join(', ')}…</p>
             ) : (
-              tags.length === 0 && <p className="text-[15px] text-ink-2">Nothing yet. Scan a tag or type it below.</p>
+              shownTags.length === 0 && !locked && <p className="text-[15px] text-ink-2">Nothing yet. Scan a tag or type it below.</p>
             )}
-            <div className="mt-4 flex flex-wrap items-end gap-3">
-              <Field label="Scan another tag" className="min-w-[14rem] flex-1">
-                <Input
-                  value={scan}
-                  onChange={(e) => setScan(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void add();
-                    }
-                  }}
-                  placeholder="TAG-8841"
-                  className="font-mono"
-                />
-              </Field>
-              <Button icon={<Plus size={16} />} disabled={checking} onClick={() => void add()}>
-                Add it
-              </Button>
-            </div>
-            {scanLine && (
+            {locked && <p className="mt-4 text-sm text-ink-3">The pieces are the ones on the estimate. They cannot be changed here.</p>}
+            {!locked && (
+              <div className="mt-4 flex flex-wrap items-end gap-3">
+                <Field label="Scan another tag" className="min-w-[14rem] flex-1">
+                  <Input
+                    value={scan}
+                    onChange={(e) => setScan(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void add();
+                      }
+                    }}
+                    placeholder="TAG-8841"
+                    className="font-mono"
+                  />
+                </Field>
+                <Button icon={<Plus size={16} />} disabled={checking} onClick={() => void add()}>
+                  Add it
+                </Button>
+              </div>
+            )}
+            {scanLine && !locked && (
               <div className="mt-3">
                 <Notice tone="stop">{scanLine}</Notice>
               </div>
@@ -244,7 +325,13 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
                 <Input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="INV-2026-0855" className="font-mono" />
               </Field>
             </div>
-            {approvalId ? (
+            {locked ? (
+              estimateCustomer && (
+                <p className="mt-4 text-sm text-ink-2">
+                  Sold to <span className="font-semibold text-ink">{estimateCustomer.name}</span> · <span className="font-mono">{estimateCustomer.id}</span>, the customer on the estimate.
+                </p>
+              )
+            ) : approvalId ? (
               memoCustomer && (
                 <p className="mt-4 text-sm text-ink-2">
                   Sold to <span className="font-semibold text-ink">{memoCustomer.name}</span> · <span className="font-mono">{memoCustomer.id}</span>, the customer on the memo.
@@ -265,7 +352,7 @@ export function StockOut({ initialTags, initialLeadId, initialApprovalId }: { in
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-2">{footerLine({ count: listed.length, pureGoldG: total ?? '0.0000', sellerName, invoiceNo })}</p>
-              <ActionButton variant="primary" size="lg" busy={action.busy} disabled={listed.length === 0 || needsCustomer} onClick={() => void submit()}>
+              <ActionButton variant="primary" size="lg" busy={action.busy} disabled={listed.length === 0 || needsCustomer || estimateBlocked} onClick={() => void submit()}>
                 Take them out of stock
               </ActionButton>
             </div>
@@ -356,7 +443,7 @@ export function CustomerPicker({
   );
 }
 /** One piece on the draft list: name, tag, purity, HUID and the pure gold (EP-26-S4 AC1). */
-export function PieceRow({ piece, onRemove }: { piece: Pick<PieceFacts, 'tagNo' | 'name' | 'purity' | 'huid' | 'pureGoldG'>; onRemove: () => void }) {
+export function PieceRow({ piece, onRemove }: { piece: Pick<PieceFacts, 'tagNo' | 'name' | 'purity' | 'huid' | 'pureGoldG'>; onRemove?: () => void }) {
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
       <div className="min-w-[10rem] flex-1">
@@ -370,7 +457,7 @@ export function PieceRow({ piece, onRemove }: { piece: Pick<PieceFacts, 'tagNo' 
         <p className="font-mono text-lg font-medium tabular text-ink">{piece.pureGoldG} g</p>
         <ValueSlot value={null} />
       </div>
-      <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Remove ${piece.tagNo}`} onClick={onRemove} />
+      {onRemove && <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={`Remove ${piece.tagNo}`} onClick={onRemove} />}
     </li>
   );
 }

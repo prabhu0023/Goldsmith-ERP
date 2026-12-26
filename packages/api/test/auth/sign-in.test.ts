@@ -58,7 +58,7 @@ describeDb('sign in with phone and password (EP-04-S3, S5, S14 AC1)', () => {
       expect(res.status, phone).toBe(200);
       expect(res.body).toEqual({
         ok: true,
-        user: { userId: rajesh, name: 'Rajesh Verma', role: 'staff', canQc: false },
+        user: { userId: rajesh, name: 'Rajesh Verma', role: 'staff', canQc: false, teams: [] },
         landingRoute: 'today',
         permissions: [...permissionsFor('staff')],
         shopName: 'Test shop',

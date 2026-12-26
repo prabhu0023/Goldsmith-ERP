@@ -28,7 +28,7 @@ export interface LeadsHarness extends CustomersHarness {
 }
 export async function startLeadsHarness(options: HarnessOptions = {}): Promise<LeadsHarness> {
   const h = await startCustomersHarness(options);
-  const deepakId = await newUser(h.pool, h.shop, { name: 'Deepak Rao', role: 'staff' });
+  const deepakId = await newUser(h.pool, h.shop, { name: 'Deepak Rao', role: 'staff', teams: ['sales', 'finance'] });
   const deepak = await newSession(h.pool, h.shop, deepakId);
   return Object.assign(h, {
     deepakId,

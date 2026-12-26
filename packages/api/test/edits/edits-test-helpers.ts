@@ -86,7 +86,7 @@ export async function startEditsHarness(options: EditsHarnessOptions = {}): Prom
   );
   deps.pool = h.pool;
   const person = async (name: string, role: 'owner' | 'staff' | 'karigar'): Promise<Person> => {
-    const id = await newUser(h.pool, h.shop, { name, role });
+    const id = await newUser(h.pool, h.shop, { name, role, teams: role === 'staff' ? ['sales', 'finance'] : [] });
     return { id, session: await newSession(h.pool, h.shop, id) };
   };
   const owner = await person('Sanjay Seth', 'owner');

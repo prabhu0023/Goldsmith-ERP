@@ -35,6 +35,7 @@ interface RecordRow {
   actor_name: string;
   lead_code: string | null;
   customer_code: string | null;
+  estimate_code: string | null;
 }
 interface PieceRow {
   tag_no: string;
@@ -106,8 +107,9 @@ export const readStockOut: Handler<typeof contract.readStockOut> = async (tx, ct
   const shopId = ctx.shop.shopId;
   const { rows } = await tx.client.query<RecordRow>(
     `select s.id, s.code, s.at, s.billing_ref, s.invoice_no, s.seller_user_id, su.name as seller_name,
-            s.actor_user_id, au.name as actor_name, l.code as lead_code, c.code as customer_code
+            s.actor_user_id, au.name as actor_name, l.code as lead_code, c.code as customer_code, e.code as estimate_code
        from stock_outs s
+       left join estimates e on e.shop_id = s.shop_id and e.stock_out_id = s.id
        left join leads l on l.shop_id = s.shop_id and l.id = s.lead_id
        left join customers c on c.shop_id = s.shop_id and c.id = s.customer_id
        join users su on su.shop_id = s.shop_id and su.id = s.seller_user_id
@@ -139,6 +141,7 @@ export const readStockOut: Handler<typeof contract.readStockOut> = async (tx, ct
       pureGoldG: unitsToGrams(pureUnits),
       leadId: row.lead_code,
       customerId: row.customer_code,
+      estimateId: row.estimate_code,
       pieces: pieces.rows.map((p) => ({
         tagNo: p.tag_no,
         name: p.name,

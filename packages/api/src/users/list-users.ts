@@ -10,7 +10,7 @@ import type { Handler } from '../pipeline/registry.js';
 import { decodeTextCursor, encodeTextCursor } from './text-cursor.js';
 import type { UserRow } from './user-store.js';
 
-type ListRow = Pick<UserRow, 'id' | 'name' | 'phone' | 'email' | 'role' | 'status' | 'karigar_code' | 'can_qc' | 'version'> & {
+type ListRow = Pick<UserRow, 'id' | 'name' | 'phone' | 'email' | 'role' | 'status' | 'karigar_code' | 'can_qc' | 'teams' | 'version'> & {
   locked_until: Date | null;
 };
 
@@ -25,7 +25,7 @@ export const listUsers: Handler<typeof contract.listUsers> = async (tx, ctx, inp
   }
   params.push(pageSize + 1);
   const { rows } = await tx.client.query<ListRow>(
-    `select u.id, u.name, u.phone, u.email, u.role, u.status, k.code as karigar_code, u.can_qc, u.version, l.locked_until
+    `select u.id, u.name, u.phone, u.email, u.role, u.status, k.code as karigar_code, u.can_qc, u.teams, u.version, l.locked_until
        from users u
        left join karigars k on k.shop_id = u.shop_id and k.id = u.karigar_id
        left join sign_in_lockouts l on l.shop_id = u.shop_id and l.user_id = u.id
@@ -48,6 +48,7 @@ export const listUsers: Handler<typeof contract.listUsers> = async (tx, ctx, inp
       status: row.status,
       karigarId: row.karigar_code,
       canQc: row.can_qc,
+      teams: row.teams,
       lockedUntil: locked ? locked.toISOString() : null,
       lockedUntilLocal: locked ? kolkataTime(locked) : null,
       version: row.version,

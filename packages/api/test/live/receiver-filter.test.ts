@@ -64,7 +64,7 @@ describeDb('EP-07-S5 per-receiver permission filter', () => {
     const d = await h.connect(deepak.token);
     // Staff -> Karigar in the same second as the event, before any session is revoked.
     const record = await addKarigar(h.pool, h.shop, 'KG-DEEPAK');
-    await h.pool.query("update users set role = 'karigar', karigar_id = $2 where id = $1", [deepak.id, record]);
+    await h.pool.query("update users set role = 'karigar', teams = '{}', karigar_id = $2 where id = $1", [deepak.id, record]);
     await h.emit('lead.alert', { entityId: 'LD-2026-214', entityVersion: 1 });
     await waitEntity(r, 'LD-2026-214');
     expect(gotEntity(d, 'LD-2026-214')).toBe(false);
