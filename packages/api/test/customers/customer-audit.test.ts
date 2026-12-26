@@ -22,7 +22,7 @@ describeDb('customer audit entries (EP-17-S14)', () => {
   });
 
   it('AC1: an add writes one customer_added entry with the stored fields as after', async () => {
-    const res = await h.asStaff('createCustomer', { ...MEERA, notes: 'Likes temple jewellery', optInSource: 'counter' });
+    const res = await h.asStaff('createCustomer', { ...MEERA, notes: 'Likes temple jewellery', businessName: 'Iyer Jewels', gstin: '33AABCU9603R1ZX', optInSource: 'counter' });
     const code = res.body.id as string;
     const entries = await customerAudit(h, 'customer_added', code);
     expect(entries).toHaveLength(1);
@@ -42,6 +42,8 @@ describeDb('customer audit entries (EP-17-S14)', () => {
       group: 'VIP Bridal',
       dob: '2000-03-14',
       notes: 'Likes temple jewellery',
+      businessName: 'Iyer Jewels',
+      gstin: '33AABCU9603R1ZX',
       optedIn: true,
     });
     expect(entries[0].after_value?.phone).toBe('+91 ••••• 21107');

@@ -31,7 +31,13 @@ describeDb('adding a customer (EP-17-S3, S4, S6)', () => {
   };
 
   it('S3 AC1: stores the customer with a normalised phone, status active, creator and time, and returns the id', async () => {
-    const res = await h.asStaff('createCustomer', { ...MEERA, notes: 'Likes temple jewellery', address: '12 Lake Road' });
+    const res = await h.asStaff('createCustomer', {
+      ...MEERA,
+      notes: 'Likes temple jewellery',
+      address: '12 Lake Road',
+      businessName: 'Iyer Jewels',
+      gstin: '33aabcu9603r1zx',
+    });
     expect(res).toEqual({ status: 200, body: { ok: true, id: 'CU-001' } });
     const row = await customerRow(h, 'CU-001');
     expect(row).toMatchObject({
@@ -40,6 +46,8 @@ describeDb('adding a customer (EP-17-S3, S4, S6)', () => {
       city: 'Chennai',
       address: '12 Lake Road',
       notes: 'Likes temple jewellery',
+      business_name: 'Iyer Jewels',
+      gstin: '33AABCU9603R1ZX',
       customer_group: 'VIP Bridal',
       dob: '2000-03-14',
       anniversary: null,

@@ -100,7 +100,7 @@ describeDb('prototype seed (EP-02-S13)', () => {
       scales: state.scales.length,
       karigars: 3,
       karigar_specialties: 5,
-      categories: 5,
+      categories: 10,
       category_sub_types: 12,
       styles: 8,
       purities: 4,
@@ -225,8 +225,26 @@ describeDb('prototype seed (EP-02-S13)', () => {
       ].map(([category, first_code]) => ({ category, sub_types: 'Light, Exclusive, Kundan', first_code })),
     );
   });
-  it('seeds only the owner\'s five categories, all active: no prototype kind is a category', async () => {
-    expect(await names('categories')).toEqual(['Chettinad', 'Semi Nakas', 'E.F', 'Cash', 'Nakas']);
+  it('EP-15: seeds the five touch-estimate categories the five do not hold after them, flat, so the eight are all there', async () => {
+    expect((await names('categories')).slice(5)).toEqual([
+      'Light weight semi Nakas',
+      'Light weight semi Nakas with casting',
+      'Semi Nakas Special',
+      'Semi Nakas With EF',
+      'Deep Nakas',
+    ]);
+    expect(await codes('select code from categories order by sort_order offset 5')).toEqual(
+      ['CAT-006', 'CAT-007', 'CAT-008', 'CAT-009', 'CAT-010'].map((code) => ({ code })),
+    );
+    expect(await codes(`select count(*)::int as n from category_sub_types s join categories c on c.id = s.category_id where c.sort_order > 5`)).toEqual([{ n: 0 }]);
+    expect(await codes(`select count(*)::int as n from pieces p join categories c on c.id = p.category_id where c.sort_order > 5`)).toEqual([{ n: 0 }]);
+    const eight = await names('categories');
+    for (const name of ['Light weight semi Nakas', 'Light weight semi Nakas with casting', 'Semi Nakas', 'Semi Nakas Special', 'Semi Nakas With EF', 'Chettinad', 'Nakas', 'Deep Nakas']) {
+      expect(eight).toContain(name);
+    }
+  });
+  it('seeds the owner\'s five categories first and every one active: no prototype kind is a category', async () => {
+    expect((await names('categories')).slice(0, 5)).toEqual(['Chettinad', 'Semi Nakas', 'E.F', 'Cash', 'Nakas']);
     expect(await codes(`select count(*)::int as n from categories where status <> 'active'`)).toEqual([{ n: 0 }]);
     // Every piece and manifest row is filed under one of them; a sub-type always belongs to the piece's category.
     expect(await codes(`select count(*)::int as n from pieces where category_id is null`)).toEqual([{ n: 0 }]);

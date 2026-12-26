@@ -5,6 +5,10 @@ import { ApprovalMemo } from './approvals/ApprovalMemo';
 import { ApprovalNew } from './approvals/ApprovalNew';
 import { ApprovalPrint } from './approvals/ApprovalPrint';
 import { ApprovalsList } from './approvals/ApprovalsList';
+import { EstimateNew } from './estimates/EstimateNew';
+import { EstimatePrint } from './estimates/EstimatePrint';
+import { EstimatesList } from './estimates/EstimatesList';
+import { EstimateView } from './estimates/EstimateView';
 import { OwnerDecisions } from './home/OwnerDecisions';
 import { StaffToday } from './home/StaffToday';
 import { JobTracker } from './jobs/JobTracker';
@@ -70,6 +74,10 @@ const wiredScreens: Partial<Record<RouteId, ComponentType>> = {
   'approval-new': ApprovalNew,
   'approval-memo': ApprovalMemo,
   'approval-print': ApprovalPrint,
+  estimates: EstimatesList,
+  'estimate-new': EstimateNew,
+  'estimate-view': EstimateView,
+  'estimate-print': EstimatePrint,
   sets: Sets,
   parcels: ParcelsList,
   'parcel-arrival': ParcelArrival,

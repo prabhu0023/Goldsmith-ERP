@@ -27,6 +27,8 @@ describeDb('editing a customer (EP-17-S5)', () => {
       phone: row?.phone,
       city: row?.city,
       group: row?.customer_group,
+      businessName: row?.business_name,
+      gstin: row?.gstin,
       dob: row?.dob ? { day: Number(row.dob.slice(8)), month: Number(row.dob.slice(5, 7)) } : undefined,
       ...changes,
     };
@@ -34,10 +36,13 @@ describeDb('editing a customer (EP-17-S5)', () => {
 
   it('S5 AC1: adds an anniversary and changes the city; version +1; id, phone and consent unchanged', async () => {
     const before = await customerRow(h, meera);
-    const res = await h.asStaff('updateCustomer', await form(meera, { anniversary: { day: 2, month: 12 }, city: 'Coimbatore' }));
+    const res = await h.asStaff(
+      'updateCustomer',
+      await form(meera, { anniversary: { day: 2, month: 12 }, city: 'Coimbatore', businessName: 'Iyer Jewels', gstin: '33aabcu9603r1zx' }),
+    );
     expect(res).toEqual({ status: 200, body: { ok: true } });
     const after = await customerRow(h, meera);
-    expect(after).toMatchObject({ city: 'Coimbatore', anniversary: '2000-12-02', phone: '+919884021107', opted_in: true, code: meera });
+    expect(after).toMatchObject({ city: 'Coimbatore', business_name: 'Iyer Jewels', gstin: '33AABCU9603R1ZX', anniversary: '2000-12-02', phone: '+919884021107', opted_in: true, code: meera });
     expect(after?.version).toBe((before?.version ?? 0) + 1);
   });
 

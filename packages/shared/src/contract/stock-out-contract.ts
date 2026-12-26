@@ -8,7 +8,8 @@
  * the sales newest first, `readStockOut` is one record with its pieces, and `readStockOutToday`
  * counts today's pieces out and their pure gold (Asia/Kolkata day). Weights are four-decimal gram
  * strings; no read has an amount or value (pricing is off in v1). With `approvalId` the pieces are
- * lines of an on-approval memo (see approvals-contract.ts) and are marked sold on it.
+ * lines of an on-approval memo (see approvals-contract.ts) and are marked sold on it. With `estimateId`
+ * the pieces are exactly the lines of an approved estimate (see estimates-contract.ts).
  */
 import { z } from 'zod';
 import { createdResult, pageInput, pageResult } from './contract-fields.js';
@@ -44,6 +45,8 @@ const stockOutRecord = z.object({
   pureGoldG: z.string(),
   leadId: z.string().nullable(),
   customerId: z.string().nullable(),
+  /** The estimate code when the sale was made from an estimate, else null. */
+  estimateId: z.string().nullable(),
   pieces: z.array(
     z.object({
       tagNo: z.string(),
@@ -70,6 +73,8 @@ export const stockOutOperations = {
         customerId: z.string().trim().min(1).max(64).optional(),
         /** A sale of pieces out on approval: the memo code. Every tag must be an open line of it; the customer is the memo's. */
         approvalId: z.string().trim().min(1).max(64).optional(),
+        /** The finance sale of an approved estimate: the estimate code. The tags must be exactly its pieces; the customer is the estimate's. */
+        estimateId: z.string().trim().min(1).max(64).optional(),
       })
       .strict(),
     result: createdResult,

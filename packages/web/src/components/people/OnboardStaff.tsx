@@ -1,5 +1,5 @@
-import { ROLE_INFO } from '@goldsmith/shared';
-import type { RoleId } from '@goldsmith/shared';
+import { ROLE_INFO, TEAM_IDS, TEAM_LABELS } from '@goldsmith/shared';
+import type { RoleId, TeamId } from '@goldsmith/shared';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -38,6 +38,7 @@ function AddUserForm() {
   const [role, setRole] = useState<RoleId>('staff');
   const [karigarId, setKarigarId] = useState('');
   const [canQc, setCanQc] = useState(false);
+  const [teams, setTeams] = useState<TeamId[]>([]);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   // The action keeps one key across "Try again" after a lost answer, so the person is added once (EP-03-S8, EP-08-S6).
   const create = useAction(createUser);
@@ -56,6 +57,7 @@ function AddUserForm() {
       role,
       ...(role === 'karigar' ? { karigarId: karigarId.trim() } : {}),
       ...(role === 'staff' && canQc ? { canQc: true } : {}),
+      ...(role === 'staff' && teams.length > 0 ? { teams } : {}),
     });
     if (answer.ok) go('staff-directory');
   };
@@ -104,6 +106,22 @@ function AddUserForm() {
             <input type="checkbox" className="h-5 w-5" checked={canQc} onChange={(e) => setCanQc(e.target.checked)} />
             Does the QC check (they stay staff and can still tag)
           </label>
+        )}
+        {role === 'staff' && (
+          <fieldset className="space-y-1">
+            <legend className="text-[15px] font-semibold text-ink">Teams · only the finance team takes pieces out of stock</legend>
+            {TEAM_IDS.map((id) => (
+              <label key={id} className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={teams.includes(id)}
+                  onChange={(e) => setTeams((now) => (e.target.checked ? [...now, id] : now.filter((t) => t !== id)))}
+                />
+                {TEAM_LABELS[id]}
+              </label>
+            ))}
+          </fieldset>
         )}
         {role === 'owner' && <Notice tone="wait">{OWNER_ROLE_NOTICE}</Notice>}
         {role === 'karigar' && (

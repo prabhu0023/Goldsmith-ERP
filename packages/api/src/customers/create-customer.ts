@@ -12,7 +12,7 @@ import { nextCode } from '../db/codes.js';
 import { ValidationError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
 import { customerAuditValues } from './customer-audit.js';
-import { assertDates, assertPhoneFree, dateToStore, optionalText, withUniquePhone } from './customer-store.js';
+import { assertDates, assertPhoneFree, dateToStore, gstinToStore, optionalText, withUniquePhone } from './customer-store.js';
 import { recordConsentEvent } from './record-consent.js';
 
 export const createCustomer: Handler<typeof contract.createCustomer> = async (tx, ctx, input) => {
@@ -21,6 +21,7 @@ export const createCustomer: Handler<typeof contract.createCustomer> = async (tx
   const phone = normaliseCustomerPhone(input.phone);
   if (phone === null) throw new ValidationError('phone', CUSTOMER_MESSAGES.phone);
   assertDates(input.dob, input.anniversary);
+  const gstin = gstinToStore(input.gstin);
   await assertPhoneFree(tx.client, ctx.shop, phone);
   const stored = {
     name,
@@ -31,13 +32,15 @@ export const createCustomer: Handler<typeof contract.createCustomer> = async (tx
     dob: dateToStore(input.dob, null),
     anniversary: dateToStore(input.anniversary, null),
     notes: optionalText(input.notes),
+    business_name: optionalText(input.businessName),
+    gstin,
   };
   const code = await nextCode(tx.client, ctx.shop, { table: 'customers', prefix: 'CU', pad: 3 });
   const id = await withUniquePhone(async () => {
     const { rows } = await tx.client.query<{ id: string }>(
       `insert into customers
-         (shop_id, code, name, phone, city, address, customer_group, dob, anniversary, notes, created_at, created_by)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+         (shop_id, code, name, phone, city, address, customer_group, dob, anniversary, notes, business_name, gstin, created_at, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
       [
         ctx.shop.shopId,
         code,
@@ -49,6 +52,8 @@ export const createCustomer: Handler<typeof contract.createCustomer> = async (tx
         stored.dob,
         stored.anniversary,
         stored.notes,
+        stored.business_name,
+        stored.gstin,
         ctx.at,
         ctx.by.id,
       ],

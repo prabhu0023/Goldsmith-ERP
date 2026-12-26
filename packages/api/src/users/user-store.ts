@@ -5,7 +5,7 @@
  * requests. The partial unique indexes on phone and karigar back their rules up;
  * withUniqueViolations turns their violations into the same answers.
  */
-import { DomainError, type RoleId, USER_MESSAGES } from '@goldsmith/shared';
+import { DomainError, type RoleId, type TeamId, USER_MESSAGES } from '@goldsmith/shared';
 import type { ShopContext } from '../db/shop-context.js';
 import { NotFoundError, ValidationError } from '../pipeline/api-errors.js';
 import type { Tx } from '../pipeline/operation-transaction.js';
@@ -27,6 +27,8 @@ export interface UserRow {
   has_password: boolean;
   /** Whether the staff member does the QC check (never true for another role). */
   can_qc: boolean;
+  /** The teams the staff member is in (never any for another role). */
+  teams: TeamId[];
   version: number;
 }
 
@@ -52,7 +54,7 @@ export async function lockShopForUsers(tx: Tx, shop: ShopContext): Promise<void>
 export async function loadUserForUpdate(tx: Tx, shop: ShopContext, userId: string): Promise<UserRow> {
   const { rows } = await tx.client.query<UserRow>(
     `select u.id, u.name, u.phone, u.phone_e164, u.email, u.role, u.status, u.karigar_id,
-            k.code as karigar_code, u.password_hash is not null as has_password, u.can_qc, u.version
+            k.code as karigar_code, u.password_hash is not null as has_password, u.can_qc, u.teams, u.version
        from users u
        left join karigars k on k.shop_id = u.shop_id and k.id = u.karigar_id
       where u.shop_id = $1 and u.id = $2

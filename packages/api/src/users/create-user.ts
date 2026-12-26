@@ -7,7 +7,7 @@
  *   - the user, its audit entry and the activation link share one transaction, and the
  *     pipeline's idempotency key makes a double tap create one user.
  */
-import { type contract, DomainError, USER_MESSAGES } from '@goldsmith/shared';
+import { type contract, DomainError, TEAM_IDS, TEAM_MESSAGES, USER_MESSAGES } from '@goldsmith/shared';
 import { issueActivationLink } from '../auth/activation.js';
 import type { Handler } from '../pipeline/registry.js';
 import type { UserHandlerDeps } from './index.js';
@@ -33,12 +33,14 @@ export function createUserHandler(deps: UserHandlerDeps): Handler<typeof contrac
     }
     if (input.canQc && input.role !== 'staff') throw new DomainError(USER_MESSAGES.qcStaffOnly);
     const canQc = input.canQc === true;
+    if (input.teams && input.teams.length > 0 && input.role !== 'staff') throw new DomainError(TEAM_MESSAGES.staffOnly);
+    const teams = TEAM_IDS.filter((id) => input.teams?.includes(id));
     await assertPhoneFree(tx, ctx.shop, input.phone);
     const id = await withUniqueViolations(async () => {
       const { rows } = await tx.client.query<{ id: string }>(
-        `insert into users (shop_id, name, phone, email, role, karigar_id, can_qc, status, created_at)
-         values ($1, $2, $3, $4, $5, $6, $7, 'pending_activation', $8) returning id`,
-        [ctx.shop.shopId, input.name, input.phone, input.email, input.role, karigar?.id ?? null, canQc, ctx.at],
+        `insert into users (shop_id, name, phone, email, role, karigar_id, can_qc, teams, status, created_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, 'pending_activation', $9) returning id`,
+        [ctx.shop.shopId, input.name, input.phone, input.email, input.role, karigar?.id ?? null, canQc, teams, ctx.at],
       );
       return rows[0].id;
     });
@@ -54,6 +56,7 @@ export function createUserHandler(deps: UserHandlerDeps): Handler<typeof contrac
         email: input.email,
         ...(karigar ? { karigarId: karigar.code } : {}),
         ...(canQc ? { canQc } : {}),
+        ...(teams.length > 0 ? { teams } : {}),
       },
     });
     await issueActivationLink(tx, {

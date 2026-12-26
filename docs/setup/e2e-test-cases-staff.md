@@ -47,7 +47,7 @@ select kind, actor_name, entity_type, entity_id, at from audit_entries order by 
 - Replace `<date +14 days>` with a real date two weeks from today, written as the date picker needs it (the api format is `YYYY-MM-DD`).
 - Photos for upload tests: the four JPEGs in `packages/web/src/assets/images/` (about 0.8 to 1.2 MB each).
 ## 2. Screen map for staff
-After sign-in staff land on **Today**. The left menu for staff has **Work**: Today, Leads, Stock (Showroom stock), Stock-out, Parcels, Karigar jobs, Customers; and **Outreach**: Broadcast, Catalogue. There is no Decisions, Metal pool, Karigars, Staff, Scales & rules, Shop settings or Security log. Screen addresses are `/<screen id>`: `/today`, `/leads`, `/stock`, `/stock-out`, `/parcels`, `/job-tracker`, `/customers`.
+After sign-in staff land on **Today**. The left menu for staff has **Work**: Today, Leads, Stock (Showroom stock), Stock-out (only for staff in the finance team; the seeded staff are in sales and finance), On approval, Estimates, Sets, Parcels, Karigar jobs, Customers; and **Outreach**: Broadcast, Catalogue. There is no Decisions, Metal pool, Karigars, Staff, Scales & rules, Shop settings or Security log. Screen addresses are `/<screen id>`: `/today`, `/leads`, `/stock`, `/stock-out`, `/parcels`, `/job-tracker`, `/customers`.
 ## 3. Named test data
 Use these values exactly. Each has an id so the use cases can refer to it.
 ### Leads
@@ -286,7 +286,7 @@ select kind, actor_name from audit_entries where kind like 'edit_%' order by at 
 ```
 Audit kinds `edit_proposed`, `edit_token_sent`, `edit_applied`, `edit_refused`. When the E2 value is accepted by an owner it is stored upper case (`E28JS0`).
 ### UC-12 Stock-out (a sale)
-Data: S1, S2, E3. Run after UC-11.
+Data: S1, S2, E3. Run after UC-11. Run it as a staff member in the finance team (the seeded staff are). Staff outside the finance team have no Stock-out in the menu and see "Only the finance team or the owner can take pieces out of stock." at `/stock-out`. The estimate sale ("From an approved estimate") is described in [estimates.md](estimates.md).
 | Step | Action | Expected |
 | --- | --- | --- |
 | 1 | Open Stock-out and press record with no tags | "Add the pieces that are leaving." |

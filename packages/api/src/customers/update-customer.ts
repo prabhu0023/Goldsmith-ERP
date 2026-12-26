@@ -15,6 +15,7 @@ import {
   assertDates,
   assertPhoneFree,
   dateToStore,
+  gstinToStore,
   loadCustomerForUpdate,
   optionalText,
   withUniquePhone,
@@ -26,6 +27,7 @@ export const updateCustomer: Handler<typeof contract.updateCustomer> = async (tx
   const phone = normaliseCustomerPhone(input.phone);
   if (phone === null) throw new ValidationError('phone', CUSTOMER_MESSAGES.phone);
   assertDates(input.dob, input.anniversary);
+  const gstin = gstinToStore(input.gstin);
   const customer = await loadCustomerForUpdate(tx, ctx.shop, input.customerId);
   await assertPhoneFree(tx.client, ctx.shop, phone, customer.id);
   const next = {
@@ -37,6 +39,8 @@ export const updateCustomer: Handler<typeof contract.updateCustomer> = async (tx
     dob: dateToStore(input.dob, customer.dob),
     anniversary: dateToStore(input.anniversary, customer.anniversary),
     notes: optionalText(input.notes),
+    business_name: optionalText(input.businessName),
+    gstin,
   };
   const before = customerAuditValues(customer);
   const after = customerAuditValues(next);

@@ -9,6 +9,7 @@ import { useSession } from '../../shell/session-context';
 import { ActionButton, ActionError, Button, DetailDrawer, DrawerSection, Field, Input, Notice, QueryBoundary, Select, StatusChip } from '../ui';
 import { ValueSlot } from '../ui/ValueSlot';
 import { WhenToWish, WhoTheyAre } from './customer-fields';
+import { CustomerTermsSection } from './CustomerTermsSection';
 import { DeletionRequestPanel } from './DeletionRequestPanel';
 import {
   customerDrawerNotice,
@@ -84,6 +85,23 @@ function CustomerBody({ customer, onClose }: { customer: CustomerDetail; onClose
             ))}
           </ul>
         )}
+      </DrawerSection>
+      {(customer.businessName || customer.gstin) && (
+        <DrawerSection title="Business" defaultOpen>
+          <dl className="grid grid-cols-2 gap-3">
+            <div>
+              <dt className="text-ink-3">Business name</dt>
+              <dd className="font-semibold text-ink">{customer.businessName ?? 'Not given'}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-3">GSTIN</dt>
+              <dd className="font-mono font-semibold text-ink">{customer.gstin ?? 'Not given'}</dd>
+            </div>
+          </dl>
+        </DrawerSection>
+      )}
+      <DrawerSection title="Touch and stone terms" defaultOpen>
+        <CustomerTermsSection customerId={customer.id} />
       </DrawerSection>
       <DrawerSection title="When to wish them" defaultOpen>
         <dl className="grid grid-cols-2 gap-3">

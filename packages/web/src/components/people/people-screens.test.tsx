@@ -5,7 +5,7 @@ import { createQueryClient, defineQuery } from '../../query/query-client';
 import { fail, fakeApi, fakeTimers, flush, networkFail, ok } from '../../query/test-support';
 import { renderAs } from '../../test-support/render-as';
 import { createUser, OnboardStaff } from './OnboardStaff';
-import { setUserQc, StaffDirectory } from './StaffDirectory';
+import { setUserQc, setUserTeams, StaffDirectory } from './StaffDirectory';
 import { addUserRefusal, OWNER_ROLE_NOTICE, type UserRow } from './user-rows';
 const row = (over: Partial<UserRow>): UserRow => ({
   id: 'u1',
@@ -16,6 +16,7 @@ const row = (over: Partial<UserRow>): UserRow => ({
   status: 'pending_activation',
   karigarId: null,
   canQc: false,
+  teams: [],
   lockedUntil: null,
   lockedUntilLocal: null,
   version: 1,
@@ -187,6 +188,22 @@ describe('adding a user, with the real createUser action (S5 AC2, S7, S18 AC2, A
     expect((await controller.run({ userId: 'u1', version: 3, canQc: true })).ok).toBe(true);
     await flush();
     expect(fake.callsOf('setUserQc')[0].input).toEqual({ userId: 'u1', version: 3, canQc: true });
+    expect(fake.callsOf('listUsers')).toHaveLength(2);
+  });
+  it('the owner ticks teams when adding staff, and the list shows each person\'s teams', async () => {
+    const html = renderAs('Sanjay Seth', 'owner', <OnboardStaff />);
+    for (const label of ['Order and tagging', 'Sales', 'Finance']) expect(html).toContain(label);
+    const queries = await cacheAfter(ok({ ok: true, items: [row({ name: 'Rajesh Verma', teams: ['sales', 'finance'] }), row({ id: 'u2' })], nextCursor: null, pageSize: 50 }));
+    const list = renderAs('Sanjay Seth', 'owner', <StaffDirectory />, { queries });
+    expect(list.match(/>Finance</g)).toHaveLength(1);
+  });
+  it('setUserTeams sends the teams and reads the list again', async () => {
+    const { fake, queries } = await setup();
+    fake.on('setUserTeams', () => ok({ ok: true }));
+    const controller = createActionController({ def: setUserTeams, api: fake.api, queries, newKey: () => 'key-3' });
+    expect((await controller.run({ userId: 'u1', version: 3, teams: ['finance'] })).ok).toBe(true);
+    await flush();
+    expect(fake.callsOf('setUserTeams')[0].input).toEqual({ userId: 'u1', version: 3, teams: ['finance'] });
     expect(fake.callsOf('listUsers')).toHaveLength(2);
   });
   it('the owner may add staff with QC on', async () => {

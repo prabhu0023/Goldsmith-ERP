@@ -4,6 +4,9 @@
  * one seller, no customer, no uniqueness or format rule on the reference or invoice number, and
  * no undo. Pricing is off: no amount or value is read, stored or audited.
  *
+ * Only the owner and a staff member in the finance team may do it; the first statement refuses anyone else, so
+ * sellSet, lead sales and memo sales are covered too.
+ *
  * Order: refuse an empty list, a blank reference and a blank invoice number; check the seller
  * (absent means the signed-in person); resolve the tags (one row each, case-insensitive) and lock
  * the pieces in tag order; refuse the first piece that is not sellable, before anything is written;
@@ -16,6 +19,12 @@
  * settled line or a closed memo is refused). After the pieces are billed the chosen lines are marked sold
  * with the stock-out, one approval_piece_sold entry is written, and the memo closes when no line is left
  * out or held. Without an approvalId an on_approval piece is refused and named with its memo.
+ *
+ * The finance sale of an estimate passes the estimate code as `estimateId`. The estimate is locked first
+ * (before the customer and the pieces); it cannot be combined with a lead or a memo; it must be approved
+ * (a pending one is refused, a sold one is refused); the customer is the estimate's; the tags must be
+ * exactly the estimate's pieces. After the pieces are billed the estimate becomes sold with the stock-out
+ * and one estimate_sold entry is written. A second sale of the same estimate is refused.
  */
 import {
   APPROVAL_MESSAGES,
@@ -23,18 +32,22 @@ import {
   checkPieceTransition,
   type contract,
   DomainError,
+  ESTIMATE_MESSAGES,
   LEAD_ROUTE_MESSAGES,
   type PieceState,
+  TEAM_MESSAGES,
 } from '@goldsmith/shared';
 import { closeIfSettled, lineRefusal, loadApprovalForUpdate } from '../approvals/approval-store.js';
 import { appendAudit } from '../audit/audit-writer.js';
 import { nextCode } from '../db/codes.js';
 import { insertScoped } from '../db/shop-context.js';
 import { loadCustomerForUpdate } from '../customers/customer-store.js';
+import { loadEstimateForUpdate } from '../estimates/estimate-store.js';
 import { loadLead } from '../leads/lead-store.js';
 import { settleLeadState } from '../leads/settle-lead-state.js';
 import { NotFoundError } from '../pipeline/api-errors.js';
 import type { Handler } from '../pipeline/registry.js';
+import { mayActAs } from '../users/team-access.js';
 import { updatePieceState } from './update-piece-state.js';
 const STOCK_OUT_MESSAGES = {
   noPieces: 'Add the pieces that are leaving.',
@@ -51,6 +64,8 @@ interface LockedPiece {
   prev_status: PieceState | null;
 }
 export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input) => {
+  // Every stock-out path (lead, memo, set, estimate) comes through here: finance staff and owners only.
+  if (!(await mayActAs(tx.client, ctx.shop.shopId, ctx.by.id, 'finance'))) throw new DomainError(TEAM_MESSAGES.stockOutFinance);
   const reference = input.reference.trim();
   const invoiceNo = input.invoiceNo.trim();
   if (input.tagNos.length === 0) throw new DomainError(STOCK_OUT_MESSAGES.noPieces);
@@ -58,6 +73,17 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
   if (invoiceNo === '') throw new DomainError(STOCK_OUT_MESSAGES.noInvoice);
   const shopId = ctx.shop.shopId;
   if (input.approvalId !== undefined && input.leadId !== undefined) throw new DomainError(APPROVAL_MESSAGES.memoAndLead);
+  if (input.estimateId !== undefined && input.leadId !== undefined) throw new DomainError(ESTIMATE_MESSAGES.estimateAndLead);
+  if (input.estimateId !== undefined && input.approvalId !== undefined) throw new DomainError(ESTIMATE_MESSAGES.estimateAndMemo);
+  // The sale of an estimate: the estimate is locked before the customer and the pieces.
+  const estimate = input.estimateId === undefined ? null : await loadEstimateForUpdate(tx, ctx.shop, input.estimateId);
+  if (estimate) {
+    if (estimate.status === 'sold') throw new DomainError(ESTIMATE_MESSAGES.alreadySold(estimate.code));
+    if (estimate.status !== 'approved') throw new DomainError(ESTIMATE_MESSAGES.notApproved(estimate.code));
+    if (input.customerId !== undefined && input.customerId !== estimate.customer_code) {
+      throw new DomainError(ESTIMATE_MESSAGES.wrongCustomer);
+    }
+  }
   // A sale of pieces on approval: the memo is locked before the customer and the pieces.
   const memo = input.approvalId === undefined ? null : await loadApprovalForUpdate(tx, ctx.shop, input.approvalId);
   if (memo && input.customerId !== undefined && input.customerId !== memo.customer_code) {
@@ -68,6 +94,7 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
   if (lead) assertCanRoute(lead.state);
   let customer: { id: string } | null = null;
   if (memo) customer = await loadCustomerForUpdate(tx, ctx.shop, memo.customer_code);
+  else if (estimate) customer = await loadCustomerForUpdate(tx, ctx.shop, estimate.customer_code);
   else if (input.customerId !== undefined) customer = await loadCustomerForUpdate(tx, ctx.shop, input.customerId);
   else if (lead) {
     const own = await tx.client.query<{ code: string }>(
@@ -108,6 +135,17 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
     if (!piece) throw new NotFoundError('Piece', tag);
     return piece;
   });
+  if (estimate) {
+    // The sale lists exactly the pieces of the estimate: no piece missing, none added.
+    const { rows: lines } = await tx.client.query<{ piece_id: string }>(
+      `select piece_id from estimate_lines where shop_id = $1 and estimate_id = $2`,
+      [shopId, estimate.id],
+    );
+    const wanted = new Set(lines.map((l) => l.piece_id));
+    if (wanted.size !== pieces.length || pieces.some((p) => !wanted.has(p.id))) {
+      throw new DomainError(ESTIMATE_MESSAGES.mustSellAll(estimate.code));
+    }
+  }
   if (memo) {
     // Every tag is a line of this memo that is still out; a closed memo has no such line.
     const { rows: lines } = await tx.client.query<{ piece_id: string; status: 'out' | 'held' | 'returned' | 'sold' }>(
@@ -220,6 +258,26 @@ export const stockOut: Handler<typeof contract.stockOut> = async (tx, ctx, input
       after: { lineStatus: 'sold', stockOutId: code },
     });
     await closeIfSettled(tx, ctx, memo);
+  }
+  if (estimate) {
+    await tx.client.query(`update estimates set status = 'sold', stock_out_id = $3, sold_at = $4 where shop_id = $1 and id = $2`, [
+      shopId,
+      estimate.id,
+      header.id,
+      ctx.at,
+    ]);
+    await appendAudit(tx.client, {
+      shopId,
+      at: ctx.at,
+      actor: { kind: 'user', ...ctx.by },
+      kind: 'estimate_sold',
+      entityId: estimate.code,
+      ref: code,
+      summary: `${estimate.code}: ${tagNos.length === 1 ? '1 piece' : `${tagNos.length} pieces`} sold (${code})`,
+      detail: JSON.stringify({ tags: tagNos }),
+      before: { status: 'approved' },
+      after: { status: 'sold', stockOutId: code },
+    });
   }
   if (lead) {
     const settled = await settleLeadState(tx, ctx, lead);

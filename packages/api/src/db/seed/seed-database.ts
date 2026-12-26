@@ -17,9 +17,10 @@
  * text is mapped to entries by trimmed, case-insensitive name; a seeded value that matches no
  * entry is added and named in one log line, so no reference is left empty.
  *
- * Categories are the owner's five (Chettinad, Semi Nakas, E.F, Cash, Nakas) only: the prototype's
- * eleven kinds are filed under them before seeding (demo-categories.ts), so none is seeded as a
- * category and a fresh db:reset shows only the five. Pieces get a sub-type where one fits.
+ * Categories are the owner's five (Chettinad, Semi Nakas, E.F, Cash, Nakas), then the five more of the
+ * touch-estimate list (flat, no sub-types): the prototype's eleven kinds are filed under the first five
+ * before seeding (demo-categories.ts), so none is seeded as a category and no piece is filed under the
+ * later five. Pieces get a sub-type where one fits.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -28,6 +29,7 @@ import {
   DEFAULT_PIECE_CATEGORIES,
   DEFAULT_SET_TYPES,
   DEMO_BASE,
+  ESTIMATE_CATEGORY_NAMES,
   type FileOwnerType,
   type FileRole,
   gramsToUnits,
@@ -305,6 +307,8 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         subTypeIds.set(`${categoryId}:${nameKey(subType)}`, row.id as string);
       }
     }
+    // The eight categories of touch estimates follow the five, as a flat list; no piece is moved to them.
+    for (const name of ESTIMATE_CATEGORY_NAMES) if (!listEntries.categories.has(nameKey(name))) await addEntry('categories', name);
     for (const p of state.pieces) await entryFor('categories', p.kind);
     for (const pc of state.parcels) for (const m of pc.manifest) await entryFor('categories', m.kind);
     for (const k of state.karigars) for (const name of splitSpecialties(k.specialty)) await entryFor('specialties', name);
@@ -366,6 +370,7 @@ export async function seedPrototype(pool: pg.Pool, options: SeedOptions): Promis
         role: st.role,
         code: st.id,
         can_qc: QC_STAFF_CODES.includes(st.id),
+        teams: st.role === 'staff' ? ['sales', 'finance'] : [],
       });
     }
     // Sale counts live on seller_sales_counts, not on users (their bump_version trigger would fail an owner's open edit).

@@ -21,6 +21,7 @@ import {
   DomainError,
   LANDING_ROUTES,
   permissionsFor,
+  type TeamId,
 } from '@goldsmith/shared';
 import express, { type Request, type Response, type Router } from 'express';
 import type pg from 'pg';
@@ -29,6 +30,7 @@ import type { RateLimiter } from '../pipeline/hooks.js';
 import { clientAddressOf, isBackgroundRefresh } from '../pipeline/operation-router.js';
 import { runInTransaction } from '../pipeline/operation-transaction.js';
 import { mayDoQc } from '../users/qc-access.js';
+import { teamsOf } from '../users/team-access.js';
 import type { Clock } from '../pipeline/server-clock.js';
 import type { Session, SessionResolver } from '../pipeline/session-resolver.js';
 import { parseInput } from '../pipeline/validate-input.js';
@@ -87,9 +89,9 @@ function deviceLabelOf(req: Request, typed: string | undefined): string {
   return agent || 'unknown device';
 }
 
-const sessionResultFor = (user: Pick<Session, 'userId' | 'name' | 'role'>, canQc: boolean, shopName: string, at: Date) => ({
+const sessionResultFor = (user: Pick<Session, 'userId' | 'name' | 'role'>, canQc: boolean, teams: TeamId[], shopName: string, at: Date) => ({
   ok: true as const,
-  user: { userId: user.userId, name: user.name, role: user.role, canQc },
+  user: { userId: user.userId, name: user.name, role: user.role, canQc, teams },
   landingRoute: LANDING_ROUTES[user.role],
   permissions: [...permissionsFor(user.role)],
   shopName,
@@ -143,7 +145,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       }
       setSessionCookie(res, outcome.token, { secure: auth.secureCookies });
       res.json(
-        sessionResultFor(outcome.user, await mayDoQc(pool, shopId, outcome.user.userId), await shopNameOf(pool, shopId), at),
+        sessionResultFor(
+          outcome.user,
+          await mayDoQc(pool, shopId, outcome.user.userId),
+          await teamsOf(pool, shopId, outcome.user.userId),
+          await shopNameOf(pool, shopId),
+          at,
+        ),
       );
     },
 
@@ -157,7 +165,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       );
       if (!live) throw new UnauthenticatedError();
       res.json(
-        sessionResultFor(current, await mayDoQc(pool, current.shopId, current.userId), await shopNameOf(pool, current.shopId), at),
+        sessionResultFor(
+          current,
+          await mayDoQc(pool, current.shopId, current.userId),
+          await teamsOf(pool, current.shopId, current.userId),
+          await shopNameOf(pool, current.shopId),
+          at,
+        ),
       );
     },
 

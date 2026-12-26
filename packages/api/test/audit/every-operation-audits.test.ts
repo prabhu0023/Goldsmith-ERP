@@ -260,6 +260,10 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     const { id, version } = await userWith(h, { name: 'Kiran Joshi' });
     return () => h.asOwner('setUserQc', { userId: id, version, canQc: true });
   },
+  async setUserTeams(h) {
+    const { id, version } = await userWith(h, { name: 'Mala Nair' });
+    return () => h.asOwner('setUserTeams', { userId: id, version, teams: ['sales', 'finance'] });
+  },
   async deactivateUser(h) {
     const { id, version } = await userWith(h, { name: 'Deepa Menon' });
     return () => h.asOwner('deactivateUser', { userId: id, version, reason: 'Left the shop' });
@@ -349,6 +353,22 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
     await h.call('returnApprovalPiece', { approvalId: memo.body.id as string, tagNo: 'TAG-9212', grossG: '1.0000', scaleId: 'SC-AUD2' }, { session: h.session });
     return () => h.asOwner('ownerDecideApprovalReturn', { approvalId: memo.body.id as string, tagNo: 'TAG-9212', decision: 'accept', note: 'Checked on the scale' });
   },
+  async createEstimate(h) {
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-802', name: 'Nakas' });
+    await addPurity(h.pool, h.shop, { code: 'PUR-801', label: '22K', fineness: 916 });
+    const { code } = await addCustomer(h, { name: 'Lakshmi Traders', phone: '+919800000791' });
+    const id = await addPiece(h.pool, h.shop, 'TAG-9220');
+    await h.pool.query(`update pieces set purity_id = (select id from purities where shop_id = $1 and code = 'PUR-801') where id = $2`, [h.shop.shopId, id]);
+    return () => h.call('createEstimate', { customerId: code, tagNos: ['TAG-9220'] }, { session: h.session });
+  },
+  async approveEstimate(h) {
+    await addPurity(h.pool, h.shop, { code: 'PUR-802', label: '18K', fineness: 750 });
+    const { code } = await addCustomer(h, { name: 'Lakshmi Traders', phone: '+919800000792' });
+    const id = await addPiece(h.pool, h.shop, 'TAG-9221');
+    await h.pool.query(`update pieces set purity_id = (select id from purities where shop_id = $1 and code = 'PUR-802') where id = $2`, [h.shop.shopId, id]);
+    const made = await h.call('createEstimate', { customerId: code, tagNos: ['TAG-9221'] }, { session: h.session });
+    return () => h.asOwner('approveEstimate', { estimateId: made.body.id as string });
+  },
   async createCustomer(h) {
     return () => h.call('createCustomer', { name: 'Meera Iyer', phone: phone(), group: 'VIP Bridal' }, { session: h.session });
   },
@@ -360,6 +380,12 @@ const AUDIT_CASES: Record<StateChangingOperation, AuditCase> = {
         { customerId: code, version: 1, name: 'Priya Malhotra', phone: '98000 00701', city: 'Pune', group: 'Regular' },
         { session: h.session },
       );
+  },
+  async setCustomerTerms(h) {
+    const { code } = await addCustomer(h, { name: 'Lakshmi Traders', phone: '+919800000790' });
+    await addEntry(h.pool, h.shop, 'categories', { code: 'CAT-801', name: 'Deep Nakas' });
+    return () =>
+      h.asOwner('setCustomerTerms', { customerId: code, addOns: [{ categoryId: 'CAT-801', addOn: '7.4' }], stoneRates: [] });
   },
   async recordConsent(h) {
     const { code } = await addCustomer(h, { name: 'Ravi Shankar', phone: '+919800000702' });

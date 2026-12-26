@@ -92,6 +92,8 @@ export interface CustomerRowView {
   dob: string | null;
   anniversary: string | null;
   notes: string | null;
+  business_name: string | null;
+  gstin: string | null;
   opted_in: boolean;
   status: string;
   version: number;
@@ -104,7 +106,7 @@ export interface CustomerRowView {
 export async function customerRow(h: Harness, code: string): Promise<CustomerRowView | undefined> {
   const { rows } = await h.pool.query<CustomerRowView>(
     `select id, code, name, phone, city, address, customer_group, dob::text as dob, anniversary::text as anniversary,
-            notes, opted_in, status, version, created_by, created_at, budget_inr, spent_inr
+            notes, business_name, gstin, opted_in, status, version, created_by, created_at, budget_inr, spent_inr
        from customers where shop_id = $1 and code = $2`,
     [h.shop.shopId, code],
   );

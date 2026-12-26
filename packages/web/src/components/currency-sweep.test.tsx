@@ -40,6 +40,8 @@ const SAMPLE_PARAMS: Partial<Record<ClientRouteId, Record<string, string>>> = {
   'approval-new': { approvalId: 'APR-2026-001' },
   'approval-memo': { approvalId: 'APR-2026-001' },
   'approval-print': { approvalId: 'APR-2026-001' },
+  'estimate-view': { estimateId: 'EST-2026-001' },
+  'estimate-print': { estimateId: 'EST-2026-001' },
   'edit-propose': { pieceId: 'TAG-8841' },
   'edit-apply': { editId: 'ED-2026-001' },
   'scrap-decision': { requestId: 'SR-102' },

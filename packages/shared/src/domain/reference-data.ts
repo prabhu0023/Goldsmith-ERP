@@ -35,6 +35,20 @@ export const DEFAULT_PIECE_CATEGORIES = [
   { name: 'Cash', subTypes: ['Light', 'Exclusive', 'Kundan'] },
   { name: 'Nakas', subTypes: ['Light', 'Exclusive', 'Kundan'] },
 ] as const;
+/**
+ * The eight categories touch estimates are priced by (owner decision), as a flat list. The shop's five
+ * defaults above already hold three of them (Semi Nakas, Chettinad, Nakas); the rest are added after.
+ */
+export const ESTIMATE_CATEGORY_NAMES = [
+  'Light weight semi Nakas',
+  'Light weight semi Nakas with casting',
+  'Semi Nakas',
+  'Semi Nakas Special',
+  'Semi Nakas With EF',
+  'Chettinad',
+  'Nakas',
+  'Deep Nakas',
+] as const;
 /** The code prefix of a category's sub-types: SUB-001. */
 export const SUB_TYPE_CODE_PREFIX = 'SUB';
 /** The prototype purities in order (parcels/util.ts PURITIES); fineness in parts per thousand. */

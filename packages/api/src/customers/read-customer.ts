@@ -53,6 +53,8 @@ export const readCustomer: Handler<typeof contract.readCustomer> = async (tx, ct
       dob: dateTextToDayMonth(c.dob),
       anniversary: dateTextToDayMonth(c.anniversary),
       notes: c.notes,
+      businessName: c.business_name,
+      gstin: c.gstin,
       optedIn: c.opted_in,
       consent: consent.rows.map((row) => ({
         kind: row.kind,

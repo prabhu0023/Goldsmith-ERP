@@ -43,7 +43,7 @@ function DayMonth({ label, day, month, error, onDay, onMonth }: { label: string;
     </fieldset>
   );
 }
-/** Name, phone, city, address, group and (when `withNotes`) notes. Shared by the add form and the edit form. */
+/** Name, phone, city, address, business name, GSTIN, group and (when `withNotes`) notes. Shared by the add form and the edit form. */
 export function WhoTheyAre({ form, onChange, errors, withNotes }: Props & { withNotes?: boolean }) {
   return (
     <>
@@ -58,6 +58,12 @@ export function WhoTheyAre({ form, onChange, errors, withNotes }: Props & { with
       </Field>
       <Field label="Address (optional)" error={errors.address}>
         <Input value={form.address} onChange={(e) => onChange({ address: e.target.value })} placeholder="door, street, area…" />
+      </Field>
+      <Field label="Business name (optional)" error={errors.businessName}>
+        <Input value={form.businessName} onChange={(e) => onChange({ businessName: e.target.value })} autoComplete="off" />
+      </Field>
+      <Field label="GSTIN (optional)" error={errors.gstin}>
+        <Input value={form.gstin} onChange={(e) => onChange({ gstin: e.target.value })} autoComplete="off" />
       </Field>
       <fieldset>
         <legend className="mb-1 block text-sm font-semibold text-ink-2">Group</legend>

@@ -30,6 +30,8 @@ const B_PARCEL_PO = 'PO-B-7731';
 const B_CUSTOMER = 'CU-B-0001';
 const B_CUSTOMER_NAME = 'Bhavna Customer Zephyr';
 const B_CUSTOMER_PHONE = '+91 98765 11122';
+const B_ESTIMATE = 'EST-2026-0B01';
+const B_ESTIMATE_PIECE = 'Shop B Estimate Piece 7731';
 const B_EVIDENCE = 'wamid.shop-b-7731';
 const B_DELETION = 'DR-001';
 const B_DELETION_REASON = 'Shop B deletion reason 4410';
@@ -61,6 +63,8 @@ const B_TABLES = [
   'broadcasts',
   'showcases',
   'showcase_pieces',
+  'estimates',
+  'estimate_lines',
 ];
 /** Every string value in a request body, however deep. */
 const stringsIn = (v: unknown): string[] =>
@@ -179,6 +183,17 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
       phone: B_CUSTOMER_PHONE,
       dob: '1990-11-21',
     });
+    // Shop B's estimate with one line (touch estimates).
+    const estimateB = await h.pool.query<{ id: string }>(
+      `insert into estimates (shop_id, code, customer_id, created_by, created_at) values ($1, $2, $3, $4, now()) returning id`,
+      [shopB.shopId, B_ESTIMATE, customerB, userB],
+    );
+    await h.pool.query(
+      `insert into estimate_lines (shop_id, estimate_id, piece_id, position, tag_no, name, purity_label, gross_units, stone_units, net_units,
+         touch_bp, add_on_bp, add_on_source, charged_bp, fine_units, stone_amount_paise, hallmark_paise)
+       values ($1, $2, $3, 0, 'TAG-8841', $4, '22K', 708200, 0, 708200, 9160, 740, 'customer', 9900, 701118, 0, 0)`,
+      [shopB.shopId, estimateB.rows[0].id, pieceB, B_ESTIMATE_PIECE],
+    );
     await h.pool.query(
       `insert into consent_events (shop_id, customer_id, kind, source, recorded_by, at, evidence_ref)
        values ($1, $2, 'opt_in', 'whatsapp_reply', null, now(), $3)`,
@@ -220,6 +235,7 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ).rows[0].id;
     markers = [
       shopB.shopId,
+      B_ESTIMATE_PIECE,
       B_USER,
       B_PHONE,
       B_FILE,
@@ -299,6 +315,9 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     ['createShowcaseLink', () => ({ showcaseId: B_SHOWCASE, version: 1 }), () => owner],
     ['revokeShowcaseLink', () => ({ showcaseId: B_SHOWCASE }), () => owner],
     ['listOptedInCustomers', () => ({}), () => owner],
+    ['readCustomerTerms', () => ({ customerId: B_CUSTOMER }), () => owner],
+    ['listEstimates', () => ({}), () => owner],
+    ['readEstimate', () => ({ estimateId: B_ESTIMATE }), () => owner],
     ['readWhatsAppMessageStatus', () => ({ id: B_WA_MESSAGE }), () => owner],
     ['readJob', () => ({ jobId: B_POOL_JOB }), () => owner],
     ['readSuggestedGold', () => ({ karigarId: B_POOL_KARIGAR, qty: 1, targetGrossG: '1.0000' }), () => owner],
@@ -364,6 +383,10 @@ describeDb('shop scoping over the production contract (EP-40-S5 AC8, D7)', () =>
     expect((await h.call('revokeShowcaseLink', { showcaseId: B_SHOWCASE }, { session: owner })).status).toBe(404);
     expect((await h.call('scheduleBroadcast', { broadcastId: B_BROADCAST, version: 1, sendAt: '2030-01-01T10:00' }, { session: owner })).status).toBe(404);
     expect((await h.call('listConsentHistory', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
+    expect((await h.call('readCustomerTerms', { customerId: B_CUSTOMER }, { session: owner })).status).toBe(404);
+    expect((await h.call('readEstimate', { estimateId: B_ESTIMATE }, { session: owner })).status).toBe(404);
+    expect((await h.call('approveEstimate', { estimateId: B_ESTIMATE }, { session: owner })).status).toBe(404);
+    expect((await h.call('setCustomerTerms', { customerId: B_CUSTOMER, addOns: [], stoneRates: [] }, { session: owner })).status).toBe(404);
     expect(
       (await h.call('decideDeletionRequest', { requestId: B_DELETION, version: 1, decision: 'refuse', reason: 'x' }, { session: owner }))
         .status,

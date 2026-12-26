@@ -11,10 +11,10 @@ import { RedirectNotice } from './RedirectNotice';
 /**
  * The signed-in shell (EP-08-S13, S14). The person, role, shop name and permissions come from the
  * session, the open screen from navigation, the rail counts from the server. The rail is exactly
- * `navFor(role)`; the account menu is its only footer.
+ * `navFor(role, teams)`; the account menu is its only footer.
  */
 export function AppShell() {
-  const { role, shopName } = useSession();
+  const { role, teams, shopName } = useSession();
   const { route, go, notice } = useNavigation();
   const badges = useRailBadges(role);
   const metalPool = useMetalPoolEnabled();
@@ -50,7 +50,7 @@ export function AppShell() {
   }
   const rail = (
     <Rail
-      sections={metalPool ? navFor(role) : withoutMetalPool(navFor(role))}
+      sections={metalPool ? navFor(role, teams) : withoutMetalPool(navFor(role, teams))}
       routeId={route.id}
       badges={badges}
       onNavigate={(id) => go(id)}

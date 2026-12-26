@@ -34,7 +34,7 @@ describe('auth contract (EP-04)', () => {
   it('carries the permission list in the session result (EP-05-S12 AC5)', () => {
     const body = {
       ok: true,
-      user: { userId: 'u1', name: 'Rajesh Verma', role: 'staff', canQc: false },
+      user: { userId: 'u1', name: 'Rajesh Verma', role: 'staff', canQc: false, teams: ['sales', 'finance'] },
       landingRoute: 'today',
       permissions: ['markLeadLost', 'raiseProblem'],
       shopName: 'Test shop',

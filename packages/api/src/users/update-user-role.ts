@@ -2,7 +2,7 @@
  * Update User role (EP-05-S6): any role to any other, owner included (S9). An owner can only be
  * moved to another role while another active owner remains. A karigar needs a karigar record (S13), and moving away from karigar
  * clears it. The versioned update, the session end, the `user.access_changed` outbox row
- * (S10) and the audit entry share one transaction. A user who is no longer staff loses QC.
+ * (S10) and the audit entry share one transaction. A user who is no longer staff loses QC and their teams.
  */
 import { type contract, DomainError, USER_MESSAGES } from '@goldsmith/shared';
 import { updateVersioned } from '../db/versioned.js';
@@ -40,7 +40,7 @@ export const updateUserRole: Handler<typeof contract.updateUserRole> = async (tx
       table: 'users',
       id: user.id,
       expectedVersion: input.version,
-      set: { role: input.role, karigar_id: karigar?.id ?? null, ...(input.role === 'staff' ? {} : { can_qc: false }) },
+      set: { role: input.role, karigar_id: karigar?.id ?? null, ...(input.role === 'staff' ? {} : { can_qc: false, teams: [] }) },
     }),
   );
   await endUserAccess(tx, ctx, { userId: user.id, reason: 'role_changed', role: input.role });

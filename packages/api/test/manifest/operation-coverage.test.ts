@@ -64,6 +64,7 @@ const MANIFEST: Record<string, Row> = {
   reactivateUser: row('users/deactivate-reactivate.test.ts', MATRIX_VALIDATION, 'users/deactivate-reactivate.test.ts'),
   unlockUser: row('users/directory.test.ts', MATRIX_VALIDATION, 'users/directory.test.ts'),
   setUserQc: row('users/user-qc.test.ts', MATRIX_VALIDATION, 'users/user-qc.test.ts'),
+  setUserTeams: row('users/user-teams.test.ts', MATRIX_VALIDATION, 'users/user-teams.test.ts'),
   linkKarigar: row('users/link-karigar.test.ts', MATRIX_VALIDATION, 'users/link-karigar.test.ts'),
   listUsers: row('users/directory.test.ts', 'users/directory.test.ts', 'users/directory.test.ts'),
   // Access review (EP-39-S12)
@@ -74,6 +75,8 @@ const MANIFEST: Record<string, Row> = {
   updateCustomer: row('customers/edit-customer.test.ts', 'customers/edit-customer.test.ts', 'customers/edit-customer.test.ts', 'customers/customer-access.test.ts'),
   listCustomers: row('customers/directory.test.ts', MATRIX_VALIDATION, 'customers/directory.test.ts', 'customers/customer-access.test.ts'),
   readCustomer: row('customers/directory.test.ts', MATRIX_VALIDATION, 'customers/directory.test.ts', 'customers/customer-access.test.ts'),
+  readCustomerTerms: row('customers/customer-terms.test.ts', MATRIX_VALIDATION, 'customers/customer-terms.test.ts', 'customers/customer-terms.test.ts'),
+  setCustomerTerms: row('customers/customer-terms.test.ts', 'customers/customer-terms.test.ts', 'customers/customer-terms.test.ts', 'customers/customer-terms.test.ts'),
   findCustomerByPhone: row('customers/phone-match.test.ts', MATRIX_VALIDATION, { na: 'a phone nobody holds, or too short to be one, answers customer: null, not an error (customers/phone-match.test.ts)' }, 'customers/customer-access.test.ts'),
   recordConsent: row('customers/consent.test.ts', 'customers/consent.test.ts', 'customers/consent.test.ts', 'customers/customer-access.test.ts'),
   listConsentHistory: row('customers/consent-ledger.test.ts', MATRIX_VALIDATION, 'customers/consent-ledger.test.ts', 'customers/consent-ledger.test.ts'),
@@ -184,6 +187,11 @@ const MANIFEST: Record<string, Row> = {
   readApproval: row('approvals/read-and-list.test.ts', MATRIX_VALIDATION, 'approvals/read-and-list.test.ts'),
   returnApprovalPiece: row('approvals/return-approval-piece.test.ts', 'approvals/return-approval-piece.test.ts', 'approvals/return-approval-piece.test.ts'),
   ownerDecideApprovalReturn: row('approvals/owner-decision.test.ts', MATRIX_VALIDATION, 'approvals/owner-decision.test.ts', 'approvals/owner-decision.test.ts'),
+  // Touch estimates
+  createEstimate: row('estimates/create-estimate.test.ts', 'estimates/create-estimate.test.ts', 'estimates/create-estimate.test.ts', 'estimates/create-estimate.test.ts'),
+  approveEstimate: row('estimates/approve-estimate.test.ts', MATRIX_VALIDATION, 'estimates/approve-estimate.test.ts', 'estimates/approve-estimate.test.ts'),
+  listEstimates: row('estimates/list-read-estimate.test.ts', MATRIX_VALIDATION, { na: 'no business rule; a filter that matches nothing answers an empty page (estimates/list-read-estimate.test.ts)' }, 'estimates/list-read-estimate.test.ts'),
+  readEstimate: row('estimates/list-read-estimate.test.ts', MATRIX_VALIDATION, 'estimates/list-read-estimate.test.ts', 'estimates/list-read-estimate.test.ts'),
   // Reference data and designs (EP-15)
   listReference: row('reference/list-reference.test.ts', 'reference/list-reference.test.ts', { na: 'no business rule; a karigar gets only own-job entries, not a refusal (reference/list-reference.test.ts)' }),
   reserveTagNumber: row('reference/reserve-tag-number.test.ts', { na: ok }, { na: 'no business rule; every call gets a new number, a karigar refusal is the permission column (reference/reserve-tag-number.test.ts)' }, 'reference/reserve-tag-number.test.ts'),

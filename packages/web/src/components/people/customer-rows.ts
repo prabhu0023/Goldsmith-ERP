@@ -49,18 +49,21 @@ export interface CustomerForm {
   address: string;
   group: CustomerGroup;
   notes: string;
+  businessName: string;
+  gstin: string;
   birthdayDay: string;
   birthdayMonth: string;
   anniversaryDay: string;
   anniversaryMonth: string;
 }
-export type CustomerField = 'name' | 'phone' | 'city' | 'address' | 'group' | 'dob' | 'anniversary' | 'notes';
+export type CustomerField = 'name' | 'phone' | 'city' | 'address' | 'group' | 'dob' | 'anniversary' | 'notes' | 'businessName' | 'gstin';
 const num = (text: string): number | undefined => (text.trim() === '' ? undefined : Number(text));
 /** The form's own checks before it calls the server, with the same sentences the server uses (EP-17-S3 AC4, S5). */
-export function customerFormErrors(form: CustomerForm): Partial<Record<'name' | 'phone' | 'dob' | 'anniversary', string>> {
-  const found: Partial<Record<'name' | 'phone' | 'dob' | 'anniversary', string>> = {};
+export function customerFormErrors(form: CustomerForm): Partial<Record<'name' | 'phone' | 'dob' | 'anniversary' | 'gstin', string>> {
+  const found: Partial<Record<'name' | 'phone' | 'dob' | 'anniversary' | 'gstin', string>> = {};
   if (!form.name.trim()) found.name = CUSTOMER_MESSAGES.name;
   if (normaliseCustomerPhone(form.phone) === null) found.phone = CUSTOMER_MESSAGES.phone;
+  if (form.gstin.trim().length > 15) found.gstin = CUSTOMER_MESSAGES.gstin;
   const dob = dayMonthProblem('birthday', num(form.birthdayDay), num(form.birthdayMonth));
   if (dob) found.dob = dob;
   const anniversary = dayMonthProblem('anniversary', num(form.anniversaryDay), num(form.anniversaryMonth));
@@ -78,9 +81,11 @@ export function customerFormInput(form: CustomerForm) {
     address: form.address.trim() || null,
     group: form.group,
     notes: form.notes.trim() || null,
+    businessName: form.businessName.trim() || null,
+    gstin: form.gstin.trim() || null,
     dob: dayMonthInput(form.birthdayDay, form.birthdayMonth),
     anniversary: dayMonthInput(form.anniversaryDay, form.anniversaryMonth),
-  } satisfies Pick<OperationInput<'createCustomer'>, 'name' | 'phone' | 'city' | 'address' | 'group' | 'notes' | 'dob' | 'anniversary'>;
+  } satisfies Pick<OperationInput<'createCustomer'>, 'name' | 'phone' | 'city' | 'address' | 'group' | 'notes' | 'businessName' | 'gstin' | 'dob' | 'anniversary'>;
 }
 /** The form filled from a customer, for the edit form. */
 export function formFromCustomer(c: CustomerDetail): CustomerForm {
@@ -91,6 +96,8 @@ export function formFromCustomer(c: CustomerDetail): CustomerForm {
     address: c.address ?? '',
     group: c.group,
     notes: c.notes ?? '',
+    businessName: c.businessName ?? '',
+    gstin: c.gstin ?? '',
     birthdayDay: c.dob ? String(c.dob.day) : '',
     birthdayMonth: c.dob ? String(c.dob.month) : '',
     anniversaryDay: c.anniversary ? String(c.anniversary.day) : '',
@@ -101,7 +108,7 @@ type Refusal = { code: string; message: string; field?: string };
 /** True when the server refused because another customer already has this phone (EP-17-S4). */
 export const duplicatePhoneRefusal = (refusal: Refusal | null): boolean =>
   refusal !== null && refusal.code === 'validation' && refusal.field === 'phone' && refusal.message === CUSTOMER_MESSAGES.duplicatePhone;
-const FORM_FIELDS: readonly string[] = ['name', 'phone', 'city', 'address', 'group', 'dob', 'anniversary', 'notes'];
+const FORM_FIELDS: readonly string[] = ['name', 'phone', 'city', 'address', 'group', 'dob', 'anniversary', 'notes', 'businessName', 'gstin'];
 /**
  * Where a refusal of createCustomer or updateCustomer is shown: on its field when the server names
  * one of the form's fields with a validation refusal, else as one sentence beside the button.

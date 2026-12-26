@@ -29,6 +29,9 @@ const customerFields = {
   dob: dayMonthInput.nullish(),
   anniversary: dayMonthInput.nullish(),
   notes: z.string().nullish(),
+  /** The firm the customer buys for, and its GSTIN (the handler trims, upper-cases and caps it at 15 characters). */
+  businessName: z.string().trim().nullish(),
+  gstin: z.string().trim().nullish(),
 };
 /** Grams as a four-decimal string, built from integer units. */
 const grams = z.string();
@@ -95,6 +98,8 @@ export const customerOperations = {
         dob: dayMonthResult.nullable(),
         anniversary: dayMonthResult.nullable(),
         notes: z.string().nullable(),
+        businessName: z.string().nullable(),
+        gstin: z.string().nullable(),
         optedIn: z.boolean(),
         /** Newest first. `recordedBy` is the staff member's name, null for System. */
         consent: z.array(consentEntry),
@@ -115,6 +120,42 @@ export const customerOperations = {
         spentINR: z.null(),
       }),
     }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * A customer's touch add-ons and stone rates (touch estimates). `addOn` is the touch add-on in
+   * points as text ("7.4", "-2.5"), `ratePerGram` the rate in rupees per gram as text ("500", "1250.50");
+   * null where nothing is set. Every active category and stone type is listed; a figure held for a
+   * retired one is listed too, with `retired` true. The ids are list codes ("CAT-006", "INC-002").
+   */
+  readCustomerTerms: defineOperation({
+    name: 'readCustomerTerms',
+    kind: 'read',
+    input: z.object({ customerId }),
+    result: z.object({
+      ok: z.literal(true),
+      addOns: z.array(z.object({ categoryId: z.string(), name: z.string(), addOn: z.string().nullable(), retired: z.boolean() })),
+      stoneRates: z.array(
+        z.object({ inclusionTypeId: z.string(), name: z.string(), ratePerGram: z.string().nullable(), retired: z.boolean() }),
+      ),
+    }),
+    errors: ERROR_CODES,
+  }),
+  /**
+   * Replace a customer's terms with the lists sent: a category or stone type left out loses its
+   * figure. Only the owner and the finance team may (checked in the handler).
+   */
+  setCustomerTerms: defineOperation({
+    name: 'setCustomerTerms',
+    kind: 'command',
+    input: z
+      .object({
+        customerId,
+        addOns: z.array(z.object({ categoryId: z.string().trim().min(1), addOn: z.string() }).strict()),
+        stoneRates: z.array(z.object({ inclusionTypeId: z.string().trim().min(1), ratePerGram: z.string() }).strict()),
+      })
+      .strict(),
+    result: okResult,
     errors: ERROR_CODES,
   }),
   findCustomerByPhone: defineOperation({

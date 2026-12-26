@@ -328,7 +328,7 @@ export async function startLiveHarness(opts: LiveHarnessOptions = {}): Promise<L
       const passwordHash = userOpts.password ? await testPasswords.hash(userOpts.password) : null;
       const karigarId =
         role === 'karigar' ? (userOpts.karigarId ?? (await addKarigar(pool, shop, `KG-${name.replace(/\W/g, '')}`))) : undefined;
-      const id = await newUser(pool, shop, { name, role, passwordHash, karigarId });
+      const id = await newUser(pool, shop, { name, role, passwordHash, karigarId, teams: role === 'staff' ? ['sales', 'finance'] : [] });
       return { id, token: await newSession(pool, shop, id) };
     },
     async connect(token, connectOpts) {
