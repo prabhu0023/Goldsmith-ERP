@@ -180,7 +180,7 @@ The api global setup (`packages/api/test/db/global-setup.ts`) drops and recreate
 | `bigint ... is outside the safe integer range` | A weight or counter beyond 2^53 | A data error; the pool refuses it instead of rounding |
 ## Part B: reference
 ### Environment variables
-All configuration is environment variables. `.env.example` lists every name with no value (82 names; this section covers each one). Locally they come from the git-ignored `.env`; in staging and production they are set in the hosting provider's secret store, one separate set per environment, never in a file (decision D1a, `.env.example` header). Two rules hold everywhere: errors name the variable and never print its value, and an empty value counts as unset.
+All configuration is environment variables. `.env.example` lists every name with no value (90 names; this section covers each one). Locally they come from the git-ignored `.env`; in staging and production they are set in the hosting provider's secret store, one separate set per environment, never in a file (decision D1a, `.env.example` header). Two rules hold everywhere: errors name the variable and never print its value, and an empty value counts as unset.
 Who reads what:
 | Reader | Variables | File |
 | --- | --- | --- |
@@ -274,6 +274,14 @@ All of these must be positive integers; a bad value stops the api at start and n
 | `EMAIL_INTAKE_SNS_TOPIC_ARN` | with `ses` | none | Other | The only SNS topic accepted. |
 | `EMAIL_INTAKE_BUCKET` | with `ses` | none | Other | S3 bucket the SES receipt rule writes raw emails to; read with the AWS SDK default credentials. |
 | `EMAIL_INTAKE_REGION` | no | `ap-south-1` | Other | SES and S3 region for intake. |
+| `GMAIL_INTAKE_MODE` | no | unset = off | Other | `gmail` registers the `gmail-lead-poll` job (Gmail lead intake, [leads.md](leads.md#gmail-lead-intake)). |
+| `GMAIL_INTAKE_ADDRESS` | with `gmail` | none | Other | The mailbox address; the token must belong to it. |
+| `GMAIL_INTAKE_CLIENT_ID` | with `gmail` | none | Other | Google OAuth client ID. |
+| `GMAIL_INTAKE_CLIENT_SECRET` | with `gmail` | none | Other | Google OAuth client secret. Secret store only. |
+| `GMAIL_INTAKE_REFRESH_TOKEN` | with `gmail` | none | Other | OAuth refresh token for `gmail.readonly`. Secret store only. |
+| `GMAIL_INTAKE_POLL_MINUTES` | no | 15 | Other | Minutes between polls, integer 1 to 1440. |
+| `GMAIL_INTAKE_MAX_MESSAGES` | no | 50 | Other | Messages read per page, integer 1 to 200. |
+| `GMAIL_INTAKE_KEYWORDS` | no | built-in list | Other | Comma list of order-inquiry words; at least one if set. |
 | `EMAIL_IMAP_HOST` | no | unset | Other | IMAP host. Read into the config; no code uses it today. |
 | `EMAIL_IMAP_USER` | no | unset | Other | IMAP user. Same. |
 | `EMAIL_IMAP_PASSWORD` | no | unset | Other | IMAP password. Same. Secret store only. |
@@ -414,6 +422,7 @@ The scheduler runs inside every api process with `JOBS_ENABLED` not `false`; its
 | `file-retention` | daily 03:00 IST | `STORAGE_BUCKET` set |
 | `whatsapp-webhook` | one row per webhook body | `WHATSAPP_DELIVERY_MODE=whatsapp` |
 | `email-intake` | one row per SES notification | `EMAIL_INTAKE_MODE=ses` |
+| `gmail-lead-poll` | every `GMAIL_INTAKE_POLL_MINUTES` minutes (default 15) | `GMAIL_INTAKE_MODE=gmail` |
 | `whatsapp-lead-backfill` | once per api start | always |
 Not scheduled: cleanup of `idempotency_records` (the function `deleteExpiredIdempotencyRecords` exists and nothing calls it) and retention of `job_runs`, which receives about 2,880 rows a day from the two every-minute jobs (see Open items, table growth).
 ### Backup and restore
@@ -453,8 +462,9 @@ No secret is ever committed. Generate each as follows:
 | `GMAIL_APP_PASSWORD` | Google account, Security, App passwords, for `GMAIL_USER` |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET` | Meta's console |
 | `WHATSAPP_VERIFY_TOKEN` | You choose it, and enter the same value in Meta's webhook setup |
+| `GMAIL_INTAKE_CLIENT_SECRET`, `GMAIL_INTAKE_REFRESH_TOKEN` | Google Cloud console (OAuth client) and the one-time authorisation of the mailbox ([leads.md](leads.md#gmail-lead-intake)) |
 | `EMAIL_IMAP_PASSWORD`, `GEMINI_API_KEY` | The mailbox provider and Google AI Studio |
-Rotation procedure for each secret, with a rolling restart and a check per secret, is [secrets-rotation.md](secrets-rotation.md). The api reads its configuration once at start, so every rotation ends with restarting the instances one at a time. Record a rotation without the value: `npm run secret:record -- --secret <NAME> --date <YYYY-MM-DD> [--environment staging] [--rotated-by <name>]` appends a row to [secret-rotations.md](secret-rotations.md). Recognised names: `WHATSAPP_ACCESS_TOKEN`, `GMAIL_APP_PASSWORD`, `EMAIL_IMAP_PASSWORD`, `GEMINI_API_KEY`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `DATABASE_URL`, `APP_DATABASE_URL`, `SESSION_SECRET`, `BACKUP_ENCRYPTION_KEY`. For the database, prefer a second login role with the same grants (`create role goldsmith_app_2 login password '...' in role goldsmith_app`), switch the URL, then drop the old one; a plain `alter role ... password` also works because open connections stay up. Rotating `SESSION_SECRET` does not sign anyone out; it resets the rate-limit counts and invalidates open file links, which expire within `FILE_LINK_TTL_SECONDS` anyway. The CI secret scan (gitleaks, `.gitleaks.toml`) also flags any `postgres://user:password@` string whose password has entropy of 3.0 or more.
+Rotation procedure for each secret, with a rolling restart and a check per secret, is [secrets-rotation.md](secrets-rotation.md). The api reads its configuration once at start, so every rotation ends with restarting the instances one at a time. Record a rotation without the value: `npm run secret:record -- --secret <NAME> --date <YYYY-MM-DD> [--environment staging] [--rotated-by <name>]` appends a row to [secret-rotations.md](secret-rotations.md). Recognised names: `WHATSAPP_ACCESS_TOKEN`, `GMAIL_APP_PASSWORD`, `GMAIL_INTAKE_CLIENT_SECRET`, `GMAIL_INTAKE_REFRESH_TOKEN`, `EMAIL_IMAP_PASSWORD`, `GEMINI_API_KEY`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `DATABASE_URL`, `APP_DATABASE_URL`, `SESSION_SECRET`, `BACKUP_ENCRYPTION_KEY`. For the database, prefer a second login role with the same grants (`create role goldsmith_app_2 login password '...' in role goldsmith_app`), switch the URL, then drop the old one; a plain `alter role ... password` also works because open connections stay up. Rotating `SESSION_SECRET` does not sign anyone out; it resets the rate-limit counts and invalidates open file links, which expire within `FILE_LINK_TTL_SECONDS` anyway. The CI secret scan (gitleaks, `.gitleaks.toml`) also flags any `postgres://user:password@` string whose password has entropy of 3.0 or more.
 ### Tests and CI
 | Item | Fact |
 | --- | --- |
@@ -557,7 +567,7 @@ Put each environment's values in that environment's secret store. Give each proc
 | The api server (`node dist/index.js`) | `APP_ENV` (`staging` or `production`), `APP_URL` (the public web URL), `SESSION_SECRET`, `APP_DATABASE_URL`, `STORAGE_*`, `RELEASE_VERSION` (the commit sha or release name), `ALERT_EMAIL`, `ACCOUNT_EMAIL_MODE=gmail` with `GMAIL_USER` and `GMAIL_APP_PASSWORD`, the `WHATSAPP_*` and `EMAIL_INTAKE_*` sets when those features are on, optional tuning variables, `API_PORT` if not 4000 | `DATABASE_URL` (the api uses it only when `APP_DATABASE_URL` is unset, which staging and production refuse), `TEST_DATABASE_URL`, `LANE`, `BACKUP_ENCRYPTION_KEY` |
 | Migration step | `APP_ENV`, `DATABASE_URL` (the owner) | `TEST_DATABASE_URL` and `LANE` (leave them unset) |
 | Backup and monitoring host | `APP_ENV`, `DATABASE_URL` (the owner), `BACKUP_ENCRYPTION_KEY`, `BACKUP_*`, `STORAGE_*` (file backups), `ALERT_EMAIL`, `ACCOUNT_EMAIL_MODE` with `GMAIL_*`, `UPTIME_TARGET_URL` (the real `/health` URL), `UPTIME_*`, `OBSERVABILITY_DIR` | `SESSION_SECRET` |
-Rules the code enforces at start (`config.ts`): `APP_ENV`, `APP_URL` and `SESSION_SECRET` (32 or more characters) present and valid; `ACCOUNT_EMAIL_MODE=gmail` needs both Gmail variables; `ACCOUNT_EMAIL_MODE=stub` and `WHATSAPP_DELIVERY_MODE=stub` are refused when `APP_ENV=production`; every numeric variable a positive integer; with `WHATSAPP_DELIVERY_MODE=whatsapp` all six WhatsApp variables, `WHATSAPP_SENDERS` in the stated format and `WHATSAPP_PHONE_NUMBER_ID` one of its entries; with `EMAIL_INTAKE_MODE=ses` three more variables. The api prints every problem at once and exits 1.
+Rules the code enforces at start (`config.ts`): `APP_ENV`, `APP_URL` and `SESSION_SECRET` (32 or more characters) present and valid; `ACCOUNT_EMAIL_MODE=gmail` needs both Gmail variables; `ACCOUNT_EMAIL_MODE=stub` and `WHATSAPP_DELIVERY_MODE=stub` are refused when `APP_ENV=production`; every numeric variable a positive integer; with `WHATSAPP_DELIVERY_MODE=whatsapp` all six WhatsApp variables, `WHATSAPP_SENDERS` in the stated format and `WHATSAPP_PHONE_NUMBER_ID` one of its entries; with `EMAIL_INTAKE_MODE=ses` three more variables; with `GMAIL_INTAKE_MODE=gmail` the four `GMAIL_INTAKE_*` credentials, `GMAIL_INTAKE_POLL_MINUTES` 1 to 1440, `GMAIL_INTAKE_MAX_MESSAGES` 1 to 200 and at least one `GMAIL_INTAKE_KEYWORDS` entry if set. The api prints every problem at once and exits 1.
 Production email and WhatsApp: with both modes unset in production, account emails (activation, reset) and WhatsApp sends are disabled and fail. Set the Gmail mode before anyone must activate an account (FU-052 asks the owner to confirm a Workspace account and from-address before go-live), and the WhatsApp mode before edit tokens must reach a phone (FU-EP25-04).
 Generate the secrets as in [Secrets and rotation](#secrets-and-rotation). Use new values for every environment. Name `APP_ENV` exactly: the guards in [Environment rules](#environment-rules-by-app_env) depend on it.
 ### C8. Run the migrations [repo, code]

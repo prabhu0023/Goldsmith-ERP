@@ -7,6 +7,9 @@ import { emailIntakeJob } from './email-intake/email-intake-job.js';
 import { s3EmailSource } from './email-intake/email-source.js';
 import { httpsCertFetcher, httpsConfirmSubscription } from './email-intake/sns-verify.js';
 import { createPool } from './db/connection.js';
+import { gmailLeadPollJob } from './gmail-intake/gmail-lead-poll-job.js';
+import { gmailMailboxSource } from './gmail-intake/gmail-source.js';
+import { DEFAULT_LEAD_KEYWORDS, ruleBasedClassifier } from './gmail-intake/lead-classifier.js';
 import { fileRetentionJob } from './files/file-retention.js';
 import type { FilesDeps } from './files/files-router.js';
 import { storageFromConfig } from './files/storage-config.js';
@@ -206,17 +209,38 @@ async function start(): Promise<void> {
           }),
         ]
       : baseJobs;
+  // Gmail lead intake: a poller over one mailbox, only when GMAIL_INTAKE_MODE=gmail. The keywords are not logged.
+  const gmailIntake = config.gmailIntake;
+  console.log(gmailIntake ? `[gmail] lead intake mode gmail, every ${gmailIntake.pollMinutes} minutes` : '[gmail] lead intake mode off');
+  const gmailJobs =
+    pool && gmailIntake
+      ? [
+          ...intakeJobs,
+          gmailLeadPollJob({
+            source: gmailMailboxSource({
+              clientId: gmailIntake.clientId,
+              clientSecret: gmailIntake.clientSecret,
+              refreshToken: gmailIntake.refreshToken,
+              expectedAddress: gmailIntake.address,
+            }),
+            classifier: ruleBasedClassifier(gmailIntake.keywords ?? DEFAULT_LEAD_KEYWORDS),
+            mailbox: gmailIntake.address,
+            intervalMinutes: gmailIntake.pollMinutes,
+            maxMessages: gmailIntake.maxMessages,
+          }),
+        ]
+      : intakeJobs;
   // Retention (EP-09-S12) runs only when there is a store to remove files from.
   const jobs = storage
     ? [
-        ...intakeJobs,
+        ...gmailJobs,
         fileRetentionJob({
           storage,
           retention: { poDays: config.fileRetentionPoDays, standardDays: config.fileRetentionStandardDays },
           log: console.log,
         }),
       ]
-    : intakeJobs;
+    : gmailJobs;
   let scheduler: Scheduler | undefined;
   // The live channel (EP-07): one per process, serving GET /api/live (Server-Sent Events, D3).
   const live: LiveChannel | undefined = pool
