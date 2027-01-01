@@ -50,6 +50,11 @@ export interface InboundMessageInput {
   senderPhone: string | null;
   /** The email From address; null for WhatsApp. */
   senderAddress: string | null;
+  /**
+   * A phone the customer wrote in the text (email only). It lands on the lead's phone when there is
+   * no sender phone; it is never the sender's identity, so dedupe and customer matching ignore it.
+   */
+  contactPhone?: string | null;
   senderName: string | null;
   subject: string | null;
   /** When the message arrived; the lead's arrival and SLA start (S3 AC2) unless leadArrivedAt is set. */
@@ -280,7 +285,7 @@ export async function intakeInboundMessage(tx: Tx, shop: ShopContext, now: Date,
     title,
     arrivedAt: input.leadArrivedAt ?? input.receivedAt,
     customerName,
-    phone: input.senderPhone,
+    phone: input.senderPhone ?? (input.contactPhone ? intakePhoneLabel(input.contactPhone) : null),
     customerId: customer?.id ?? null,
     message: message === '' ? null : message,
     neededBy: null,
