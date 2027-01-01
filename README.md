@@ -50,6 +50,7 @@ The api's endpoints, error format and how to add an operation are in [docs/setup
 Karigar portal (EP-20): the `k-jobs` phone screen, its operations, sentences and acceptance map are in [docs/setup/karigar-portal.md](docs/setup/karigar-portal.md).
 Customers (EP-17): operations, consent, phone matching, erase and the acceptance map are in [docs/setup/customers.md](docs/setup/customers.md).
 Leads (EP-28, EP-29): manual intake, automatic WhatsApp and email (SES) intake, review and keep, inbox, SLA, decisions and the acceptance map are in [docs/setup/leads.md](docs/setup/leads.md).
+Gmail lead intake: a poller reads one Gmail mailbox every 15 minutes and makes a lead from each order-inquiry email; the OAuth set-up, variables and how to run it are in [docs/setup/leads.md](docs/setup/leads.md#gmail-lead-intake).
 Lead conversion (EP-30): link a lead line to an in-stock piece or send it to make; the operations, rules and acceptance map are in the EP-30 section of [docs/setup/leads.md](docs/setup/leads.md#ep-30-lead-conversion).
 Scale registry (EP-14): the owner's register, edit and retire of scales with their audit entries, the scale picker, the last scale remembered for the session, the server ceiling (G10) and the capacity warning are in [docs/setup/scales.md](docs/setup/scales.md).
 Parcel intake and tagging (EP-21): arrival, trays, tags, photos, checks, send-back, freeze, live tags and presence, with the acceptance map, are in [docs/setup/parcels.md](docs/setup/parcels.md).

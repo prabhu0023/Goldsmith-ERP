@@ -27,7 +27,7 @@ Refusals of `createLead`: `rule_refused` for the name, items and item-name sente
 | Clock stop | At `being_worked`. |
 | Empty lost reason | Required: "Say why the lead was lost." (wording for owner review, FU-EP28-07). |
 | Lead code year | Asia/Kolkata year; other codes keep the UTC year (FU-EP28-07). |
-| WhatsApp / email intake | Built by EP-29 through the seam `insertLead`; see [EP-29 automatic intake](#ep-29-automatic-intake). |
+| WhatsApp / email intake | Built by EP-29 through the seam `insertLead`; see [EP-29 automatic intake](#ep-29-automatic-intake). Gmail: see [Gmail lead intake](#gmail-lead-intake). |
 | Design master | Not on this base (FU-EP28-05). |
 
 ## Audit kinds
@@ -72,7 +72,7 @@ Existing kinds, no kind migration: `lead_created`, `lead_work_started` (the stor
 | Match | G7 phone only (WhatsApp); email leads are not matched. |
 | SLA | Clock hours; staff first, owner after 240 min; no expiry; quiet hours 21:00–09:00 IST (EP-11). |
 | Retention (owner decision 2026-12-03) | Raw emails and intake messages are kept 12 months. The S3 lifecycle rule deletes raw emails after 365 days; the `inbound_messages` clean-up is not built yet (FU-EP29-03). |
-| Thread rule (owner decision 2026-12-03) | Each message is its own lead, as built. |
+| Thread rule (owner decision 2026-12-03) | Each message is its own lead, as built, for SES email and WhatsApp. Gmail intake is the exception: one lead for each Gmail thread, later messages are follow-ups ([Gmail lead intake](#gmail-lead-intake)). |
 | Duplicate window (owner decision 2026-12-03) | 30 minutes, as built. |
 | AI parser (owner decision 2026-12-03) | Stays deferred; staff type the fields. |
 | Email erasure (owner decision 2026-12-03) | Email intake does not go live until a deletion request also erases email senders and their raw emails in S3 (FU-EP29-03). |
@@ -196,6 +196,53 @@ Paths are under `packages/api/test/` unless named.
 | S7 unlink | AC1-AC5 `leads/unlink-line.test.ts`; web `lead-convert.test.tsx` |
 | S8 sold piece | AC1 sale succeeds `leads/link-line-concurrency.test.ts`, refetch `event-query-map.test.ts`, sentence `lead-convert.test.tsx`; AC2, AC3, AC5 `lead-convert.test.tsx`; AC4, AC5 server `leads/lead-routing-reads.test.ts` |
 | S9 audit | AC1, AC4, AC5 `leads/link-line.test.ts`; AC2 `karigar-jobs/create-order-copy-lead.test.ts`; AC3 `leads/unlink-line.test.ts`; kinds `packages/shared/test/audit-log.test.ts`, `audit/every-operation-audits.test.ts` |
+## Gmail lead intake
+A poller in the api reads one Gmail mailbox every `GMAIL_INTAKE_POLL_MINUTES` minutes (default 15) and turns order-inquiry emails into leads. It is a second email path next to the SES one above and does not replace it. WhatsApp follows later. Off unless `GMAIL_INTAKE_MODE=gmail`.
+### What it does
+- The `gmail-lead-poll` job ([jobs.md](jobs.md)) asks Gmail for the inbox mail added since the last run. The position (the Gmail history id) is kept in `mailbox_cursors` and written in the same transaction as the leads, so a crash, a retry or a second api instance never skips a message or makes a lead twice. The first run only stores the current position and reads no old mail.
+- A message is ignored, and leaves no row anywhere, when it was sent by the mailbox owner, is labelled SENT, DRAFT, SPAM, TRASH or a promotions, social, forums or updates category, has no usable From address, or looks automated (`Auto-Submitted`, `Precedence: bulk`, `List-Id`, `List-Unsubscribe`, `X-Autoreply`, or a no-reply, mailer-daemon or postmaster sender).
+- A message that passes is a lead when its subject or its new text (quoted reply text removed) contains an order-inquiry keyword as a whole word. The built-in list is `DEFAULT_LEAD_KEYWORDS` in `packages/api/src/gmail-intake/lead-classifier.ts`; `GMAIL_INTAKE_KEYWORDS` replaces it. The classifier is an interface (`LeadClassifier`), so an LLM version can replace the rules later without a change elsewhere.
+- A lead is made through `intakeInboundMessage`: source `email`, state `needs_glance`, customer name from the From name (else the address), title = subject, message = the new text, phone = the first Indian mobile number in the text, and a `thread_id` of `gmail:<Gmail thread id>`. Staff get one `lead_new` in-app notification for each new lead, as for every other lead.
+- One lead for each Gmail thread. A later message in a thread that has a lead makes no lead and no notification: its new text is added to the lead's message under a dated heading, an `inbound_messages` row links it to the lead, the audit entry `lead_follow_up_added` ("Lead: customer wrote again") is written, and open screens refresh. A follow-up skips the keyword check. Follow-ups on a closed lead are stored and do not reopen it.
+- Attachments are not imported; the lead shows a note that the email had attachments.
+- The OAuth scope is `gmail.readonly` and the client sends only GET requests to Gmail, so the app cannot label, move, read-mark or delete mail.
+### Variables
+All are in `.env.example` (names only). Put the two secrets in the secret store, never in a file in git. These are separate from `GMAIL_USER` and `GMAIL_APP_PASSWORD`, which send outgoing mail.
+| Variable | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `GMAIL_INTAKE_MODE` | no | unset = off | `gmail` registers the `gmail-lead-poll` job. Any other value stops the api at start. |
+| `GMAIL_INTAKE_ADDRESS` | with `gmail` | none | The mailbox address. The token must belong to this account, else a run fails and reads nothing. Also used to recognise the owner's own mail. |
+| `GMAIL_INTAKE_CLIENT_ID` | with `gmail` | none | Google OAuth client ID. |
+| `GMAIL_INTAKE_CLIENT_SECRET` | with `gmail` | none | Google OAuth client secret. Secret store only. |
+| `GMAIL_INTAKE_REFRESH_TOKEN` | with `gmail` | none | OAuth refresh token for `gmail.readonly`. Secret store only. |
+| `GMAIL_INTAKE_POLL_MINUTES` | no | 15 | Integer, 1 to 1440. |
+| `GMAIL_INTAKE_MAX_MESSAGES` | no | 50 | Integer, 1 to 200. Messages read in one page. |
+| `GMAIL_INTAKE_KEYWORDS` | no | built-in list | Comma list of words or phrases; at least one if set. |
+With `gmail` and a variable missing or out of range, the api refuses to start and names every such variable, never a value.
+### One-time Google set-up
+Done once by the owner or a developer, not by code.
+1. In the Google Cloud console, create a project and enable the Gmail API.
+2. Configure the OAuth consent screen, then create an OAuth client (type Web application). For Google's OAuth Playground add `https://developers.google.com/oauthplayground` as an authorised redirect URI.
+3. Authorise the mailbox account once with the single scope `https://www.googleapis.com/auth/gmail.readonly`. Google's OAuth Playground with "Use your own OAuth credentials" works: enter the client ID and secret, authorise the scope, and exchange the code for tokens.
+4. Copy the refresh token into the secret store (SSM, then `/opt/goldsmith/api.env`), together with the client ID and secret.
+5. Publishing status decides how long the refresh token lives. An app left in "Testing" has refresh tokens that expire after 7 days, and the poller then fails with `invalid_grant`. Set the consent screen to "In production" (an unverified app works for one's own account and shows a warning screen when authorising), or use a Google Workspace account with an "Internal" app.
+6. Rotation: authorise again, replace `GMAIL_INTAKE_REFRESH_TOKEN` (and the client secret when it changes), restart the api instances one at a time, and record it with `npm run secret:record` ([secrets-rotation.md](secrets-rotation.md)).
+### How to run it
+1. Set `GMAIL_INTAKE_MODE=gmail` and the four required variables (and any optional ones) in the api's environment.
+2. Start the api (`npm run dev` locally, or the deployed service). The log shows `[gmail] lead intake mode gmail, every 15 minutes`; with the mode unset it shows `[gmail] lead intake mode off`. `JOBS_ENABLED` must not be `false`.
+3. The first run, within about a minute, stores the current position and prints `[gmail] run <code> started a cursor; no mail read`. From then on a run happens every `GMAIL_INTAKE_POLL_MINUTES` minutes; to change the interval, change the variable and restart.
+4. See the runs in `job_runs` (owner operation `listJobRuns`, [jobs.md](jobs.md)). A run that fails all 3 attempts raises a `job_failed` alert (`npm run alerts:list`). The log holds run codes, message ids and error codes only, never an address, subject or text.
+5. Failures: `invalid_grant` means the refresh token was revoked or expired, so authorise again (step 6 above). A run that says the Gmail account does not match means the token belongs to another account than `GMAIL_INTAKE_ADDRESS`. Gmail answering 5xx or 429 is retried by the scheduler, and the cursor does not move until a run succeeds. An expired cursor (Gmail history is kept about a week) triggers one bounded re-read of the last sync window; messages already handled are not made into leads again.
+### Manual go-live check
+No test calls Google, so run this once with a test mailbox before go-live.
+1. Start the api with the test mailbox's variables and wait for the first run (`started a cursor`).
+2. From another account, send an email with a keyword ("I want to order two bangles, my number is 98401 55504"). After the next run a lead appears in the staff glance inbox with the sender as customer, the subject as title, and the phone filled. Staff see one new-lead notification.
+3. Reply in the same thread: no second lead and no notification, the text is added to the lead, and the lead's history shows "Lead: customer wrote again".
+4. Send an email without a keyword, and one from the mailbox itself: nothing is created.
+5. Revoke the token in the Google account: the next runs fail with `invalid_grant`, and after the third attempt an alert exists.
+6. Before real customers: FU-EP29-03 (erasing email senders' data, deleting `inbound_messages` older than 12 months) applies to Gmail leads too. It is not built. Decide whether Gmail intake waits for it or goes live with a tracked exception ([../followups.md](../followups.md)).
+### Tests
+`packages/api/test/gmail-intake/` (fake `MailboxSource` for the lead path, fake `fetch` for the Gmail client: `gmail-source.test.ts`, `gmail-message.test.ts`), `test/leads/thread-follow-up.test.ts`, `test/db/gmail-lead-intake-migration.test.ts`, and the Gmail block of `test/config.test.ts`.
 ## Open items
 FU-EP28-01 to FU-EP28-07 (FU-EP28-04 closed by EP-29), FU-EP29-01, FU-EP29-03 and FU-EP29-04 (FU-EP29-02 closed) in [../followups.md](../followups.md). EP-30: FU-EP30-01 to FU-EP30-03. Reading choices without a product rule: the drawer "Open" replaces the prototype `lead-review` link and "Convert this lead" replaces the `lead-convert` one; an unsure `needs_glance` row shows "Fields to confirm"; the form allows one photo; phone match fires on blur with 10+ digits and fills only an empty name.
 

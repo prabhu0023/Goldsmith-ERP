@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, DEFAULT_API_PORT, ENV_VARS, loadConfig, parseWhatsAppSenders } from '../src/config.js';
+import {
+  ConfigError,
+  DEFAULT_API_PORT,
+  DEFAULT_GMAIL_MAX_MESSAGES,
+  DEFAULT_GMAIL_POLL_MINUTES,
+  ENV_VARS,
+  loadConfig,
+  parseWhatsAppSenders,
+} from '../src/config.js';
 
 const valid = {
   APP_ENV: 'development',
@@ -397,5 +405,99 @@ describe('Email intake configuration (EP-29-S2)', () => {
   );
   it('refuses any other mode', () => {
     expect(problemsOf({ ...valid, EMAIL_INTAKE_MODE: 'imap' })).toContain('EMAIL_INTAKE_MODE must be ses or unset');
+  });
+});
+describe('Gmail lead intake configuration', () => {
+  // Distinctive fake values: a message that printed any of them would fail the checks below.
+  const gmail = {
+    GMAIL_INTAKE_MODE: 'gmail',
+    GMAIL_INTAKE_ADDRESS: 'Fake-Shop-Q7@jgd.example',
+    GMAIL_INTAKE_CLIENT_ID: 'fake-client-id-m5.apps.example',
+    GMAIL_INTAKE_CLIENT_SECRET: 'fake-client-secret-x3',
+    GMAIL_INTAKE_REFRESH_TOKEN: 'fake-refresh-token-k9',
+  };
+  const problemsOf = (env: Record<string, string>): string => {
+    try {
+      loadConfig(env);
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError);
+      return (e as Error).message;
+    }
+    return expect.unreachable('loadConfig should have refused');
+  };
+  it('is off when GMAIL_INTAKE_MODE is unset, and the api starts without any GMAIL_INTAKE_* variable', () => {
+    const c = loadConfig(valid);
+    expect(c.gmailIntakeMode).toBe('off');
+    expect(c.gmailIntake).toBeUndefined();
+    expect(loadConfig({ ...valid, APP_ENV: 'production' }).gmailIntakeMode).toBe('off');
+  });
+  it('gmail mode reads the credentials with the defaults of 15 minutes and 50 messages, and lower-cases the address', () => {
+    const c = loadConfig({ ...valid, ...gmail });
+    expect(c.gmailIntakeMode).toBe('gmail');
+    expect(c.gmailIntake).toEqual({
+      address: 'fake-shop-q7@jgd.example',
+      clientId: 'fake-client-id-m5.apps.example',
+      clientSecret: 'fake-client-secret-x3',
+      refreshToken: 'fake-refresh-token-k9',
+      pollMinutes: 15,
+      maxMessages: 50,
+    });
+    expect(DEFAULT_GMAIL_POLL_MINUTES).toBe(15);
+    expect(DEFAULT_GMAIL_MAX_MESSAGES).toBe(50);
+  });
+  it('reads the poll minutes, the message count and the keywords', () => {
+    const c = loadConfig({
+      ...valid,
+      ...gmail,
+      GMAIL_INTAKE_POLL_MINUTES: '5',
+      GMAIL_INTAKE_MAX_MESSAGES: '200',
+      GMAIL_INTAKE_KEYWORDS: ' order, , custom ring ',
+    });
+    expect(c.gmailIntake).toMatchObject({ pollMinutes: 5, maxMessages: 200, keywords: ['order', 'custom ring'] });
+  });
+  it.each(['GMAIL_INTAKE_ADDRESS', 'GMAIL_INTAKE_CLIENT_ID', 'GMAIL_INTAKE_CLIENT_SECRET', 'GMAIL_INTAKE_REFRESH_TOKEN'] as const)(
+    'names %s when it is missing in gmail mode, and prints no value',
+    (name) => {
+      const msg = problemsOf({ ...valid, ...gmail, [name]: '' });
+      expect(msg).toContain(`${name} is required when GMAIL_INTAKE_MODE=gmail`);
+      for (const value of Object.values(gmail)) if (value !== 'gmail') expect(msg.toLowerCase()).not.toContain(value.toLowerCase());
+    },
+  );
+  it('names every missing variable together', () => {
+    const msg = problemsOf({ ...valid, GMAIL_INTAKE_MODE: 'gmail' });
+    for (const name of ['GMAIL_INTAKE_ADDRESS', 'GMAIL_INTAKE_CLIENT_ID', 'GMAIL_INTAKE_CLIENT_SECRET', 'GMAIL_INTAKE_REFRESH_TOKEN']) {
+      expect(msg).toContain(`${name} is required when GMAIL_INTAKE_MODE=gmail`);
+    }
+  });
+  it('refuses any other mode', () => {
+    expect(problemsOf({ ...valid, GMAIL_INTAKE_MODE: 'imap' })).toContain('GMAIL_INTAKE_MODE must be gmail or unset');
+  });
+  it.each(['0', '1441', '1.5', 'often', '-3'])('refuses GMAIL_INTAKE_POLL_MINUTES=%s', (bad) => {
+    const msg = problemsOf({ ...valid, ...gmail, GMAIL_INTAKE_POLL_MINUTES: bad });
+    expect(msg).toContain('GMAIL_INTAKE_POLL_MINUTES must be an integer between 1 and 1440');
+  });
+  it.each(['0', '201', '2.5', 'many'])('refuses GMAIL_INTAKE_MAX_MESSAGES=%s', (bad) => {
+    const msg = problemsOf({ ...valid, ...gmail, GMAIL_INTAKE_MAX_MESSAGES: bad });
+    expect(msg).toContain('GMAIL_INTAKE_MAX_MESSAGES must be an integer between 1 and 200');
+  });
+  it('accepts the range ends', () => {
+    expect(loadConfig({ ...valid, ...gmail, GMAIL_INTAKE_POLL_MINUTES: '1', GMAIL_INTAKE_MAX_MESSAGES: '1' }).gmailIntake).toMatchObject({
+      pollMinutes: 1,
+      maxMessages: 1,
+    });
+    expect(loadConfig({ ...valid, ...gmail, GMAIL_INTAKE_POLL_MINUTES: '1440' }).gmailIntake?.pollMinutes).toBe(1440);
+  });
+  it('refuses a keyword list with no keyword and an address that is not an email address', () => {
+    expect(problemsOf({ ...valid, ...gmail, GMAIL_INTAKE_KEYWORDS: ' , ' })).toContain(
+      'GMAIL_INTAKE_KEYWORDS must list at least one keyword',
+    );
+    expect(problemsOf({ ...valid, ...gmail, GMAIL_INTAKE_ADDRESS: 'not an address' })).toContain(
+      'GMAIL_INTAKE_ADDRESS must be an email address',
+    );
+  });
+  it('leaves the outgoing-mail variables GMAIL_USER and GMAIL_APP_PASSWORD alone', () => {
+    const c = loadConfig({ ...valid, ...gmail, ACCOUNT_EMAIL_MODE: 'stub' });
+    expect(c.gmail).toBeUndefined();
+    expect(c.accountEmailMode).toBe('stub');
   });
 });

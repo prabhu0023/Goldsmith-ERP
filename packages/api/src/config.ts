@@ -55,6 +55,14 @@ export const ENV_VARS = [
   { name: 'EMAIL_INTAKE_SNS_TOPIC_ARN', required: false },
   { name: 'EMAIL_INTAKE_BUCKET', required: false },
   { name: 'EMAIL_INTAKE_REGION', required: false },
+  { name: 'GMAIL_INTAKE_MODE', required: false },
+  { name: 'GMAIL_INTAKE_ADDRESS', required: false },
+  { name: 'GMAIL_INTAKE_CLIENT_ID', required: false },
+  { name: 'GMAIL_INTAKE_CLIENT_SECRET', required: false },
+  { name: 'GMAIL_INTAKE_REFRESH_TOKEN', required: false },
+  { name: 'GMAIL_INTAKE_POLL_MINUTES', required: false },
+  { name: 'GMAIL_INTAKE_MAX_MESSAGES', required: false },
+  { name: 'GMAIL_INTAKE_KEYWORDS', required: false },
   { name: 'EMAIL_IMAP_HOST', required: false },
   { name: 'EMAIL_IMAP_USER', required: false },
   { name: 'EMAIL_IMAP_PASSWORD', required: false },
@@ -201,6 +209,35 @@ const EMAIL_INTAKE_REQUIRED = [
   'EMAIL_INTAKE_SNS_TOPIC_ARN',
   'EMAIL_INTAKE_BUCKET',
 ] as const satisfies readonly EnvVarName[];
+/**
+ * How lead emails arrive from Gmail (Gmail lead automation): `gmail` is a poller on the job
+ * scheduler that reads one mailbox through the Gmail API (read-only); `off` (unset) registers no job.
+ */
+export type GmailIntakeMode = 'gmail' | 'off';
+/** Minutes between two Gmail polls when GMAIL_INTAKE_POLL_MINUTES is unset. */
+export const DEFAULT_GMAIL_POLL_MINUTES = 15;
+/** Messages read for each page when GMAIL_INTAKE_MAX_MESSAGES is unset. */
+export const DEFAULT_GMAIL_MAX_MESSAGES = 50;
+const GMAIL_POLL_MINUTES_RANGE = [1, 1440] as const;
+const GMAIL_MAX_MESSAGES_RANGE = [1, 200] as const;
+/** The Gmail lead intake settings; set only when gmailIntakeMode is gmail. Never logged. */
+export interface GmailIntakeConfig {
+  /** The mailbox the credentials belong to (lower case); a token for another account is refused. */
+  address: string;
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  pollMinutes: number;
+  maxMessages: number;
+  /** The order-inquiry words; undefined = the built-in list. */
+  keywords?: string[];
+}
+const GMAIL_INTAKE_REQUIRED = [
+  'GMAIL_INTAKE_ADDRESS',
+  'GMAIL_INTAKE_CLIENT_ID',
+  'GMAIL_INTAKE_CLIENT_SECRET',
+  'GMAIL_INTAKE_REFRESH_TOKEN',
+] as const satisfies readonly EnvVarName[];
 /** `Name|+919800000000|<phone number id>` entries separated by `;`, or null when malformed. */
 export function parseWhatsAppSenders(text: string): WhatsAppSenderConfig[] | null {
   const entries = text
@@ -286,6 +323,10 @@ export interface Config {
   emailIntakeMode: EmailIntakeMode;
   /** Set only when emailIntakeMode is ses. */
   emailIntake?: EmailIntakeConfig;
+  /** gmail polls one Gmail mailbox for lead emails; off registers no job. */
+  gmailIntakeMode: GmailIntakeMode;
+  /** Set only when gmailIntakeMode is gmail. */
+  gmailIntake?: GmailIntakeConfig;
   emailImapHost?: string;
   emailImapUser?: string;
   emailImapPassword?: string;
@@ -537,6 +578,49 @@ export function loadConfig(env: Env = process.env): Config {
       };
     }
   }
+  const gmailIntakeModeText = read('GMAIL_INTAKE_MODE');
+  if (gmailIntakeModeText !== undefined && gmailIntakeModeText !== 'gmail') {
+    problems.push('GMAIL_INTAKE_MODE must be gmail or unset');
+  }
+  const gmailIntakeMode: GmailIntakeMode = gmailIntakeModeText === 'gmail' ? 'gmail' : 'off';
+  let gmailIntake: GmailIntakeConfig | undefined;
+  if (gmailIntakeMode === 'gmail') {
+    // The problems name the variable, never its value.
+    const missing = GMAIL_INTAKE_REQUIRED.filter((name) => read(name) === undefined);
+    for (const name of missing) problems.push(`${name} is required when GMAIL_INTAKE_MODE=gmail`);
+    const address = read('GMAIL_INTAKE_ADDRESS');
+    if (address !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      problems.push('GMAIL_INTAKE_ADDRESS must be an email address');
+    }
+    const inRange = (name: EnvVarName, fallback: number, [min, max]: readonly [number, number], unit: string): number => {
+      const text = read(name);
+      const n = text === undefined ? fallback : Number(text);
+      if (!Number.isSafeInteger(n) || n < min || n > max) problems.push(`${name} must be an integer between ${min} and ${max} (${unit})`);
+      return n;
+    };
+    const pollMinutes = inRange('GMAIL_INTAKE_POLL_MINUTES', DEFAULT_GMAIL_POLL_MINUTES, GMAIL_POLL_MINUTES_RANGE, 'minutes');
+    const maxMessages = inRange('GMAIL_INTAKE_MAX_MESSAGES', DEFAULT_GMAIL_MAX_MESSAGES, GMAIL_MAX_MESSAGES_RANGE, 'messages');
+    const keywordsText = read('GMAIL_INTAKE_KEYWORDS');
+    const keywords =
+      keywordsText === undefined
+        ? undefined
+        : keywordsText
+            .split(',')
+            .map((k) => k.trim())
+            .filter((k) => k !== '');
+    if (keywords !== undefined && keywords.length === 0) problems.push('GMAIL_INTAKE_KEYWORDS must list at least one keyword');
+    if (missing.length === 0 && address !== undefined) {
+      gmailIntake = {
+        address: address.toLowerCase(),
+        clientId: read('GMAIL_INTAKE_CLIENT_ID') as string,
+        clientSecret: read('GMAIL_INTAKE_CLIENT_SECRET') as string,
+        refreshToken: read('GMAIL_INTAKE_REFRESH_TOKEN') as string,
+        pollMinutes,
+        maxMessages,
+        ...(keywords ? { keywords } : {}),
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -566,6 +650,8 @@ export function loadConfig(env: Env = process.env): Config {
     whatsappOptOutWords,
     emailIntakeMode,
     ...(emailIntake ? { emailIntake } : {}),
+    gmailIntakeMode,
+    ...(gmailIntake ? { gmailIntake } : {}),
     emailImapHost: read('EMAIL_IMAP_HOST'),
     emailImapUser: read('EMAIL_IMAP_USER'),
     emailImapPassword: read('EMAIL_IMAP_PASSWORD'),
